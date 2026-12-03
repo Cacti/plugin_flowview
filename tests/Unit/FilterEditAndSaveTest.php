@@ -27,12 +27,18 @@ beforeAll(function () {
 	if (!function_exists('get_selected_theme'))    { function get_selected_theme() { return 'modern'; } }
 	if (!function_exists('title_trim'))            { function title_trim($text, $length = 0) { return (string) $text; } }
 
-	if (!function_exists('get_timespan')) {
-		function get_timespan(&$span, $now, $timespan, $first_weekdayid) {
-			$span['current_value_date1'] = '2026-10-22 00:00';
-			$span['current_value_date2'] = '2026-10-22 01:00';
+	global $config;
+	$constants = file_get_contents($config['base_path'] . '/include/global_constants.php');
+	preg_match_all("/define\\('((?:GT_|GTS_)[A-Z0-9_]+)', ([0-9]+)\\);/", $constants, $matches, PREG_SET_ORDER);
+	foreach ($matches as $match) {
+		if (!defined($match[1])) {
+			define($match[1], (int) $match[2]);
 		}
 	}
+	if (!defined('DEFAULT_TIMESPAN')) {
+		define('DEFAULT_TIMESPAN', 1800);
+	}
+	require_once $config['base_path'] . '/lib/time.php';
 
 	if (!function_exists('array_rekey')) {
 		function array_rekey($array, $key, $value) {
@@ -381,7 +387,7 @@ describe('the report page settings of a Filter', function () {
 	});
 
 	it('leaves the dates of a preset timespan to be worked out on every visit', function () {
-		$filter = plugin_test_stored_filter(array('timespan' => '3', 'startdate' => '2026-10-01 00:00', 'enddate' => '2026-10-02 00:00'));
+		$filter = plugin_test_stored_filter(array('timespan' => (string) GT_PREV_DAY, 'startdate' => '2026-10-01 00:00', 'enddate' => '2026-10-02 00:00'));
 
 		/* the first visit, where the session holds nothing for the Filter */
 		flowview_seed_filter_request_vars($filter);
@@ -394,22 +400,24 @@ describe('the report page settings of a Filter', function () {
 		$_SESSION['sess_fv_4_date1']               = '';
 		$_SESSION['sess_fv_4_date2']               = '';
 
-		$_REQUEST = array('query' => '4', 'predefined_timespan' => '3', 'date1' => '', 'date2' => '');
+		$_REQUEST = array('query' => '4', 'predefined_timespan' => (string) GT_PREV_DAY, 'date1' => '', 'date2' => '');
 
-		$start    = strtotime('2026-10-22 00:00');
-		$end      = strtotime('2026-10-22 01:00');
+		$span = [];
+		get_timespan($span, time(), GT_PREV_DAY, 0);
+		$start    = strtotime($span['current_value_date1']);
+		$end      = strtotime($span['current_value_date2']);
 		$sentinel = array('id' => 4, 'table' => 'current-window');
 
 		$_SESSION['sess_flowdata'] = array(
 			get_flowview_session_key(4, $start, $end) => array('data' => $sentinel, 'timeout' => time() + 60),
 		);
 
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '3');
+		plugin_test_queue_db_result('db_fetch_cell_prepared', (string) GT_PREV_DAY);
 
 		expect(flowview_filter_session_exists(4))->toBeTrue()
 			->and(load_data_for_filter())->toBe($sentinel)
-			->and($_REQUEST['date1'])->toBe('2026-10-22 00:00')
-			->and($_REQUEST['date2'])->toBe('2026-10-22 01:00');
+			->and($_REQUEST['date1'])->toBe($span['current_value_date1'])
+			->and($_REQUEST['date2'])->toBe($span['current_value_date2']);
 	});
 
 	it('does nothing without a session or a Filter', function () {
