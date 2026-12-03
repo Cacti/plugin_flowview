@@ -12108,36 +12108,38 @@
             "protocols": "",
             "tcpflags": "",
             "tosfields": "",
-            "data": {
-                "p0To32": 2,
-                "p32To64": 4,
-                "p64To96": 6,
-                "p96To128": 8,
-                "p128To160": 10,
-                "p160To192": 12,
-                "p192To224": 14,
-                "p224To256": 16,
-                "p256To288": 18,
-                "p288To320": 20,
-                "p320To352": 22,
-                "p352To384": 24,
-                "p384To416": 26,
-                "p416To448": 28,
-                "p448To480": 30,
-                "p480To512": 32,
-                "p512To544": 34,
-                "p544To576": 36,
-                "p576To1024": 38,
-                "p1024To1536": 40,
-                "p1536To2048": 42,
-                "p2048To2560": 44,
-                "p2560To3072": 46,
-                "p3072To3568": 48,
-                "p3568To4096": 50,
-                "p4096To4608": 52,
-                "p4608ToInfin": 54
-            },
-            "table": "<table class=\"cactiTable\"><tbody><tr class=\"tableHeader right\"><th class=\"right\">0 - 32 Bytes</th><th class=\"right\">32 - 64 Bytes</th><th class=\"right\">64 - 96 Bytes</th><th class=\"right\">96 - 128 Bytes</th><th class=\"right\">128 - 160 Bytes</th><th class=\"right\">160 - 192 Bytes</th><th class=\"right\">192 - 224 Bytes</th><th class=\"right\">224 - 256 Bytes</th><th class=\"right\">256 - 288 Bytes</th><th class=\"right\">288 - 320 Bytes</th><th class=\"right\">320 - 352 Bytes</th><th class=\"right\">352 - 384 Bytes</th><th class=\"right\">384 - 416 Bytes</th><th class=\"right\">416 - 448 Bytes</th></tr><tr><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td></tr></tbody></table><table class=\"cactiTable\"><tbody></br><tr class=\"tableHeader right\"><th class=\"right\">448 - 480 Bytes</th><th class=\"right\">480 - 512 Bytes</th><th class=\"right\">512 - 544 Bytes</th><th class=\"right\">544 - 576 Bytes</th><th class=\"right\">576 - 1024 Bytes</th><th class=\"right\">1024 - 1536 Bytes</th><th class=\"right\">1536 - 2048 Bytes</th><th class=\"right\">2048 - 2560 Bytes</th><th class=\"right\">2560 - 3072 Bytes</th><th class=\"right\">3072 - 3568 Bytes</th><th class=\"right\">3568 - 4096 Bytes</th><th class=\"right\">4096 - 4680 Bytes</th><th class=\"right\">&gt; 4680 Bytes</th><th></th></tr><tr><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td class=\"right\" style=\"width:7.14%\">N/A</td><td style=\"width:7.14%\"></td></tr></tbody></table>",
+            "data": [
+                {
+                    "p0To32": 2,
+                    "p32To64": 4,
+                    "p64To96": 6,
+                    "p96To128": 8,
+                    "p128To160": 10,
+                    "p160To192": 12,
+                    "p192To224": 14,
+                    "p224To256": 16,
+                    "p256To288": 18,
+                    "p288To320": 20,
+                    "p320To352": 22,
+                    "p352To384": 24,
+                    "p384To416": 26,
+                    "p416To448": 28,
+                    "p448To480": 30,
+                    "p480To512": 32,
+                    "p512To544": 34,
+                    "p544To576": 36,
+                    "p576To1024": 38,
+                    "p1024To1536": 40,
+                    "p1536To2048": 42,
+                    "p2048To2560": 44,
+                    "p2560To3072": 46,
+                    "p3072To3568": 48,
+                    "p3568To4096": 50,
+                    "p4096To4608": 52,
+                    "p4608ToInfin": 54
+                }
+            ],
+            "table": "<table class=\"cactiTable\"><tbody><tr class=\"tableHeader right\"><th class=\"right\">0 - 32 Bytes</th><th class=\"right\">32 - 64 Bytes</th><th class=\"right\">64 - 96 Bytes</th><th class=\"right\">96 - 128 Bytes</th><th class=\"right\">128 - 160 Bytes</th><th class=\"right\">160 - 192 Bytes</th><th class=\"right\">192 - 224 Bytes</th><th class=\"right\">224 - 256 Bytes</th><th class=\"right\">256 - 288 Bytes</th><th class=\"right\">288 - 320 Bytes</th><th class=\"right\">320 - 352 Bytes</th><th class=\"right\">352 - 384 Bytes</th><th class=\"right\">384 - 416 Bytes</th><th class=\"right\">416 - 448 Bytes</th></tr><tr><td class=\"right\" style=\"width:7.14%\">0.26 %</td><td class=\"right\" style=\"width:7.14%\">0.53 %</td><td class=\"right\" style=\"width:7.14%\">0.79 %</td><td class=\"right\" style=\"width:7.14%\">1.06 %</td><td class=\"right\" style=\"width:7.14%\">1.32 %</td><td class=\"right\" style=\"width:7.14%\">1.59 %</td><td class=\"right\" style=\"width:7.14%\">1.85 %</td><td class=\"right\" style=\"width:7.14%\">2.12 %</td><td class=\"right\" style=\"width:7.14%\">2.38 %</td><td class=\"right\" style=\"width:7.14%\">2.65 %</td><td class=\"right\" style=\"width:7.14%\">2.91 %</td><td class=\"right\" style=\"width:7.14%\">3.17 %</td><td class=\"right\" style=\"width:7.14%\">3.44 %</td><td class=\"right\" style=\"width:7.14%\">3.70 %</td></tr></tbody></table><table class=\"cactiTable\"><tbody></br><tr class=\"tableHeader right\"><th class=\"right\">448 - 480 Bytes</th><th class=\"right\">480 - 512 Bytes</th><th class=\"right\">512 - 544 Bytes</th><th class=\"right\">544 - 576 Bytes</th><th class=\"right\">576 - 1024 Bytes</th><th class=\"right\">1024 - 1536 Bytes</th><th class=\"right\">1536 - 2048 Bytes</th><th class=\"right\">2048 - 2560 Bytes</th><th class=\"right\">2560 - 3072 Bytes</th><th class=\"right\">3072 - 3568 Bytes</th><th class=\"right\">3568 - 4096 Bytes</th><th class=\"right\">4096 - 4680 Bytes</th><th class=\"right\">&gt; 4680 Bytes</th><th></th></tr><tr><td class=\"right\" style=\"width:7.14%\">3.97 %</td><td class=\"right\" style=\"width:7.14%\">4.23 %</td><td class=\"right\" style=\"width:7.14%\">4.50 %</td><td class=\"right\" style=\"width:7.14%\">4.76 %</td><td class=\"right\" style=\"width:7.14%\">5.03 %</td><td class=\"right\" style=\"width:7.14%\">5.29 %</td><td class=\"right\" style=\"width:7.14%\">5.56 %</td><td class=\"right\" style=\"width:7.14%\">5.82 %</td><td class=\"right\" style=\"width:7.14%\">6.08 %</td><td class=\"right\" style=\"width:7.14%\">6.35 %</td><td class=\"right\" style=\"width:7.14%\">6.61 %</td><td class=\"right\" style=\"width:7.14%\">6.88 %</td><td class=\"right\" style=\"width:7.14%\">7.14 %</td><td style=\"width:7.14%\"></td></tr></tbody></table>",
             "title": "Top Talkers"
         },
         "output": "",
@@ -12210,120 +12212,7 @@
         ],
         "exec": [],
         "js": [],
-        "notices": [
-            [
-                2,
-                "Undefined array key 0"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ],
-            [
-                2,
-                "Trying to access array offset on null"
-            ]
-        ],
+        "notices": [],
         "request": [],
         "session": {
             "sess_flowview_table_details": {

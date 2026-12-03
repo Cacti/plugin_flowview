@@ -412,3 +412,13 @@ it('reads a full one map scan with the Filter only', function () {
 		expect($map)->toMatch('/ FROM plugin_flowview_raw_\d+ WHERE `protocol` IN \(\?\) GROUP BY /');
 	}
 });
+
+it('shows the summary report read in one thread as the parallel query does', function () {
+	$cases = fv_golden_run_flow_query_cases();
+
+	$serial   = fv_golden_run(array('filter' => array('statistics' => '99'), 'row' => fv_golden_buckets(3)));
+	$parallel = fv_golden_run($cases['the summary report, parallel']);
+
+	expect($serial['notices'])->toBe(array());
+	expect($serial['return']['data'])->toBe($parallel['return']['data']);
+});

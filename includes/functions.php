@@ -3846,7 +3846,9 @@ function flowview_query_run_serial(array $tables, Cacti\Flowview\ReportSql $sql,
 	$started = microtime(true);
 
 	if ($statistics == 99) {
-		$results = flowview_db_fetch_row_prepared($query, $all_params);
+		// the summary report is one row; return it as the parallel query does, in a list
+		$row     = flowview_db_fetch_row_prepared($query, $all_params);
+		$results = cacti_sizeof($row) ? [$row] : [];
 	} else {
 		$results = flowview_db_fetch_assoc_prepared($query, $all_params);
 	}
@@ -3920,7 +3922,7 @@ function flowview_query_table(array $data, array $results, string $report): stri
 		return $table->render($results);
 	}
 
-	// the parallel query returns a list of rows, and the summary report has one
+	// the summary report has one row
 	$table = new Cacti\Flowview\PacketSizeTable(Cacti\Flowview\ReportCatalog::packetSizeBuckets());
 
 	return $table->render($results[0]);
