@@ -965,7 +965,7 @@ function view_db_table($tab, &$tabs): void {
 
 							if (cacti_sizeof($sources) > 0) {
 								foreach ($sources as $key => $value) {
-									print "<option value='" . $key . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
+									print "<option value='" . html_escape($key) . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
 								}
 							}
 							?>
@@ -1147,9 +1147,9 @@ function view_db_table($tab, &$tabs): void {
 							$value = $result[$c];
 						}
 
-						form_selectable_cell($value, $i, '', $align);
+						form_selectable_cell(html_escape($value), $i, '', $align);
 					} else {
-						form_selectable_cell($result[$c], $i, '', $align);
+						form_selectable_cell(html_escape($result[$c]), $i, '', $align);
 					}
 				}
 			}
@@ -1346,7 +1346,7 @@ function view_dns_cache(): void {
 
 							if (cacti_sizeof($sources) > 0) {
 								foreach ($sources as $key => $value) {
-									print "<option value='" . $key . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
+									print "<option value='" . html_escape($key) . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
 								}
 							}
 							?>
@@ -1533,10 +1533,10 @@ function view_dns_cache(): void {
 			form_alternate_row('line' . $l['id'], false);
 			form_selectable_cell(filter_value($l['ip'], get_request_var('filter')), $l['id']);
 			form_selectable_cell(filter_value($l['host'], get_request_var('filter')), $l['id']);
-			form_selectable_cell($l['source'], $l['id']);
+			form_selectable_cell(html_escape($l['source']), $l['id']);
 			form_selectable_cell($l['arin_verified'] == 1 ? __('Verified', 'flowview'):__('Unverified', 'flowview'), $l['id']);
-			form_selectable_cell($l['arin_id'], $l['id'], '', 'right');
-			form_selectable_cell($l['origin'], $l['id'], '', 'right');
+			form_selectable_cell(html_escape($l['arin_id']), $l['id'], '', 'right');
+			form_selectable_cell(html_escape($l['origin']), $l['id'], '', 'right');
 			form_selectable_cell(date('Y-m-d H:i:s', $l['time']), $l['id'], '', 'right');
 			form_checkbox_cell($l['host'], $l['id']);
 			form_end_row();
@@ -1651,7 +1651,7 @@ function view_routes($tab): void {
 
 							if (cacti_sizeof($sources)) {
 								foreach ($sources as $key => $value) {
-									print "<option value='" . $key . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
+									print "<option value='" . html_escape($key) . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
 								}
 							}
 							?>
@@ -1908,7 +1908,7 @@ function view_routes($tab): void {
 			form_selectable_cell(filter_value($l['descr'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['source'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['mnt_by'], get_request_var('filter')), $rid);
-			form_selectable_cell($l['last_modified'], $rid, '', 'right');
+			form_selectable_cell(html_escape($l['last_modified']), $rid, '', 'right');
 			form_end_row();
 		}
 	} else {
