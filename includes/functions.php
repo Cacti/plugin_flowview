@@ -3361,7 +3361,8 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		WHERE id = ?',
 		[$query_id]);
 
-	$report = flowview_query_apply_overrides($data);
+	flowview_query_apply_overrides($data);
+
 	$filter = flowview_query_filter($data, $start, $end);
 	$sql    = flowview_query_report($data, $plan_only);
 
@@ -3388,7 +3389,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	$output          = $data;
 	$output['data']  = $results;
-	$output['table'] = flowview_query_table($data, $results, $report);
+	$output['table'] = flowview_query_table($data, $results);
 	$output['title'] = $title;
 
 	return $output;
@@ -3403,11 +3404,9 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
  *
  * @param array<string, mixed> $data The Filter, changed in place.
  *
- * @return string The report the page asked for, when it was used.
+ * @return void
  */
-function flowview_query_apply_overrides(array &$data): string {
-	$report = '';
-
+function flowview_query_apply_overrides(array &$data): void {
 	if (isset_request_var('report') && flowview_filter_report_key($data) == '') {
 		$report  = get_nfilter_request_var('report');
 		$nreport = trim(get_nfilter_request_var('report'), 'sp');
@@ -3424,8 +3423,6 @@ function flowview_query_apply_overrides(array &$data): string {
 	if (isset_request_var('sortfield')) {
 		$data['sortfield'] = get_request_var('sortfield');
 	}
-
-	return $report;
 }
 
 /**
@@ -3909,15 +3906,14 @@ function flowview_query_serial_map(string $table_name, string $select, string $w
  *
  * @param array<string, mixed> $data    The Filter.
  * @param array<int, mixed>    $results
- * @param string               $report  The report the page asked for.
  *
  * @return string
  */
-function flowview_query_table(array $data, array $results, string $report): string {
+function flowview_query_table(array $data, array $results): string {
 	flowview_require_report_classes();
 
 	if ($data['statistics'] != 99) {
-		$table = new Cacti\Flowview\ReportTable($data['statistics'] > 0, $report == '11');
+		$table = new Cacti\Flowview\ReportTable($data['statistics'] > 0, $data['statistics'] == 11);
 
 		return $table->render($results);
 	}

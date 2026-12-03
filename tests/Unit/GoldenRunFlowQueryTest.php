@@ -422,3 +422,13 @@ it('shows the summary report read in one thread as the parallel query does', fun
 	expect($serial['notices'])->toBe(array());
 	expect($serial['return']['data'])->toBe($parallel['return']['data']);
 });
+
+it('heads the merged address column of the Source/Destination IP report', function (array $case) {
+	$trace = fv_golden_run($case);
+
+	expect($trace['return']['table'])->toContain('Source/Destination IP');
+	expect($trace['return']['table'])->not->toContain('>' . 'Source IP');
+})->with(array(
+	'from the Filter'  => array(array('filter' => array('statistics' => '11'), 'results' => array(array('src_addr' => '10.0.0.1', 'flows' => '1', 'bytes' => '2', 'packets' => '1')))),
+	'from the request' => array(array('filter' => array('statistics' => '0'), 'request' => array('report' => 's11'), 'results' => array(array('src_addr' => '10.0.0.1', 'flows' => '1', 'bytes' => '2', 'packets' => '1')))),
+));
