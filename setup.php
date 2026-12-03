@@ -39,6 +39,21 @@ function plugin_flowview_csp_nonce(): string {
 	return '';
 }
 
+if (!function_exists('flowview_exit')) {
+	/**
+	 * Ends the request, with the exit status given.  The places in
+	 * includes/functions.php that end a request do it through here, so the
+	 * unit tests can stand in for it and see the request end instead of ending.
+	 *
+	 * @param int $status
+	 *
+	 * @return void
+	 */
+	function flowview_exit(int $status = 0): void {
+		exit($status);
+	}
+}
+
 /**
  * Escape an HTML attribute on supported Cacti 1.2 and newer installations.
  *
@@ -162,15 +177,103 @@ function plugin_flowview_check_upgrade(bool $force = false): void {
 		WHERE directory = ?', array('flowview'));
 
 	if ($current != $old || $force || (int) read_config_option('flowview_nbar_schema_version') < 2) {
+		flowview_launch_background_upgrade($force);
+	}
+}
+
+/**
+ * Launches the background upgrade CLI (flowview_upgrade.php) once and raises a
+ * single operator notice while it runs, rather than relaunching it and
+ * re-raising the notice on every page load. The CLI's register_process_start()
+ * is the authoritative double-run guard; this only avoids a needless relaunch
+ * and keeps the notice from repeating. The CLI records the new plugin version
+ * and clears the notice flag when it finishes, which stops this hook from
+ * relaunching it.
+ *
+ * @param bool $force Launch even when an upgrade run is already registered.
+ *
+ * @return void
+ *
+ * @global array $config Cacti global configuration array; used to locate the
+ *                       CLI script.
+ */
+function flowview_launch_background_upgrade(bool $force = false): void {
+	global $config;
+
+	// Persist the notice flag before spawning the CLI, and raise the notice
+	// only once. A fast-finishing child clears this flag when it completes;
+	// writing it here first keeps this request from overwriting that completion
+	// write, which would leave the next upgrade without its operator notice.
+	if (read_config_option('flowview_db_upgrade_notified', true) != 'on') {
+		set_config_option('flowview_db_upgrade_notified', 'on');
+
+		raise_message('flowview_upgrade', __('Please be advised the Flowview plugins Tables are being upgraded in the background.  This may take some time. Check the Cacti log for more information', 'flowview'), MESSAGE_LEVEL_INFO);
+	}
+
+	if ($force || !flowview_background_upgrade_running()) {
 		$php_binary = read_config_option('path_php_binary');
 
-		exec_background($php_binary, '-q ' .$config['base_path'] . '/plugins/flowview/flowview_upgrade.php');
-
-		raise_message('flowview_upgrade', __('Please be advised the Flowview plugins Tables are being upgraded in the background.  This may take some time. Check the Cacti log for more information'), MESSAGE_LEVEL_INFO);
-
-		// Remove files tombstoned in manifest.json plus the dev-only tests/ tree.
-		flowview_prune_files();
+		if ($php_binary != '') {
+			exec_background($php_binary, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/flowview_upgrade.php'));
+		}
 	}
+}
+
+/**
+ * Reports whether a background FlowView upgrade process is currently
+ * registered and is still alive. The web launcher uses it to avoid spawning a
+ * second copy and re-raising the operator notice on every page load. A run
+ * that outlived its timeout, or whose recorded PID has exited, is treated as
+ * not running so the upgrade is relaunched rather than blocked for the rest of
+ * the 24-hour timeout. Matches the registration flowview_upgrade.php makes with
+ * register_process_start('flowview', 'upgrade', 1, 86400).
+ *
+ * @return bool True when a non-stale, live upgrade process is registered.
+ */
+function flowview_background_upgrade_running(): bool {
+	if (!db_table_exists('processes')) {
+		return false;
+	}
+
+	$process = db_fetch_row_prepared('SELECT pid,
+		UNIX_TIMESTAMP(started) AS started,
+		UNIX_TIMESTAMP() AS `now`,
+		timeout
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = 1',
+		['flowview', 'upgrade']);
+
+	if (!cacti_sizeof($process)) {
+		return false;
+	}
+
+	// A registration that has outlived its timeout is stale.
+	if (((int) $process['now'] - (int) $process['started']) > (int) $process['timeout']) {
+		return false;
+	}
+
+	// A crashed CLI can leave a fresh registration for a full day, so probe the
+	// recorded PID: a dead worker is recovered immediately. The CLI's own
+	// register_process_start() guard replaces the registration, so the web
+	// request only decides whether to relaunch and must not delete it.
+	$pid = (int) $process['pid'];
+
+	if ($pid <= 0 || $pid > (PHP_OS_FAMILY === 'Windows' ? 4294967295 : 2147483647)) {
+		return false;
+	}
+
+	if (function_exists('posix_kill') && !posix_kill($pid, 0)) {
+		// Only ESRCH proves the process exited. EPERM can mean the web server
+		// does not own the CLI process, and an unavailable probe is
+		// inconclusive too, so both are treated as still running.
+		$esrch = defined('SOCKET_ESRCH') ? SOCKET_ESRCH : 3;
+
+		return !function_exists('posix_get_last_error') || posix_get_last_error() !== $esrch;
+	}
+
+	return true;
 }
 
 /**
@@ -447,7 +550,7 @@ function flowview_config_settings(): void {
 
 				for($i = 1; $i <= 10; $i++) {
 					if ($i == 1) {
-						$processes[$i] = __('%d Process', $i);
+						$processes[$i] = __('%d Process', $i, 'flowview');
 					} else {
 						$processes[$i] = __('%d Processes', $i);
 					}
@@ -1512,6 +1615,8 @@ function flowview_graph_button($data): bool {
 
 		/* if the setting is not already cached, search */
 		if (!isset($flow_hosts_map[$host_id])) {
+			$flow_hosts_map[$host_id] = false;
+
 			foreach($host_data as $ex_addr => $hd_host_id) {
 				/* trim the domains from the ex_addr */
 				if (!is_ipaddress($ex_addr)) {
@@ -1520,34 +1625,43 @@ function flowview_graph_button($data): bool {
 
 				foreach($flow_hosts as $host) {
 					if ($host['ex_addr'] == $ex_addr) {
-						$flow_hosts_map[$host_id] = flowview_db_fetch_row_prepared('SELECT *
-							FROM plugin_flowview_queries
-							WHERE device_id = ?
-							LIMIT 1',
-							[$host['id']]);
+						/* scope the drilldown to this host's Listener and Stream, not
+						 * just any Filter for the Listener, and leave it false when no
+						 * scoped Filter matches so the link is omitted below */
+						$filter = flowview_graph_button_filter((int) $host['id'], (string) $host['ex_addr']);
 
-						$flow_hosts_map[$host_id]['ex_addr'] = $ex_addr;
-
-						$query_data = $flow_hosts_map[$host_id];
+						if (cacti_sizeof($filter)) {
+							$flow_hosts_map[$host_id] = $filter;
+						}
 
 						break;
 					}
 				}
+
+				if ($flow_hosts_map[$host_id] !== false) {
+					break;
+				}
 			}
+
+			$query_data = $flow_hosts_map[$host_id];
 		} else {
 			$query_data = $flow_hosts_map[$host_id];
 		}
 
-		if ($query_data === false) {
+		if ($query_data === false || empty($query_data['id'])) {
 			return false;
 		}
 
-		$url = $config['url_path'] . "plugins/flowview/flowview.php?action=view&query=$flowview_default_filter&timespan=session&ex_addr={$query_data['ex_addr']}";
+		/* Link to the saved Filter that is scoped to this graph's exporter.  The
+		 * report page now reads the Listener and Stream from the Filter itself,
+		 * so the old ex_addr/device_id overrides are no longer sent, and the link
+		 * is omitted above when no Filter matches rather than showing every
+		 * exporter under the default Filter. */
+		$url = $config['url_path'] . "plugins/flowview/flowview.php?action=view&query={$query_data['id']}&timespan=session";
 
 		/* initialize settings from the database if they are not set already */
 		if (cacti_sizeof($query_data)) {
 			$columns = [
-				'device_id',
 				'includeif',
 				'sortfield',
 				'cutofflines',

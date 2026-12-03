@@ -33,6 +33,7 @@ flowview/                               # Repository root (install to plugins/fl
 ├── themes/                             # CSS theme overlays
 ├── arrays.php                          # Configuration arrays
 ├── config.php.dist                     # Template for dedicated flowview database config
+├── config.php                          # Customer copy of config.php.dist (required to complete install; not shipped, whitelisted)
 ├── database.php                        # flowview_db_* wrapper (dual-database support)
 ├── flowview.php                        # Main NetFlow viewer UI
 ├── flowview_devices.php                # Device/exporter administration
@@ -44,7 +45,11 @@ flowview/                               # Repository root (install to plugins/fl
 ├── flowview_upgrade.php                # Background schema upgrade runner
 ├── flow_collector.php                  # NetFlow v5/v9/v10 collector daemon
 ├── functions.php / functions-pre13.php # Core UI + protocol decode helpers
-├── import_flows.php                    # CLI flow file importer
+├── cli/                                # CLI utilities (importer, repair, materializer)
+│   ├── fixprivate.php                  # CLI: repair domains of private-range addresses
+│   ├── import_flows.php                # CLI flow file importer
+│   ├── materialize_queries.php         # CLI: pre-build each query's partition cache (NAT on/off)
+│   └── repair_tables.php               # CLI: widen the raw partition table columns
 ├── run_schedule.php                    # CLI scheduled-report executor
 ├── INFO                                # Plugin metadata (name, version, compat)
 ├── README.md
@@ -174,7 +179,7 @@ api_plugin_register_realm('flowview', 'flowview_devices.php,flowview_schedules.p
 ```
 
 ### Required Configuration Before Install
-`plugin_flowview_install()`/`plugin_flowview_check_config()` require either `config.php` or `config_local.php` to exist (derived from `config.php.dist`) before the database is set up; otherwise installation is blocked with `raise_message(..., MESSAGE_LEVEL_ERROR)`.
+`plugin_flowview_install()`/`plugin_flowview_check_config()` require either `config.php` or `config_local.php` to exist (derived from `config.php.dist`) before the database is set up; otherwise installation is blocked with `raise_message(..., MESSAGE_LEVEL_ERROR)`. To complete a normal install, customers MUST copy `config.php.dist` to `config.php` (the defaults use the Cacti database) in the plugin directory before enabling the plugin. Both files are expected on a normal install: `config.php.dist` is the shipped template, and the copied `config.php` is customer-owned configuration. `config.php` is therefore not committed to git and is listed under `whitelist` in `manifest.json` so upgrade pruning never touches it (and the manifest validator never requires it on disk).
 
 ### Flow Collector Service
 `flow_collector.php` runs as a long-lived daemon (see `service/`) that decodes NetFlow v5/v9/v10 packets and writes them via the `flowview_db_*` layer; be mindful of performance (avoid per-packet queries) when touching this file.
@@ -246,4 +251,4 @@ existing code or adding new code, not just in dedicated cleanup passes:
 
 ## File manifest & upgrade pruning
 
-The plugin ships a root `manifest.json` with three arrays: `tombstones` (files/directories older versions shipped that have since moved or been removed), `expected` (the top-level files and directories that ship today, directories written with a trailing `/`), and `whitelist` (paths holding user data that must never be touched). Keep `expected` current: CI runs `tests/bin/validate-manifest.php`, which fails on any drift between `expected` and the real top-level tree (it ignores `tests/`, `phpunit.xml`, `.git*`, `.md*`, and whitelisted paths). Custom customer CSS/theme files belong in `expected`, and stylesheets live in `css/` (not `themes/`). On upgrade, `flowview_prune_files()` deletes the tombstoned paths, the dev-only `tests/` tree, and the `phpunit.xml` test config, leaves `whitelist`, `.git*`, and `.md*` alone, and logs (without removing) any top-level entry the manifest does not account for. As a safety measure it refuses any tombstone that resolves outside the plugin directory (a tampered manifest.json) and logs a warning for any file or directory it cannot remove. When you move or delete a shipped file, add its old path to `tombstones` and update `expected` in the same change.
+The plugin ships a root `manifest.json` with three arrays: `tombstones` (files/directories older versions shipped that have since moved or been removed), `expected` (the top-level files and directories that ship today, directories written with a trailing `/`), and `whitelist` (paths holding user data that must never be touched, e.g. the customer-copied `config.php`). Keep `expected` current: CI runs `tests/bin/validate-manifest.php`, which fails on any drift between `expected` and the real top-level tree (it ignores `tests/`, `phpunit.xml`, `.git*`, `.md*`, and whitelisted paths). Custom customer CSS/theme files belong in `expected`, and stylesheets live in `css/` (not `themes/`). On upgrade, `flowview_prune_files()` deletes the tombstoned paths, the dev-only `tests/` tree, and the `phpunit.xml` test config, leaves `whitelist`, `.git*`, and `.md*` alone, and logs (without removing) any top-level entry the manifest does not account for. As a safety measure it refuses any tombstone that resolves outside the plugin directory (a tampered manifest.json) and logs a warning for any file or directory it cannot remove. When you move or delete a shipped file, add its old path to `tombstones` and update `expected` in the same change.

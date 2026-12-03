@@ -3,6 +3,24 @@
 This plugin allows you to view NetFlow data from inside of Cacti and 
 to generate Email based reports of the data.
 
+## Versions and compatibility
+
+This README describes the `develop` source branch.
+
+| Code | Plugin version | Minimum Cacti declared in `INFO` |
+| --- | --- | --- |
+| [Source branch](https://github.com/Cacti/plugin_flowview/blob/develop/INFO) | 5.1 | 1.2.29 |
+| [Published v4.8](https://github.com/Cacti/plugin_flowview/releases/tag/v4.8) | 4.8 | 1.2.28 |
+
+Use the published release’s assets and tagged documentation when installing that
+package. Branch code can include later changes, even when its version number
+matches the release. Cacti’s own PHP and database requirements also apply.
+
+Install this plugin in **`<cacti-root>/plugins/flowview`**, using the directory
+name `flowview` rather than `plugin_flowview`.
+
+See [CHANGELOG.md](https://github.com/Cacti/plugin_flowview/blob/develop/CHANGELOG.md) for the version history.
+
 # Features
 
 * Ability to view Flow Data in Table Form or three Chart Forms.
@@ -13,8 +31,7 @@ to generate Email based reports of the data.
   whois service.
 * Customizable Scheduled Reports.
 * Starting with the 4.x version, the ARIA database format will be the default
-  for historical raw tables.  The ARIA format is crash safe, and almost
-  5x faster than InnoDB.  The live raw table will always be InnoDB to support
+  for historical raw tables. The live raw table uses InnoDB to support
   multiple concurrent inserts, but once that table ages out, it will be
   converted to the ARIA engine by default.
 * Starting with the 4.x version, the DNS cache will be manageable.  Therefore,
@@ -53,12 +70,7 @@ and Enable the plugin.
 There are a number of settings that are important that you can find under
 Console > Configuration > Settings > Flowview.
 
-The minimum version of Cacti required for this plugin will be Cacti 1.2.27.
-However, you will have to install the patch to Cacti's database API in this
-commit: c11405e584c012f675fb420acf78bcecc7d02d9f.
-
-If you are running an older version of Cacti, you may run Flowview, but you
-will not be able to leverage the MaxScale Shard Query feature.
+The minimum version of Cacti required for this plugin is Cacti 1.2.29.
 
 If you are wanting to take advantage of the Shard Query implementation of 
 Flowview, you must setup your Database so that it replicates itself to
@@ -105,7 +117,9 @@ MariaDB Galera Cluster (10.6.0+) offers `wsrep_mode=REPLICATE_ARIA`, which enabl
 replication of DML updates to Aria tables. However, **MariaDB's own documentation
 still marks this option as experimental and states it should not be relied upon in
 production systems.** There is currently no MariaDB version that officially/fully
-supports Aria table replication under Galera. See
+supports production Aria table replication under Galera. The
+[MariaDB `wsrep_mode` reference](https://mariadb.com/docs/galera-cluster/reference/galera-cluster-system-variables#wsrep_mode)
+still labels `REPLICATE_ARIA` experimental. See
 [Cacti/plugin_flowview#253](https://github.com/Cacti/plugin_flowview/issues/253)
 for background and current tracking status.
 
@@ -117,7 +131,7 @@ OpenFlashCharts.  In fact the entire import and reporting process is handled
 through php and uses JavaScript based charting already available in Cacti.
 
 Note that additionally, you must install the Linux utility `ss` if it is
-not already installed.  Netstat will help Cacti determine if the `flow-capture`
+not already installed.  `ss` will help Cacti determine if the `flow-capture`
 service in question is actually running.
 
 After installing, you should set your partitioning and retention settings from
@@ -182,9 +196,9 @@ you should add more listeners to spread the load.
 
 The flow-capture script will receive the flow data, and attempt to resolve the
 domain names of the flows.  In the case that an IP Address does not properly
-resolve to a domain, Cacti automatically queries IANA to find the owner and
-assigned as 'assumed' domain for those flows.  If your Cacti server can not
-reach IANA, then those IP's will simply not be resolved.
+resolve to a domain, Cacti automatically queries ARIN's whois service to find
+the owner and assigned as 'assumed' domain for those flows.  If your Cacti
+server can not reach ARIN, then those IP's will simply not be resolved.
 
 ## Upgrading from Prior Versions
 
@@ -194,10 +208,122 @@ this migration, ensure that your Cacti system, has enough space to handle all
 the flow data.  You should check the size of your existing flows, and then
 verify that you have enough space to handle the data inside of a MySQL database.
 
-Once you have done this, simply run the 'import_flows.php' script and all your
+Once you have done this, simply run the 'cli/import_flows.php' script and all your
 legacy flow data will be imported.  Remember, it's important that you define
 your partitioning scheme ahead of time, especially if you have large quantities
 of flow data streaming into the Cacti server.
+
+## Pre-Building Query Results
+
+The Parallel Query caches the result of each fully covered partition, so
+reports over older data open quickly once a partition has been scanned.  To
+build that cache ahead of time, run the following from the plugin's
+directory with the Parallel Query enabled (Max Concurrent Threads of 2 or
+more under the FlowView Settings):
+
+```
+php cli/materialize_queries.php
+```
+
+The script runs every saved query over every flow partition that has rotated,
+once with NAT on and once with NAT off.  The partition still receiving flows is
+never cached, as a result cached for it would be wrong as soon as more flows
+arrive.  Instead, the table and charts of one report share a single scan of it,
+whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,ID...]` or
+`--nat=on|off` to narrow the run, and `--dry-run` to see what would be run.
+Partitions that are already cached and still match their data are skipped,
+while partitions that have received more flows since, or have been dropped,
+are rebuilt.  Each Filter being materialized is registered in the Cacti process
+table as `materialize`, with the id of the Filter as the task id, for up to 8
+hours, so Filters can be materialized separately and at the same time.  A Filter
+that is already being materialized is skipped, unless `--force` is used.  The
+Filters page shows only those Filters as Running.  `--status` lists the Filters
+being materialized, and the parallel queries that are running now with the
+Filter each one is for, with its progress.  When it is not run from a terminal,
+for instance from the Filters page or by the poller, its progress is written to
+the Cacti log.  Sending it SIGTERM or SIGINT stops its workers and removes
+its registrations from the process table.
+
+Only the partitions a Filter does not have cached are run, a batch of them at a
+time, each as its own Parallel Query, as one query for every partition can not
+finish within the Maximum Run Time.  A batch that does not finish is followed by
+a smaller one, and what a batch cached is kept, so a run that is stopped, or
+timed out, carries on from there when it is run again.
+
+Before it scans anything the script gets the partitions ready.  A query waits
+for an ALTER TABLE that is running on the partition it scans, and a long one
+ends the query at the Maximum Run Time.  So the script waits for an alter that
+is already running on a partition it needs, for instance from the schema
+upgrade, and then does the alters that are still due itself, one partition at a
+time.  The partition still receiving flows is left alone.  The post-NAT columns
+are not added, as that is a deliberate choice for large installs.  The script
+notes the partitions that do not have them, and they have no NAT data until
+`flowview_upgrade_nat_columns.php` is run.
+
+You can also start it from the Filters page by selecting one or more Filters
+and choosing the 'Materialize' action.  It runs in the background after
+you confirm, and the result is written to the Cacti log.  The 'NAT Shards' and
+'Non-NAT Shards' columns on that page show how many partitions of each Filter
+are already cached, with NAT on and with NAT off, out of the total shown in the
+'Partitions' column.
+
+New partitions are materialized automatically.  Each poller cycle records the
+newest partition, which is the one still receiving flows, and materializes the
+partitions that have rotated since the previous cycle for every Filter, with
+NAT on and off, in the background.  The first cycle only records the newest
+partition, so run the script once to materialize the existing ones.  The
+'Materialization' column on the Filters page shows the result for each Filter,
+as Required, Running or Up to date.  The partition still receiving flows is not
+materialized automatically, so it does not count.
+
+When you save a
+Filter in a way that changes the data it materializes, such as its report,
+device, exporter, or any address, port, interface, AS, protocol, flag or TOS
+restriction, a dialog warns you first, and you can Cancel to keep editing or
+Continue to save.  Once it is saved, a 'Save Succeeded' dialog reminds you to
+start a materialization of the Filter with the 'Materialize' action.
+
+The report of a Filter is part of what is cached for it, so it can not be
+changed on the report page: the Report selector is disabled once the Filter has
+one.  To change it, Edit the Filter and then materialize it again.  Saving a
+Filter does not remove anything from the cache.  The results of the old settings
+simply stop matching the Filter.  The line under the Filters table says how many
+cached shards match a Filter, which is told by their md5 value, and how many
+match none, such as those of a Filter before it was changed, of a deleted
+Filter, or of a report with its settings changed on the report page.  The
+'Prune' button on the Filters page, after Clear, removes the ones that match no
+Filter, after you confirm in its dialog.  It keeps everything that matches a Filter, and does nothing when
+the cache keys of a Filter that has a report can not be worked out.
+
+## Realms and Menus
+
+The plugin registers two realms, which you grant under Plugin Permissions on the
+Permissions tab of a user or group:
+
+* **NetFlow User** - allows viewing flow reports (`flowview.php`).
+* **NetFlow Admin** - allows managing Listeners, Filters, Schedules and
+  Databases.
+
+Administrators manage the plugin from the **FlowView** menu in the Console,
+which has the entries Listeners, Filters, Schedules and Databases.
+
+## Command Line Utilities
+
+* `cli/import_flows.php` - imports legacy flow data; see Upgrading from Prior
+  Versions above.
+* `cli/repair_tables.php` - alters the `plugin_flowview_raw` tables so the
+  domain, remote domain, remote port and next hop columns have the current
+  column sizes.
+* `cli/fixprivate.php` - repairs the domain and remote domain of flows in the
+  `plugin_flowview_raw` tables whose source or destination address starts with
+  `192.` but is not in `192.168.`, by looking the address up again in DNS.
+* `flowview_bulkarin.php [--proceed] [--ips] [--origins]` - bulk resolves
+  unverified ARIN details and locates the Origin AS via whois when ARIN does
+  not provide it.  `--proceed` is required to run it.
+* `flowview_cleanup.php [--proceed]` - kills lingering parallel query
+  processes, drops leftover map tables and purges the parallel query cache and
+  orphaned shards.  It is meant for developers who want to reset their
+  database, must be run as a super user, and requires `--proceed`.
 
 # Possible Bugs?
 

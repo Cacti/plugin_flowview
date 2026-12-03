@@ -57,6 +57,7 @@
             <file>nbar_summary.php</file>
             <file>nbar_timespan.php</file>
             <file>flowview_sections.php</file>
+            <file>includes/arrays.php</file>
         </include>
     </source>
 </phpunit>

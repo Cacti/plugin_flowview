@@ -88,6 +88,7 @@ $GLOBALS['__test_db_calls']   = array();
 $GLOBALS['__test_db_results'] = array();
 $GLOBALS['__test_config']     = array();
 $GLOBALS['__test_messages']   = array();
+$GLOBALS['__test_tables']     = array();
 
 if (!function_exists('plugin_test_reset')) {
 	function plugin_test_reset() {
@@ -98,10 +99,25 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_user_settings'] = array();
 		$GLOBALS['__test_csrf_valid'] = true;
 		$GLOBALS['__test_translations'] = array();
+		$GLOBALS['__test_exec']       = array();
+		$GLOBALS['__test_tables']     = array();
 		$_GET     = array();
 		$_POST    = array();
 		$_REQUEST = array();
 		$_SESSION = array();
+	}
+}
+
+if (!function_exists('exec_background')) {
+	function exec_background($filename, $args = '', $redirect_args = '') {
+		$GLOBALS['__test_exec'][] = array($filename, $args);
+		$GLOBALS['__test_db_calls'][] = ['fn' => 'exec_background', 'sql' => $filename, 'params' => [$args]];
+	}
+}
+
+if (!function_exists('cacti_escapeshellarg')) {
+	function cacti_escapeshellarg($string) {
+		return "'" . str_replace("'", "'\\''", (string) $string) . "'";
 	}
 }
 
@@ -265,6 +281,12 @@ if (!function_exists('read_config_option')) {
 	}
 }
 
+if (!function_exists('db_table_exists')) {
+	function db_table_exists($table, $log = true, $conn = false) {
+		return isset($GLOBALS['__test_tables'][$table]) ? (bool) $GLOBALS['__test_tables'][$table] : true;
+	}
+}
+
 if (!function_exists('set_config_option')) {
 	function set_config_option($name, $value) {
 		$GLOBALS['__test_config'][$name] = $value;
@@ -277,11 +299,23 @@ if (!function_exists('html_escape')) {
 	}
 }
 
+/*
+ * Like Cacti's __(), every argument after the text is a sprintf() argument
+ * unless the last one is a registered text domain.  The plugin's domain is
+ * not, so a text with placeholders and only a domain fails in Cacti, and the
+ * stub must fail the same way.
+ */
 if (!function_exists('__')) {
 	function __($text, ...$args) {
 		if ($args) {
-			$domain = array_pop($args); // Cacti passes the text domain last.
-			$text = $GLOBALS['__test_translations'][$domain][$text] ?? $text;
+			$maybe_domain = end($args);
+			// Cacti passes the text domain last; treat it as a domain only
+			// when the test has registered translations for it, otherwise it
+			// is a sprintf() argument like any other.
+			if (is_string($maybe_domain) && isset($GLOBALS['__test_translations'][$maybe_domain])) {
+				array_pop($args);
+				$text = $GLOBALS['__test_translations'][$maybe_domain][$text] ?? $text;
+			}
 		}
 		return $args ? vsprintf($text, $args) : $text;
 	}
@@ -289,13 +323,7 @@ if (!function_exists('__')) {
 
 if (!function_exists('__esc')) {
 	function __esc($text, ...$args) {
-		if (!empty($args)) {
-			array_pop($args);
-		}
-		if (!empty($args)) {
-			$text = vsprintf($text, $args);
-		}
-		return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		return htmlspecialchars(__($text, ...$args), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }
 
@@ -303,6 +331,7 @@ if (!function_exists('cacti_log')) {
 	function cacti_log($message, $also_print = false, $log_type = '', $level = 0) {
 		$args = func_get_args();
 		$GLOBALS["__test_cacti_log"][] = isset($args[0]) ? (string) $args[0] : "";
+		$GLOBALS["__test_cacti_log_print"][] = (bool) $also_print;
 	}
 }
 
@@ -413,13 +442,25 @@ if (!function_exists('form_input_validate')) {
 
 if (!function_exists('is_error_message')) {
 	function is_error_message() {
-		return false;
+		return !empty($GLOBALS['__test_error_message']);
 	}
 }
 
 if (!function_exists('sql_save')) {
 	function sql_save($array, $table, $key = 'id') {
 		return isset($array['id']) ? $array['id'] : 1;
+	}
+}
+
+if (!class_exists('FlowviewTestExit')) {
+	/* thrown by the flowview_exit() stand in, so a test sees where a request ends */
+	class FlowviewTestExit extends RuntimeException {
+	}
+}
+
+if (!function_exists('flowview_exit')) {
+	function flowview_exit(int $status = 0): void {
+		throw new FlowviewTestExit('flowview_exit', $status);
 	}
 }
 
@@ -514,11 +555,6 @@ if (!function_exists('csrf_check')) {
     }
 }
 
-if (!function_exists('exec_background')) {
-	function exec_background($command, $args) {
-		$GLOBALS['__test_db_calls'][] = ['fn' => 'exec_background', 'sql' => $command, 'params' => [$args]];
-	}
-}
 if (!function_exists('register_process_start')) {
 	function register_process_start($name, $type, $id, $timeout) {
 		$GLOBALS['__test_db_calls'][] = ['fn' => 'register_process_start', 'sql' => $name, 'params' => [$type, $id, $timeout]];
@@ -528,6 +564,7 @@ if (!function_exists('register_process_start')) {
 if (!function_exists('unregister_process')) {
 	function unregister_process($name, $type, $id = 0, $pid = -1) {
 		$GLOBALS['__test_db_calls'][] = ['fn' => 'unregister_process', 'sql' => $name, 'params' => [$type, $id, $pid]];
+		$GLOBALS['__test_unregistered'][] = array($name, $type, $id);
 	}
 }
 if (!function_exists('exec_with_timeout')) {

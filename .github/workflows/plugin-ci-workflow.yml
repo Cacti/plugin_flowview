@@ -33,12 +33,14 @@ jobs:
   integration-test:
     timeout-minutes: 45
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
 
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
         os: [ubuntu-latest]
+        experimental: [false]
 
     services:
       mariadb:
@@ -76,7 +78,7 @@ jobs:
         fetch-depth: 0
 
     - name: Install PHP ${{ matrix.php }}
-      uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+      uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
       with:
         php-version: ${{ matrix.php }}
         tools: composer:2.10.3
@@ -103,7 +105,11 @@ jobs:
 
     - name: Setup Permissions
       run: |
-        sudo chown -R www-data:runner ${{ github.workspace }}/cacti
+        # Composer runs as the runner user in a later step and calls touch()
+        # while generating the fixture autoloader. utime() only succeeds for the
+        # file owner, so the runner user must own the tree here; www-data keeps
+        # group access. Ownership is handed back to www-data before polling.
+        sudo chown -R runner:www-data ${{ github.workspace }}/cacti
         sudo find ${{ github.workspace }}/cacti -type d -exec chmod 775 {} \;
         sudo find ${{ github.workspace }}/cacti -type f -exec chmod 664 {} \;
         sudo chmod +x ${{ github.workspace }}/cacti/cmd.php
@@ -256,7 +262,7 @@ jobs:
     - name: Run Cacti Poller
       run: |
         cd ${{ github.workspace }}/cacti
-        sudo -u www-data php poller.php --poller=1 --force --debug
+        sudo runuser -u www-data -g runner -- php poller.php --poller=1 --force --debug
 
         if ! grep -q "SYSTEM STATS" log/cacti.log; then
           echo "Cacti poller did not finish successfully"
