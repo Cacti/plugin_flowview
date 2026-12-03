@@ -131,6 +131,13 @@ final class ReportCatalog {
 		return null;
 	}
 
+	private static function totalsBy(string $columns): ReportSql {
+		$select = "SELECT $columns, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets";
+		$group = "GROUP BY $columns";
+
+		return new ReportSql(outer: $select, inner: $select, groupby: $group, innerGroupby: $group);
+	}
+
 	/**
 	 * Each statistical report other than the summary, by number, in the
 	 * order the switch this replaced tested them.
@@ -139,42 +146,12 @@ final class ReportCatalog {
 	 */
 	private static function statisticalReports(): array {
 		return [
-			[2, new ReportSql(
-				outer: 'SELECT src_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_rdomain',
-				innerGroupby: 'GROUP BY src_rdomain',
-			)],
-			[3, new ReportSql(
-				outer: 'SELECT dst_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT dst_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY dst_rdomain',
-				innerGroupby: 'GROUP BY dst_rdomain',
-			)],
-			[4, new ReportSql(
-				outer: 'SELECT src_rdomain, dst_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_rdomain, dst_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_rdomain, dst_rdomain',
-				innerGroupby: 'GROUP BY src_rdomain, dst_rdomain',
-			)],
-			[5, new ReportSql(
-				outer: 'SELECT dst_port, protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT dst_port, protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY dst_port, protocol',
-				innerGroupby: 'GROUP BY dst_port, protocol',
-			)],
-			[6, new ReportSql(
-				outer: 'SELECT src_port, protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_port, protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_port, protocol',
-				innerGroupby: 'GROUP BY src_port, protocol',
-			)],
-			[7, new ReportSql(
-				outer: 'SELECT src_port, dst_port, protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_port, dst_port, protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_port, dst_port, protocol',
-				innerGroupby: 'GROUP BY src_port, dst_port, protocol',
-			)],
+			[2, self::totalsBy('src_rdomain')],
+			[3, self::totalsBy('dst_rdomain')],
+			[4, self::totalsBy('src_rdomain, dst_rdomain')],
+			[5, self::totalsBy('dst_port, protocol')],
+			[6, self::totalsBy('src_port, protocol')],
+			[7, self::totalsBy('src_port, dst_port, protocol')],
 			[8, new ReportSql(
 				outer: 'SELECT INET6_NTOA(dst_addr) AS dst_addr, dst_domain, dst_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
 				inner: 'SELECT dst_addr, dst_domain, dst_rdomain, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
@@ -201,72 +178,17 @@ final class ReportCatalog {
 				innerGroupby1: 'GROUP BY src_addr',
 				innerGroupby2: 'GROUP BY dst_addr',
 			)],
-			[12, new ReportSql(
-				outer: 'SELECT protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT protocol, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY protocol',
-				innerGroupby: 'GROUP BY protocol',
-			)],
-			[17, new ReportSql(
-				outer: 'SELECT src_if, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_if, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_if',
-				innerGroupby: 'GROUP BY src_if',
-			)],
-			[18, new ReportSql(
-				outer: 'SELECT dst_if, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT dst_if, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY dst_if',
-				innerGroupby: 'GROUP BY dst_if',
-			)],
-			[23, new ReportSql(
-				outer: 'SELECT src_if, dst_if, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_if, dst_if, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_if, dst_if',
-				innerGroupby: 'GROUP BY src_if, dst_if',
-			)],
-			[19, new ReportSql(
-				outer: 'SELECT src_as, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_as, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_as',
-				innerGroupby: 'GROUP BY src_as',
-			)],
-			[20, new ReportSql(
-				outer: 'SELECT dst_as, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT dst_as, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY dst_as',
-				innerGroupby: 'GROUP BY dst_as',
-			)],
-			[21, new ReportSql(
-				outer: 'SELECT src_as, dst_as, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_as, dst_as, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_as, dst_as',
-				innerGroupby: 'GROUP BY src_as, dst_as',
-			)],
-			[22, new ReportSql(
-				outer: 'SELECT tos, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT tos, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY tos',
-				innerGroupby: 'GROUP BY tos',
-			)],
-			[24, new ReportSql(
-				outer: 'SELECT src_prefix, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_prefix, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_prefix',
-				innerGroupby: 'GROUP BY src_prefix',
-			)],
-			[25, new ReportSql(
-				outer: 'SELECT dst_prefix, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT dst_prefix, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY dst_prefix',
-				innerGroupby: 'GROUP BY dst_prefix',
-			)],
-			[26, new ReportSql(
-				outer: 'SELECT src_prefix, dst_prefix, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				inner: 'SELECT src_prefix, dst_prefix, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets',
-				groupby: 'GROUP BY src_prefix, dst_prefix',
-				innerGroupby: 'GROUP BY src_prefix, dst_prefix',
-			)],
+			[12, self::totalsBy('protocol')],
+			[17, self::totalsBy('src_if')],
+			[18, self::totalsBy('dst_if')],
+			[23, self::totalsBy('src_if, dst_if')],
+			[19, self::totalsBy('src_as')],
+			[20, self::totalsBy('dst_as')],
+			[21, self::totalsBy('src_as, dst_as')],
+			[22, self::totalsBy('tos')],
+			[24, self::totalsBy('src_prefix')],
+			[25, self::totalsBy('dst_prefix')],
+			[26, self::totalsBy('src_prefix, dst_prefix')],
 		];
 	}
 
