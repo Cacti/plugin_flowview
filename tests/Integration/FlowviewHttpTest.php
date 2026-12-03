@@ -112,7 +112,8 @@ final class FlowviewE2eClient {
 		$status   = 0;
 		$location = '';
 
-		foreach ($http_response_header ?? [] as $line) {
+		$headers = function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : ($http_response_header ?? []);
+		foreach ($headers ?? [] as $line) {
 			if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m)) {
 				$status = (int) $m[1];
 			} elseif (stripos($line, 'Location:') === 0) {

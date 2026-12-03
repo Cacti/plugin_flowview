@@ -218,11 +218,15 @@ jobs:
         done
 
         cd ${{ github.workspace }}/cacti
+        # The CLI installer creates the log as root. Both test users initialize Cacti.
+        sudo chown runner:www-data log/cacti.log
+        sudo chmod 664 log/cacti.log
         sudo sed -i "s#^\$url_path = .*#\$url_path = '/';#" include/config.php
         sudo -u www-data nohup php -S "$FLOWVIEW_E2E_HOST" -t ${{ github.workspace }}/cacti > "${{ runner.temp }}/cacti-web.log" 2>&1 &
 
         for i in $(seq 1 30); do
-          if curl -s -o /dev/null --max-time 2 "$FLOWVIEW_E2E_SCHEME://$FLOWVIEW_E2E_HOST/index.php"; then
+          if curl -fsS --max-time 5 "$FLOWVIEW_E2E_SCHEME://$FLOWVIEW_E2E_HOST/index.php" -o "${{ runner.temp }}/flowview-login.html" &&
+             grep -Fq "name='login_username'" "${{ runner.temp }}/flowview-login.html"; then
             exit 0
           fi
           sleep 1
