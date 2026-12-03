@@ -6379,7 +6379,7 @@ function flowview_report_parallel_timeout(int $seconds, bool $web): void {
 	cacti_log($timeout_message, false, 'FLOWVIEW');
 
 	if ($web) {
-		raise_message_javascript('parallel_query_timeout', __('The Parallel Query Timed Out.  Please contact your administrator', 'flowview'), MESSAGE_LEVEL_ERROR);
+		raise_message_javascript('parallel_query_timeout', __('The Parallel Query Timed Out.  Please contact your administrator', 'flowview'), $timeout_message, MESSAGE_LEVEL_ERROR);
 	} else {
 		print $timeout_message . PHP_EOL;
 

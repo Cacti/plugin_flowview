@@ -22,8 +22,8 @@ beforeAll(function () {
 	if (!function_exists('number_format_i18n'))  { function number_format_i18n($number, $decimals = 0) { return number_format($number, $decimals); } }
 
 	if (!function_exists('raise_message_javascript')) {
-		function raise_message_javascript($title, $message, $level) {
-			$GLOBALS['__test_javascript_messages'][] = array($title, $message, $level);
+		function raise_message_javascript($title, $header, $message, $level = null) {
+			$GLOBALS['__test_javascript_messages'][] = array($title, $header, $message, $level);
 		}
 	}
 
@@ -410,7 +410,8 @@ describe('a parallel query that does not finish in time', function () {
 		expect($printed)->toBe('')
 			->and($GLOBALS['__test_javascript_messages'])->toHaveCount(1)
 			->and($GLOBALS['__test_javascript_messages'][0][0])->toBe('parallel_query_timeout')
-			->and($GLOBALS['__test_javascript_messages'][0][2])->toBe(MESSAGE_LEVEL_ERROR)
+			->and($GLOBALS['__test_javascript_messages'][0][2])->toBe($GLOBALS['__test_cacti_log'][0])
+			->and($GLOBALS['__test_javascript_messages'][0][3])->toBe(MESSAGE_LEVEL_ERROR)
 			->and(isset($GLOBALS['flowview_error_reported']))->toBeFalse()
 			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Maximum Run Time of 30 seconds');
 	});
