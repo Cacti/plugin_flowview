@@ -713,7 +713,7 @@ msgstr ""
 msgid "Port this collector will listen on."
 msgstr ""
 
-#: flowview_devices.php includes/arrays.php includes/functions.php
+#: flowview_devices.php includes/arrays.php lib/ReportTable.php
 msgid "Protocol"
 msgstr ""
 
@@ -908,6 +908,7 @@ msgid "No Connections"
 msgstr ""
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: lib/PacketSizeTable.php
 msgid "N/A"
 msgstr ""
 
@@ -1372,7 +1373,7 @@ msgstr ""
 msgid "UDP/TCP Port"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Source IP"
 msgstr ""
 
@@ -1380,7 +1381,7 @@ msgstr ""
 msgid "Destination IP"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Source/Destination IP"
 msgstr ""
 
@@ -1404,7 +1405,7 @@ msgstr ""
 msgid "Input/Output Interface"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Source AS"
 msgstr ""
 
@@ -1420,7 +1421,7 @@ msgstr ""
 msgid "IP ToS"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Source Prefix"
 msgstr ""
 
@@ -1490,15 +1491,15 @@ msgstr ""
 msgid "Source Domain"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php includes/functions.php lib/ReportTable.php
 msgid "Flows"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php includes/functions.php lib/ReportTable.php
 msgid "Bytes"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php includes/functions.php lib/ReportTable.php
 msgid "Packets"
 msgstr ""
 
@@ -1506,7 +1507,7 @@ msgstr ""
 msgid "Destination Domain"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Source Port"
 msgstr ""
 
@@ -1514,11 +1515,11 @@ msgstr ""
 msgid "Destination Port"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Dest IP"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Source IF"
 msgstr ""
 
@@ -1534,11 +1535,11 @@ msgstr ""
 msgid "Destingation Prefix"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Start Time"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "End Time"
 msgstr ""
 
@@ -1558,7 +1559,7 @@ msgstr ""
 msgid "Fl"
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Flags"
 msgstr ""
 
@@ -1827,7 +1828,7 @@ msgstr ""
 msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
 msgstr ""
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php lib/ReportTable.php
 msgid "Dest AS"
 msgstr ""
 
@@ -1994,6 +1995,20 @@ msgid "Printed Report: %s [ Including overrides as specified below ]"
 msgstr ""
 
 #: includes/functions.php
+#, php-format
+msgid "Statistical: %s"
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Printed: %s"
+msgstr ""
+
+#: includes/functions.php
+msgid "Select a Filter First"
+msgstr ""
+
+#: includes/functions.php
 msgid "Select a Filter"
 msgstr ""
 
@@ -2051,20 +2066,6 @@ msgstr ""
 
 #: includes/functions.php
 msgid "Report"
-msgstr ""
-
-#: includes/functions.php
-#, php-format
-msgid "Statistical: %s"
-msgstr ""
-
-#: includes/functions.php
-#, php-format
-msgid "Printed: %s"
-msgstr ""
-
-#: includes/functions.php
-msgid "Select a Filter First"
 msgstr ""
 
 #: includes/functions.php
@@ -2280,66 +2281,12 @@ msgstr ""
 
 #: includes/functions.php
 #, php-format
-msgid "%d - %d Bytes"
-msgstr ""
-
-#: includes/functions.php
-#, php-format
-msgid "> %d Bytes"
-msgstr ""
-
-#: includes/functions.php
-#, php-format
 msgid "The Statistical Report %s is not known.  Please open a bug on GitHub"
 msgstr ""
 
 #: includes/functions.php
 #, php-format
 msgid "The Printed Report %s is not known.  Please open a bug on GitHub"
-msgstr ""
-
-#: includes/functions.php
-msgid "Source DNS"
-msgstr ""
-
-#: includes/functions.php
-msgid "Source Root DNS"
-msgstr ""
-
-#: includes/functions.php
-msgid "Dest DNS"
-msgstr ""
-
-#: includes/functions.php
-msgid "Dest Root DNS"
-msgstr ""
-
-#: includes/functions.php
-msgid "DNS"
-msgstr ""
-
-#: includes/functions.php
-msgid "Root DNS"
-msgstr ""
-
-#: includes/functions.php
-msgid "Dest Port"
-msgstr ""
-
-#: includes/functions.php
-msgid "Dest IF"
-msgstr ""
-
-#: includes/functions.php
-msgid "Dest Prefix"
-msgstr ""
-
-#: includes/functions.php
-msgid "Type of Service"
-msgstr ""
-
-#: includes/functions.php
-msgid "Bytes/Packet"
 msgstr ""
 
 #: includes/functions.php
@@ -2460,18 +2407,6 @@ msgid "Flow Time Distribution (%%)"
 msgstr ""
 
 #: includes/functions.php
-msgid "You must select a Statistics Report or Printed Report!"
-msgstr ""
-
-#: includes/functions.php
-msgid "You must select only a Statistics Report or a Printed Report (not both)!"
-msgstr ""
-
-#: includes/functions.php
-msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
-msgstr ""
-
-#: includes/functions.php
 msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 msgstr ""
 
@@ -2485,6 +2420,18 @@ msgstr ""
 
 #: includes/functions.php
 msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+msgstr ""
+
+#: includes/functions.php
+msgid "You must select a Statistics Report or Printed Report!"
+msgstr ""
+
+#: includes/functions.php
+msgid "You must select only a Statistics Report or a Printed Report (not both)!"
+msgstr ""
+
+#: includes/functions.php
+msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr ""
 
 #: includes/functions.php
@@ -2550,6 +2497,60 @@ msgstr ""
 
 #: includes/functions.php setup.php
 msgid "InnoDB (Slow, High Concurrency)"
+msgstr ""
+
+#: lib/ReportCatalog.php
+#, php-format
+msgid "%d - %d Bytes"
+msgstr ""
+
+#: lib/ReportCatalog.php
+#, php-format
+msgid "> %d Bytes"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Source DNS"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Source Root DNS"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Dest DNS"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Dest Root DNS"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "DNS"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Root DNS"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Dest Port"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Dest IF"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Dest Prefix"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Type of Service"
+msgstr ""
+
+#: lib/ReportTable.php
+msgid "Bytes/Packet"
 msgstr ""
 
 #: setup.php
