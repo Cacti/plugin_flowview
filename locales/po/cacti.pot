@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Cacti 5.1\n"
+"Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-23 16:08-0400\n"
+"POT-Creation-Date: 2026-11-26 03:27-0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1069,7 +1069,7 @@ msgstr ""
 msgid "Prune Cached Shards"
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/nbar_preferences.php nbar_setup_guide.php
 msgid "Close"
 msgstr ""
 
@@ -1096,7 +1096,7 @@ msgstr ""
 
 #: flowview_schedules.php
 #, php-format
-msgid "Every %d Weeks, 2"
+msgid "Every %d Weeks"
 msgstr ""
 
 #: flowview_schedules.php
@@ -1989,6 +1989,10 @@ msgid "The changes to this Filter affect its cached results, so a materializatio
 msgstr ""
 
 #: includes/functions.php
+msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr ""
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr ""
 
@@ -2243,6 +2247,10 @@ msgid " <new>"
 msgstr ""
 
 #: includes/functions.php
+msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgstr ""
+
+#: includes/functions.php
 msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
 msgstr ""
 
@@ -2301,11 +2309,6 @@ msgstr ""
 #: includes/functions.php
 #, php-format
 msgid "The Printed Report %s is not known.  Please open a bug on GitHub"
-msgstr ""
-
-#: includes/functions.php
-#: includes/functions.php
-msgid "No valid report was selected.  Please open a bug on GitHub"
 msgstr ""
 
 #: includes/functions.php nbar_report.php
@@ -2655,10 +2658,6 @@ msgstr ""
 msgid "Auto"
 msgstr ""
 
-#: includes/nbar_preferences.php nbar_setup_guide.php
-msgid "Close"
-msgstr ""
-
 #: includes/nbar_preferences.php
 msgid "Combine Options"
 msgstr ""
@@ -2866,11 +2865,11 @@ msgid "← Back to conversations"
 msgstr ""
 
 #: nbar_report.php
-msgid "Unable to load connections. Try a shorter timespan or filter by IP."
+msgid "Unable to load applications. Please try again."
 msgstr ""
 
 #: nbar_report.php
-msgid "Unable to load applications. Please try again."
+msgid "Unable to load connections. Try a shorter timespan or filter by IP."
 msgstr ""
 
 #: nbar_report.php

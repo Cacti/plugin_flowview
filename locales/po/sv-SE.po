@@ -7,9 +7,9 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-23 16:08-0400\n"
-"PO-Revision-Date: 2026-10-27 12:18+0000\n"
-"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
+"POT-Creation-Date: 2026-11-26 03:27-0800\n"
+"PO-Revision-Date: 2026-11-25 22:35+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\n"
 "Language: sv-SE\n"
 "MIME-Version: 1.0\n"
@@ -469,7 +469,7 @@ msgstr "Sök"
 
 #: flowview_databases.php
 msgid "Any"
-msgstr "Vilken som helst"
+msgstr "Valfri"
 
 #: flowview_databases.php
 msgid "Entries"
@@ -482,7 +482,7 @@ msgstr "Standard"
 #: flowview_databases.php flowview_devices.php flowview_filters.php
 #: flowview_schedules.php includes/functions.php
 msgid "Go"
-msgstr "Start"
+msgstr "Gå"
 
 #: flowview_databases.php flowview_devices.php flowview_filters.php
 #: flowview_schedules.php
@@ -505,7 +505,7 @@ msgstr "Rensa DNS-cachen"
 
 #: flowview_databases.php
 msgid "Not Specified"
-msgstr "Inte angivet"
+msgstr "Ej angivet"
 
 #: flowview_databases.php
 msgid "No Matching Entries Found"
@@ -1083,7 +1083,7 @@ msgstr "Varje timme"
 #: flowview_schedules.php
 #, php-format
 msgid "Every %d Hours"
-msgstr "Med %d timmars mellanrum"
+msgstr "Var %d:e timme"
 
 #: flowview_schedules.php
 msgid "Every Day"
@@ -1094,8 +1094,9 @@ msgid "Every Week"
 msgstr "Varje vecka"
 
 #: flowview_schedules.php
-#, php-format
-msgid "Every %d Weeks, 2"
+#, fuzzy, php-format
+#| msgid "Every %d Weeks, 2"
+msgid "Every %d Weeks"
 msgstr "Varje %d veckor, 2"
 
 #: flowview_schedules.php
@@ -1302,7 +1303,7 @@ msgstr "%s sekunder"
 
 #: flowview_schedules.php includes/functions.php
 msgid "Start Date Selector"
-msgstr "Startdatumsväljare"
+msgstr "Välj startdatum"
 
 #: flowview_schedules.php
 msgid "FlowView Schedules"
@@ -1968,16 +1969,18 @@ msgid "Cached Results Affected"
 msgstr "Cachade resultat påverkas"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "These changes affect the cached results of this Filter.  Once it is saved they no longer match it, and the Filter has to be materialized again.  Press 'Continue' to save the Filter, or 'Cancel' to keep editing it."
 msgid "These changes affect the cached results of this Filter.  Saving it starts a materialization in the background to rebuild them.  Press 'Continue' to save the Filter, or 'Cancel' to keep editing it."
-msgstr "Ändringarna påverkar filtrets cachade resultat.  När filtret sparas matchar resultaten det inte längre och filtret måste materialiseras igen.  Klicka på ”Fortsätt” för att spara filtret eller på ”Avbryt” för att fortsätta redigera det."
+msgstr "De här ändringarna påverkar filtrets cachade resultat. När du sparar startas en materialisering i bakgrunden som bygger om dem. Klicka på ”Fortsätt” för att spara filtret eller på ”Avbryt” för att fortsätta redigera det."
+
+#: includes/functions.php
+msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
 
 #: includes/functions.php
 #, fuzzy
-#| msgid "The changes to this Filter affect its cached results, so it has to be materialized again.  To start a materialization, select the Filter on the Filters page and choose the 'Materialize' action."
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgstr "Ändringarna i filtret påverkar dess cachade resultat, så det måste materialiseras igen.  För att starta materialiseringen, välj filtret på sidan Filter och välj åtgärden ”Materialisera”."
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
 
 #: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
@@ -2118,7 +2121,7 @@ msgstr "Till"
 
 #: includes/functions.php
 msgid "End Date Selector"
-msgstr "Slutdatumsväljare"
+msgstr "Välj slutdatum"
 
 #: includes/functions.php
 msgid "Shift Time Backward"
@@ -2126,7 +2129,7 @@ msgstr "Flytta tiden bakåt"
 
 #: includes/functions.php
 msgid "Define Shifting Interval"
-msgstr "Definiera förskjutningsintervall"
+msgstr "Ange förskjutningsintervall"
 
 #: includes/functions.php
 msgid "Shift Time Forward"
@@ -2235,9 +2238,13 @@ msgstr " <ny>"
 
 #: includes/functions.php
 #, fuzzy
-#| msgid "Filter Settings Saved.  A forced re-materialization of this Filter is recommended, use the Materialize action on the Filters page."
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgstr "Filterinställningarna har sparats. En materialisering av det här filtret har startats i bakgrunden."
+
+#: includes/functions.php
 msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgstr "Filterinställningarna har sparats.  En påtvingad ommaterialisering av filtret rekommenderas. Använd åtgärden Materialisera på sidan Filter."
+msgstr "Filterinställningarna har sparats. En materialisering av det här filtret har startats i bakgrunden."
 
 #: includes/functions.php
 msgid "Filter Settings Saved"
@@ -2807,7 +2814,7 @@ msgstr "Dagligen"
 
 #: setup.php
 msgid "Hourly"
-msgstr "Varje timme"
+msgstr "Timvis"
 
 #: setup.php
 msgid "Storage Engine for Raw Tables"
