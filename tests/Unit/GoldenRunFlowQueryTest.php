@@ -358,3 +358,35 @@ it('does what it did before the refactor', function (string $case) {
 
 	flowview_golden_assert('run_flow_query', $case, fv_golden_run($cases[$case]));
 })->with(array_keys(fv_golden_run_flow_query_cases()));
+
+/**
+ * The report query of a serial run: the one that reads the map queries as rs.
+ *
+ * @param array<string, mixed> $trace From fv_golden_run().
+ *
+ * @return array{sql: string, params: array<int, mixed>, maps: array<int, string>}
+ */
+function fv_golden_report_query(array $trace): array {
+	foreach ($trace['db'] as $call) {
+		if (is_string($call['sql']) && str_contains($call['sql'], ') AS rs ')) {
+			$open  = strpos($call['sql'], 'FROM (') + 6;
+			$inner = substr($call['sql'], $open, strrpos($call['sql'], ') AS rs ') - $open);
+
+			return array('sql' => $call['sql'], 'params' => $call['params'], 'maps' => explode(' UNION ALL ', $inner));
+		}
+	}
+
+	throw new RuntimeException('The run did not query the partitions');
+}
+
+it('reads each map of a partial two map scan with the Filter and the time range', function () {
+	$cases = fv_golden_run_flow_query_cases();
+	$query = fv_golden_report_query(fv_golden_run($cases['a partial scan of a two map report with a filter']));
+
+	expect(substr_count($query['sql'], '?'))->toBe(count($query['params']));
+	expect($query['maps'])->toHaveCount(4);
+
+	foreach ($query['maps'] as $map) {
+		expect($map)->toMatch('/ FROM plugin_flowview_raw_\d+ WHERE `protocol` IN \(\?\) AND \(`end_time` >= \? AND `start_time` <= \?\) GROUP BY /');
+	}
+});

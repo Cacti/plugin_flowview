@@ -3861,7 +3861,7 @@ function flowview_query_run_serial(array $tables, Cacti\Flowview\ReportSql $sql,
  * Columns the partition is too old to have read as NULL.
  *
  * A report with one map query is read here without the Filter's WHERE and
- * time range, and one with two without the WHERE when the time range applies.
+ * time range.
  *
  * @param string                    $table_name
  * @param \Cacti\Flowview\ReportSql $sql
@@ -3876,7 +3876,7 @@ function flowview_query_serial_maps(string $table_name, Cacti\Flowview\ReportSql
 	}
 
 	if (!$full_scan) {
-		$where  = ($filter['where'] != '' ? ' AND ' : 'WHERE ') . $filter['range'];
+		$where  = $filter['where'] . ($filter['where'] != '' ? ' AND ' : 'WHERE ') . $filter['range'];
 		$params = array_merge($filter['params'], $filter['range_params']);
 	} else {
 		$where  = $filter['where'];
