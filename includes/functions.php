@@ -1620,7 +1620,7 @@ function flowview_print_filter_script(): void {
 	var height    = $(window).height() - 200;
 	var date1Open = false;
 	var date2Open = false;
-	var graphType = '<?php print get_request_var('graph_type');?>';
+	var graphType = <?php print json_encode((string) get_request_var('graph_type'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);?>;
 
 	/* the Filter the page was drawn for, should the Filter select have lost it */
 	var flowviewQueryId = <?php print (int) get_request_var('query');?>;

@@ -130,3 +130,15 @@ it('labels the save and rename dialog buttons with their text only', function ()
 		expect($output)->toMatch("/<button id='$id' [^>]*>$label<\\/button>/");
 	}
 });
+
+it('writes the graph type into the filter page script as a string literal', function (string $graph_type) {
+	$output = fv_golden_display(array('request' => array('query' => '-1', 'graph_type' => $graph_type)))['output'];
+
+	expect(preg_match('/var graphType = (.*);\n/', $output, $match))->toBe(1);
+	expect($match[1])->not->toMatch('/[\'<>&]/');
+	expect(json_decode($match[1]))->toBe($graph_type);
+})->with(array(
+	'a chart type'   => array('bar'),
+	'a quote'        => array("bar';x='"),
+	'markup'         => array('</script><b>'),
+));
