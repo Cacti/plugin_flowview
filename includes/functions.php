@@ -1120,21 +1120,16 @@ function flowview_show_summary(&$data): void {
 
 
 /**
- * @return void
+ * The title of the report page's filter, and whether its Filter has a Report
+ * of its own, so that the page does not offer one.
+ *
+ * @return array{0: string, 1: bool}
  */
-function flowview_display_filter(): void {
-	global $stat_report_array, $stat_columns_array, $print_report_array, $print_columns_array;
+function flowview_filter_heading(): array {
+	global $stat_report_array, $print_report_array;
 
-	global $config, $graph_timeshifts, $graph_timespans, $graph_heights;
-
-	global $cutoff_lines, $cutoff_octets;
-
-	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
-
-	$title  = __esc('Undefined Filter [ Select Filter to get Details ]', 'flowview');
-
-	$report_fixed   = false;
-	$report_printed = substr((string) get_nfilter_request_var('report'), 0, 1) == 'p';
+	$title        = __esc('Undefined Filter [ Select Filter to get Details ]', 'flowview');
+	$report_fixed = false;
 
 	if (get_filter_request_var('query') > 0) {
 		$row = flowview_db_fetch_row_prepared('SELECT name, statistics, printed
@@ -1152,7 +1147,133 @@ function flowview_display_filter(): void {
 		}
 	}
 
+	return [$title, $report_fixed];
+}
+
+/**
+ * The Report select's options.  It is only on the page for a Filter, so
+ * there is always one selected.
+ *
+ * @return array<int|string, string>
+ */
+function flowview_filter_report_options(): array {
+	global $stat_report_array, $print_report_array;
+
+	$reports = [];
+
+	$reports[0] = __('Select a Report', 'flowview');
+	foreach($stat_report_array as $key => $value) {
+		if ($key > 0) {
+			$reports['s' . $key] = __('Statistical: %s', $value, 'flowview');
+		}
+	}
+
+	foreach($print_report_array as $key => $value) {
+		if ($key > 0) {
+			$reports['p' . $key] = __('Printed: %s', $value, 'flowview');
+		}
+	}
+
+	return $reports;
+}
+
+/**
+ * The Sort Field select's options for the Report on the page, or for the
+ * Filter's own when the page has none.  The sort field request variable is
+ * set to what the Report sorts by when it has none, or names a column by
+ * number, and to the Filter's sort field when the Report is the Filter's.
+ *
+ * @return mixed
+ */
+function flowview_filter_sort_columns() {
+	global $stat_columns_array, $print_columns_array;
+
+	$columns[0] = __('Select a Filter First', 'flowview');
+
+	if (trim(get_request_var('report'), 'sp') != '0') {
+		if (substr(get_request_var('report'), 0, 1) == 's') {
+			$report = trim(get_request_var('report'), 's');
+
+			if (isset($stat_columns_array[$report])) {
+				$columns = $stat_columns_array[$report];
+			}
+		} else {
+			$report = trim(get_request_var('report'), 'p');
+
+			if (isset($print_columns_array[$report])) {
+				$columns = $print_columns_array[$report];
+			}
+		}
+
+		$sortfield = get_request_var('sortfield');
+		if (empty($sortfield) || (is_numeric($sortfield) && $sortfield > 0)) {
+			set_request_var('sortfield', 'bytes');
+		}
+	} elseif (get_request_var('query') > 0) {
+		$report = flowview_db_fetch_row_prepared('SELECT printed, statistics, sortfield
+									FROM plugin_flowview_queries
+									WHERE id = ?',
+			array(get_request_var('query')));
+
+		if (cacti_sizeof($report)) {
+			if ($report['statistics'] > 0) {
+				$columns = $stat_columns_array[$report['statistics']];
+			} elseif ($report['printed'] > 0) {
+				$columns = $print_columns_array[$report['printed']];
+			}
+
+			if (is_numeric($report['sortfield']) && $report['sortfield'] > 0) {
+				$report['sortfield'] = 'bytes';
+			}
+
+			set_request_var('sortfield', $report['sortfield']);
+		}
+	}
+
+	return $columns;
+}
+
+/**
+ * @return void
+ */
+function flowview_display_filter(): void {
+	/* includes/arrays.php fills these, and the functions below read them as globals */
+	global $stat_report_array, $stat_columns_array, $print_report_array, $print_columns_array;
+
+	global $config, $graph_timeshifts, $graph_timespans, $graph_heights;
+
+	global $cutoff_lines, $cutoff_octets;
+
+	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
+
+	[$title, $report_fixed] = flowview_filter_heading();
+
+	$report_printed = substr((string) get_nfilter_request_var('report'), 0, 1) == 'p';
+
 	html_start_box($title . '&nbsp;<span id="text"></span>', '100%', false, 3, 'center', '');
+
+	flowview_print_filter_query_row();
+
+	/* the Report is part of the Filter and what is cached for it, so it is only on the page when the Filter has none */
+	flowview_print_filter_report_row(get_request_var('query') > 0 && !$report_fixed);
+
+	flowview_print_filter_timespan_row();
+
+	flowview_print_filter_graph_row($report_printed);
+
+	flowview_print_filter_dialogs();
+
+	flowview_print_filter_script();
+
+	html_end_box();
+}
+
+/**
+ * The filter's first row: the Filter select and its buttons.
+ *
+ * @return void
+ */
+function flowview_print_filter_query_row(): void {
 
 	?>
 	<tr class='even'>
@@ -1193,12 +1314,24 @@ function flowview_display_filter(): void {
 					</td>
 				</tr>
 			</table>
+<?php
+}
+
+/**
+ * The filter's second row: the Report, when the page offers one, the sort
+ * field and the limits.
+ *
+ * @param bool $report_shown
+ *
+ * @return void
+ */
+function flowview_print_filter_report_row(bool $report_shown): void {
+	global $cutoff_lines, $cutoff_octets;
+
+	?>
 			<table class='filterTable'>
 				<tr>
 					<?php
-					/* the Report is part of the Filter and what is cached for it, so it is only on the page when the Filter has none */
-					$report_shown = get_request_var('query') > 0 && !$report_fixed;
-
 					if ($report_shown) {
 					?>
 					<td>
@@ -1207,24 +1340,7 @@ function flowview_display_filter(): void {
 					<td>
 						<select id='report' name='report'>
 							<?php
-							$reports = [];
-
-							if (get_request_var('query') > 0) {
-								$reports[0] = __('Select a Report', 'flowview');
-								foreach($stat_report_array as $key => $value) {
-									if ($key > 0) {
-										$reports['s' . $key] = __('Statistical: %s', $value, 'flowview');
-									}
-								}
-
-								foreach($print_report_array as $key => $value) {
-									if ($key > 0) {
-										$reports['p' . $key] = __('Printed: %s', $value, 'flowview');
-									}
-								}
-							} else {
-								$reports[0] = __('Select a Filter First', 'flowview');
-							}
+							$reports = flowview_filter_report_options();
 
 							if (cacti_sizeof($reports)) {
 								foreach($reports as $key => $value) {
@@ -1241,47 +1357,7 @@ function flowview_display_filter(): void {
 					<td>
 						<select id='sortfield' name='sortfield'>
 							<?php
-							$columns[0] = __('Select a Filter First', 'flowview');
-
-							if (trim(get_request_var('report'), 'sp') != '0') {
-								if (substr(get_request_var('report'), 0, 1) == 's') {
-									$report = trim(get_request_var('report'), 's');
-
-									if (isset($stat_columns_array[$report])) {
-										$columns = $stat_columns_array[$report];
-									}
-								} else {
-									$report = trim(get_request_var('report'), 'p');
-
-									if (isset($print_columns_array[$report])) {
-										$columns = $print_columns_array[$report];
-									}
-								}
-
-								$sortfield = get_request_var('sortfield');
-								if (empty($sortfield) || (is_numeric($sortfield) && $sortfield > 0)) {
-									set_request_var('sortfield', 'bytes');
-								}
-							} elseif (get_request_var('query') > 0) {
-								$report = flowview_db_fetch_row_prepared('SELECT printed, statistics, sortfield
-									FROM plugin_flowview_queries
-									WHERE id = ?',
-									array(get_request_var('query')));
-
-								if (cacti_sizeof($report)) {
-									if ($report['statistics'] > 0) {
-										$columns = $stat_columns_array[$report['statistics']];
-									} elseif ($report['printed'] > 0) {
-										$columns = $print_columns_array[$report['printed']];
-									}
-
-									if (is_numeric($report['sortfield']) && $report['sortfield'] > 0) {
-										$report['sortfield'] = 'bytes';
-									}
-
-									set_request_var('sortfield', $report['sortfield']);
-								}
-							}
+							$columns = flowview_filter_sort_columns();
 
 							if (cacti_sizeof($columns)) {
 								foreach($columns as $key => $value) {
@@ -1352,6 +1428,18 @@ function flowview_display_filter(): void {
 					</td>
 				</tr>
 			</table>
+<?php
+}
+
+/**
+ * The filter's timespan row.
+ *
+ * @return void
+ */
+function flowview_print_filter_timespan_row(): void {
+	global $graph_timeshifts, $graph_timespans;
+
+	?>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1408,6 +1496,20 @@ function flowview_display_filter(): void {
 					</td>
 				</tr>
 			</table>
+<?php
+}
+
+/**
+ * The filter's chart row, and the end of the filter form.
+ *
+ * @param bool $report_printed Whether the page is for a printed report, which has no charts.
+ *
+ * @return void
+ */
+function flowview_print_filter_graph_row(bool $report_printed): void {
+	global $graph_heights;
+
+	?>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1469,6 +1571,16 @@ function flowview_display_filter(): void {
 		</form>
 		</td>
 	</tr>
+<?php
+}
+
+/**
+ * The save and delete dialogs.
+ *
+ * @return void
+ */
+function flowview_print_filter_dialogs(): void {
+	?>
     <tr>
 		<td>
 			<div id='save_div' style='display:none;' title='<?php print __esc('Save Flow Filter', 'flowview');?>'>
@@ -1492,6 +1604,16 @@ function flowview_display_filter(): void {
 			</div>
 		</td>
 	</tr>
+<?php
+}
+
+/**
+ * The filter's script.
+ *
+ * @return void
+ */
+function flowview_print_filter_script(): void {
+	?>
 	<tr><td>
 	<script type='text/javascript' <?php print plugin_flowview_csp_nonce(); ?>>
 
@@ -2311,8 +2433,6 @@ function flowview_display_filter(): void {
 	</script>
 	</td></tr>
 	<?php
-
-	html_end_box();
 }
 
 /**
