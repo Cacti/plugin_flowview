@@ -7611,13 +7611,36 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
 }
 
 /**
- * @return mixed
+ * Validate the report request variables of the old report form.
+ *
+ * Returns the message for the first one that is not valid, in the order the
+ * form shows them, or null when they all are.
+ *
+ * @return string|null
  */
 function flowview_check_fields() {
 	global $config, $graph_timespans;
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
+	return flowview_check_report_fields()
+		?? flowview_check_address_field(get_request_var('sourceip'),
+			__('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview'),
+			__('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview'))
+		?? flowview_check_address_field(get_request_var('destip'),
+			__('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview'),
+			__('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview'))
+		?? flowview_check_number_fields()
+		?? flowview_check_tcp_flags_field(get_request_var('tcpflags'))
+		?? flowview_check_cutoff_fields();
+}
+
+/**
+ * The report choice and the date range.
+ *
+ * @return string|null
+ */
+function flowview_check_report_fields(): ?string {
 	if (get_request_var('statistics') == 0 && get_request_var('printed') == 0) {
 		return __('You must select a Statistics Report or Printed Report!', 'flowview');
 	}
@@ -7630,199 +7653,150 @@ function flowview_check_fields() {
 		return __('Invalid dates, End Date/Time is earlier than Start Date/Time!', 'flowview');
 	}
 
-	if (get_request_var('sourceip') != '') {
-		$a = explode(',', get_request_var('sourceip'));
+	return null;
+}
 
-		foreach ($a as $source_a) {
-			$s = explode('/', $source_a);
-			$source_ip = $s[0];
+/**
+ * A comma separated list of IPv4 addresses, each optionally negated with a
+ * leading '-' and optionally followed by a subnet as a bit count or a mask.
+ *
+ * @param mixed  $value        The request variable.
+ * @param string $ip_error     Returned for an address that is not valid.
+ * @param string $subnet_error Returned for a subnet that is not valid.
+ *
+ * @return string|null
+ */
+function flowview_check_address_field(mixed $value, string $ip_error, string $subnet_error): ?string {
+	if ($value == '') {
+		return null;
+	}
 
-			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $source_ip)) {
-				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
+	foreach (explode(',', $value) as $entry) {
+		$parts = explode('/', $entry);
 
-			$subs = explode('.', $source_ip);
-			if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
+		if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $parts[0]) || flowview_octet_out_of_range($parts[0])) {
+			return $ip_error;
+		}
 
-			if (isset($s[1])) {
-				$subnet = $s[1];
-				if (!preg_match('/^[0-9]{1,3}$/', $subnet)) {
-					if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet)) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-
-					$subs = explode('.', $subnet);
-
-					if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				} else {
-					if ($subnet < 0 || $subnet > 32) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				}
-			}
+		if (isset($parts[1]) && !flowview_subnet_is_valid($parts[1])) {
+			return $subnet_error;
 		}
 	}
 
-	if (get_request_var('destip') != '') {
-		$a = explode(',', get_request_var('destip'));
+	return null;
+}
 
-		foreach ($a as $dest_a) {
-			$s = explode('/',$dest_a);
-			$dest_ip = $s[0];
-			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $dest_ip)) {
-				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-			$subs = explode('.', $dest_ip);
-			if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-			if (isset($s[1])) {
-				$subnet = $s[1];
-				if (!preg_match('/^[0-9]{1,3}$/', $subnet)) {
-					if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet)) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-					$subs = explode('.', $subnet);
-					if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				} else {
-					if ($subnet < 0 || $subnet > 32) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				}
-			}
+/**
+ * A subnet given as a bit count from 0 to 32, or as a dotted mask.
+ *
+ * @param string $subnet
+ *
+ * @return bool
+ */
+function flowview_subnet_is_valid(string $subnet): bool {
+	if (preg_match('/^[0-9]{1,3}$/', $subnet)) {
+		return !($subnet < 0 || $subnet > 32);
+	}
+
+	return preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet) && !flowview_octet_out_of_range($subnet);
+}
+
+/**
+ * Whether a dotted address has an octet above 255 or fewer than four.
+ *
+ * @param string $address
+ *
+ * @return bool
+ */
+function flowview_octet_out_of_range(string $address): bool {
+	$subs = explode('.', $address);
+
+	return ($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255);
+}
+
+/**
+ * The interface, port, AS and protocol lists.
+ *
+ * Interfaces have no lower bound: only one leading '-', the negation, is
+ * removed before the bounds are checked, so the others reject '--1' and the
+ * interfaces accept it.
+ *
+ * @return string|null
+ */
+function flowview_check_number_fields(): ?string {
+	$fields = [
+		['sourceinterface', 999,   false, __('Invalid value for Source Interface!', 'flowview')],
+		['sourceport',      65535, true,  __('Invalid value for Source Port! (0 - 65535)', 'flowview')],
+		['sourceas',        65535, true,  __('Invalid value for Source AS! (0 - 65535)', 'flowview')],
+		['destinterface',   999,   false, __('Invalid value for Destination Interface!', 'flowview')],
+		['destport',        65535, true,  __('Invalid value for Destination Port! (0 - 65535)', 'flowview')],
+		['destas',          65535, true,  __('Invalid value for Destination AS! (0 - 65535)', 'flowview')],
+		['protocols',       255,   true,  __('Invalid value for Protocol! (1 - 255)', 'flowview')],
+	];
+
+	foreach ($fields as [$name, $max, $bounded_below, $error]) {
+		$value = get_request_var($name);
+
+		if ($value != '' && !flowview_number_list_is_valid($value, $max, $bounded_below)) {
+			return $error;
 		}
 	}
 
-	if (get_request_var('sourceinterface') != '') {
-		$sourceinterface = str_replace(' ', '', get_request_var('sourceinterface'));
+	return null;
+}
 
-		$s_if = explode(',',$sourceinterface);
+/**
+ * Whether every entry of a comma separated list, spaces ignored and one
+ * leading '-' removed, is a number no larger than $max.
+ *
+ * @param mixed $value
+ * @param int   $max
+ * @param bool  $bounded_below Whether a number below zero is rejected too.
+ *
+ * @return bool
+ */
+function flowview_number_list_is_valid(mixed $value, int $max, bool $bounded_below): bool {
+	foreach (explode(',', str_replace(' ', '', $value)) as $entry) {
+		if (substr($entry, 0, 1) == '-') {
+			$entry = substr($entry, 1);
+		}
 
-		foreach ($s_if as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 999 || !is_numeric($s)) {
-				return __('Invalid value for Source Interface!', 'flowview');
-			}
+		if ($entry > $max || ($bounded_below && $entry < 0) || !is_numeric($entry)) {
+			return false;
 		}
 	}
 
-	if (get_request_var('sourceport') != '') {
-		$sourceport = str_replace(' ', '', get_request_var('sourceport'));
+	return true;
+}
 
-		$s_port = explode(',',$sourceport);
+/**
+ * A comma separated list of TCP flags, as hex or as letters, each with an
+ * optional mask.
+ *
+ * @param mixed $value
+ *
+ * @return string|null
+ */
+function flowview_check_tcp_flags_field(mixed $value): ?string {
+	if ($value == '') {
+		return null;
+	}
 
-		foreach ($s_port as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Source Port! (0 - 65535)', 'flowview');
-			}
+	foreach (explode(',', str_replace(' ', '', $value)) as $flag) {
+		if (!preg_match("/^[-]{0,1}((0x[0-9a-zA-Z]{1,3})|([0-9a-zA-Z]{1,3}))(\/[0-9a-zA-Z]{1,3}){0,1} {0,1}$/", $flag)) {
+			return __('Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)', 'flowview');
 		}
 	}
 
-	if (get_request_var('sourceas') != '') {
-		$sourceas = str_replace(' ', '', get_request_var('sourceas'));
+	return null;
+}
 
-		$s_as = explode(',',$sourceas);
-
-		foreach ($s_as as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Source AS! (0 - 65535)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('destinterface') != '') {
-		$destinterface = str_replace(' ', '', get_request_var('destinterface'));
-
-		$s_if = explode(',', $destinterface);
-
-		foreach ($s_if as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 999 || !is_numeric($s)) {
-				return __('Invalid value for Destination Interface!', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('destport') != '') {
-		$destport = str_replace(' ', '', get_request_var('destport'));
-
-		$s_port = explode(',', $destport);
-
-		foreach ($s_port as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Destination Port! (0 - 65535)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('destas') != '') {
-		$destas = str_replace(' ', '', get_request_var('destas'));
-
-		$s_as = explode(',', $destas);
-
-		foreach ($s_as as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Destination AS! (0 - 65535)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('protocols') != '') {
-		$protocols = str_replace(' ', '', get_request_var('protocols'));
-
-		$s_port = explode(',', $protocols);
-
-		foreach ($s_port as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 255 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Protocol! (1 - 255)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('tcpflags') != '') {
-		$tcpflags = str_replace(' ', '', get_request_var('tcpflags'));
-
-		$tcp_flag = explode(',', $tcpflags);
-
-		foreach ($tcp_flag as $t) {
-			if (!preg_match("/^[-]{0,1}((0x[0-9a-zA-Z]{1,3})|([0-9a-zA-Z]{1,3}))(\/[0-9a-zA-Z]{1,3}){0,1} {0,1}$/", $t)) {
-					return __('Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)', 'flowview');
-			}
-		}
-	}
-
+/**
+ * The octet and line cut-offs.
+ *
+ * @return string|null
+ */
+function flowview_check_cutoff_fields(): ?string {
 	if (get_request_var('cutoffoctets') != '' &&
 		(get_request_var('cutoffoctets') < 0 ||
 		get_request_var('cutoffoctets') > 99999999999999999 ||
@@ -7836,6 +7810,8 @@ function flowview_check_fields() {
 		!is_numeric(get_request_var('cutofflines')))) {
 		return __('Invalid value for Cutoff Lines!', 'flowview');
 	}
+
+	return null;
 }
 
 /**
