@@ -1588,8 +1588,8 @@ function flowview_print_filter_dialogs(): void {
 					<label for='snewname' style='margin:5px;'><?php print __esc('New Name', 'flowview');?></label>
 					<input id='snewname' type='text' style='margin:5px;' size='35'>
 					<br>
-					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview');?>'></button>
-					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview');?>'></button>
+					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview');?></button>
+					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview');?></button>
 					<input id='snew' type='hidden' value='0'>
 					<input id='srename' type='hidden' value='0'>
 				</form>
@@ -1598,8 +1598,8 @@ function flowview_print_filter_dialogs(): void {
 				<form id='delete_form' style='padding:3px;margin:3px;' method='post' action='#'>
 					<p><?php print __('To Delete this Flow Filter, press Continue.  If the Flow Filter is in use in a Scheduled Report, the operation will be blocked.', 'flowview');?></p>
 					<br>
-					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview');?>'></button>
-					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview');?>'></button>
+					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview');?></button>
+					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview');?></button>
 				</form>
 			</div>
 		</td>

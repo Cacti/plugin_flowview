@@ -122,3 +122,11 @@ it('does what it did before the refactor', function (string $case) {
 
 	flowview_golden_assert('flowview_display_filter', $case, fv_golden_display($cases[$case]));
 })->with(array_keys(fv_golden_display_cases()));
+
+it('labels the save and rename dialog buttons with their text only', function () {
+	$output = fv_golden_display(array('request' => array('query' => '-1')))['output'];
+
+	foreach (array('ssave' => 'Save', 'scancel' => 'Cancel', 'dsave' => 'Continue', 'dcancel' => 'Cancel') as $id => $label) {
+		expect($output)->toMatch("/<button id='$id' [^>]*>$label<\\/button>/");
+	}
+});
