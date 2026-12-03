@@ -98,16 +98,21 @@ $queued_reports = array_rekey(
 );
 
 if (cacti_sizeof($queued_reports)) {
-	$sql_where = ' AND fs.id NOT IN (' . implode(', ', $queued_reports) . ')';
+	$sql_where  = ' AND fs.id NOT IN (' . implode(', ', array_fill(0, cacti_sizeof($queued_reports), '?')) . ')';
+	$sql_params = array_values($queued_reports);
 } else {
-	$sql_where = '';
+	$sql_where  = '';
+	$sql_params = [];
 }
 
-$schedules = flowview_db_fetch_assoc("SELECT fs.*
+$sql_params[] = $t;
+
+$schedules = flowview_db_fetch_assoc_prepared("SELECT fs.*
 	FROM plugin_flowview_schedules AS fs
 	WHERE enabled = 'on'
 	$sql_where
-	AND ($t - sendinterval > lastsent)");
+	AND (? - sendinterval > lastsent)",
+	$sql_params);
 
 $php = read_config_option('path_php_binary');
 

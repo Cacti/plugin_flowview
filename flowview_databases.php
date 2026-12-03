@@ -79,7 +79,14 @@ function flowview_get_item_details(): bool {
 	$sql_params = [];
 
 	if (cacti_sizeof($ids) && flowview_db_table_exists($table)) {
+		// the keys are column names, which can not be bound, so only columns of the table are accepted
+		$columns = flowview_db_get_table_column_types($table);
+
 		foreach($ids as $col => $value) {
+			if (!isset($columns[$col])) {
+				return false;
+			}
+
 			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . "$col = ?";
 			$sql_params[] = $value;
 		}
