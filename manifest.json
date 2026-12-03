@@ -36,6 +36,7 @@
         "includes/",
         "index.php",
         "irr_tables.php",
+        "lib/",
         "locales/",
         "manifest.json",
         "maxscale/",
