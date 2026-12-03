@@ -1089,8 +1089,15 @@
             },
             {
                 "fn": "db_fetch_assoc_prepared",
-                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024001  GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002  GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003  GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
-                "params": []
+                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024001 WHERE `listener_id` IN (?) AND ex_addr = ? GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002 WHERE `listener_id` IN (?) AND ex_addr = ? GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003 WHERE `listener_id` IN (?) AND ex_addr = ? GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
+                "params": [
+                    "3",
+                    "192.0.2.9",
+                    "3",
+                    "192.0.2.9",
+                    "3",
+                    "192.0.2.9"
+                ]
             }
         ],
         "log": [
@@ -1914,8 +1921,13 @@
             },
             {
                 "fn": "db_fetch_assoc_prepared",
-                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002  GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003  GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
-                "params": []
+                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002 WHERE (`end_time` >= ? AND `start_time` <= ?) GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003 WHERE (`end_time` >= ? AND `start_time` <= ?) GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
+                "params": [
+                    "2024-01-02 12:00:00",
+                    "2024-01-05 00:00:00",
+                    "2024-01-02 12:00:00",
+                    "2024-01-05 00:00:00"
+                ]
             }
         ],
         "log": [
@@ -2371,8 +2383,15 @@
             },
             {
                 "fn": "db_fetch_assoc_prepared",
-                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002  GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003  GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
-                "params": []
+                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002 WHERE `protocol` IN (?) AND (`end_time` >= ? AND `start_time` <= ?) GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003 WHERE `protocol` IN (?) AND (`end_time` >= ? AND `start_time` <= ?) GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
+                "params": [
+                    "6",
+                    "2024-01-02 12:00:00",
+                    "2024-01-05 00:00:00",
+                    "6",
+                    "2024-01-02 12:00:00",
+                    "2024-01-05 00:00:00"
+                ]
             }
         ],
         "log": [
@@ -6310,8 +6329,84 @@
             },
             {
                 "fn": "db_fetch_assoc_prepared",
-                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024001  GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002  GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003  GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
-                "params": []
+                "sql": "SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM (SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024001 WHERE `template_id` IN (?) AND ((LENGTH(`src_addr`) = ? AND `src_addr` BETWEEN INET6_ATON(?) AND INET6_ATON(?)) OR (`src_addr` = INET6_ATON(?))) AND `src_if` IN (?, ?) AND `src_port` IN (?, ?) AND `src_as` IN (?) AND ((LENGTH(`dst_addr`) = ? AND `dst_addr` BETWEEN INET6_ATON(?) AND INET6_ATON(?))) AND `dst_if` IN (?) AND 1 = 0 AND `dst_as` IN (?) AND ((NULL = INET6_ATON(?))) AND NULL IN (?) AND ((LENGTH(NULL) = ? AND NULL BETWEEN INET6_ATON(?) AND INET6_ATON(?))) AND NULL IN (?) AND `protocol` IN (?, ?) AND `flags` IN (?) AND `tos` IN (?) GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024002 WHERE `template_id` IN (?) AND ((LENGTH(`src_addr`) = ? AND `src_addr` BETWEEN INET6_ATON(?) AND INET6_ATON(?)) OR (`src_addr` = INET6_ATON(?))) AND `src_if` IN (?, ?) AND `src_port` IN (?, ?) AND `src_as` IN (?) AND ((LENGTH(`dst_addr`) = ? AND `dst_addr` BETWEEN INET6_ATON(?) AND INET6_ATON(?))) AND `dst_if` IN (?) AND 1 = 0 AND `dst_as` IN (?) AND ((NULL = INET6_ATON(?))) AND NULL IN (?) AND ((LENGTH(NULL) = ? AND NULL BETWEEN INET6_ATON(?) AND INET6_ATON(?))) AND NULL IN (?) AND `protocol` IN (?, ?) AND `flags` IN (?) AND `tos` IN (?) GROUP BY src_addr, dst_addr UNION ALL SELECT src_addr, dst_addr, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain FROM plugin_flowview_raw_2024003 WHERE `template_id` IN (?) AND ((LENGTH(`src_addr`) = ? AND `src_addr` BETWEEN INET6_ATON(?) AND INET6_ATON(?)) OR (`src_addr` = INET6_ATON(?))) AND `src_if` IN (?, ?) AND `src_port` IN (?, ?) AND `src_as` IN (?) AND ((LENGTH(`dst_addr`) = ? AND `dst_addr` BETWEEN INET6_ATON(?) AND INET6_ATON(?))) AND `dst_if` IN (?) AND 1 = 0 AND `dst_as` IN (?) AND ((NULL = INET6_ATON(?))) AND NULL IN (?) AND ((LENGTH(NULL) = ? AND NULL BETWEEN INET6_ATON(?) AND INET6_ATON(?))) AND NULL IN (?) AND `protocol` IN (?, ?) AND `flags` IN (?) AND `tos` IN (?) GROUP BY src_addr, dst_addr) AS rs GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)  ORDER BY bytes DESC LIMIT 20",
+                "params": [
+                    "0",
+                    4,
+                    "10.0.0.0",
+                    "10.255.255.255",
+                    "192.168.1.1",
+                    "1",
+                    "2",
+                    "80",
+                    "443",
+                    "64512",
+                    16,
+                    "2001:db8::",
+                    "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+                    "3",
+                    "64513",
+                    "198.51.100.1",
+                    "8080",
+                    4,
+                    "203.0.113.0",
+                    "203.0.113.255",
+                    "53",
+                    "6",
+                    "17",
+                    "2",
+                    "16",
+                    "0",
+                    4,
+                    "10.0.0.0",
+                    "10.255.255.255",
+                    "192.168.1.1",
+                    "1",
+                    "2",
+                    "80",
+                    "443",
+                    "64512",
+                    16,
+                    "2001:db8::",
+                    "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+                    "3",
+                    "64513",
+                    "198.51.100.1",
+                    "8080",
+                    4,
+                    "203.0.113.0",
+                    "203.0.113.255",
+                    "53",
+                    "6",
+                    "17",
+                    "2",
+                    "16",
+                    "0",
+                    4,
+                    "10.0.0.0",
+                    "10.255.255.255",
+                    "192.168.1.1",
+                    "1",
+                    "2",
+                    "80",
+                    "443",
+                    "64512",
+                    16,
+                    "2001:db8::",
+                    "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+                    "3",
+                    "64513",
+                    "198.51.100.1",
+                    "8080",
+                    4,
+                    "203.0.113.0",
+                    "203.0.113.255",
+                    "53",
+                    "6",
+                    "17",
+                    "2",
+                    "16"
+                ]
             }
         ],
         "log": [

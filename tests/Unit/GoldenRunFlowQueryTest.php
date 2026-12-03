@@ -390,3 +390,25 @@ it('reads each map of a partial two map scan with the Filter and the time range'
 		expect($map)->toMatch('/ FROM plugin_flowview_raw_\d+ WHERE `protocol` IN \(\?\) AND \(`end_time` >= \? AND `start_time` <= \?\) GROUP BY /');
 	}
 });
+
+it('reads a partial one map scan with the Filter and the time range', function () {
+	$cases = fv_golden_run_flow_query_cases();
+	$query = fv_golden_report_query(fv_golden_run($cases['a partial scan with a filter']));
+
+	expect($query['params'])->toBe(array('6', '2024-01-02 12:00:00', '2024-01-05 00:00:00', '6', '2024-01-02 12:00:00', '2024-01-05 00:00:00'));
+	expect($query['maps'])->toHaveCount(2);
+
+	foreach ($query['maps'] as $map) {
+		expect($map)->toMatch('/ FROM plugin_flowview_raw_\d+ WHERE `protocol` IN \(\?\) AND \(`end_time` >= \? AND `start_time` <= \?\) GROUP BY /');
+	}
+});
+
+it('reads a full one map scan with the Filter only', function () {
+	$query = fv_golden_report_query(fv_golden_run(array('filter' => array('protocols' => '6'), 'results' => array())));
+
+	expect($query['params'])->toBe(array('6', '6', '6'));
+
+	foreach ($query['maps'] as $map) {
+		expect($map)->toMatch('/ FROM plugin_flowview_raw_\d+ WHERE `protocol` IN \(\?\) GROUP BY /');
+	}
+});

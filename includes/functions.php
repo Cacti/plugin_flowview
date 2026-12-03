@@ -3860,9 +3860,6 @@ function flowview_query_run_serial(array $tables, Cacti\Flowview\ReportSql $sql,
  * The map queries of a report over one partition, each with its parameters.
  * Columns the partition is too old to have read as NULL.
  *
- * A report with one map query is read here without the Filter's WHERE and
- * time range.
- *
  * @param string                    $table_name
  * @param \Cacti\Flowview\ReportSql $sql
  * @param array<string, mixed>      $filter     From flowview_query_filter().
@@ -3871,16 +3868,16 @@ function flowview_query_run_serial(array $tables, Cacti\Flowview\ReportSql $sql,
  * @return array<int, array{0: string, 1: array<int, mixed>}>
  */
 function flowview_query_serial_maps(string $table_name, Cacti\Flowview\ReportSql $sql, array $filter, bool $full_scan): array {
-	if (!$sql->hasTwoMaps()) {
-		return [[flowview_query_serial_map($table_name, $sql->inner, '', $sql->innerGroupby), []]];
-	}
-
 	if (!$full_scan) {
 		$where  = $filter['where'] . ($filter['where'] != '' ? ' AND ' : 'WHERE ') . $filter['range'];
 		$params = array_merge($filter['params'], $filter['range_params']);
 	} else {
 		$where  = $filter['where'];
 		$params = $filter['params'];
+	}
+
+	if (!$sql->hasTwoMaps()) {
+		return [[flowview_query_serial_map($table_name, $sql->inner, $where, $sql->innerGroupby), $params]];
 	}
 
 	return [
