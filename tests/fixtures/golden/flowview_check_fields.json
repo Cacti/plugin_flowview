@@ -1,0 +1,2272 @@
+{
+    "a destination address first octet out of range": {
+        "return": "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "300.0.0.1",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination address out of range": {
+        "return": "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.256",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination address that is not one": {
+        "return": "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination address with a second slash": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/8/9",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination address with a word": {
+        "return": "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "host.example",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination address, the second one bad": {
+        "return": "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.1,10.0.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination subnet bit count too large": {
+        "return": "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/33",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination subnet mask first octet too large": {
+        "return": "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/256.0.0.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination subnet mask out of range": {
+        "return": "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/255.255.256.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination subnet mask that is not one": {
+        "return": "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/255.255.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination subnet of zero bits": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a destination subnet that is a word": {
+        "return": "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destip": "10.0.0.0/abc",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a printed report": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "statistics": "0",
+            "printed": "1",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source address first octet out of range": {
+        "return": "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "300.0.0.1",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source address out of range": {
+        "return": "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.256",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source address that is not one": {
+        "return": "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source address with a second slash": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/8/9",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source address with a word": {
+        "return": "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "host.example",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source address, the second one bad": {
+        "return": "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.1,10.0.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source subnet bit count too large": {
+        "return": "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/33",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source subnet mask first octet too large": {
+        "return": "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/256.0.0.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source subnet mask out of range": {
+        "return": "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/255.255.256.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source subnet mask that is not one": {
+        "return": "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/255.255.0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source subnet of zero bits": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/0",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a source subnet that is a word": {
+        "return": "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.0/abc",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "a valid request": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "an unparseable date": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "date1": "never",
+            "statistics": "10",
+            "printed": "0",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "both reports": {
+        "return": "You must select only a Statistics Report or a Printed Report (not both)!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "statistics": "10",
+            "printed": "1"
+        },
+        "session": []
+    },
+    "cut-offs at their limits": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutoffoctets": "99999999999999999",
+            "cutofflines": "999999",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "cutofflines of '-1'": {
+        "return": "Invalid value for Cutoff Lines!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutofflines": "-1",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "cutofflines of '1000000'": {
+        "return": "Invalid value for Cutoff Lines!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutofflines": "1000000",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "cutofflines of 'lots'": {
+        "return": "Invalid value for Cutoff Lines!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutofflines": "lots",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "cutoffoctets of '-1'": {
+        "return": "Invalid value for Cutoff Octets!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutoffoctets": "-1",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "cutoffoctets of '100000000000000000'": {
+        "return": "Invalid value for Cutoff Octets!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutoffoctets": "100000000000000000",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "cutoffoctets of 'lots'": {
+        "return": "Invalid value for Cutoff Octets!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "cutoffoctets": "lots",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "dates the wrong way round": {
+        "return": "Invalid dates, End Date/Time is earlier than Start Date/Time!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-02 00:00",
+            "date2": "2024-01-01 00:00"
+        },
+        "session": []
+    },
+    "destas of '70000'": {
+        "return": "Invalid value for Destination AS! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destas": "70000",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "destas of 'q'": {
+        "return": "Invalid value for Destination AS! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destas": "q",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "destinterface of '1000'": {
+        "return": "Invalid value for Destination Interface!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destinterface": "1000",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "destinterface of 'x'": {
+        "return": "Invalid value for Destination Interface!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destinterface": "x",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "destport of ' 5 , y'": {
+        "return": "Invalid value for Destination Port! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destport": " 5 , y",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "destport of '65536'": {
+        "return": "Invalid value for Destination Port! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "destport": "65536",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "every list valid": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceip": "10.0.0.1,-10.0.0.0/8,192.168.1.0/255.255.255.0",
+            "destip": "10.0.0.2/32,-172.16.0.0/12",
+            "sourceinterface": "1, -2,999",
+            "sourceport": "0,-80,65535",
+            "sourceas": "64512, -1",
+            "destinterface": "3",
+            "destport": "443",
+            "destas": "0",
+            "protocols": "6, 17,-1",
+            "tcpflags": "0x1b,0x1b/SA,SA/SA,-SA ",
+            "cutoffoctets": "1024",
+            "cutofflines": "20",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "no report": {
+        "return": "You must select a Statistics Report or Printed Report!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "statistics": "0",
+            "printed": "0"
+        },
+        "session": []
+    },
+    "protocols of '-256'": {
+        "return": "Invalid value for Protocol! (1 - 255)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "protocols": "-256",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "protocols of '256'": {
+        "return": "Invalid value for Protocol! (1 - 255)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "protocols": "256",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "protocols of 'tcp'": {
+        "return": "Invalid value for Protocol! (1 - 255)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "protocols": "tcp",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceas of '65536'": {
+        "return": "Invalid value for Source AS! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceas": "65536",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceas of 'z'": {
+        "return": "Invalid value for Source AS! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceas": "z",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceinterface of ''": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceinterface": "",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceinterface of '-1000'": {
+        "return": "Invalid value for Source Interface!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceinterface": "-1000",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceinterface of '1.5'": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceinterface": "1.5",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceinterface of '1000'": {
+        "return": "Invalid value for Source Interface!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceinterface": "1000",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceinterface of 'a'": {
+        "return": "Invalid value for Source Interface!",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceinterface": "a",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceport of '--1'": {
+        "return": "Invalid value for Source Port! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceport": "--1",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceport of '1e3'": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceport": "1e3",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceport of '65536'": {
+        "return": "Invalid value for Source Port! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceport": "65536",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "sourceport of 'abc'": {
+        "return": "Invalid value for Source Port! (0 - 65535)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "sourceport": "abc",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "tcpflags of ','": {
+        "return": "Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "tcpflags": ",",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "tcpflags of '-'": {
+        "return": "Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "tcpflags": "-",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "tcpflags of '0x1b/'": {
+        "return": "Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "tcpflags": "0x1b/",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "tcpflags of '0x1bb/SA'": {
+        "return": null,
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "tcpflags": "0x1bb/SA",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    },
+    "tcpflags of 'SAFE'": {
+        "return": "Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)",
+        "output": "",
+        "exception": null,
+        "db": [
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT id, name\n\t\tFROM plugin_flowview_devices\n\t\tORDER BY name",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT template_id AS id, template_id AS name\n\t\tFROM plugin_flowview_device_templates\n\t\tORDER BY id",
+                "params": []
+            },
+            {
+                "fn": "db_fetch_assoc",
+                "sql": "SELECT -1 AS id, \"All\" AS name UNION\n\t\tSELECT DISTINCT ex_addr AS id, name\n\t\tFROM plugin_flowview_device_streams\n\t\tORDER BY id",
+                "params": []
+            }
+        ],
+        "log": [],
+        "messages": [],
+        "html": [],
+        "exec": [],
+        "js": [],
+        "notices": [],
+        "request": {
+            "tcpflags": "SAFE",
+            "statistics": "10",
+            "printed": "0",
+            "date1": "2024-01-01 00:00",
+            "date2": "2024-01-02 00:00"
+        },
+        "session": []
+    }
+}
