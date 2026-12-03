@@ -978,8 +978,6 @@ function flowview_query_service_run($request_ids): bool {
 	$code     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$err      = curl_error($ch);
 
-	curl_close($ch);
-
 	if ($response === false || $code != 200) {
 		cacti_log(sprintf('WARNING: FlowView Query Service call failed (code:%d err:%s)', $code, $err), false, 'FLOWVIEW');
 
