@@ -364,7 +364,7 @@ function flowview_upgrade($current, $old): void {
 			flowview_db_execute("UPDATE plugin_flowview_schedules SET title='Ugraded Schedule' WHERE title=''");
 
 			/* Set the new version */
-			db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('plugin_flowview_version', ?)", [$current]);
+			set_config_option('plugin_flowview_version', $current);
 
 			flowview_db_execute('ALTER TABLE plugin_flowview_devices ENGINE=InnoDB');
 		}
