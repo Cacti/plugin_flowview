@@ -1162,13 +1162,14 @@ function flowview_filter_report_options(): array {
 	$reports = [];
 
 	$reports[0] = __('Select a Report', 'flowview');
-	foreach($stat_report_array as $key => $value) {
+
+	foreach ($stat_report_array as $key => $value) {
 		if ($key > 0) {
 			$reports['s' . $key] = __('Statistical: %s', $value, 'flowview');
 		}
 	}
 
-	foreach($print_report_array as $key => $value) {
+	foreach ($print_report_array as $key => $value) {
 		if ($key > 0) {
 			$reports['p' . $key] = __('Printed: %s', $value, 'flowview');
 		}
@@ -1213,7 +1214,7 @@ function flowview_filter_sort_columns() {
 		$report = flowview_db_fetch_row_prepared('SELECT printed, statistics, sortfield
 									FROM plugin_flowview_queries
 									WHERE id = ?',
-			array(get_request_var('query')));
+			[get_request_var('query')]);
 
 		if (cacti_sizeof($report)) {
 			if ($report['statistics'] > 0) {
@@ -1237,7 +1238,7 @@ function flowview_filter_sort_columns() {
  * @return void
  */
 function flowview_display_filter(): void {
-	/* includes/arrays.php fills these, and the functions below read them as globals */
+	// includes/arrays.php fills these, and the functions below read them as globals
 	global $stat_report_array, $stat_columns_array, $print_report_array, $print_columns_array;
 
 	global $config, $graph_timeshifts, $graph_timespans, $graph_heights;
@@ -1254,7 +1255,7 @@ function flowview_display_filter(): void {
 
 	flowview_print_filter_query_row();
 
-	/* the Report is part of the Filter and what is cached for it, so it is only on the page when the Filter has none */
+	// the Report is part of the Filter and what is cached for it, so it is only on the page when the Filter has none
 	flowview_print_filter_report_row(get_request_var('query') > 0 && !$report_fixed);
 
 	flowview_print_filter_timespan_row();
@@ -1274,7 +1275,6 @@ function flowview_display_filter(): void {
  * @return void
  */
 function flowview_print_filter_query_row(): void {
-
 	?>
 	<tr class='even'>
 		<td>
@@ -1588,8 +1588,8 @@ function flowview_print_filter_dialogs(): void {
 					<label for='snewname' style='margin:5px;'><?php print __esc('New Name', 'flowview');?></label>
 					<input id='snewname' type='text' style='margin:5px;' size='35'>
 					<br>
-					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview');?></button>
-					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview');?></button>
+					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview'); ?></button>
+					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview'); ?></button>
 					<input id='snew' type='hidden' value='0'>
 					<input id='srename' type='hidden' value='0'>
 				</form>
@@ -1598,8 +1598,8 @@ function flowview_print_filter_dialogs(): void {
 				<form id='delete_form' style='padding:3px;margin:3px;' method='post' action='#'>
 					<p><?php print __('To Delete this Flow Filter, press Continue.  If the Flow Filter is in use in a Scheduled Report, the operation will be blocked.', 'flowview');?></p>
 					<br>
-					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview');?></button>
-					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview');?></button>
+					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview'); ?></button>
+					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview'); ?></button>
 				</form>
 			</div>
 		</td>
@@ -1620,7 +1620,7 @@ function flowview_print_filter_script(): void {
 	var height    = $(window).height() - 200;
 	var date1Open = false;
 	var date2Open = false;
-	var graphType = <?php print json_encode((string) get_request_var('graph_type'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);?>;
+	var graphType = <?php print json_encode((string) get_request_var('graph_type'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
 	/* the Filter the page was drawn for, should the Filter select have lost it */
 	var flowviewQueryId = <?php print (int) get_request_var('query');?>;

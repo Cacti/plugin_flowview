@@ -131,9 +131,18 @@ final class ReportCatalog {
 		return null;
 	}
 
+	/**
+	 * A report that totals the flows, bytes and packets of each value of
+	 * the given columns, with the same SELECT and GROUP BY in its map and
+	 * reduce queries.
+	 *
+	 * @param string $columns The columns to group by, comma separated.
+	 *
+	 * @return ReportSql
+	 */
 	private static function totalsBy(string $columns): ReportSql {
 		$select = "SELECT $columns, SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets";
-		$group = "GROUP BY $columns";
+		$group  = "GROUP BY $columns";
 
 		return new ReportSql(outer: $select, inner: $select, groupby: $group, innerGroupby: $group);
 	}
