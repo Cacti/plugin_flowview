@@ -137,6 +137,7 @@ function fv_golden_buckets(int $count): array {
  *  threads   flowview_parallel_threads, 1 for the serial query
  *  tables    the raw partitions there are
  *  details   whether each partition's time range is already in the session
+ *  ranges    [min date, max date] of named partitions, replacing those of details
  *  results   what the serial query returns (db_fetch_assoc_prepared)
  *  row       what the serial summary query returns (db_fetch_row_prepared)
  *  cells     further db_fetch_cell_prepared results, after the title
@@ -181,6 +182,10 @@ function fv_golden_run(array $o): array {
 		foreach ($tables as $table) {
 			plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-03 00:00:00', 'max_date' => '2024-01-03 23:00:00', 'table_partition' => ''));
 		}
+	}
+
+	foreach ($o['ranges'] ?? array() as $table => $range) {
+		$_SESSION['sess_flowview_table_details'][$table] = array('min_date' => $range[0], 'max_date' => $range[1], 'table_partition' => '');
 	}
 
 	$list = array_map(fn ($table) => array('table' => $table), $tables);
@@ -509,3 +514,80 @@ it('checks the sort field against the columns it is given, not a global', functi
 		}
 	}
 });
+
+it('returns nothing for a summary report read in one thread that saw no flows', function () {
+	$trace = fv_golden_run(array('filter' => array('statistics' => '99'), 'row' => array()));
+
+	expect($trace['return'])->toBeFalse();
+	expect($trace['notices'])->toBe(array());
+});
+
+it('binds the parameters of each partition in the order of its map query', function () {
+	$trace = fv_golden_run(array(
+		'filter' => array('protocols' => '6'),
+		'tables' => array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002'),
+		'ranges' => array(
+			'plugin_flowview_raw_2024001' => array('2024-01-02 00:00:00', '2024-01-02 23:00:00'),
+			'plugin_flowview_raw_2024002' => array('2023-12-31 00:00:00', '2024-01-02 23:00:00'),
+		),
+		'results' => array(),
+	));
+	$query = fv_golden_report_query($trace);
+
+	// the first partition is wholly in the time range, the second only partly
+	expect($query['maps'][0])->not->toContain('`end_time`');
+	expect($query['maps'][1])->toContain('`end_time` >= ?');
+	expect($query['params'])->toBe(array('6', '6', '2024-01-01 00:00:00', '2024-01-05 00:00:00'));
+});
+
+it('takes the part of a flow that must be in the time range from the request, else the Filter', function (array $case, string $range) {
+	$query = fv_golden_report_query(fv_golden_run($case + array('args' => array(false, 4, FV_GOLDEN_T1), 'results' => array())));
+
+	expect($query['maps'][0])->toContain(" WHERE $range GROUP BY ");
+})->with(array(
+	'the request'                     => array(array('request' => array('includeif' => '2')), '(`end_time` BETWEEN ? AND ?)'),
+	'the Filter'                      => array(array('filter' => array('includeif' => '3')), '(`start_time` BETWEEN ? AND ?)'),
+	'the Filter, the request is zero' => array(array('filter' => array('includeif' => '3'), 'request' => array('includeif' => '0')), '(`start_time` BETWEEN ? AND ?)'),
+	'any part, as neither says'       => array(array(), '(`end_time` >= ? AND `start_time` <= ?)'),
+));
+
+it('gives both map queries of a two map report the Filter and its reduce query the cut-off', function () {
+	flowview_require_report_classes();
+
+	$sql    = Cacti\Flowview\ReportCatalog::statistical(11)->forQuery('ORDER BY bytes DESC', false, false);
+	$filter = array(
+		'where'        => 'WHERE `protocol` IN (?)',
+		'params'       => array('6'),
+		'range'        => '(`end_time` >= ? AND `start_time` <= ?)',
+		'range_params' => array('2024-01-01 00:00:00', '2024-01-05 00:00:00'),
+		'limit'        => 'LIMIT 20',
+		'having'       => 'HAVING bytes > 1024',
+	);
+
+	[$inners, $outer] = flowview_query_structures($sql, $filter, 100, 200);
+
+	expect($inners)->toHaveCount(2);
+
+	foreach ($inners as $inner) {
+		expect($inner['sql_where'])->toBe('WHERE `protocol` IN (?)');
+		expect($inner['sql_range'])->toBe('(`end_time` >= ? AND `start_time` <= ?)');
+		expect($inner['sql_params'])->toBe(array('6'));
+		expect($inner['sql_range_params'])->toBe(array('2024-01-01 00:00:00', '2024-01-05 00:00:00'));
+		expect($inner['sql_having'])->toBe('');
+		expect($inner['sql_limit'])->toBe('');
+		expect(array($inner['sql_start_time'], $inner['sql_end_time']))->toBe(array(100, 200));
+	}
+
+	expect($outer['sql_where'])->toBe('');
+	expect($outer['sql_having'])->toBe('HAVING bytes > 1024');
+	expect($outer['sql_limit'])->toBe('LIMIT 20');
+	expect($outer['sql_order'])->toBe('ORDER BY bytes DESC');
+});
+
+it('keeps whether a report is printed when it is made ready to run', function (bool $printed) {
+	flowview_require_report_classes();
+
+	$sql = new Cacti\Flowview\ReportSql(outer: 'SELECT 1');
+
+	expect($sql->forQuery('', $printed, false)->printed)->toBe($printed);
+})->with(array(true, false));

@@ -111,3 +111,11 @@ it('does what it did before the refactor', function (string $case) {
 		return flowview_check_fields();
 	}));
 })->with(array_keys(fv_golden_check_fields_cases()));
+
+it('accepts a report whose start and end dates are the same', function () {
+	plugin_test_reset();
+
+	$_REQUEST = array('statistics' => '10', 'printed' => '0', 'date1' => '2024-01-01 00:00', 'date2' => '2024-01-01 00:00');
+
+	expect(flowview_check_fields())->toBeNull();
+});

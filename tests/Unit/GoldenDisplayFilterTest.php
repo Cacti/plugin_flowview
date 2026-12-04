@@ -141,4 +141,5 @@ it('writes the graph type into the filter page script as a string literal', func
 	'a chart type'   => array('bar'),
 	'a quote'        => array("bar';x='"),
 	'markup'         => array('</script><b>'),
+	'an ampersand'   => array('bar&lt;x'),
 ));
