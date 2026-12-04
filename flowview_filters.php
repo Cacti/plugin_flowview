@@ -133,15 +133,15 @@ function actions_filters(): void {
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
-					flowview_db_execute('DELETE FROM plugin_flowview_queries WHERE id = ' . $selected_items[$i]);
+					flowview_db_execute_prepared('DELETE FROM plugin_flowview_queries WHERE id = ?', [$selected_items[$i]]);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '3') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
-					flowview_db_execute("UPDATE plugin_flowview_queries SET enabled='' WHERE id = " . $selected_items[$i]);
+					flowview_db_execute_prepared("UPDATE plugin_flowview_queries SET enabled='' WHERE id = ?", [$selected_items[$i]]);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '4') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
-					flowview_db_execute("UPDATE plugin_flowview_queries SET enabled='on' WHERE id = " . $selected_items[$i]);
+					flowview_db_execute_prepared("UPDATE plugin_flowview_queries SET enabled='on' WHERE id = ?", [$selected_items[$i]]);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '5') {
 				$started = flowview_launch_materialize($selected_items);
@@ -180,8 +180,8 @@ function actions_filters(): void {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			$filter_list .= '<li>' . flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_queries
-				WHERE id = ?', [$matches[1]]) . '</li>';
+			$filter_list .= '<li>' . html_escape(flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_queries
+				WHERE id = ?', [$matches[1]])) . '</li>';
 			$filter_array[] = $matches[1];
 		}
 	}
@@ -501,7 +501,7 @@ function show_filters(): void {
 			if (empty($filter['device'])) {
 				form_selectable_cell(__('All', 'flowview'), $filter['id']);
 			} else {
-				form_selectable_cell($filter['device'], $filter['id']);
+				form_selectable_cell(html_escape($filter['device']), $filter['id']);
 			}
 
 			if ($filter['statistics'] > 0) {

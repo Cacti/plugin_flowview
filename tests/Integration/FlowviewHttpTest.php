@@ -1,0 +1,558 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * tests/ ships inside the plugin directory, so this file must do nothing when
+ * a web server is asked for it, or when PHP runs it outside the test runner.
+ * It reads no request data and takes every setting from the environment.
+ */
+if (!function_exists('beforeAll')) {
+	if (PHP_SAPI !== 'cli') {
+		http_response_code(404);
+	}
+
+	exit;
+}
+
+/*
+ * End-to-end coverage against a running Cacti with this plugin installed:
+ * real login, real CSRF token, real requests to the FlowView pages, the real
+ * CLI scripts and the real database.  It needs a web server and the Cacti
+ * database, so it is skipped unless these environment variables are set:
+ *
+ *   FLOWVIEW_E2E_HOST     host and port the web server listens on
+ *   FLOWVIEW_E2E_SCHEME   scheme for that host, defaults to http
+ *   FLOWVIEW_E2E_DB_HOST  database host
+ *   FLOWVIEW_E2E_DB_NAME  database name
+ *   FLOWVIEW_E2E_DB_USER  database user
+ *   FLOWVIEW_E2E_DB_PASS  database password
+ *   FLOWVIEW_E2E_CACTI    Cacti root directory (for the CLI scripts and
+ *                         cacti.log); defaults to two levels above the plugin
+ *
+ * The plugin keeps its data in the Cacti database, as it does when it has no
+ * config.php of its own.  The test creates local users named e2e_fv_* and rows
+ * marked e2e, and removes them again.  Do not run it against a production
+ * installation.
+ */
+
+const FLOWVIEW_E2E_PASS = 'e2e-pass-1';
+
+/* the Console Access realm in user_auth_realm */
+const FLOWVIEW_E2E_REALM_CONSOLE = 8;
+
+/**
+ * Reads the environment configuration for the end-to-end tests.
+ *
+ * @return array|null The settings, or null when the stack is not configured.
+ */
+function flowview_e2e_config(): ?array {
+	$host = getenv('FLOWVIEW_E2E_HOST');
+	$db   = getenv('FLOWVIEW_E2E_DB_NAME');
+
+	if ($host === false || $host === '' || $db === false || $db === '') {
+		return null;
+	}
+
+	return [
+		'base'  => (getenv('FLOWVIEW_E2E_SCHEME') ?: 'http') . '://' . $host,
+		'dsn'   => 'mysql:host=' . (getenv('FLOWVIEW_E2E_DB_HOST') ?: '127.0.0.1') . ';dbname=' . $db,
+		'user'  => (string) getenv('FLOWVIEW_E2E_DB_USER'),
+		'pass'  => (string) getenv('FLOWVIEW_E2E_DB_PASS'),
+		'cacti' => getenv('FLOWVIEW_E2E_CACTI') ?: dirname(__DIR__, 3),
+	];
+}
+
+/**
+ * Minimal cookie-keeping HTTP client; redirects are reported, not followed.
+ */
+final class FlowviewE2eClient {
+	/** @var array<string, string> */
+	private array $cookies = [];
+
+	private string $base;
+
+	public function __construct(string $base) {
+		$this->base = $base;
+	}
+
+	/**
+	 * @param array<string, mixed> $fields
+	 *
+	 * @return array{status: int, location: string, body: string}
+	 */
+	public function request(string $method, string $path, array $fields = []): array {
+		$header = "User-Agent: flowview-e2e\r\n";
+
+		foreach ($this->cookies as $name => $value) {
+			$header .= "Cookie: $name=$value\r\n";
+		}
+
+		$http = [
+			'method'          => $method,
+			'ignore_errors'   => true,
+			'follow_location' => 0,
+			'timeout'         => 120,
+		];
+
+		if ($method === 'POST') {
+			$header .= "Content-Type: application/x-www-form-urlencoded\r\n";
+			$http['content'] = http_build_query($fields);
+		}
+
+		$http['header'] = $header;
+
+		$body = file_get_contents($this->base . $path, false, stream_context_create(['http' => $http]));
+
+		$status   = 0;
+		$location = '';
+
+		$headers = function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : ($http_response_header ?? []);
+		foreach ($headers ?? [] as $line) {
+			if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m)) {
+				$status = (int) $m[1];
+			} elseif (stripos($line, 'Location:') === 0) {
+				$location = trim(substr($line, 9));
+			} elseif (stripos($line, 'Set-Cookie:') === 0 && preg_match('/^Set-Cookie:\s*([^=;\s]+)=([^;]*)/i', $line, $m)) {
+				$this->cookies[$m[1]] = $m[2];
+			}
+		}
+
+		return ['status' => $status, 'location' => $location, 'body' => (string) $body];
+	}
+
+	public function login(string $user, string $pass): bool {
+		$page = $this->request('GET', '/index.php');
+
+		if (!preg_match('/name=.__csrf_magic. value="([^"]+)"/', $page['body'], $m)) {
+			return false;
+		}
+
+		$result = $this->request('POST', '/index.php', [
+			'__csrf_magic'   => $m[1],
+			'action'         => 'login',
+			'login_username' => $user,
+			'login_password' => $pass,
+		]);
+
+		return $result['status'] === 302;
+	}
+
+	/**
+	 * Sends a POST that carries the CSRF token of the page it is sent to.
+	 *
+	 * @param array<string, mixed> $fields
+	 *
+	 * @return array{status: int, location: string, body: string}
+	 */
+	public function post(string $path, array $fields): array {
+		$page = $this->request('GET', $path);
+
+		preg_match('/csrfMagicToken\s*=\s*[\'"]([^\'"]+)[\'"]/', $page['body'], $m);
+
+		$fields['__csrf_magic'] = $m[1] ?? '';
+
+		return $this->request('POST', $path, $fields);
+	}
+
+	public function get(string $path): array {
+		return $this->request('GET', $path);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* database helpers                                                    */
+/* ------------------------------------------------------------------ */
+
+function flowview_e2e_db(): PDO {
+	static $pdo = null;
+
+	if ($pdo === null) {
+		$config = flowview_e2e_config();
+
+		$pdo = new PDO($config['dsn'], $config['user'], $config['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	}
+
+	return $pdo;
+}
+
+function flowview_e2e_cell(string $sql, array $params = []) {
+	$stmt = flowview_e2e_db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetchColumn();
+}
+
+function flowview_e2e_exec(string $sql, array $params = []): void {
+	flowview_e2e_db()->prepare($sql)->execute($params);
+}
+
+function flowview_e2e_insert(string $sql, array $params = []): int {
+	flowview_e2e_exec($sql, $params);
+
+	return (int) flowview_e2e_db()->lastInsertId();
+}
+
+/**
+ * The user_auth_realm id of the plugin realm that covers a page.
+ */
+function flowview_e2e_realm(string $file): int {
+	return 100 + (int) flowview_e2e_cell('SELECT id FROM plugin_realms WHERE FIND_IN_SET(?, file) > 0', [$file]);
+}
+
+/**
+ * Creates (or recreates) a local user with exactly the given realms.
+ *
+ * @param int[] $realms
+ */
+function flowview_e2e_make_user(string $name, array $realms): void {
+	flowview_e2e_drop_user($name);
+
+	$id = flowview_e2e_insert(
+		'INSERT INTO user_auth (username, password, realm, full_name, must_change_password, enabled, login_opts) VALUES (?, ?, 0, ?, ?, ?, 1)',
+		[$name, password_hash(FLOWVIEW_E2E_PASS, PASSWORD_DEFAULT), $name, '', 'on']
+	);
+
+	foreach ($realms as $realm) {
+		flowview_e2e_exec('INSERT INTO user_auth_realm (user_id, realm_id) VALUES (?, ?)', [$id, $realm]);
+	}
+}
+
+function flowview_e2e_drop_user(string $name): void {
+	$id = (int) flowview_e2e_cell('SELECT id FROM user_auth WHERE username = ?', [$name]);
+
+	if ($id === 0) {
+		return;
+	}
+
+	foreach (['user_auth_realm', 'user_auth_perms', 'settings_user'] as $table) {
+		flowview_e2e_exec("DELETE FROM $table WHERE user_id = ?", [$id]);
+	}
+
+	flowview_e2e_exec('DELETE FROM user_auth WHERE id = ?', [$id]);
+}
+
+/**
+ * Returns the logged-in client for a fixture user, logging in on first use.
+ */
+function flowview_e2e_client(string $user): FlowviewE2eClient {
+	static $clients = [];
+
+	if (!isset($clients[$user])) {
+		$client = new FlowviewE2eClient(flowview_e2e_config()['base']);
+
+		expect($client->login($user, FLOWVIEW_E2E_PASS))->toBeTrue("login as $user failed");
+
+		$clients[$user] = $client;
+	}
+
+	return $clients[$user];
+}
+
+/**
+ * Stores a global setting and returns the value it replaced.
+ */
+function flowview_e2e_setting(string $name, ?string $value): ?string {
+	$old = flowview_e2e_cell('SELECT value FROM settings WHERE name = ?', [$name]);
+
+	if ($value === null) {
+		flowview_e2e_exec('DELETE FROM settings WHERE name = ?', [$name]);
+	} else {
+		flowview_e2e_exec('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name, $value]);
+	}
+
+	return $old === false ? null : (string) $old;
+}
+
+/**
+ * Runs a plugin CLI script as a subprocess.
+ *
+ * @param string[] $args
+ *
+ * @return array{status: int, output: string}
+ */
+function flowview_e2e_cli(string $script, array $args): array {
+	$plugin = flowview_e2e_config()['cacti'] . '/plugins/flowview';
+
+	/* some of the scripts find Cacti relative to the working directory */
+	$command = 'cd ' . escapeshellarg($plugin) . ' && ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script);
+
+	foreach ($args as $arg) {
+		$command .= ' ' . escapeshellarg($arg);
+	}
+
+	exec($command . ' 2>&1', $output, $status);
+
+	return ['status' => $status, 'output' => implode("\n", $output)];
+}
+
+/**
+ * The text appended to cacti.log since a size returned by flowview_e2e_log_size().
+ */
+function flowview_e2e_log_since(int $mark): string {
+	$log = flowview_e2e_config()['cacti'] . '/log/cacti.log';
+
+	clearstatcache();
+
+	return is_readable($log) ? (string) file_get_contents($log, false, null, $mark) : '';
+}
+
+function flowview_e2e_log_size(): int {
+	$log = flowview_e2e_config()['cacti'] . '/log/cacti.log';
+
+	clearstatcache();
+
+	return is_readable($log) ? (int) filesize($log) : 0;
+}
+
+/**
+ * The details of a registry row, as the Databases page asks for them.
+ */
+function flowview_e2e_details(string $user, array $ids): array {
+	$id = 'line_' . base64_encode((string) json_encode($ids));
+
+	return flowview_e2e_client($user)->get('/plugins/flowview/flowview_databases.php?action=database_details&tab=aut_num&id=' . urlencode($id));
+}
+
+/* ------------------------------------------------------------------ */
+/* fixture                                                             */
+/* ------------------------------------------------------------------ */
+
+function flowview_e2e_cleanup(): void {
+	flowview_e2e_exec("DELETE FROM plugin_flowview_irr_aut_num WHERE aut_num LIKE 'AS6450%'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_dnscache WHERE host LIKE 'e2e-%'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_queries WHERE name LIKE 'e2e %'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_devices WHERE name LIKE '%e2e%'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_arin_information WHERE name = 'e2e'");
+	flowview_e2e_exec("DELETE FROM reports_queued WHERE source = 'flowview' AND name LIKE 'e2e %'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_schedules WHERE title LIKE 'e2e %'");
+}
+
+beforeAll(function () {
+	if (flowview_e2e_config() === null) {
+		return;
+	}
+
+	flowview_e2e_cleanup();
+
+	flowview_e2e_make_user('e2e_fv_admin', [FLOWVIEW_E2E_REALM_CONSOLE, flowview_e2e_realm('flowview_databases.php')]);
+	flowview_e2e_make_user('e2e_fv_user', [FLOWVIEW_E2E_REALM_CONSOLE, flowview_e2e_realm('flowview.php')]);
+});
+
+afterAll(function () {
+	if (flowview_e2e_config() === null) {
+		return;
+	}
+
+	flowview_e2e_drop_user('e2e_fv_admin');
+	flowview_e2e_drop_user('e2e_fv_user');
+	flowview_e2e_cleanup();
+});
+
+beforeEach(function () {
+	if (flowview_e2e_config() === null) {
+		$this->markTestSkipped('Set FLOWVIEW_E2E_HOST and FLOWVIEW_E2E_DB_NAME to run the end-to-end tests.');
+	}
+});
+
+/* ------------------------------------------------------------------ */
+/* Databases page                                                      */
+/* ------------------------------------------------------------------ */
+
+describe('the Databases page', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+
+		/* the registry tables are only listed when they are downloaded */
+		$this->irr = flowview_e2e_setting('flowview_download_irr', 'on');
+
+		flowview_e2e_exec('INSERT INTO plugin_flowview_irr_aut_num (aut_num, source, as_name, descr) VALUES (?, ?, ?, ?)', ['AS64500', '<i>e2e</i>', 'E2E-NET', 'e2e network']);
+		flowview_e2e_exec('INSERT INTO plugin_flowview_irr_aut_num (aut_num, source, as_name, descr) VALUES (?, ?, ?, ?)', ['AS64501', 'E2E', 'E2E-OTHER', 'e2e other network']);
+	});
+
+	afterEach(function () {
+		flowview_e2e_setting('flowview_download_irr', $this->irr);
+	});
+
+	it('shows the details of the row the id names', function () {
+		$page = flowview_e2e_details('e2e_fv_admin', ['aut_num' => 'AS64501', 'source' => 'E2E']);
+
+		expect($page['status'])->toBe(200)
+			->and($page['body'])->toContain('E2E-OTHER')
+			->and($page['body'])->not->toContain('E2E-NET');
+	});
+
+	it('shows no row when a key of the id is not a column', function () {
+		$page = flowview_e2e_details('e2e_fv_admin', ['aut_num' => 'AS64509', 'aut_num OR source' => 'E2E']);
+
+		expect($page['body'])->not->toContain('E2E-OTHER')
+			->and($page['body'])->not->toContain('E2E-NET')
+			->and($page['body'])->not->toContain('Internet Route Registry Details');
+	});
+
+	it('does not show the details to a user without the NetFlow Admin realm', function () {
+		$page = flowview_e2e_details('e2e_fv_user', ['aut_num' => 'AS64501', 'source' => 'E2E']);
+
+		expect($page['body'])->not->toContain('E2E-OTHER');
+	});
+
+	it('escapes the registry values of a table it lists', function () {
+		$page = flowview_e2e_client('e2e_fv_admin')->get('/plugins/flowview/flowview_databases.php?tab=aut_num&header=false&rows=-1&filter=&source=-1');
+
+		expect($page['status'])->toBe(200)
+			->and($page['body'])->toContain('E2E-NET')
+			->and($page['body'])->toContain('&lt;i&gt;e2e&lt;/i&gt;')
+			->and($page['body'])->not->toContain('<i>e2e</i>');
+	});
+
+	it('escapes the values of the DNS cache', function () {
+		$arin = flowview_e2e_insert("INSERT INTO plugin_flowview_arin_information (cidr, name, origin) VALUES ('192.0.2.0/24', 'e2e', ?)", ['<i>e2e-as</i>']);
+
+		flowview_e2e_exec('INSERT INTO plugin_flowview_dnscache (ip, host, source, arin_verified, arin_id, time) VALUES (?, ?, ?, 1, ?, UNIX_TIMESTAMP())', ['192.0.2.10', 'e2e-host.example', '<i>e2e-dns</i>', $arin]);
+
+		$page = flowview_e2e_client('e2e_fv_admin')->get('/plugins/flowview/flowview_databases.php?tab=dns_cache&header=false&rows=-1&filter=&source=-1&verified=-1');
+
+		expect($page['status'])->toBe(200)
+			->and($page['body'])->toContain('e2e-host.example')
+			->and($page['body'])->toContain('&lt;i&gt;e2e-dns&lt;/i&gt;')
+			->and($page['body'])->not->toContain('<i>e2e-dns</i>')
+			->and($page['body'])->toContain('&lt;i&gt;e2e-as&lt;/i&gt;')
+			->and($page['body'])->not->toContain('<i>e2e-as</i>');
+	});
+});
+
+/* ------------------------------------------------------------------ */
+/* Filters page                                                        */
+/* ------------------------------------------------------------------ */
+
+describe('the Filters page', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+
+		$device = flowview_e2e_insert('INSERT INTO plugin_flowview_devices (name, port) VALUES (?, ?)', ['<i>e2e-listener</i>', 2055]);
+
+		$filter = 'INSERT INTO plugin_flowview_queries (name, device_id, startdate, enddate, tosfields, tcpflags, sourceip, sourceport, sourceinterface, sourceas, destip, destport, destinterface, destas, statistics, printed, includeif, sortfield, cutofflines, cutoffoctets, resolve)
+			VALUES (?, ?, "", "", "", "", "", "", "", "", "", "", "", "", 2, 0, 0, "bytes", "20", "", "N")';
+
+		$this->filter = flowview_e2e_insert($filter, ['e2e <i>first</i> filter', $device]);
+		$this->other  = flowview_e2e_insert($filter, ['e2e other filter', $device]);
+	});
+
+	it('escapes the listener name in the list', function () {
+		$page = flowview_e2e_client('e2e_fv_admin')->get('/plugins/flowview/flowview_filters.php?header=false&filter=e2e&rows=-1');
+
+		expect($page['status'])->toBe(200)
+			->and($page['body'])->toContain('&lt;i&gt;e2e-listener&lt;/i&gt;')
+			->and($page['body'])->not->toContain('<i>e2e-listener</i>');
+	});
+
+	it('escapes the Filter names it asks to confirm', function () {
+		$page = flowview_e2e_client('e2e_fv_admin')->post('/plugins/flowview/flowview_filters.php', [
+			'action'               => 'actions',
+			'drp_action'           => '1',
+			'chk_' . $this->filter => 'on',
+		]);
+
+		expect($page['status'])->toBe(200)
+			->and($page['body'])->toContain('<li>e2e &lt;i&gt;first&lt;/i&gt; filter</li>')
+			->and($page['body'])->not->toContain('<i>first</i>');
+	});
+
+	it('deletes only the selected Filter', function () {
+		flowview_e2e_client('e2e_fv_admin')->post('/plugins/flowview/flowview_filters.php', [
+			'action'         => 'actions',
+			'drp_action'     => '1',
+			'selected_items' => serialize([(string) $this->filter]),
+		]);
+
+		expect(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->filter]))->toBe(0)
+			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->other]))->toBe(1);
+	});
+});
+
+/* ------------------------------------------------------------------ */
+/* CLI scripts                                                         */
+/* ------------------------------------------------------------------ */
+
+describe('the bulk ARIN loader', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+
+		$this->dir = sys_get_temp_dir() . '/flowview-e2e-' . getmypid();
+
+		if (!is_dir($this->dir)) {
+			mkdir($this->dir, 0700, true);
+		}
+
+		/* a whois that records the arguments it was given, one per line */
+		$this->whois = $this->dir . '/whois';
+		$this->args  = $this->dir . '/args';
+
+		file_put_contents($this->whois, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($this->args) . "\nprintf 'origin:  AS64500\\n'\n");
+		chmod($this->whois, 0700);
+
+		$this->settings = [
+			'flowview_use_arin'       => flowview_e2e_setting('flowview_use_arin', 'on'),
+			'flowview_whois_provider' => flowview_e2e_setting('flowview_whois_provider', 'whois.example.invalid'),
+			'flowview_path_whois'     => flowview_e2e_setting('flowview_path_whois', $this->whois),
+		];
+	});
+
+	afterEach(function () {
+		foreach ($this->settings as $name => $value) {
+			flowview_e2e_setting($name, $value);
+		}
+
+		foreach ([$this->whois, $this->args] as $file) {
+			if (is_file($file)) {
+				unlink($file);
+			}
+		}
+
+		rmdir($this->dir);
+	});
+
+	it('passes each value to whois as one argument', function () {
+		$id = flowview_e2e_insert("INSERT INTO plugin_flowview_arin_information (cidr, name, origin) VALUES (?, 'e2e', '')", ['192.0.2.0/24 e2e']);
+
+		$run = flowview_e2e_cli('flowview_bulkarin.php', ['--proceed', '--origins']);
+
+		expect($run['status'])->toBe(0, $run['output'])
+			->and(file($this->args, FILE_IGNORE_NEW_LINES))->toBe(['-h', 'whois.example.invalid', '192.0.2.0/24 e2e'])
+			->and(flowview_e2e_cell('SELECT origin FROM plugin_flowview_arin_information WHERE id = ?', [$id]))->toBe('AS64500');
+	});
+});
+
+describe('the FlowView poller', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+	});
+
+	it('queues the schedules that are due and not already queued', function () {
+		$schedule = 'INSERT INTO plugin_flowview_schedules (title, enabled, sendinterval, lastsent, email, query_id) VALUES (?, ?, 60, 0, ?, 0)';
+
+		$queued = flowview_e2e_insert($schedule, ['e2e queued schedule', 'on', 'e2e@example.invalid']);
+		$due    = flowview_e2e_insert($schedule, ['e2e due schedule', 'on', 'e2e@example.invalid']);
+
+		flowview_e2e_exec("INSERT INTO reports_queued (name, source, source_id, status, run_command) VALUES ('e2e queued schedule', 'flowview', ?, 'pending', '')", [$queued]);
+
+		/* keep the maintenance of the poller for another run */
+		$last = flowview_e2e_setting('flowview_last_change', (string) time());
+		$mark = flowview_e2e_log_size();
+
+		$run = flowview_e2e_cli('flowview_process.php', []);
+
+		flowview_e2e_setting('flowview_last_change', $last);
+
+		$log = flowview_e2e_log_since($mark);
+
+		expect($run['status'])->toBe(0, $run['output'])
+			->and($log)->toContain("The Report 'e2e due schedule' from source flowview with id $due is scheduled to run!")
+			->and($log)->not->toContain("The Report 'e2e queued schedule' from source flowview with id $queued is scheduled to run!");
+	});
+});
