@@ -432,3 +432,57 @@ it('heads the merged address column of the Source/Destination IP report', functi
 	'from the Filter'  => array(array('filter' => array('statistics' => '11'), 'results' => array(array('src_addr' => '10.0.0.1', 'flows' => '1', 'bytes' => '2', 'packets' => '1')))),
 	'from the request' => array(array('filter' => array('statistics' => '0'), 'request' => array('report' => 's11'), 'results' => array(array('src_addr' => '10.0.0.1', 'flows' => '1', 'bytes' => '2', 'packets' => '1')))),
 ));
+
+/**
+ * The map queries a parallel run stores as shards, each with its parameters.
+ *
+ * @param array<string, mixed> $trace From fv_golden_run().
+ *
+ * @return array<int, array{sql: string, params: array<int, mixed>}>
+ */
+function fv_golden_shard_queries(array $trace): array {
+	$shards = array();
+
+	foreach ($trace['db'] as $call) {
+		if (is_string($call['sql']) && str_contains($call['sql'], 'INSERT INTO parallel_database_query_shard')) {
+			$shards[] = array('sql' => $call['params'][5], 'params' => json_decode($call['params'][6], true));
+		}
+	}
+
+	return $shards;
+}
+
+it('reads a Stream with no Listener in one thread with a WHERE', function (int $start, string $pattern, array $params) {
+	$query = fv_golden_report_query(fv_golden_run(array(
+		'args'    => array(false, 4, $start),
+		'filter'  => array('ex_addr' => '192.0.2.9'),
+		'results' => array(),
+	)));
+
+	expect($query['params'])->toBe($params);
+	expect(substr_count($query['sql'], '?'))->toBe(count($query['params']));
+
+	foreach ($query['maps'] as $map) {
+		expect($map)->toMatch($pattern);
+	}
+})->with(array(
+	'a full scan'    => array(FV_GOLDEN_T0, '/ FROM plugin_flowview_raw_\d+ WHERE ex_addr = \? GROUP BY /', array('192.0.2.9', '192.0.2.9', '192.0.2.9')),
+	'a partial scan' => array(FV_GOLDEN_T1, '/ FROM plugin_flowview_raw_\d+ WHERE ex_addr = \? AND \(`end_time` >= \? AND `start_time` <= \?\) GROUP BY /', array('192.0.2.9', '2024-01-02 12:00:00', '2024-01-05 00:00:00', '192.0.2.9', '2024-01-02 12:00:00', '2024-01-05 00:00:00')),
+));
+
+it('reads a Stream with no Listener in parallel with a WHERE', function () {
+	$shards = fv_golden_shard_queries(fv_golden_run(array(
+		'filter'  => array('ex_addr' => '192.0.2.9'),
+		'threads' => 4,
+		'cells'   => array('', '0', '[]', ''),
+		'running' => array('0'),
+	)));
+
+	expect($shards)->toHaveCount(3);
+
+	foreach ($shards as $shard) {
+		expect($shard['sql'])->toMatch('/ FROM plugin_flowview_raw_\d+ WHERE ex_addr = \?( AND \(`end_time` >= \? AND `start_time` <= \?\))? GROUP BY /');
+		expect($shard['params'][0])->toBe('192.0.2.9');
+		expect(substr_count($shard['sql'], '?'))->toBe(count($shard['params']));
+	}
+});

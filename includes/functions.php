@@ -3523,7 +3523,7 @@ function flowview_query_where(array $data, array &$params): string {
 	}
 
 	if (isset($data['ex_addr']) && $data['ex_addr'] != '-1' && $data['ex_addr'] != '' && $data['ex_addr'] != '0') {
-		$where .= ($where != '' ? ' AND ' : '') . 'ex_addr = ?';
+		$where .= ($where != '' ? ' AND ' : 'WHERE ') . 'ex_addr = ?';
 		$params[] = $data['ex_addr'];
 	}
 
