@@ -165,3 +165,19 @@ it('does not use create_function() (removed in PHP 8.0)', function () use ($file
         }
 });
 
+
+it('does not use curl_close() (no effect since PHP 8.0, deprecated in PHP 8.5)', function () use ($files) {
+        foreach ($files as $relativeFile) {
+                // Net/ is a bundled library. setup.php's call is removed separately,
+                // as other pending changes edit that file.
+                if (strpos($relativeFile, 'Net/') === 0 || $relativeFile === 'setup.php') {
+                        continue;
+                }
+
+                $contents = plugin_test_read_source_file($relativeFile);
+
+                expect(preg_match('/(?<![.>:])\bcurl_close\s*\(/', $contents))->toBe(0,
+                        "{$relativeFile} uses curl_close() which is deprecated in PHP 8.5"
+                );
+        }
+});

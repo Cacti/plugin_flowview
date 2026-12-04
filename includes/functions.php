@@ -1120,21 +1120,16 @@ function flowview_show_summary(&$data): void {
 
 
 /**
- * @return void
+ * The title of the report page's filter, and whether its Filter has a Report
+ * of its own, so that the page does not offer one.
+ *
+ * @return array{0: string, 1: bool}
  */
-function flowview_display_filter(): void {
-	global $stat_report_array, $stat_columns_array, $print_report_array, $print_columns_array;
+function flowview_filter_heading(): array {
+	global $stat_report_array, $print_report_array;
 
-	global $config, $graph_timeshifts, $graph_timespans, $graph_heights;
-
-	global $cutoff_lines, $cutoff_octets;
-
-	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
-
-	$title  = __esc('Undefined Filter [ Select Filter to get Details ]', 'flowview');
-
-	$report_fixed   = false;
-	$report_printed = substr((string) get_nfilter_request_var('report'), 0, 1) == 'p';
+	$title        = __esc('Undefined Filter [ Select Filter to get Details ]', 'flowview');
+	$report_fixed = false;
 
 	if (get_filter_request_var('query') > 0) {
 		$row = flowview_db_fetch_row_prepared('SELECT name, statistics, printed
@@ -1152,8 +1147,134 @@ function flowview_display_filter(): void {
 		}
 	}
 
+	return [$title, $report_fixed];
+}
+
+/**
+ * The Report select's options.  It is only on the page for a Filter, so
+ * there is always one selected.
+ *
+ * @return array<int|string, string>
+ */
+function flowview_filter_report_options(): array {
+	global $stat_report_array, $print_report_array;
+
+	$reports = [];
+
+	$reports[0] = __('Select a Report', 'flowview');
+
+	foreach ($stat_report_array as $key => $value) {
+		if ($key > 0) {
+			$reports['s' . $key] = __('Statistical: %s', $value, 'flowview');
+		}
+	}
+
+	foreach ($print_report_array as $key => $value) {
+		if ($key > 0) {
+			$reports['p' . $key] = __('Printed: %s', $value, 'flowview');
+		}
+	}
+
+	return $reports;
+}
+
+/**
+ * The Sort Field select's options for the Report on the page, or for the
+ * Filter's own when the page has none.  The sort field request variable is
+ * set to what the Report sorts by when it has none, or names a column by
+ * number, and to the Filter's sort field when the Report is the Filter's.
+ *
+ * @return mixed
+ */
+function flowview_filter_sort_columns() {
+	global $stat_columns_array, $print_columns_array;
+
+	$columns[0] = __('Select a Filter First', 'flowview');
+
+	if (trim(get_request_var('report'), 'sp') != '0') {
+		if (substr(get_request_var('report'), 0, 1) == 's') {
+			$report = trim(get_request_var('report'), 's');
+
+			if (isset($stat_columns_array[$report])) {
+				$columns = $stat_columns_array[$report];
+			}
+		} else {
+			$report = trim(get_request_var('report'), 'p');
+
+			if (isset($print_columns_array[$report])) {
+				$columns = $print_columns_array[$report];
+			}
+		}
+
+		$sortfield = get_request_var('sortfield');
+		if (empty($sortfield) || (is_numeric($sortfield) && $sortfield > 0)) {
+			set_request_var('sortfield', 'bytes');
+		}
+	} elseif (get_request_var('query') > 0) {
+		$report = flowview_db_fetch_row_prepared('SELECT printed, statistics, sortfield
+									FROM plugin_flowview_queries
+									WHERE id = ?',
+			[get_request_var('query')]);
+
+		if (cacti_sizeof($report)) {
+			if ($report['statistics'] > 0) {
+				$columns = $stat_columns_array[$report['statistics']];
+			} elseif ($report['printed'] > 0) {
+				$columns = $print_columns_array[$report['printed']];
+			}
+
+			if (is_numeric($report['sortfield']) && $report['sortfield'] > 0) {
+				$report['sortfield'] = 'bytes';
+			}
+
+			set_request_var('sortfield', $report['sortfield']);
+		}
+	}
+
+	return $columns;
+}
+
+/**
+ * @return void
+ */
+function flowview_display_filter(): void {
+	// includes/arrays.php fills these, and the functions below read them as globals
+	global $stat_report_array, $stat_columns_array, $print_report_array, $print_columns_array;
+
+	global $config, $graph_timeshifts, $graph_timespans, $graph_heights;
+
+	global $cutoff_lines, $cutoff_octets;
+
+	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
+
+	[$title, $report_fixed] = flowview_filter_heading();
+
+	$report_printed = substr((string) get_nfilter_request_var('report'), 0, 1) == 'p';
+
 	html_start_box($title . '&nbsp;<span id="text"></span>', '100%', false, 3, 'center', '');
 
+	flowview_print_filter_query_row();
+
+	// the Report is part of the Filter and what is cached for it, so it is only on the page when the Filter has none
+	flowview_print_filter_report_row(get_request_var('query') > 0 && !$report_fixed);
+
+	flowview_print_filter_timespan_row();
+
+	flowview_print_filter_graph_row($report_printed);
+
+	flowview_print_filter_dialogs();
+
+	flowview_print_filter_script();
+
+	html_end_box();
+}
+
+/**
+ * The filter's first row: the Filter select and its buttons.
+ *
+ * @return void
+ */
+function flowview_print_filter_query_row(): void {
 	?>
 	<tr class='even'>
 		<td>
@@ -1193,12 +1314,24 @@ function flowview_display_filter(): void {
 					</td>
 				</tr>
 			</table>
+<?php
+}
+
+/**
+ * The filter's second row: the Report, when the page offers one, the sort
+ * field and the limits.
+ *
+ * @param bool $report_shown
+ *
+ * @return void
+ */
+function flowview_print_filter_report_row(bool $report_shown): void {
+	global $cutoff_lines, $cutoff_octets;
+
+	?>
 			<table class='filterTable'>
 				<tr>
 					<?php
-					/* the Report is part of the Filter and what is cached for it, so it is only on the page when the Filter has none */
-					$report_shown = get_request_var('query') > 0 && !$report_fixed;
-
 					if ($report_shown) {
 					?>
 					<td>
@@ -1207,24 +1340,7 @@ function flowview_display_filter(): void {
 					<td>
 						<select id='report' name='report'>
 							<?php
-							$reports = [];
-
-							if (get_request_var('query') > 0) {
-								$reports[0] = __('Select a Report', 'flowview');
-								foreach($stat_report_array as $key => $value) {
-									if ($key > 0) {
-										$reports['s' . $key] = __('Statistical: %s', $value, 'flowview');
-									}
-								}
-
-								foreach($print_report_array as $key => $value) {
-									if ($key > 0) {
-										$reports['p' . $key] = __('Printed: %s', $value, 'flowview');
-									}
-								}
-							} else {
-								$reports[0] = __('Select a Filter First', 'flowview');
-							}
+							$reports = flowview_filter_report_options();
 
 							if (cacti_sizeof($reports)) {
 								foreach($reports as $key => $value) {
@@ -1241,47 +1357,7 @@ function flowview_display_filter(): void {
 					<td>
 						<select id='sortfield' name='sortfield'>
 							<?php
-							$columns[0] = __('Select a Filter First', 'flowview');
-
-							if (trim(get_request_var('report'), 'sp') != '0') {
-								if (substr(get_request_var('report'), 0, 1) == 's') {
-									$report = trim(get_request_var('report'), 's');
-
-									if (isset($stat_columns_array[$report])) {
-										$columns = $stat_columns_array[$report];
-									}
-								} else {
-									$report = trim(get_request_var('report'), 'p');
-
-									if (isset($print_columns_array[$report])) {
-										$columns = $print_columns_array[$report];
-									}
-								}
-
-								$sortfield = get_request_var('sortfield');
-								if (empty($sortfield) || (is_numeric($sortfield) && $sortfield > 0)) {
-									set_request_var('sortfield', 'bytes');
-								}
-							} elseif (get_request_var('query') > 0) {
-								$report = flowview_db_fetch_row_prepared('SELECT printed, statistics, sortfield
-									FROM plugin_flowview_queries
-									WHERE id = ?',
-									array(get_request_var('query')));
-
-								if (cacti_sizeof($report)) {
-									if ($report['statistics'] > 0) {
-										$columns = $stat_columns_array[$report['statistics']];
-									} elseif ($report['printed'] > 0) {
-										$columns = $print_columns_array[$report['printed']];
-									}
-
-									if (is_numeric($report['sortfield']) && $report['sortfield'] > 0) {
-										$report['sortfield'] = 'bytes';
-									}
-
-									set_request_var('sortfield', $report['sortfield']);
-								}
-							}
+							$columns = flowview_filter_sort_columns();
 
 							if (cacti_sizeof($columns)) {
 								foreach($columns as $key => $value) {
@@ -1352,6 +1428,18 @@ function flowview_display_filter(): void {
 					</td>
 				</tr>
 			</table>
+<?php
+}
+
+/**
+ * The filter's timespan row.
+ *
+ * @return void
+ */
+function flowview_print_filter_timespan_row(): void {
+	global $graph_timeshifts, $graph_timespans;
+
+	?>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1408,6 +1496,20 @@ function flowview_display_filter(): void {
 					</td>
 				</tr>
 			</table>
+<?php
+}
+
+/**
+ * The filter's chart row, and the end of the filter form.
+ *
+ * @param bool $report_printed Whether the page is for a printed report, which has no charts.
+ *
+ * @return void
+ */
+function flowview_print_filter_graph_row(bool $report_printed): void {
+	global $graph_heights;
+
+	?>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1469,6 +1571,16 @@ function flowview_display_filter(): void {
 		</form>
 		</td>
 	</tr>
+<?php
+}
+
+/**
+ * The save and delete dialogs.
+ *
+ * @return void
+ */
+function flowview_print_filter_dialogs(): void {
+	?>
     <tr>
 		<td>
 			<div id='save_div' style='display:none;' title='<?php print __esc('Save Flow Filter', 'flowview');?>'>
@@ -1476,8 +1588,8 @@ function flowview_display_filter(): void {
 					<label for='snewname' style='margin:5px;'><?php print __esc('New Name', 'flowview');?></label>
 					<input id='snewname' type='text' style='margin:5px;' size='35'>
 					<br>
-					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview');?>'></button>
-					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview');?>'></button>
+					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview'); ?></button>
+					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview'); ?></button>
 					<input id='snew' type='hidden' value='0'>
 					<input id='srename' type='hidden' value='0'>
 				</form>
@@ -1486,19 +1598,29 @@ function flowview_display_filter(): void {
 				<form id='delete_form' style='padding:3px;margin:3px;' method='post' action='#'>
 					<p><?php print __('To Delete this Flow Filter, press Continue.  If the Flow Filter is in use in a Scheduled Report, the operation will be blocked.', 'flowview');?></p>
 					<br>
-					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview');?>'></button>
-					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview');?>'></button>
+					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview'); ?></button>
+					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview'); ?></button>
 				</form>
 			</div>
 		</td>
 	</tr>
+<?php
+}
+
+/**
+ * The filter's script.
+ *
+ * @return void
+ */
+function flowview_print_filter_script(): void {
+	?>
 	<tr><td>
 	<script type='text/javascript' <?php print plugin_flowview_csp_nonce(); ?>>
 
 	var height    = $(window).height() - 200;
 	var date1Open = false;
 	var date2Open = false;
-	var graphType = '<?php print get_request_var('graph_type');?>';
+	var graphType = <?php print json_encode((string) get_request_var('graph_type'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
 	/* the Filter the page was drawn for, should the Filter select have lost it */
 	var flowviewQueryId = <?php print (int) get_request_var('query');?>;
@@ -2311,8 +2433,6 @@ function flowview_display_filter(): void {
 	</script>
 	</td></tr>
 	<?php
-
-	html_end_box();
 }
 
 /**
@@ -3190,6 +3310,11 @@ function get_category_columns($statistics, $domain) {
  * $force_nat then decides the NAT mode instead of the request variables.
  * Use flowview_plan_filter() rather than calling this for a plan.
  *
+ * The work is done in steps: the Filter's SQL conditions and limits
+ * (flowview_query_filter()), the report's SQL (flowview_query_report()),
+ * the map and reduce structures (flowview_query_structures()), running them
+ * (flowview_query_results()) and the report table (flowview_query_table()).
+ *
  * @param mixed      $session
  * @param mixed      $query_id
  * @param mixed      $start
@@ -3201,6 +3326,7 @@ function get_category_columns($statistics, $domain) {
  * @return mixed
  */
 function run_flow_query($session, $query_id, $start, $end, bool $plan_only = false, ?bool $force_nat = null, ?array &$plan = null) {
+	// includes/arrays.php, required below, fills this global
 	global $stat_columns_array;
 
 	global $config, $graph_timespans;
@@ -3208,13 +3334,6 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 	if (empty($query_id)) {
 		return false;
 	}
-
-	$time = time();
-
-	$sql_where        = '';
-	$sql_params       = [];
-	$sql_range        = '';
-	$sql_range_params = [];
 
 	$key  = get_flowview_session_key($query_id, $start, $end);
 	if ($session && isset($_SESSION['sess_flowdata'][$key])) {
@@ -3242,1116 +3361,566 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		WHERE id = ?',
 		[$query_id]);
 
-	/*-------------------------------------------------------------*/
-	/* Overrides - These variables can be overridden by the user   */
-	/* in the user interface.                                      */
-	/*-------------------------------------------------------------*/
+	flowview_query_apply_overrides($data);
 
-	/* date range override */
-	if (isset_request_var('includeif') && get_request_var('includeif') > 0) {
-		$sql_range = get_date_filter($sql_range, $sql_range_params, $start, $end, get_request_var('includeif'));
-	} elseif (isset($data['includeif']) && $data['includeif'] > 0) {
-		$sql_range = get_date_filter($sql_range, $sql_range_params, $start, $end, $data['includeif']);
-	} else {
-		$sql_range = get_date_filter($sql_range, $sql_range_params, $start, $end);
-	}
+	$filter = flowview_query_filter($data, $start, $end);
+	$sql    = flowview_query_report($data, $plan_only, $stat_columns_array);
 
-	/* limit override */
-	if (isset_request_var('cutofflines') && get_request_var('cutofflines') != 999999) {
-		$lines = get_request_var('cutofflines');
-	} elseif (isset_request_var('cutofflines') && get_request_var('cutofflines') == 999999) {
-		$lines = '9999999999';
-	} elseif ($data['cutofflines'] != 999999) {
-		$lines = $data['cutofflines'];
-	} elseif ($data['cutofflines'] == 999999) {
-		$lines = '9999999999';
-	} else {
-		$lines = 20;
-	}
-
-	/* limits override */
-	if (get_request_var('exclude') > 0) {
-		$sql_limit = 'LIMIT ' . get_filter_request_var('exclude') .  ',' . $lines;
-	} else {
-		$sql_limit = 'LIMIT ' . $lines;
-	}
-
-	/* octets override */
-	if (isset_request_var('cutoffoctets') && get_filter_request_var('cutoffoctets') > 0) {
-		$sql_having = 'HAVING bytes > ' . get_filter_request_var('cutoffoctets');
-	} elseif (isset($data['cutoffoctets']) && $data['cutoffoctets'] > 0) {
-		$sql_having = 'HAVING bytes < ' . $data['cutoffoctets'];
-	} else {
-		$sql_having = '';
-	}
-
-	/* the Listener is part of the Filter and what is materialized, so it is taken from the saved Filter, not the page */
-	if (isset($data['device_id']) && $data['device_id'] > 0) {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['device_id'], 'listener_id');
-	}
-
-	/* the Stream is part of the Filter too, so it is also taken from the saved Filter */
-	if (isset($data['ex_addr']) && $data['ex_addr'] != '-1' && $data['ex_addr'] != '' && $data['ex_addr'] != '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'ex_addr = ?';
-		$sql_params[] = $data['ex_addr'];
-	}
-
-	/* report override, unless the filter has a report, as it is part of what is cached */
-	$report = '';
-
-	if (isset_request_var('report')) {
-		if (flowview_filter_report_key($data) == '') {
-			$report  = get_nfilter_request_var('report');
-			$nreport = trim(get_nfilter_request_var('report'), 'sp');
-			if (strpos($report, 's') !== false && is_numeric($nreport)) {
-				$data['statistics'] = $nreport;
-				$data['printed']    = 0;
-			} elseif (strpos($report, 'p') !== false && is_numeric($nreport)) {
-				$data['printed']    = $nreport;
-				$data['statistics'] = 0;
-			}
-		}
-	} elseif (!sizeof($data)) {
+	if ($sql === null) {
 		return false;
+	}
+
+	// use post-NAT data instead of the original src/dst values - issue#110
+	$sql = $sql->forQuery($sql->order, $sql->printed, flowview_query_use_nat($data, $force_nat));
+
+	[$stru_inners, $stru_outer] = flowview_query_structures($sql, $filter, $start, $end);
+
+	if ($plan_only) {
+		$plan = array_map('parallel_database_query_table_md5', $stru_inners);
+
+		return true;
+	}
+
+	$results = flowview_query_results($sql, $filter, $stru_inners, $stru_outer, $data['statistics'], $start, $end);
+
+	if (!cacti_sizeof($results)) {
+		return false;
+	}
+
+	$output          = $data;
+	$output['data']  = $results;
+	$output['table'] = flowview_query_table($data, $results);
+	$output['title'] = $title;
+
+	return $output;
+}
+
+/**
+ * Apply the report and sort field the page asked for to a saved Filter.
+ *
+ * The Report is part of what is cached for a Filter, so the page's is only
+ * used for a Filter that has none.  'sN' asks for statistical report N and
+ * 'pN' for printed report N.
+ *
+ * @param array<string, mixed> $data The Filter, changed in place.
+ *
+ * @return void
+ */
+function flowview_query_apply_overrides(array &$data): void {
+	if (isset_request_var('report') && flowview_filter_report_key($data) == '') {
+		$report  = get_nfilter_request_var('report');
+		$nreport = trim(get_nfilter_request_var('report'), 'sp');
+		if (strpos($report, 's') !== false && is_numeric($nreport)) {
+			$data['statistics'] = $nreport;
+			$data['printed']    = 0;
+		} elseif (strpos($report, 'p') !== false && is_numeric($nreport)) {
+			$data['printed']    = $nreport;
+			$data['statistics'] = 0;
+		}
 	}
 
 	/* sort field override */
 	if (isset_request_var('sortfield')) {
 		$data['sortfield'] = get_request_var('sortfield');
 	}
+}
 
-	/*-------------------------------------------------------------*/
-	/* Non-Overrides - These variables can not be overridden       */
-	/* in the user interface.                                      */
-	/*-------------------------------------------------------------*/
+/**
+ * The SQL conditions and limits of a Filter: its WHERE and time range, each
+ * with its parameters, and the LIMIT and HAVING, which the page can change.
+ *
+ * @param array<string, mixed> $data
+ * @param mixed                $start
+ * @param mixed                $end
+ *
+ * @return array{where: string, params: array<int, mixed>, range: string, range_params: array<int, mixed>, limit: string, having: string}
+ */
+function flowview_query_filter(array $data, $start, $end): array {
+	$range_params = [];
+	$params       = [];
 
-	/* template id filter */
+	$range = get_date_filter('', $range_params, $start, $end, flowview_query_range_type($data));
+	$where = flowview_query_where($data, $params);
+
+	// limits override
+	if (get_request_var('exclude') > 0) {
+		$limit = 'LIMIT ' . get_filter_request_var('exclude') . ',' . flowview_query_lines($data);
+	} else {
+		$limit = 'LIMIT ' . flowview_query_lines($data);
+	}
+
+	// octets override
+	if (isset_request_var('cutoffoctets') && get_filter_request_var('cutoffoctets') > 0) {
+		$having = 'HAVING bytes > ' . get_filter_request_var('cutoffoctets');
+	} elseif (isset($data['cutoffoctets']) && $data['cutoffoctets'] > 0) {
+		$having = 'HAVING bytes < ' . $data['cutoffoctets'];
+	} else {
+		$having = '';
+	}
+
+	return [
+		'where'        => $where,
+		'params'       => $params,
+		'range'        => $range,
+		'range_params' => $range_params,
+		'limit'        => $limit,
+		'having'       => $having,
+	];
+}
+
+/**
+ * Which part of a flow must be in the time range: the page's choice, else
+ * the Filter's, else any part.  See get_date_filter().
+ *
+ * @param array<string, mixed> $data
+ *
+ * @return mixed
+ */
+function flowview_query_range_type(array $data) {
+	if (isset_request_var('includeif') && get_request_var('includeif') > 0) {
+		return get_request_var('includeif');
+	}
+
+	if (isset($data['includeif']) && $data['includeif'] > 0) {
+		return $data['includeif'];
+	}
+
+	return 1;
+}
+
+/**
+ * How many lines the report returns: the page's choice, else the Filter's,
+ * where 999999 means all of them.
+ *
+ * @param array<string, mixed> $data
+ *
+ * @return mixed
+ */
+function flowview_query_lines(array $data) {
+	if (isset_request_var('cutofflines')) {
+		return get_request_var('cutofflines') != 999999 ? get_request_var('cutofflines') : '9999999999';
+	}
+
+	return $data['cutofflines'] != 999999 ? $data['cutofflines'] : '9999999999';
+}
+
+/**
+ * The WHERE of a Filter's columns, in the order they are tested.
+ *
+ * The Listener and the Stream are part of the Filter and what is
+ * materialized, so they are taken from the saved Filter, not the page.
+ *
+ * @param array<string, mixed> $data
+ * @param array<int, mixed>    $params The WHERE's parameters, added to.
+ *
+ * @return string
+ */
+function flowview_query_where(array $data, array &$params): string {
+	$where = '';
+
+	if (isset($data['device_id']) && $data['device_id'] > 0) {
+		$where = get_numeric_filter($where, $params, $data['device_id'], 'listener_id');
+	}
+
+	if (isset($data['ex_addr']) && $data['ex_addr'] != '-1' && $data['ex_addr'] != '' && $data['ex_addr'] != '0') {
+		$where .= ($where != '' ? ' AND ' : 'WHERE ') . 'ex_addr = ?';
+		$params[] = $data['ex_addr'];
+	}
+
 	if (isset($data['template_id']) && $data['template_id'] >= 0) {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['template_id'], 'template_id');
+		$where = get_numeric_filter($where, $params, $data['template_id'], 'template_id');
 	}
 
-	/* source ip filter */
-	if (isset($data['sourceip']) && $data['sourceip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['sourceip'], 'src_addr');
-	}
-
-	/* source interface filter */
-	if (isset($data['sourceinterface']) && $data['sourceinterface'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['sourceinterface'], 'src_if');
-	}
-
-	/* source port filter */
-	if (isset($data['sourceport']) && $data['sourceport'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['sourceport'], 'src_port');
-	}
-
-	/* source as filter */
-	if (isset($data['sourceas']) && $data['sourceas'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['sourceas'], 'src_as');
-	}
-
-	/* destination ip filter */
-	if (isset($data['destip']) && $data['destip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['destip'], 'dst_addr');
-	}
-
-	/* destination interface filter */
-	if (isset($data['destinterface']) && $data['destinterface'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['destinterface'], 'dst_if');
-	}
-
-	/* destination port filter */
-	if (isset($data['destport']) && $data['destport'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['destport'], 'dst_port');
-	}
-
-	/* destination as filter */
-	if (isset($data['destas']) && $data['destas'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['destas'], 'dst_as');
-	}
-
-	/* post-nat source ip filter */
-	if (isset($data['postnatsourceip']) && $data['postnatsourceip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['postnatsourceip'], 'post_nat_src_addr');
-	}
-
-	/* post-nat source port filter */
-	if (isset($data['postnatsourceport']) && $data['postnatsourceport'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['postnatsourceport'], 'post_nat_src_port');
-	}
-
-	/* post-nat destination ip filter */
-	if (isset($data['postnatdestip']) && $data['postnatdestip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['postnatdestip'], 'post_nat_dst_addr');
-	}
-
-	/* post-nat destination port filter */
-	if (isset($data['postnatdestport']) && $data['postnatdestport'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['postnatdestport'], 'post_nat_dst_port');
-	}
-
-	/* protocols filter */
-	if (isset($data['protocols']) && $data['protocols'] != '' && $data['protocols'] != '0') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['protocols'], 'protocol');
-	}
-
-	/* tcp flags filter */
-	if (isset($data['tcpflags']) && $data['tcpflags'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['tcpflags'], 'flags');
-	}
-
-	/* tos filter */
-	if (isset($data['tosfields']) && $data['tosfields'] != '') {
-		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['tosfields'], 'tos');
-	}
-
-	/*-------------------------------------------------------------*/
-	/* Query construction phase.  For each report, construct the   */
-	/* inner query (map phase) and the outer query (reduce phase)  */
-	/* the will pull the results from the database, either in      */
-	/* parallel (the new default), or as a single union query      */
-	/*-------------------------------------------------------------*/
-
-	$sql       = '';
-	$sql_outer = '';
-	$sql_inner = '';
-
-	$sql_inner1         = '';
-	$sql_inner2         = '';
-	$sql_groupby        = '';
-	$sql_inner_groupby  = '';
-	$sql_inner_groupby1 = '';
-	$sql_inner_groupby2 = '';
-	$sql_order          = '';
-
-	if (cacti_sizeof($data)) {
-		if ($data['statistics'] > 0) {
-			$request_type = 'statistics';
-
-			if ($data['statistics'] == 99) {
-				$data['sortfield'] = '-1';
-			} elseif (!isset($stat_columns_array[$data['statistics']][$data['sortfield']])) {
-				$data['sortfield'] = 'bytes';
-			}
-
-			switch($data['statistics']) {
-				case 99:
-					$sql_array = array(
-						array('name' => 'p0To32',       'min' => 0,    'max' => 32,   'title' => __('%d - %d Bytes', 0, 32, 'flowview')),
-						array('name' => 'p32To64',      'min' => 32,   'max' => 64,   'title' => __('%d - %d Bytes', 32, 64, 'flowview')),
-						array('name' => 'p64To96',      'min' => 64,   'max' => 96,   'title' => __('%d - %d Bytes', 64, 96, 'flowview')),
-						array('name' => 'p96To128',     'min' => 96,   'max' => 128,  'title' => __('%d - %d Bytes', 96, 128, 'flowview')),
-						array('name' => 'p128To160',    'min' => 128,  'max' => 160,  'title' => __('%d - %d Bytes', 128, 160, 'flowview')),
-						array('name' => 'p160To192',    'min' => 160,  'max' => 192,  'title' => __('%d - %d Bytes', 160, 192, 'flowview')),
-						array('name' => 'p192To224',    'min' => 192,  'max' => 224,  'title' => __('%d - %d Bytes', 192, 224, 'flowview')),
-						array('name' => 'p224To256',    'min' => 224,  'max' => 256,  'title' => __('%d - %d Bytes', 224, 256, 'flowview')),
-						array('name' => 'p256To288',    'min' => 256,  'max' => 288,  'title' => __('%d - %d Bytes', 256, 288, 'flowview')),
-						array('name' => 'p288To320',    'min' => 288,  'max' => 320,  'title' => __('%d - %d Bytes', 288, 320, 'flowview')),
-						array('name' => 'p320To352',    'min' => 320,  'max' => 352,  'title' => __('%d - %d Bytes', 320, 352, 'flowview')),
-						array('name' => 'p352To384',    'min' => 352,  'max' => 384,  'title' => __('%d - %d Bytes', 352, 384, 'flowview')),
-						array('name' => 'p384To416',    'min' => 384,  'max' => 416,  'title' => __('%d - %d Bytes', 384, 416, 'flowview')),
-						array('name' => 'p416To448',    'min' => 416,  'max' => 448,  'title' => __('%d - %d Bytes', 416, 448, 'flowview')),
-						array('name' => 'p448To480',    'min' => 448,  'max' => 480,  'title' => __('%d - %d Bytes', 448, 480, 'flowview')),
-						array('name' => 'p480To512',    'min' => 480,  'max' => 512,  'title' => __('%d - %d Bytes', 480, 512, 'flowview')),
-						array('name' => 'p512To544',    'min' => 512,  'max' => 544,  'title' => __('%d - %d Bytes', 512, 544, 'flowview')),
-						array('name' => 'p544To576',    'min' => 544,  'max' => 576,  'title' => __('%d - %d Bytes', 544, 576, 'flowview')),
-						array('name' => 'p576To1024',   'min' => 576,  'max' => 1024, 'title' => __('%d - %d Bytes', 576, 1024, 'flowview')),
-						array('name' => 'p1024To1536',  'min' => 1024, 'max' => 1536, 'title' => __('%d - %d Bytes', 1024, 1536, 'flowview')),
-						array('name' => 'p1536To2048',  'min' => 1536, 'max' => 2048, 'title' => __('%d - %d Bytes', 1536, 2048, 'flowview')),
-						array('name' => 'p2048To2560',  'min' => 2048, 'max' => 2560, 'title' => __('%d - %d Bytes', 2048, 2560, 'flowview')),
-						array('name' => 'p2560To3072',  'min' => 2560, 'max' => 3072, 'title' => __('%d - %d Bytes', 2560, 3072, 'flowview')),
-						array('name' => 'p3072To3568',  'min' => 3072, 'max' => 3568, 'title' => __('%d - %d Bytes', 3072, 3568, 'flowview')),
-						array('name' => 'p3568To4096',  'min' => 3568, 'max' => 4096, 'title' => __('%d - %d Bytes', 3568, 4096, 'flowview')),
-						array('name' => 'p4096To4608',  'min' => 4096, 'max' => 4608, 'title' => __('%d - %d Bytes', 4096, 4680, 'flowview')),
-						array('name' => 'p4608ToInfin', 'min' => 4680, 'max' => -1,   'title' => __esc('> %d Bytes', 4680, 'flowview'))
-					);
-
-					$sql_outer = $sql_inner = '';
-
-					foreach($sql_array as $el) {
-						$sql_outer .= ($sql_outer != '' ? ', ':'SELECT ') . 'SUM(' . $el['name'] . ') AS ' . $el['name'];
-						$sql_inner .= ($sql_inner != '' ? ', ':'SELECT ') .
-							'SUM(CASE WHEN bytes_ppacket BETWEEN ' .
-							$el['min'] . ' AND ' . $el['max'] . ' THEN bytes_ppacket ELSE 0 END) AS ' . $el['name'];
-					}
-
-					$sql_groupby       = '';
-					$sql_inner_groupby = '';
-					$sql_order         = '';
-
-					break;
-				case 2:
-					$sql_outer = 'SELECT src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_rdomain';
-					$sql_inner_groupby = 'GROUP BY src_rdomain';
-
-					break;
-				case 3:
-					$sql_outer = 'SELECT dst_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT dst_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY dst_rdomain';
-					$sql_inner_groupby = 'GROUP BY dst_rdomain';
-
-					break;
-				case 4:
-					$sql_outer = 'SELECT src_rdomain, dst_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_rdomain, dst_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_rdomain, dst_rdomain';
-					$sql_inner_groupby = 'GROUP BY src_rdomain, dst_rdomain';
-
-					break;
-				case 5:
-					$sql_outer = 'SELECT dst_port, protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT dst_port, protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY dst_port, protocol';
-					$sql_inner_groupby = 'GROUP BY dst_port, protocol';
-
-					break;
-				case 6:
-					$sql_outer = 'SELECT src_port, protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_port, protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_port, protocol';
-					$sql_inner_groupby = 'GROUP BY src_port, protocol';
-
-					break;
-				case 7:
-					$sql_outer = 'SELECT src_port, dst_port, protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_port, dst_port, protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_port, dst_port, protocol';
-					$sql_inner_groupby = 'GROUP BY src_port, dst_port, protocol';
-
-					break;
-				case 8:
-					$sql_outer = 'SELECT INET6_NTOA(dst_addr) AS dst_addr, dst_domain, dst_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT dst_addr, dst_domain, dst_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY INET6_NTOA(dst_addr)';
-					$sql_inner_groupby = 'GROUP BY dst_addr';
-
-					break;
-				case 9:
-					$sql_outer = 'SELECT INET6_NTOA(src_addr) AS src_addr, src_domain, src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_addr, src_domain, src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY INET6_NTOA(src_addr)';
-					$sql_inner_groupby = 'GROUP BY src_addr';
-
-					break;
-				case 10:
-					$sql_outer = 'SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_inner = 'SELECT src_addr, dst_addr,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_groupby       = 'GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)';
-					$sql_inner_groupby = 'GROUP BY src_addr, dst_addr';
-
-					break;
-				case 11:
-					$sql_outer  = 'SELECT INET6_NTOA(src_addr) AS src_addr, src_domain, src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner1 = 'SELECT src_addr, src_domain AS src_domain, src_rdomain AS src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner2 = 'SELECT dst_addr AS src_addr, dst_domain AS src_domain, dst_rdomain AS src_rdomain,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby        = 'GROUP BY INET6_NTOA(src_addr)';
-					$sql_inner_groupby1 = 'GROUP BY src_addr';
-					$sql_inner_groupby2 = 'GROUP BY dst_addr';
-
-					break;
-				case 12:
-					$sql_outer = 'SELECT protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT protocol,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY protocol';
-					$sql_inner_groupby = 'GROUP BY protocol';
-
-					break;
-				case 17:
-					$sql_outer = 'SELECT src_if,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_if,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_if';
-					$sql_inner_groupby = 'GROUP BY src_if';
-
-					break;
-				case 18:
-					$sql_outer = 'SELECT dst_if,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT dst_if,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY dst_if';
-					$sql_inner_groupby = 'GROUP BY dst_if';
-
-					break;
-				case 23:
-					$sql_outer = 'SELECT src_if, dst_if,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_if, dst_if,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_if, dst_if';
-					$sql_inner_groupby = 'GROUP BY src_if, dst_if';
-
-					break;
-				case 19:
-					$sql_outer = 'SELECT src_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_as';
-					$sql_inner_groupby = 'GROUP BY src_as';
-
-					break;
-				case 20:
-					$sql_outer = 'SELECT dst_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT dst_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY dst_as';
-					$sql_inner_groupby = 'GROUP BY dst_as';
-
-					break;
-				case 21:
-					$sql_outer = 'SELECT src_as, dst_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_as, dst_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_as, dst_as';
-					$sql_inner_groupby = 'GROUP BY src_as, dst_as';
-
-					break;
-				case 22:
-					$sql_outer = 'SELECT tos,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT tos,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY tos';
-					$sql_inner_groupby = 'GROUP BY tos';
-
-					break;
-				case 24:
-					$sql_outer = 'SELECT src_prefix,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_prefix,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_prefix';
-					$sql_inner_groupby = 'GROUP BY src_prefix';
-
-					break;
-				case 25:
-					$sql_outer = 'SELECT dst_prefix,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT dst_prefix,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY dst_prefix';
-					$sql_inner_groupby = 'GROUP BY dst_prefix';
-
-					break;
-				case 26:
-					$sql_outer = 'SELECT src_prefix, dst_prefix,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_inner = 'SELECT src_prefix, dst_prefix,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
-
-					$sql_groupby       = 'GROUP BY src_prefix, dst_prefix';
-					$sql_inner_groupby = 'GROUP BY src_prefix, dst_prefix';
-
-					break;
-			}
-
-			if ($data['statistics'] != 99) {
-				if ($data['sortfield'] == 'src_addr' || $data['sortfield'] == 'dst_addr') {
-					$sql_order = 'ORDER BY INET6_NTOA(' . $data['sortfield'] . ')';
-				} else {
-					$sql_order = 'ORDER BY ' . $data['sortfield'] .
-						(preg_match('/^(bytes|packets|flows)$/i', $data['sortfield']) ? ' DESC':' ASC');
-				}
-			}
-		} elseif ($data['printed'] > 0) {
-			$request_type = 'printed';
-
-			/**
-			 * For printed reports, we have to be careful as they return several million rows.  So, to
-			 * to work around this, we will only return the top X matching to reduce the load on the
-			 * main database and to reduce the call time.  We will limit to the first 100 which accommodates
-			 * the top and lower clip levels.
-			 *
-			 * Also, since the sort becomes relevant we have to change the table md5sum to include the sort
-			 * direction.  So, as a result we will have to include that into the request so that the
-			 * caching is enhanced to take into account that attribute.
-			 *
-			 * So, to do this, we set the $sql_limit and the $sql_order on the $stru_inner attributes
-			 * that way we can include that in the table md5sum in order for caching to continue
-			 * to work as expected without crashing the server.
-			 */
-			switch($data['printed']) {
-				case '1':
-					$sql_outer = 'SELECT src_if, INET6_NTOA(src_addr) AS src_addr, dst_if, INET6_NTOA(dst_addr) AS dst_addr,
-						protocol, src_port, dst_port, tos, flags,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_inner = 'SELECT src_if, src_addr, dst_if, dst_addr,
-						protocol, src_port, dst_port, tos, flags,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_groupby = 'GROUP BY src_if, INET6_NTOA(src_addr), dst_if,
-						INET6_NTOA(dst_addr), protocol, src_port, dst_port, tos, flags';
-
-					$sql_inner_groupby = 'GROUP BY src_if, src_addr, dst_if,
-						dst_addr, protocol, src_port, dst_port, tos, flags';
-
-					break;
-				case '4':
-					$sql_outer = 'SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr,
-						protocol, src_as, dst_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_inner = 'SELECT src_addr, dst_addr,
-						protocol, src_as, dst_as,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_groupby       = 'GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr), protocol, src_as, dst_as';
-					$sql_inner_groupby = 'GROUP BY src_addr, dst_addr, protocol, src_as, dst_as';
-
-					break;
-				case '5':
-					$sql_outer = 'SELECT start_time, end_time,
-						src_if, INET6_NTOA(src_addr) AS src_addr, src_port,
-						dst_if, INET6_NTOA(dst_addr) AS dst_addr, dst_port,
-						protocol, flags,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_inner = 'SELECT start_time, end_time,
-						src_if, src_addr, src_port,
-						dst_if, dst_addr, dst_port,
-						protocol, flags,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_groupby = 'GROUP BY start_time, end_time,
-						src_if, INET6_NTOA(src_addr), src_port,
-						dst_if, INET6_NTOA(dst_addr), dst_port, protocol, flags';
-
-					$sql_inner_groupby = 'GROUP BY start_time, end_time,
-						src_if, src_addr, src_port,
-						dst_if, dst_addr, dst_port, protocol, flags';
-
-					break;
-				case '6':
-					$sql_outer = 'SELECT INET6_NTOA(src_addr) AS src_addr, INET6_NTOA(dst_addr) AS dst_addr,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_inner = 'SELECT src_addr, dst_addr,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_groupby       = 'GROUP BY INET6_NTOA(src_addr), INET6_NTOA(dst_addr)';
-					$sql_inner_groupby = 'GROUP BY src_addr, dst_addr';
-
-					break;
-				case '7':
-					$sql_outer = 'SELECT INET6_NTOA(src_addr) AS src_addr, src_port,
-						protocol, INET6_NTOA(dst_addr) AS dst_addr, dst_port,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_inner = 'SELECT src_addr, src_port,
-						protocol, dst_addr, dst_port,
-						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets, src_domain, dst_domain';
-
-					$sql_groupby       = 'GROUP BY INET6_NTOA(src_addr), src_port, protocol, INET6_NTOA(dst_addr), dst_port';
-					$sql_inner_groupby = 'GROUP BY src_addr, src_port, protocol, dst_addr, dst_port';
-
-					break;
-			}
-
-			if ($data['sortfield'] == 'src_addr' || $data['sortfield'] == 'dst_addr') {
-				$sql_order = 'ORDER BY INET6_NTOA(' . $data['sortfield'] . ')';
-			} else {
-				$sql_order = 'ORDER BY ' . $data['sortfield'] .
-					(preg_match('/^(bytes|packets|flows)$/i', $data['sortfield']) ? ' DESC':' ASC');
-			}
+	// each Filter column, its table column, and whether it holds addresses rather than numbers
+	$columns = [
+		['sourceip',          'src_addr',          true],
+		['sourceinterface',   'src_if',            false],
+		['sourceport',        'src_port',          false],
+		['sourceas',          'src_as',            false],
+		['destip',            'dst_addr',          true],
+		['destinterface',     'dst_if',            false],
+		['destport',          'dst_port',          false],
+		['destas',            'dst_as',            false],
+		['postnatsourceip',   'post_nat_src_addr', true],
+		['postnatsourceport', 'post_nat_src_port', false],
+		['postnatdestip',     'post_nat_dst_addr', true],
+		['postnatdestport',   'post_nat_dst_port', false],
+		['protocols',         'protocol',          false],
+		['tcpflags',          'flags',             false],
+		['tosfields',         'tos',               false],
+	];
+
+	foreach ($columns as [$field, $column, $addresses]) {
+		// a protocol of 0 is any protocol
+		if (!isset($data[$field]) || $data[$field] == '' || ($field == 'protocols' && $data[$field] == '0')) {
+			continue;
+		}
+
+		if ($addresses) {
+			$where = get_ip_filter($where, $params, $data[$field], $column);
 		} else {
-			if (!$plan_only) {
-				cacti_log(sprintf('WARNING: The Flowview Query %s [%s] does not include either a Statistical or Printed Report.', $data['name'], $data['id']), false, 'FLOWVIEW');
-			}
+			$where = get_numeric_filter($where, $params, $data[$field], $column);
+		}
+	}
 
-			return false;
+	return $where;
+}
+
+/**
+ * Load the report SQL and table classes.
+ *
+ * Only the report pages use them, so they load when a report is built
+ * rather than with every page that includes this file.
+ *
+ * @return void
+ */
+function flowview_require_report_classes(): void {
+	require_once(__DIR__ . '/../lib/ReportSql.php');
+	require_once(__DIR__ . '/../lib/ReportCatalog.php');
+	require_once(__DIR__ . '/../lib/ReportTable.php');
+	require_once(__DIR__ . '/../lib/PacketSizeTable.php');
+}
+
+/**
+ * The SQL of the Filter's report, or null when it has none or one that is
+ * not known, which is logged and, outside a plan, shown.
+ *
+ * The summary report has no sort.  Another statistical report sorts by
+ * bytes when the sort field is not one of its columns.
+ *
+ * @param array<string, mixed> $data         The Filter; its sort field may change.
+ * @param bool                 $plan_only
+ * @param array<int, mixed>    $stat_columns The columns of each statistical report, from includes/arrays.php.
+ *
+ * @return \Cacti\Flowview\ReportSql|null
+ */
+function flowview_query_report(array &$data, bool $plan_only, array $stat_columns): ?Cacti\Flowview\ReportSql {
+	flowview_require_report_classes();
+
+	if ($data['statistics'] > 0) {
+		if ($data['statistics'] == 99) {
+			$data['sortfield'] = '-1';
+		} elseif (!isset($stat_columns[$data['statistics']][$data['sortfield']])) {
+			$data['sortfield'] = 'bytes';
 		}
 
-		if ($sql_outer == '' || ($sql_inner == '' && $sql_inner1 == '')) {
-			if ($plan_only) {
-				return false;
-			}
-
-			if ($data['statistics'] > 0) {
-				$message = __('The Statistical Report %s is not known.  Please open a bug on GitHub', $data['statistics'], 'flowview');
-			} else {
-				$message = __('The Printed Report %s is not known.  Please open a bug on GitHub', $data['printed'], 'flowview');
-			}
-
-			raise_message('bad_report', $message, MESSAGE_LEVEL_ERROR);
-
-			cacti_log(sprintf('WARNING: The Flowview Query %s [%s] contains an invalid Statistical or Printed Report.', $data['name'], $data['id']), false, 'FLOWVIEW');
-
-			return false;
-		}
-
-		/* use post-NAT data instead of the original src/dst values - issue#110 */
-		if ($force_nat !== null) {
-			$use_nat = $force_nat;
-		} elseif (isset_request_var('usenat')) {
-			$use_nat = (get_request_var('usenat') == 'true');
-		} else {
-			$use_nat = (isset($data['usenat']) && $data['usenat'] == 'on');
-		}
-
-		/* clean up sql formatting */
-		if ($sql_inner != '') {
-			$sql_outer          = str_replace(["\n", "\t"], [' ', ''], $sql_outer);
-			$sql_inner          = str_replace(["\n", "\t"], [' ', ''], $sql_inner);
-
-			$sql_groupby        = str_replace(["\n", "\t"], [' ', ''], $sql_groupby);
-			$sql_inner_groupby  = str_replace(["\n", "\t"], [' ', ''], $sql_inner_groupby);
-
-			/**
-			 * Only the innermost (per-table) SELECT/GROUP BY need to change
-			 * for the NAT toggle - it's aliased back to the original column
-			 * name (e.g. 'post_nat_src_addr AS src_addr'), so everything
-			 * downstream (the outer query, its GROUP BY/ORDER BY, and the
-			 * report table renderer) keeps working unmodified against the
-			 * usual 'src_addr'/'dst_addr'/etc. names, just backed by NAT
-			 * data instead - issue#110.
-			 */
-			$sql_inner          = flowview_apply_nat_toggle($sql_inner, $use_nat, true);
-			$sql_inner_groupby  = flowview_apply_nat_toggle($sql_inner_groupby, $use_nat, false);
-		} else {
-			$sql_outer          = str_replace(["\n", "\t"], [' ', ''], $sql_outer);
-			$sql_inner1         = str_replace(["\n", "\t"], [' ', ''], $sql_inner1);
-			$sql_inner2         = str_replace(["\n", "\t"], [' ', ''], $sql_inner2);
-
-			$sql_groupby        = str_replace(["\n", "\t"], [' ', ''], $sql_groupby);
-			$sql_inner_groupby1 = str_replace(["\n", "\t"], [' ', ''], $sql_inner_groupby1);
-			$sql_inner_groupby2 = str_replace(["\n", "\t"], [' ', ''], $sql_inner_groupby2);
-
-			$sql_inner1         = flowview_apply_nat_toggle($sql_inner1, $use_nat, true);
-			$sql_inner2         = flowview_apply_nat_toggle($sql_inner2, $use_nat, true);
-			$sql_inner_groupby1 = flowview_apply_nat_toggle($sql_inner_groupby1, $use_nat, false);
-			$sql_inner_groupby2 = flowview_apply_nat_toggle($sql_inner_groupby2, $use_nat, false);
-		}
-
+		$sql   = Cacti\Flowview\ReportCatalog::statistical($data['statistics']);
+		$order = $data['statistics'] != 99 ? flowview_query_order($data['sortfield']) : '';
+	} elseif ($data['printed'] > 0) {
 		/**
-		 * The map (inner) structures cache their shards by an md5 of the
-		 * query without the time range, so they can be built before the
-		 * tables are known.
+		 * Printed reports can return several million rows, so each map query
+		 * returns only its first 100, in the report's order.  The order is
+		 * then part of the map query, and so of the md5sum its shards are
+		 * cached under.  See flowview_query_structures().
 		 */
-		if ($sql_inner1 != '') {
-			$stru_outer = [
-				'sql_query'   => $sql_outer,
-				'sql_where'   => '',
-				'sql_groupby' => $sql_groupby,
-				'sql_having'  => $sql_having,
-				'sql_order'   => $sql_order,
-				'sql_limit'   => $sql_limit,
-				'sql_params'  => []
-			];
+		$sql   = Cacti\Flowview\ReportCatalog::printed($data['printed']);
+		$order = flowview_query_order($data['sortfield']);
+	} else {
+		if (!$plan_only) {
+			cacti_log(sprintf('WARNING: The Flowview Query %s [%s] does not include either a Statistical or Printed Report.', $data['name'], $data['id']), false, 'FLOWVIEW');
+		}
 
-			$stru_inners = [];
+		return null;
+	}
 
-			foreach ([[$sql_inner1, $sql_inner_groupby1], [$sql_inner2, $sql_inner_groupby2]] as $inner) {
-				$stru_inner = [
-					'sql_query'        => $inner[0],
-					'sql_where'        => $sql_where,
-					'sql_range'        => $sql_range,
-					'sql_groupby'      => $inner[1],
-					'sql_having'       => '',
-					'sql_order'        => '',
-					'sql_limit'        => '',
-					'sql_params'       => $sql_params,
-					'sql_range_params' => $sql_range_params,
-					'sql_start_time'   => $start,
-					'sql_end_time'     => $end
-				];
+	if ($sql === null) {
+		if (!$plan_only) {
+			flowview_query_report_unknown($data);
+		}
 
-				/* only statistical reports have two map queries, so there is no printed limit or order here */
-				$stru_inners[] = $stru_inner;
-			}
-		} else {
-			$stru_inner = [
-				'sql_query'        => $sql_inner,
-				'sql_where'        => $sql_where,
-				'sql_range'        => $sql_range,
+		return null;
+	}
+
+	return $sql->forQuery($order, !($data['statistics'] > 0), false);
+}
+
+/**
+ * Show and log that the Filter's report is not known.
+ *
+ * @param array<string, mixed> $data
+ *
+ * @return void
+ */
+function flowview_query_report_unknown(array $data): void {
+	if ($data['statistics'] > 0) {
+		$message = __('The Statistical Report %s is not known.  Please open a bug on GitHub', $data['statistics'], 'flowview');
+	} else {
+		$message = __('The Printed Report %s is not known.  Please open a bug on GitHub', $data['printed'], 'flowview');
+	}
+
+	raise_message('bad_report', $message, MESSAGE_LEVEL_ERROR);
+
+	cacti_log(sprintf('WARNING: The Flowview Query %s [%s] contains an invalid Statistical or Printed Report.', $data['name'], $data['id']), false, 'FLOWVIEW');
+}
+
+/**
+ * The ORDER BY of a sort field.  Addresses sort as text, and counts from
+ * the largest down.
+ *
+ * @param mixed $sortfield
+ *
+ * @return string
+ */
+function flowview_query_order($sortfield): string {
+	if ($sortfield == 'src_addr' || $sortfield == 'dst_addr') {
+		return 'ORDER BY INET6_NTOA(' . $sortfield . ')';
+	}
+
+	return 'ORDER BY ' . $sortfield .
+		(preg_match('/^(bytes|packets|flows)$/i', $sortfield) ? ' DESC' : ' ASC');
+}
+
+/**
+ * Whether the report reads the post-NAT columns: as forced, else as the page
+ * asks, else as the Filter is saved (issue#110).
+ *
+ * @param array<string, mixed> $data
+ * @param bool|null            $force_nat
+ *
+ * @return bool
+ */
+function flowview_query_use_nat(array $data, ?bool $force_nat): bool {
+	if ($force_nat !== null) {
+		return $force_nat;
+	}
+
+	if (isset_request_var('usenat')) {
+		return get_request_var('usenat') == 'true';
+	}
+
+	return isset($data['usenat']) && $data['usenat'] == 'on';
+}
+
+/**
+ * The map (inner) structures of a report, one for each of its map
+ * queries, and its reduce (outer) structure, as the parallel query takes
+ * them.
+ *
+ * The map structures cache their shards by an md5 of the query without the
+ * time range, so they can be built before the tables are known.  That md5
+ * is of the JSON of the structure, so the order of each structure's keys is
+ * part of the cache key and must not change.
+ *
+ * @param \Cacti\Flowview\ReportSql $sql
+ * @param array<string, mixed>      $filter From flowview_query_filter().
+ * @param mixed                     $start
+ * @param mixed                     $end
+ *
+ * @return array{0: array<int, array<string, mixed>>, 1: array<string, mixed>}
+ */
+function flowview_query_structures(Cacti\Flowview\ReportSql $sql, array $filter, $start, $end): array {
+	if ($sql->hasTwoMaps()) {
+		$stru_outer = [
+			'sql_query'   => $sql->outer,
+			'sql_where'   => '',
+			'sql_groupby' => $sql->groupby,
+			'sql_having'  => $filter['having'],
+			'sql_order'   => $sql->order,
+			'sql_limit'   => $filter['limit'],
+			'sql_params'  => []
+		];
+
+		$stru_inners = [];
+
+		// only statistical reports have two map queries, so there is no printed limit or order here
+		foreach ([[$sql->inner1, $sql->innerGroupby1], [$sql->inner2, $sql->innerGroupby2]] as $inner) {
+			$stru_inners[] = [
+				'sql_query'        => $inner[0],
+				'sql_where'        => $filter['where'],
+				'sql_range'        => $filter['range'],
+				'sql_groupby'      => $inner[1],
 				'sql_having'       => '',
 				'sql_order'        => '',
 				'sql_limit'        => '',
-				'sql_groupby'      => $sql_inner_groupby,
-				'sql_params'       => $sql_params,
-				'sql_range_params' => $sql_range_params,
+				'sql_params'       => $filter['params'],
+				'sql_range_params' => $filter['range_params'],
 				'sql_start_time'   => $start,
 				'sql_end_time'     => $end
 			];
-
-			if ($request_type == 'printed') {
-				$stru_inner['sql_limit'] = 'LIMIT 100';
-				$stru_inner['sql_order'] = $sql_order;
-			}
-
-			$stru_outer = [
-				'sql_query'        => $sql_outer,
-				'sql_where'        => '',
-				'sql_having'       => $sql_having,
-				'sql_groupby'      => $sql_groupby,
-				'sql_order'        => $sql_order,
-				'sql_limit'        => $sql_limit,
-				'sql_params'       => []
-			];
-
-			$stru_inners = [$stru_inner];
 		}
 
-		if ($plan_only) {
-			$plan = array_map('parallel_database_query_table_md5', $stru_inners);
-
-			return true;
-		}
-
-		$tables     = get_tables_for_query($start, $end);
-		$sql        = '';
-		$all_params = [];
-		$results    = [];
-		$threads    = read_config_option('flowview_parallel_threads');
-		$requests   = [];
-
-		if (cacti_sizeof($tables)) {
-			if (empty($threads) || $threads == 1) {
-				foreach($tables as $table_name => $details) {
-					$start_time  = strtotime($details['min_date']);
-					$end_time    = strtotime($details['max_date']);
-					$fsql_where  = '';
-					$fsql_params = [];
-
-					if ($start < $start_time && $end > $end_time) {
-						$full_scan = true;
-					} else {
-						$full_scan = false;
-					}
-
-					if ($sql_inner1 != '') {
-						if (!$full_scan) {
-							$fsql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
-							$fsql_params = array_merge($sql_params, $sql_range_params);
-						} else {
-							$fsql_where  = $sql_where;
-							$fsql_params = $sql_params;
-						}
-
-						$safe_fsql_where          = flowview_nat_safe_sql($fsql_where, $table_name);
-						$safe_sql_inner1          = flowview_nat_safe_sql($sql_inner1, $table_name);
-						$safe_sql_inner2          = flowview_nat_safe_sql($sql_inner2, $table_name);
-						$safe_sql_inner_groupby1  = flowview_nat_safe_sql($sql_inner_groupby1, $table_name);
-						$safe_sql_inner_groupby2  = flowview_nat_safe_sql($sql_inner_groupby2, $table_name);
-
-						$sql .= ($sql != '' ? ' UNION ALL ':'') . "$safe_sql_inner1 FROM $table_name $safe_fsql_where $safe_sql_inner_groupby1";
-						$all_params = array_merge($all_params, $fsql_params);
-
-						$sql .= ($sql != '' ? ' UNION ALL ':'') . "$safe_sql_inner2 FROM $table_name $safe_fsql_where $safe_sql_inner_groupby2";
-						$all_params = array_merge($all_params, $fsql_params);
-					} else {
-						$safe_fsql_where         = flowview_nat_safe_sql($fsql_where, $table_name);
-						$safe_sql_inner          = flowview_nat_safe_sql($sql_inner, $table_name);
-						$safe_sql_inner_groupby  = flowview_nat_safe_sql($sql_inner_groupby, $table_name);
-
-						$sql .= ($sql != '' ? ' UNION ALL ':'') . "$safe_sql_inner FROM $table_name $safe_fsql_where $safe_sql_inner_groupby";
-						$all_params = array_merge($all_params, $fsql_params);
-					}
-				}
-
-				$sql = "$sql_outer FROM ($sql) AS rs $sql_groupby $sql_having $sql_order $sql_limit";
-
-				$start   = microtime(true);
-				$threads = 1;
-				$shards  = cacti_sizeof($tables);
-
-				if ($data['statistics'] == 99) {
-					$results = flowview_db_fetch_row_prepared($sql, $all_params);
-				} else {
-					$results = flowview_db_fetch_assoc_prepared($sql, $all_params);
-				}
-
-				$end = microtime(true);
-
-				cacti_log(sprintf('PARALLEL STATS: Time:%0.3f Threads:%d Shards:%d', $end - $start, $threads, $shards), false, 'FLOWVIEW');
-			} else {
-				foreach ($stru_inners as $stru_inner) {
-					$requests[] = parallel_database_query_request($tables, $stru_inner, $stru_outer);
-				}
-
-				$results = parallel_database_query_run($requests);
-			}
-		}
-
-		$output         = $data;
-		$output['data'] = $results;
-
-		$i = 0;
-		$table = '';
-		if (cacti_sizeof($results)) {
-			if ($data['statistics'] != 99) {
-				$table .= '<table id="sorttable" class="cactiTable"><thead>';
-
-				foreach($results as $r) {
-					if ($i == 0) {
-						$table .= '<tr class="tableHeader">';
-
-						if (isset($r['start_time'])) {
-							$table .= '<th class="left">' . __('Start Time', 'flowview') . '</th>';
-						}
-
-						if (isset($r['end_time'])) {
-							$table .= '<th class="left">' . __('End Time', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_domain'])) {
-							$table .= '<th class="left">' . __('Source DNS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_rdomain'])) {
-							$table .= '<th class="left">' . __('Source Root DNS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['dst_domain'])) {
-							$table .= '<th class="left">' . __('Dest DNS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['dst_rdomain'])) {
-							$table .= '<th class="left">' . __('Dest Root DNS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['domain'])) {
-							$table .= '<th class="left">' . __('DNS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['rdomain'])) {
-							$table .= '<th class="left">' . __('Root DNS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_addr'])) {
-							if ($report == '11') {
-								$table .= '<th class="left">' . __('Source/Destination IP', 'flowview') . '</th>';
-							} else {
-								$table .= '<th class="left">' . __('Source IP', 'flowview') . '</th>';
-							}
-						}
-
-						if (isset($r['dst_addr'])) {
-							$table .= '<th class="left">' . __('Dest IP', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_port'])) {
-							$table .= '<th class="left nowrap">' . __('Source Port', 'flowview') . '</th>';
-						}
-
-						if (isset($r['dst_port'])) {
-							$table .= '<th class="left nowrap">' . __('Dest Port', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_if'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Source IF', 'flowview') . '</th>';
-						}
-
-						if (isset($r['dst_if'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Dest IF', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_as'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Source AS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['dst_as'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Dest AS', 'flowview') . '</th>';
-						}
-
-						if (isset($r['src_prefix'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Source Prefix', 'flowview') . '</th>';
-						}
-
-						if (isset($r['dst_prefix'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Dest Prefix', 'flowview') . '</th>';
-						}
-
-						if (isset($r['protocol'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Protocol', 'flowview') . '</th>';
-						}
-
-						if (isset($r['tos'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Type of Service', 'flowview') . '</th>';
-						}
-
-						if (isset($r['flags'])) {
-							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Flags', 'flowview') . '</th>';
-						}
-
-						if (isset($r['flows'])) {
-							$table .= '<th class="right">' . __('Flows', 'flowview') . '</th>';
-						}
-
-						if (isset($r['bytes'])) {
-							$table .= '<th class="right">' . __('Bytes', 'flowview') . '</th>';
-						}
-
-						if (isset($r['packets'])) {
-							$table .= '<th class="right">' . __('Packets', 'flowview') . '</th>';
-						}
-
-						$table .= '<th class="right">' . __('Bytes/Packet', 'flowview') . '</th>';
-
-						$table .= '</tr></thead><tbody>';
-					}
-
-					$table .= '<tr class="selectable tableRow">';
-
-					if (isset($r['start_time'])) {
-						$table .= '<td class="left nowrap">' . substr($r['start_time'], 0, 19) . '</td>';
-					}
-
-					if (isset($r['end_time'])) {
-						$table .= '<td class="left nowrap">' . substr($r['end_time'], 0, 19) . '</td>';
-					}
-
-					if (isset($r['src_domain'])) {
-						$table .= '<td class="left">' . display_domain($r['src_domain']) . '</td>';
-					}
-
-					if (isset($r['src_rdomain'])) {
-						$table .= '<td class="left">' . display_domain($r['src_rdomain']) . '</td>';
-					}
-
-					if (isset($r['dst_domain'])) {
-						$table .= '<td class="left">' . display_domain($r['dst_domain']) . '</td>';
-					}
-
-					if (isset($r['dst_rdomain'])) {
-						$table .= '<td class="left">' . display_domain($r['dst_rdomain']) . '</td>';
-					}
-
-					if (isset($r['domain'])) {
-						$table .= '<td class="left">' . display_domain($r['domain']) . '</td>';
-					}
-
-					if (isset($r['rdomain'])) {
-						$table .= '<td class="left">' . display_domain($r['rdomain']) . '</td>';
-					}
-
-					if (isset($r['src_addr'])) {
-						$table .= '<td class="left">' . html_escape($r['src_addr']) . '</td>';
-					}
-
-					if (isset($r['dst_addr'])) {
-						$table .= '<td class="left">' . html_escape($r['dst_addr']) . '</td>';
-					}
-
-					if (isset($r['src_port'])) {
-						if (isset($r['protocol'])) {
-							$table .= '<td class="left nowrap">' . get_port_name($r['src_port'], $r['protocol']) . '</td>';
-						} else {
-							$table .= '<td class="left nowrap">' . get_port_name($r['src_port'], 6) . '</td>';
-						}
-					}
-
-					if (isset($r['dst_port'])) {
-						if (isset($r['protocol'])) {
-							$table .= '<td class="left nowrap">' . get_port_name($r['dst_port'], $r['protocol']) . '</td>';
-						} else {
-							$table .= '<td class="left nowrap">' . get_port_name($r['dst_port'], 6) . '</td>';
-						}
-					}
-
-					if (isset($r['src_if'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_if']) . '</td>';
-					}
-
-					if (isset($r['dst_if'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_if']) . '</td>';
-					}
-
-					if (isset($r['src_as'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_as']) . '</td>';
-					}
-
-					if (isset($r['dst_as'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_as']) . '</td>';
-					}
-
-					if (isset($r['src_prefix'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_prefix']) . '</td>';
-					}
-
-					if (isset($r['dst_prefix'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_prefix']) . '</td>';
-					}
-
-					if (isset($r['protocol'])) {
-						$table .= '<td class="left">' . plugin_flowview_get_protocol($r['protocol'], false) . '</td>';
-					}
-
-					if (isset($r['tos'])) {
-						$table .= parse_type_of_service($r['tos']);
-					}
-
-					if (isset($r['flags'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['flags']) . '</td>';
-					}
-
-					if (isset($r['flows'])) {
-						$table .= '<td class="right">' . number_format_i18n($r['flows'], 0) . '</td>';
-					}
-
-					if (isset($r['bytes'])) {
-						$table .= '<td class="right">' . number_format_i18n($r['bytes'], 0) . '</td>';
-					}
-
-					if (isset($r['packets'])) {
-						$table .= '<td class="right">' . number_format_i18n($r['packets'], 0) . '</td>';
-					}
-
-					if ($r['packets'] > 0) {
-						$table .= '<td class="right">' . number_format_i18n($r['bytes']/$r['packets'], 0) . '</td>';
-					} else {
-						$table .= '<td class="right">0</td>';
-					}
-
-					$table .= '</tr>';
-
-					$i++;
-				}
-
-				$table .= '</tbody></table>';
-			} elseif ($data['statistics'] == 99) {
-				$total = 0;
-				$i = 0;
-
-				/**
-				 * the parallel query function returns an associative
-				 * array, convert it to a row.
-				 */
-				$results = $results[0];
-
-				/** @var array<int, array{name: string, min: int, max: int, title: string}> $sql_array */
-				foreach($sql_array as $c) {
-					$total += $results[$c['name']];
-				}
-
-				$table .= '<table class="cactiTable"><tbody>';
-				$table .= '<tr class="tableHeader right">';
-
-				for ($i = 0; $i < 14; $i++) {
-					$table .= '<th class="right">' . $sql_array[$i]['title'] . '</th>';
-				}
-
-				$table .= '</tr>';
-				$table .= '<tr>';
-
-				for ($i = 0; $i < 14; $i++) {
-					$name   = $sql_array[$i]['name'];
-
-					if ($total > 0) {
-						$table .= '<td class="right" style="width:7.14%">' . number_format_i18n(($results[$name] / $total) * 100, 2) . ' %</td>';
-					} else {
-						$table .= '<td class="right" style="width:7.14%">' . __('N/A', 'flowview') . '</td>';
-					}
-				}
-
-				$table .= '</tr></tbody></table>';
-
-				$table .= '<table class="cactiTable"><tbody>';
-				$table .= '</br>';
-				$table .= '<tr class="tableHeader right">';
-
-				for ($i = 14; $i < 27; $i++) {
-					$table .= '<th class="right">' . $sql_array[$i]['title'] . '</th>';
-				}
-
-				$table .= '<th></th>';
-				$table .= '</tr>';
-
-				$table .= '<tr>';
-
-				for ($i = 14; $i < 27; $i++) {
-					$name   = $sql_array[$i]['name'];
-					if ($total > 0) {
-						$table .= '<td class="right" style="width:7.14%">' . number_format_i18n(($results[$name] / $total) * 100, 2) . ' %</td>';
-					} else {
-						$table .= '<td class="right" style="width:7.14%">' . __('N/A', 'flowview') . '</td>';
-					}
-				}
-
-				$table .= '<td style="width:7.14%"></td>';
-				$table .= '</tr></tbody></table>';
-			}
-
-			$output['table'] = $table;
-			$output['title'] = $title;
-
-			return $output;
+		return [$stru_inners, $stru_outer];
+	}
+
+	$stru_inner = [
+		'sql_query'        => $sql->inner,
+		'sql_where'        => $filter['where'],
+		'sql_range'        => $filter['range'],
+		'sql_having'       => '',
+		'sql_order'        => '',
+		'sql_limit'        => '',
+		'sql_groupby'      => $sql->innerGroupby,
+		'sql_params'       => $filter['params'],
+		'sql_range_params' => $filter['range_params'],
+		'sql_start_time'   => $start,
+		'sql_end_time'     => $end
+	];
+
+	if ($sql->printed) {
+		$stru_inner['sql_limit'] = 'LIMIT 100';
+		$stru_inner['sql_order'] = $sql->order;
+	}
+
+	$stru_outer = [
+		'sql_query'        => $sql->outer,
+		'sql_where'        => '',
+		'sql_having'       => $filter['having'],
+		'sql_groupby'      => $sql->groupby,
+		'sql_order'        => $sql->order,
+		'sql_limit'        => $filter['limit'],
+		'sql_params'       => []
+	];
+
+	return [[$stru_inner], $stru_outer];
+}
+
+/**
+ * Run a report over the raw partitions in its time range: as one union
+ * query when the parallel query has one thread, else through the parallel
+ * query.
+ *
+ * @param \Cacti\Flowview\ReportSql        $sql
+ * @param array<string, mixed>             $filter      From flowview_query_filter().
+ * @param array<int, array<string, mixed>> $stru_inners
+ * @param array<string, mixed>             $stru_outer
+ * @param mixed                            $statistics  The statistical report.
+ * @param mixed                            $start
+ * @param mixed                            $end
+ *
+ * @return mixed
+ */
+function flowview_query_results(Cacti\Flowview\ReportSql $sql, array $filter, array $stru_inners, array $stru_outer, $statistics, $start, $end) {
+	$tables  = get_tables_for_query($start, $end);
+	$threads = read_config_option('flowview_parallel_threads');
+
+	if (!cacti_sizeof($tables)) {
+		return [];
+	}
+
+	if (empty($threads) || $threads == 1) {
+		return flowview_query_run_serial($tables, $sql, $filter, $statistics, $start, $end);
+	}
+
+	$requests = [];
+
+	foreach ($stru_inners as $stru_inner) {
+		$requests[] = parallel_database_query_request($tables, $stru_inner, $stru_outer);
+	}
+
+	return parallel_database_query_run($requests);
+}
+
+/**
+ * Run a report as one query: the union of its map queries over each
+ * partition, reduced.  A partition wholly inside the time range is read
+ * without it.
+ *
+ * @param array<string, array<string, mixed>> $tables     From get_tables_for_query().
+ * @param \Cacti\Flowview\ReportSql           $sql
+ * @param array<string, mixed>                $filter     From flowview_query_filter().
+ * @param mixed                               $statistics The statistical report.
+ * @param mixed                               $start
+ * @param mixed                               $end
+ *
+ * @return mixed
+ */
+function flowview_query_run_serial(array $tables, Cacti\Flowview\ReportSql $sql, array $filter, $statistics, $start, $end) {
+	$union      = '';
+	$all_params = [];
+
+	foreach ($tables as $table_name => $details) {
+		$full_scan = $start < strtotime($details['min_date']) && $end > strtotime($details['max_date']);
+
+		foreach (flowview_query_serial_maps($table_name, $sql, $filter, $full_scan) as [$map, $map_params]) {
+			$union .= ($union != '' ? ' UNION ALL ' : '') . $map;
+			$all_params = array_merge($all_params, $map_params);
 		}
 	}
 
-	return false;
+	$query = "{$sql->outer} FROM ($union) AS rs {$sql->groupby} {$filter['having']} {$sql->order} {$filter['limit']}";
+
+	$started = microtime(true);
+
+	if ($statistics == 99) {
+		// the summary report is one row; return it as the parallel query does, in a list
+		$row     = flowview_db_fetch_row_prepared($query, $all_params);
+		$results = cacti_sizeof($row) ? [$row] : [];
+	} else {
+		$results = flowview_db_fetch_assoc_prepared($query, $all_params);
+	}
+
+	cacti_log(sprintf('PARALLEL STATS: Time:%0.3f Threads:%d Shards:%d', microtime(true) - $started, 1, cacti_sizeof($tables)), false, 'FLOWVIEW');
+
+	return $results;
+}
+
+/**
+ * The map queries of a report over one partition, each with its parameters.
+ * Columns the partition is too old to have read as NULL.
+ *
+ * @param string                    $table_name
+ * @param \Cacti\Flowview\ReportSql $sql
+ * @param array<string, mixed>      $filter     From flowview_query_filter().
+ * @param bool                      $full_scan  Whether the partition is wholly in the time range.
+ *
+ * @return array<int, array{0: string, 1: array<int, mixed>}>
+ */
+function flowview_query_serial_maps(string $table_name, Cacti\Flowview\ReportSql $sql, array $filter, bool $full_scan): array {
+	if (!$full_scan) {
+		$where  = $filter['where'] . ($filter['where'] != '' ? ' AND ' : 'WHERE ') . $filter['range'];
+		$params = array_merge($filter['params'], $filter['range_params']);
+	} else {
+		$where  = $filter['where'];
+		$params = $filter['params'];
+	}
+
+	if (!$sql->hasTwoMaps()) {
+		return [[flowview_query_serial_map($table_name, $sql->inner, $where, $sql->innerGroupby), $params]];
+	}
+
+	return [
+		[flowview_query_serial_map($table_name, $sql->inner1, $where, $sql->innerGroupby1), $params],
+		[flowview_query_serial_map($table_name, $sql->inner2, $where, $sql->innerGroupby2), $params],
+	];
+}
+
+/**
+ * @param string $table_name
+ * @param string $select
+ * @param string $where
+ * @param string $groupby
+ *
+ * @return string
+ */
+function flowview_query_serial_map(string $table_name, string $select, string $where, string $groupby): string {
+	$safe_where   = flowview_nat_safe_sql($where, $table_name);
+	$safe_select  = flowview_nat_safe_sql($select, $table_name);
+	$safe_groupby = flowview_nat_safe_sql($groupby, $table_name);
+
+	return "$safe_select FROM $table_name $safe_where $safe_groupby";
+}
+
+/**
+ * The HTML table of a report's results.
+ *
+ * @param array<string, mixed> $data    The Filter.
+ * @param array<int, mixed>    $results
+ *
+ * @return string
+ */
+function flowview_query_table(array $data, array $results): string {
+	flowview_require_report_classes();
+
+	if ($data['statistics'] != 99) {
+		$table = new Cacti\Flowview\ReportTable($data['statistics'] > 0, $data['statistics'] == 11);
+
+		return $table->render($results);
+	}
+
+	// the summary report has one row
+	$table = new Cacti\Flowview\PacketSizeTable(Cacti\Flowview\ReportCatalog::packetSizeBuckets());
+
+	return $table->render($results[0]);
 }
 
 /**
@@ -7611,13 +7180,36 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
 }
 
 /**
- * @return mixed
+ * Validate the report request variables of the old report form.
+ *
+ * Returns the message for the first one that is not valid, in the order the
+ * form shows them, or null when they all are.
+ *
+ * @return string|null
  */
 function flowview_check_fields() {
 	global $config, $graph_timespans;
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
+	return flowview_check_report_fields()
+		?? flowview_check_address_field(get_request_var('sourceip'),
+			__('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview'),
+			__('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview'))
+		?? flowview_check_address_field(get_request_var('destip'),
+			__('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview'),
+			__('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview'))
+		?? flowview_check_number_fields()
+		?? flowview_check_tcp_flags_field(get_request_var('tcpflags'))
+		?? flowview_check_cutoff_fields();
+}
+
+/**
+ * The report choice and the date range.
+ *
+ * @return string|null
+ */
+function flowview_check_report_fields(): ?string {
 	if (get_request_var('statistics') == 0 && get_request_var('printed') == 0) {
 		return __('You must select a Statistics Report or Printed Report!', 'flowview');
 	}
@@ -7630,199 +7222,150 @@ function flowview_check_fields() {
 		return __('Invalid dates, End Date/Time is earlier than Start Date/Time!', 'flowview');
 	}
 
-	if (get_request_var('sourceip') != '') {
-		$a = explode(',', get_request_var('sourceip'));
+	return null;
+}
 
-		foreach ($a as $source_a) {
-			$s = explode('/', $source_a);
-			$source_ip = $s[0];
+/**
+ * A comma separated list of IPv4 addresses, each optionally negated with a
+ * leading '-' and optionally followed by a subnet as a bit count or a mask.
+ *
+ * @param mixed  $value        The request variable.
+ * @param string $ip_error     Returned for an address that is not valid.
+ * @param string $subnet_error Returned for a subnet that is not valid.
+ *
+ * @return string|null
+ */
+function flowview_check_address_field(mixed $value, string $ip_error, string $subnet_error): ?string {
+	if ($value == '') {
+		return null;
+	}
 
-			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $source_ip)) {
-				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
+	foreach (explode(',', $value) as $entry) {
+		$parts = explode('/', $entry);
 
-			$subs = explode('.', $source_ip);
-			if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
+		if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $parts[0]) || flowview_octet_out_of_range($parts[0])) {
+			return $ip_error;
+		}
 
-			if (isset($s[1])) {
-				$subnet = $s[1];
-				if (!preg_match('/^[0-9]{1,3}$/', $subnet)) {
-					if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet)) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-
-					$subs = explode('.', $subnet);
-
-					if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				} else {
-					if ($subnet < 0 || $subnet > 32) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				}
-			}
+		if (isset($parts[1]) && !flowview_subnet_is_valid($parts[1])) {
+			return $subnet_error;
 		}
 	}
 
-	if (get_request_var('destip') != '') {
-		$a = explode(',', get_request_var('destip'));
+	return null;
+}
 
-		foreach ($a as $dest_a) {
-			$s = explode('/',$dest_a);
-			$dest_ip = $s[0];
-			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $dest_ip)) {
-				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-			$subs = explode('.', $dest_ip);
-			if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-			if (isset($s[1])) {
-				$subnet = $s[1];
-				if (!preg_match('/^[0-9]{1,3}$/', $subnet)) {
-					if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet)) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-					$subs = explode('.', $subnet);
-					if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				} else {
-					if ($subnet < 0 || $subnet > 32) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				}
-			}
+/**
+ * A subnet given as a bit count from 0 to 32, or as a dotted mask.
+ *
+ * @param string $subnet
+ *
+ * @return bool
+ */
+function flowview_subnet_is_valid(string $subnet): bool {
+	if (preg_match('/^[0-9]{1,3}$/', $subnet)) {
+		return !($subnet < 0 || $subnet > 32);
+	}
+
+	return preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet) && !flowview_octet_out_of_range($subnet);
+}
+
+/**
+ * Whether a dotted address has an octet above 255 or fewer than four.
+ *
+ * @param string $address
+ *
+ * @return bool
+ */
+function flowview_octet_out_of_range(string $address): bool {
+	$subs = explode('.', $address);
+
+	return ($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255);
+}
+
+/**
+ * The interface, port, AS and protocol lists.
+ *
+ * Interfaces have no lower bound: only one leading '-', the negation, is
+ * removed before the bounds are checked, so the others reject '--1' and the
+ * interfaces accept it.
+ *
+ * @return string|null
+ */
+function flowview_check_number_fields(): ?string {
+	$fields = [
+		['sourceinterface', 999,   false, __('Invalid value for Source Interface!', 'flowview')],
+		['sourceport',      65535, true,  __('Invalid value for Source Port! (0 - 65535)', 'flowview')],
+		['sourceas',        65535, true,  __('Invalid value for Source AS! (0 - 65535)', 'flowview')],
+		['destinterface',   999,   false, __('Invalid value for Destination Interface!', 'flowview')],
+		['destport',        65535, true,  __('Invalid value for Destination Port! (0 - 65535)', 'flowview')],
+		['destas',          65535, true,  __('Invalid value for Destination AS! (0 - 65535)', 'flowview')],
+		['protocols',       255,   true,  __('Invalid value for Protocol! (1 - 255)', 'flowview')],
+	];
+
+	foreach ($fields as [$name, $max, $bounded_below, $error]) {
+		$value = get_request_var($name);
+
+		if ($value != '' && !flowview_number_list_is_valid($value, $max, $bounded_below)) {
+			return $error;
 		}
 	}
 
-	if (get_request_var('sourceinterface') != '') {
-		$sourceinterface = str_replace(' ', '', get_request_var('sourceinterface'));
+	return null;
+}
 
-		$s_if = explode(',',$sourceinterface);
+/**
+ * Whether every entry of a comma separated list, spaces ignored and one
+ * leading '-' removed, is a number no larger than $max.
+ *
+ * @param mixed $value
+ * @param int   $max
+ * @param bool  $bounded_below Whether a number below zero is rejected too.
+ *
+ * @return bool
+ */
+function flowview_number_list_is_valid(mixed $value, int $max, bool $bounded_below): bool {
+	foreach (explode(',', str_replace(' ', '', $value)) as $entry) {
+		if (substr($entry, 0, 1) == '-') {
+			$entry = substr($entry, 1);
+		}
 
-		foreach ($s_if as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 999 || !is_numeric($s)) {
-				return __('Invalid value for Source Interface!', 'flowview');
-			}
+		if ($entry > $max || ($bounded_below && $entry < 0) || !is_numeric($entry)) {
+			return false;
 		}
 	}
 
-	if (get_request_var('sourceport') != '') {
-		$sourceport = str_replace(' ', '', get_request_var('sourceport'));
+	return true;
+}
 
-		$s_port = explode(',',$sourceport);
+/**
+ * A comma separated list of TCP flags, as hex or as letters, each with an
+ * optional mask.
+ *
+ * @param mixed $value
+ *
+ * @return string|null
+ */
+function flowview_check_tcp_flags_field(mixed $value): ?string {
+	if ($value == '') {
+		return null;
+	}
 
-		foreach ($s_port as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Source Port! (0 - 65535)', 'flowview');
-			}
+	foreach (explode(',', str_replace(' ', '', $value)) as $flag) {
+		if (!preg_match("/^[-]{0,1}((0x[0-9a-zA-Z]{1,3})|([0-9a-zA-Z]{1,3}))(\/[0-9a-zA-Z]{1,3}){0,1} {0,1}$/", $flag)) {
+			return __('Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)', 'flowview');
 		}
 	}
 
-	if (get_request_var('sourceas') != '') {
-		$sourceas = str_replace(' ', '', get_request_var('sourceas'));
+	return null;
+}
 
-		$s_as = explode(',',$sourceas);
-
-		foreach ($s_as as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Source AS! (0 - 65535)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('destinterface') != '') {
-		$destinterface = str_replace(' ', '', get_request_var('destinterface'));
-
-		$s_if = explode(',', $destinterface);
-
-		foreach ($s_if as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 999 || !is_numeric($s)) {
-				return __('Invalid value for Destination Interface!', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('destport') != '') {
-		$destport = str_replace(' ', '', get_request_var('destport'));
-
-		$s_port = explode(',', $destport);
-
-		foreach ($s_port as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Destination Port! (0 - 65535)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('destas') != '') {
-		$destas = str_replace(' ', '', get_request_var('destas'));
-
-		$s_as = explode(',', $destas);
-
-		foreach ($s_as as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 65535 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Destination AS! (0 - 65535)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('protocols') != '') {
-		$protocols = str_replace(' ', '', get_request_var('protocols'));
-
-		$s_port = explode(',', $protocols);
-
-		foreach ($s_port as $s) {
-			if (substr($s, 0,1) == '-') {
-				$s = substr($s, 1);
-			}
-
-			if ($s > 255 || $s < 0 || !is_numeric($s)) {
-				return __('Invalid value for Protocol! (1 - 255)', 'flowview');
-			}
-		}
-	}
-
-	if (get_request_var('tcpflags') != '') {
-		$tcpflags = str_replace(' ', '', get_request_var('tcpflags'));
-
-		$tcp_flag = explode(',', $tcpflags);
-
-		foreach ($tcp_flag as $t) {
-			if (!preg_match("/^[-]{0,1}((0x[0-9a-zA-Z]{1,3})|([0-9a-zA-Z]{1,3}))(\/[0-9a-zA-Z]{1,3}){0,1} {0,1}$/", $t)) {
-					return __('Invalid value for TCP Flag! (ex: 0x1b or 0x1b/SA or SA/SA)', 'flowview');
-			}
-		}
-	}
-
+/**
+ * The octet and line cut-offs.
+ *
+ * @return string|null
+ */
+function flowview_check_cutoff_fields(): ?string {
 	if (get_request_var('cutoffoctets') != '' &&
 		(get_request_var('cutoffoctets') < 0 ||
 		get_request_var('cutoffoctets') > 99999999999999999 ||
@@ -7836,6 +7379,8 @@ function flowview_check_fields() {
 		!is_numeric(get_request_var('cutofflines')))) {
 		return __('Invalid value for Cutoff Lines!', 'flowview');
 	}
+
+	return null;
 }
 
 /**
@@ -8615,7 +8160,7 @@ function flowview_check_databases($import_only = false, bool $force = false): bo
 			}
 		}
 	}
-	curl_close($ch);
+
 	return true;
 }
 
@@ -9047,8 +8592,6 @@ function flowview_get_owner_from_arin($host) {
 
 	$curl_errno = curl_errno($ch);
 	$curl_error = curl_error($ch);
-
-	curl_close($ch);
 
 	if ($curl_errno > 0) {
 		$curlgood = false;

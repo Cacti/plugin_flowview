@@ -40,6 +40,10 @@
             <file>includes/functions.php</file>
             <file>includes/database.php</file>
             <file>includes/arrays.php</file>
+            <file>lib/PacketSizeTable.php</file>
+            <file>lib/ReportCatalog.php</file>
+            <file>lib/ReportSql.php</file>
+            <file>lib/ReportTable.php</file>
         </include>
     </source>
 </phpunit>

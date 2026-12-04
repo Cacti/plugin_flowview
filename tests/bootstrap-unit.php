@@ -420,6 +420,80 @@ if (!function_exists('sql_save')) {
 	}
 }
 
+/*
+ * Cacti UI and session helpers that the characterisation tests in
+ * tests/Unit/Golden*Test.php reach.  They are defined here rather than in a
+ * test file so that a recorded trace does not depend on which test file ran
+ * first: each one either records the call or does what core does with it.
+ */
+$GLOBALS['__test_html'] = array();
+
+if (!function_exists('html_start_box')) {
+	function html_start_box(...$args) {
+		$GLOBALS['__test_html'][] = array('html_start_box', $args);
+	}
+}
+
+if (!function_exists('html_end_box')) {
+	function html_end_box(...$args) {
+		$GLOBALS['__test_html'][] = array('html_end_box', $args);
+	}
+}
+
+if (!function_exists('title_trim')) {
+	function title_trim($text, $length = 0) {
+		return (string) $text;
+	}
+}
+
+if (!function_exists('html_escape_request_var')) {
+	function html_escape_request_var($name) {
+		return html_escape((string) get_request_var($name));
+	}
+}
+
+if (!function_exists('number_format_i18n')) {
+	function number_format_i18n($number, $decimals = 0) {
+		return number_format($number, $decimals);
+	}
+}
+
+if (!function_exists('cacti_session_close')) {
+	function cacti_session_close() {
+		$GLOBALS['__test_html'][] = array('cacti_session_close', array());
+	}
+}
+
+if (!function_exists('db_qstr')) {
+	function db_qstr($value) {
+		return "'" . addslashes((string) $value) . "'";
+	}
+}
+
+if (!function_exists('raise_message_javascript')) {
+	function raise_message_javascript($title, $message, $level) {
+		$GLOBALS['__test_javascript_messages'][] = array($title, $message, $level);
+	}
+}
+
+if (!function_exists('unregister_process')) {
+	function unregister_process($tasktype, $taskname, $taskid = 0, $pid = 0) {
+		$GLOBALS['__test_unregistered'][] = array($tasktype, $taskname, $taskid);
+	}
+}
+
+if (!function_exists('array_rekey')) {
+	function array_rekey($array, $key, $value) {
+		$ret = array();
+
+		foreach ((array) $array as $item) {
+			$ret[$item[$key]] = is_array($value) ? array_intersect_key($item, array_flip($value)) : $item[$value];
+		}
+
+		return $ret;
+	}
+}
+
 if (!class_exists('FlowviewTestExit')) {
 	/* thrown by the flowview_exit() stand in, so a test sees where a request ends */
 	class FlowviewTestExit extends RuntimeException {
