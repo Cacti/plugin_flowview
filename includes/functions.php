@@ -3326,7 +3326,7 @@ function get_category_columns($statistics, $domain) {
  * @return mixed
  */
 function run_flow_query($session, $query_id, $start, $end, bool $plan_only = false, ?bool $force_nat = null, ?array &$plan = null) {
-	// includes/arrays.php fills these, and flowview_query_report() reads $stat_columns_array as a global
+	// includes/arrays.php, required below, fills this global
 	global $stat_columns_array;
 
 	global $config, $graph_timespans;
@@ -3364,7 +3364,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 	flowview_query_apply_overrides($data);
 
 	$filter = flowview_query_filter($data, $start, $end);
-	$sql    = flowview_query_report($data, $plan_only);
+	$sql    = flowview_query_report($data, $plan_only, $stat_columns_array);
 
 	if ($sql === null) {
 		return false;
@@ -3588,20 +3588,19 @@ function flowview_require_report_classes(): void {
  * The summary report has no sort.  Another statistical report sorts by
  * bytes when the sort field is not one of its columns.
  *
- * @param array<string, mixed> $data      The Filter; its sort field may change.
+ * @param array<string, mixed> $data         The Filter; its sort field may change.
  * @param bool                 $plan_only
+ * @param array<int, mixed>    $stat_columns The columns of each statistical report, from includes/arrays.php.
  *
  * @return \Cacti\Flowview\ReportSql|null
  */
-function flowview_query_report(array &$data, bool $plan_only): ?Cacti\Flowview\ReportSql {
-	global $stat_columns_array;
-
+function flowview_query_report(array &$data, bool $plan_only, array $stat_columns): ?Cacti\Flowview\ReportSql {
 	flowview_require_report_classes();
 
 	if ($data['statistics'] > 0) {
 		if ($data['statistics'] == 99) {
 			$data['sortfield'] = '-1';
-		} elseif (!isset($stat_columns_array[$data['statistics']][$data['sortfield']])) {
+		} elseif (!isset($stat_columns[$data['statistics']][$data['sortfield']])) {
 			$data['sortfield'] = 'bytes';
 		}
 

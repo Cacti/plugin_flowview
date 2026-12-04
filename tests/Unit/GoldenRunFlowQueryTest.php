@@ -486,3 +486,26 @@ it('reads a Stream with no Listener in parallel with a WHERE', function () {
 		expect(substr_count($shard['sql'], '?'))->toBe(count($shard['params']));
 	}
 });
+
+it('checks the sort field against the columns it is given, not a global', function () {
+	$saved = $GLOBALS['stat_columns_array'] ?? null;
+
+	unset($GLOBALS['stat_columns_array']);
+
+	try {
+		$data = fv_golden_filter(array('sortfield' => 'packets'));
+
+		expect(flowview_query_report($data, true, array(10 => array('packets' => 'Packets'))))->not->toBeNull();
+		expect($data['sortfield'])->toBe('packets');
+
+		$data = fv_golden_filter(array('sortfield' => 'packets'));
+
+		flowview_query_report($data, true, array(10 => array('flows' => 'Flows')));
+
+		expect($data['sortfield'])->toBe('bytes');
+	} finally {
+		if ($saved !== null) {
+			$GLOBALS['stat_columns_array'] = $saved;
+		}
+	}
+});
