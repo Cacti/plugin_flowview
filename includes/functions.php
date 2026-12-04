@@ -8160,7 +8160,7 @@ function flowview_check_databases($import_only = false, bool $force = false): bo
 			}
 		}
 	}
-	curl_close($ch);
+
 	return true;
 }
 
@@ -8592,8 +8592,6 @@ function flowview_get_owner_from_arin($host) {
 
 	$curl_errno = curl_errno($ch);
 	$curl_error = curl_error($ch);
-
-	curl_close($ch);
 
 	if ($curl_errno > 0) {
 		$curlgood = false;
