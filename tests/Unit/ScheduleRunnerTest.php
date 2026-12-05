@@ -82,6 +82,21 @@ it('leaves lastsent alone for a manual send between slots', function () {
 	expect(flowview_schedule_advance_lastsent($lastsent, 86400, $lastsent + 3600))->toBe($lastsent);
 });
 
+it('keeps a future anchor for a manual send before the first slot', function () {
+	$lastsent = strtotime('2026-01-10 07:00:00');
+
+	expect(flowview_schedule_advance_lastsent($lastsent, 3600, strtotime('2026-01-01 12:00:00')))->toBe($lastsent);
+});
+
+it('rebases lastsent so a corrected interval keeps the next send', function () {
+	$base = strtotime('2026-01-10 08:00:00');
+
+	// a weekly schedule saved under the old 5 day week still sends at its base time
+	expect(flowview_schedule_rebase_lastsent($base - 432000, 432000, 604800))->toBe($base - 604800)
+		->and(flowview_schedule_rebase_lastsent(0, 432000, 604800))->toBe(0)
+		->and(flowview_schedule_rebase_lastsent(100000, 432000, 604800))->toBe(100000);
+});
+
 it('falls back to the run minute without a usable anchor', function () {
 	$now = strtotime('2026-01-01 08:07:42');
 
