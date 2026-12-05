@@ -53,18 +53,20 @@ if (!defined('FLOWVIEW_NBAR_LEGACY_LOCK')) {
 /**
  * Add the application columns of the console tables.
  *
- * @return void
+ * @return bool false when a column could not be added or moved, so the upgrade runs again
  */
-function flowview_app_schema_upgrade(): void {
+function flowview_app_schema_upgrade(): bool {
+	$ok = true;
+
 	// where a fresh install has it: after the post-NAT filters, once an older install has those
 	if (flowview_db_table_exists('plugin_flowview_queries', false)) {
-		$after = flowview_db_column_exists('plugin_flowview_queries', 'postnatdestport', false) ? ' AFTER postnatdestport' : '';
+		$after = flowview_db_column_exists_now('plugin_flowview_queries', 'postnatdestport') ? ' AFTER postnatdestport' : '';
 
-		if (!flowview_db_column_exists('plugin_flowview_queries', 'applications', false)) {
+		if (!flowview_db_column_exists_now('plugin_flowview_queries', 'applications')) {
 			cacti_log('Adding the applications filter column to plugin_flowview_queries table.', true, 'FLOWVIEW');
 
-			flowview_db_execute("ALTER TABLE plugin_flowview_queries
-				ADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''$after");
+			$ok = flowview_db_execute("ALTER TABLE plugin_flowview_queries
+				ADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''$after") !== false && $ok;
 		} elseif ($after !== '' && flowview_db_fetch_cell("SELECT p.COLUMN_NAME
 			FROM information_schema.COLUMNS AS a
 			INNER JOIN information_schema.COLUMNS AS p
@@ -75,21 +77,32 @@ function flowview_app_schema_upgrade(): void {
 			AND a.TABLE_NAME = 'plugin_flowview_queries'
 			AND a.COLUMN_NAME = 'applications'") !== 'postnatdestport') {
 			// added at the end by an earlier build, or before the post-NAT filters existed
-			flowview_db_execute("ALTER TABLE plugin_flowview_queries
-				MODIFY COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''$after");
+			$ok = flowview_db_execute("ALTER TABLE plugin_flowview_queries
+				MODIFY COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''$after") !== false && $ok;
 		}
 	}
 
-	if (flowview_db_table_exists('plugin_flowview_device_streams', false) && !flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false)) {
-		flowview_db_execute("ALTER TABLE plugin_flowview_device_streams
-			ADD COLUMN app_profile VARCHAR(12) NOT NULL DEFAULT 'auto' AFTER version,
-			ADD COLUMN app_profile_detected VARCHAR(12) NOT NULL DEFAULT '' AFTER app_profile");
+	// when each application was last seen, for the retention of the learned ones; existing ones count as seen now
+	if (flowview_db_table_exists('plugin_flowview_applications', false) && !flowview_db_column_exists_now('plugin_flowview_applications', 'last_seen')) {
+		$ok = flowview_db_execute("ALTER TABLE plugin_flowview_applications
+			ADD COLUMN last_seen date NOT NULL DEFAULT '1970-01-01' AFTER last_updated,
+			ADD KEY learned (source, last_seen)") !== false && $ok;
+
+		$ok = flowview_db_execute('UPDATE plugin_flowview_applications SET last_seen = CURDATE()') !== false && $ok;
 	}
 
-	if (flowview_db_table_exists('plugin_flowview_device_templates', false) && !flowview_db_column_exists('plugin_flowview_device_templates', 'has_app', false)) {
-		flowview_db_execute("ALTER TABLE plugin_flowview_device_templates
-			ADD COLUMN has_app TINYINT UNSIGNED NOT NULL DEFAULT '0' AFTER supported");
+	if (flowview_db_table_exists('plugin_flowview_device_streams', false) && !flowview_db_column_exists_now('plugin_flowview_device_streams', 'app_profile')) {
+		$ok = flowview_db_execute("ALTER TABLE plugin_flowview_device_streams
+			ADD COLUMN app_profile VARCHAR(12) NOT NULL DEFAULT 'auto' AFTER version,
+			ADD COLUMN app_profile_detected VARCHAR(12) NOT NULL DEFAULT '' AFTER app_profile") !== false && $ok;
 	}
+
+	if (flowview_db_table_exists('plugin_flowview_device_templates', false) && !flowview_db_column_exists_now('plugin_flowview_device_templates', 'has_app')) {
+		$ok = flowview_db_execute("ALTER TABLE plugin_flowview_device_templates
+			ADD COLUMN has_app TINYINT UNSIGNED NOT NULL DEFAULT '0' AFTER supported") !== false && $ok;
+	}
+
+	return $ok;
 }
 
 /**
@@ -109,7 +122,7 @@ function flowview_app_add_column(string $table, float $wait = 600): bool {
 		return false;
 	}
 
-	if (flowview_db_column_exists($table, 'app_id', false)) {
+	if (flowview_db_column_exists_now($table, 'app_id')) {
 		return true;
 	}
 
@@ -120,7 +133,7 @@ function flowview_app_add_column(string $table, float $wait = 600): bool {
 	}
 
 	try {
-		if (!flowview_db_column_exists($table, 'app_id', false)) {
+		if (!flowview_db_column_exists_now($table, 'app_id')) {
 			cacti_log("Adding the app_id column to $table.", false, 'FLOWVIEW');
 
 			if (flowview_db_execute("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0' AFTER protocol, ALGORITHM=INSTANT", false) === false) {
@@ -128,7 +141,7 @@ function flowview_app_add_column(string $table, float $wait = 600): bool {
 			}
 		}
 
-		return (bool) flowview_db_column_exists($table, 'app_id', false);
+		return flowview_db_column_exists_now($table, 'app_id');
 	} finally {
 		flowview_lock_release($lock);
 	}
@@ -374,7 +387,7 @@ function flowview_nbar_backfill_locked(int $from, int $to, callable $say, bool $
 				continue;
 			}
 
-			if (!flowview_db_column_exists($table, 'app_id', false) && (!$add_columns || !flowview_app_add_column($table))) {
+			if (!flowview_db_column_exists_now($table, 'app_id') && (!$add_columns || !flowview_app_add_column($table))) {
 				$result['skipped'][$table] = true;
 				$complete                  = false;
 
@@ -578,12 +591,15 @@ function flowview_nbar_upgrade(?callable $say = null): bool {
 		return false;
 	}
 
-	flowview_app_schema_upgrade();
+	if (!flowview_app_schema_upgrade()) {
+		return false;
+	}
 
+	// not a failure: the next partition is created with the column, and the flows until then have no application
 	$live = flowview_get_live_partition();
 
-	if ($live !== '') {
-		flowview_app_add_column($live);
+	if ($live !== '' && !flowview_app_add_column($live)) {
+		cacti_log("NBAR upgrade: unable to add app_id to the live partition $live now, its flows are stored without an application until the next partition", false, 'FLOWVIEW');
 	}
 
 	if (!flowview_lock_acquire(FLOWVIEW_NBAR_LEGACY_LOCK, FLOWVIEW_LOCK_ALTER_TTL)) {
@@ -677,7 +693,7 @@ function flowview_nbar_keep_unbuildable_hours(): int {
 
 			foreach ($partitions as [$table, $start, $end]) {
 				if ($start <= $hour && $end > $hour) {
-					$buildable = flowview_db_column_exists($table, 'app_id', false);
+					$buildable = flowview_db_column_exists_now($table, 'app_id');
 
 					break;
 				}

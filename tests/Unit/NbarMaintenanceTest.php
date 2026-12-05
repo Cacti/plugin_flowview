@@ -174,7 +174,10 @@ it('expires all summary levels with bounded database deletions and drops raw sli
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
 	expect($sql[0])->toStartWith('SHOW TABLES');
 	$deletes = array_slice($sql, 1);
-	expect($deletes)->toHaveCount(8);
+	expect($deletes)->toHaveCount(9);
+
+	// the learned applications no retained flow or summary can use go with them
+	expect(array_pop($deletes))->toStartWith("DELETE FROM plugin_flowview_applications WHERE source = 'learned' AND last_seen < CURDATE() - INTERVAL ");
 
 	foreach ($deletes as $statement) {
 		expect($statement)->toStartWith('DELETE FROM plugin_flowview_nbar_');

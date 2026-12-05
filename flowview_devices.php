@@ -154,7 +154,8 @@ function save_stream_app_profile(): void {
 	header('Content-Type: application/json');
 
 	// Cacti checks the CSRF token of a POST only, so a change of state is never taken from a GET
-	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !array_key_exists($profile, flowview_app_profiles()) || !flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false)) {
+	// an array sent for either is refused rather than reaching string-only code
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !is_string($ex_addr) || !is_string($profile) || !array_key_exists($profile, flowview_app_profiles()) || !flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false)) {
 		print json_encode(['saved' => false]);
 
 		exit;

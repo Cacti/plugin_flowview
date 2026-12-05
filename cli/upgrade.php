@@ -160,7 +160,6 @@ function flowview_upgrade($current, $old): void {
 	if (!flowview_nbar_upgrade()) {
 		throw new RuntimeException('Unable to upgrade NBAR history schema');
 	}
-	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
 
 	global $config, $info;
 
@@ -638,12 +637,16 @@ function flowview_upgrade($current, $old): void {
 		 * --add-column adds it to older partitions on request.
 		 */
 
-		/* the tables this block may just have created get their application columns too */
-		flowview_app_schema_upgrade();
-
 		cacti_log('Flowview Database Upgrade Complete', true, 'FLOWVIEW');
 	}
 
+	// the tables the steps above may just have created get their application columns too, and the upgrade
+	// only counts as done once every one of them has them, so a failed step makes the next page load run it again
+	if (!flowview_app_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the application columns, the upgrade will run again');
+	}
+
+	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
 }
 
 /**

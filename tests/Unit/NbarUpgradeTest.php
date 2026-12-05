@@ -316,7 +316,7 @@ it('drops every legacy table on request, whatever was copied, but keeps the summ
 it('adds the application columns of the console tables once', function () {
 	$GLOBALS['__test_columns']['plugin_flowview_queries']['postnatdestport'] = true;
 
-	foreach (['plugin_flowview_queries', 'plugin_flowview_device_streams', 'plugin_flowview_device_templates'] as $table) {
+	foreach (['plugin_flowview_queries', 'plugin_flowview_applications', 'plugin_flowview_device_streams', 'plugin_flowview_device_templates'] as $table) {
 		plugin_test_queue_db_result('db_fetch_cell', $table);
 	}
 
@@ -327,7 +327,9 @@ it('adds the application columns of the console tables once', function () {
 		"ALTER TABLE plugin_flowview_queries\n\t\t\t\tADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT '' AFTER postnatdestport",
 		"ADD COLUMN app_profile VARCHAR(12) NOT NULL DEFAULT 'auto' AFTER version",
 		"ADD COLUMN app_profile_detected VARCHAR(12) NOT NULL DEFAULT '' AFTER app_profile",
-		"ADD COLUMN has_app TINYINT UNSIGNED NOT NULL DEFAULT '0' AFTER supported"
+		"ADD COLUMN has_app TINYINT UNSIGNED NOT NULL DEFAULT '0' AFTER supported",
+		"ADD COLUMN last_seen date NOT NULL DEFAULT '1970-01-01' AFTER last_updated",
+		'UPDATE plugin_flowview_applications SET last_seen = CURDATE()'
 	);
 
 	plugin_test_reset();
@@ -343,6 +345,22 @@ it('adds the application columns of the console tables once', function () {
 	flowview_app_schema_upgrade();
 	expect(flowview_test_sql('db_execute'))->toBe([]);
 });
+
+it('reports a column it could not add, so the upgrade is not recorded as done', function () {
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_queries');
+	plugin_test_queue_db_result('db_execute', false);
+
+	expect(flowview_app_schema_upgrade())->toBeFalse();
+	expect(plugin_test_read_source('cli/upgrade.php'))->toMatch("/if \\(!flowview_app_schema_upgrade\\(\\)\\) \\{\\s*throw new RuntimeException.*?\\}\\s*set_config_option\\('flowview_nbar_schema_version'/s");
+});
+
+it('keeps only text for the Applications criteria of a Filter', function ($value, $saved) {
+	expect(flowview_app_filter_text($value))->toBe($saved);
+})->with([
+	'names and ids'   => ['  *webex*, 61 ', '*webex*, 61'],
+	'an array'        => [['*webex*'], ''],
+	'too long'        => [str_repeat('a', 300), str_repeat('a', 255)],
+]);
 
 it('moves an applications column an earlier build added at the end to where a fresh install has it', function () {
 	$GLOBALS['__test_columns']['plugin_flowview_queries']['applications']    = true;
@@ -478,5 +496,18 @@ describe('the upgrade to applications in the raw partitions', function () {
 		plugin_test_queue_db_result('db_execute', false);
 
 		expect(flowview_nbar_upgrade(fn () => null))->toBeFalse();
+
+		// the tables are created, but the templates table can not get its application column
+		plugin_test_reset();
+		flowview_test_upgrade_tables();
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_device_templates');
+
+		foreach (range(1, 11) as $unused) {
+			plugin_test_queue_db_result('db_execute', true);
+		}
+		plugin_test_queue_db_result('db_execute', false);
+
+		expect(flowview_nbar_upgrade(fn () => null))->toBeFalse();
+		expect(implode(' ', flowview_test_sql('db_execute')))->not->toContain('ADD COLUMN app_id');
 	});
 });

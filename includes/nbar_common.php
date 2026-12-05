@@ -108,7 +108,8 @@ function fv_nbar_cleanup(int|float $budget = 10): void {
 	foreach (['apps', 'pairs', 'connections', 'hours'] as $table) {
 		$queries[] = ["DELETE FROM plugin_flowview_nbar_$table WHERE hour<$cutoff LIMIT 50000", 50000];
 	}
-	$queries = array_merge($queries, fv_nbar_daily_cleanup_queries());
+	$queries   = array_merge($queries, fv_nbar_daily_cleanup_queries());
+	$queries[] = flowview_app_cleanup_query();
 	fv_nbar_cleanup_batches($queries, $deadline);
 }
 

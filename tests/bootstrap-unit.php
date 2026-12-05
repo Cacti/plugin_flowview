@@ -258,6 +258,10 @@ if (!function_exists('db_fetch_cell')) {
 if (!function_exists('db_fetch_cell_prepared')) {
 	function db_fetch_cell_prepared($sql, $params = array(), $column = '', $log = true, $conn = false) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_fetch_cell_prepared', 'sql' => $sql, 'params' => $params, 'conn' => $conn);
+		/* flowview_db_column_exists_now(), answered from the same columns as db_column_exists() */
+		if (str_contains($sql, 'FROM information_schema.COLUMNS') && str_contains($sql, 'AND COLUMN_NAME = ?') && count($params) == 2) {
+			return db_column_exists($params[0], $params[1]) ? 1 : 0;
+		}
 		return plugin_test_db_result('db_fetch_cell_prepared', '');
 	}
 }

@@ -54,6 +54,9 @@ const FLOWVIEW_PEN_NTOP      = 35632;
 // Juniper custom application ids start here and are local to the device
 const FLOWVIEW_JUNIPER_CUSTOM_APP = 16777216;
 
+// the learned applications kept at most, far beyond the catalogs of every vendor together
+const FLOWVIEW_APP_LEARN_LIMIT = 100000;
+
 /**
  * The vendor specific fields FlowView decodes.  NetFlow v9 has no enterprise
  * bit, so vendors use plain field types above 32767 there, while IPFIX
@@ -452,13 +455,16 @@ function flowview_app_iana_name(string $key): string {
  * stored when it is new or has changed.  Ids are cached, so a collector only
  * goes to the database for applications it has not seen yet.
  *
- * @param array  $identity From flowview_app_identity() or an import
- * @param string $source   learned, imported or migrated
+ * @param array       $identity From flowview_app_identity() or an import
+ * @param string      $source   learned, imported or migrated
+ * @param string|null $today    The date, Y-m-d, or null for today
  *
  * @return int The id, or 0 when it could not be stored
  */
-function flowview_app_lookup(array $identity, string $source = 'learned'): int {
+function flowview_app_lookup(array $identity, string $source = 'learned', ?string $today = null): int {
 	static $cache = [];
+
+	$today ??= date('Y-m-d');
 
 	if (!isset($identity['namespace'], $identity['key'])) {
 		return 0;
@@ -481,6 +487,12 @@ function flowview_app_lookup(array $identity, string $source = 'learned'): int {
 		$entry = $cache[$cache_key];
 
 		if (!cacti_sizeof($meta) || $entry['meta'] === serialize($meta)) {
+			// seen today, recorded once a day so the retention keeps every application a retained flow uses
+			if ($entry['seen'] !== $today) {
+				flowview_app_mark_seen($entry['id']);
+				$cache[$cache_key]['seen'] = $today;
+			}
+
 			return $entry['id'];
 		}
 	}
@@ -497,13 +509,17 @@ function flowview_app_lookup(array $identity, string $source = 'learned'): int {
 		[$namespace, $scope, $key]);
 
 	if (!is_array($row) || !cacti_sizeof($row)) {
+		if ($source == 'learned' && !flowview_app_learn_room()) {
+			return 0;
+		}
+
 		if (!isset($meta['name']) && $namespace == 'iana') {
 			$meta['name'] = flowview_app_iana_name($key);
 		}
 
 		flowview_db_execute_prepared('INSERT IGNORE INTO plugin_flowview_applications
-			(namespace, scope, app_key, name, description, category, sub_category, app_group, source, first_seen, last_updated)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+			(namespace, scope, app_key, name, description, category, sub_category, app_group, source, first_seen, last_updated, last_seen)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), CURDATE())',
 			[$namespace, $scope, $key, $meta['name'] ?? '', $meta['description'] ?? '', $meta['category'] ?? '',
 				$meta['sub_category'] ?? '', $meta['app_group'] ?? '', $source]);
 
@@ -518,6 +534,8 @@ function flowview_app_lookup(array $identity, string $source = 'learned'): int {
 			return 0;
 		}
 	} else {
+		flowview_app_mark_seen((int) $row['id']);
+
 		$changed = [];
 
 		foreach ($meta as $column => $value) {
@@ -538,9 +556,94 @@ function flowview_app_lookup(array $identity, string $source = 'learned'): int {
 		}
 	}
 
-	$cache[$cache_key] = ['id' => (int) $row['id'], 'meta' => serialize($meta)];
+	$cache[$cache_key] = ['id' => (int) $row['id'], 'meta' => serialize($meta), 'seen' => $today];
 
 	return (int) $row['id'];
+}
+
+/**
+ * Record that an application was seen today.
+ *
+ * @param int $id The application id
+ *
+ * @return void
+ */
+function flowview_app_mark_seen(int $id): void {
+	flowview_db_execute_prepared('UPDATE plugin_flowview_applications
+		SET last_seen = CURDATE()
+		WHERE id = ?
+		AND last_seen < CURDATE()',
+		[$id]);
+}
+
+/**
+ * Whether another learned application may be added.  Exporters add an
+ * application for every identity they send, so the learned applications are
+ * capped, in case an exporter sends identities without end.  The count is read
+ * again every five minutes.
+ *
+ * @param bool $refresh Read the count again now
+ *
+ * @return bool
+ */
+function flowview_app_learn_room(bool $refresh = false): bool {
+	static $count = 0, $checked = 0, $warned = 0;
+
+	if ($refresh || time() - $checked >= 300) {
+		$count   = (int) flowview_db_fetch_cell("SELECT COUNT(*) FROM plugin_flowview_applications WHERE source = 'learned'");
+		$checked = time();
+	}
+
+	if ($count < FLOWVIEW_APP_LEARN_LIMIT) {
+		$count++;
+
+		return true;
+	}
+
+	if (time() - $warned >= 3600) {
+		cacti_log('WARNING: FlowView has learned ' . FLOWVIEW_APP_LEARN_LIMIT . ' applications, and stores the flows of new ones without an application until the retention removes unused ones', false, 'FLOWVIEW');
+		$warned = time();
+	}
+
+	return false;
+}
+
+/**
+ * The cleanup of the learned applications that no retained flow or summary
+ * can use: those not seen for longer than both retentions.  Imported and
+ * migrated applications are kept.
+ *
+ * @return array{0: string, 1: int} The bounded DELETE and its batch size
+ */
+function flowview_app_cleanup_query(): array {
+	$keep = max((int) read_config_option('flowview_retention'), fv_nbar_retention_days()) + 2;
+
+	return ["DELETE FROM plugin_flowview_applications WHERE source = 'learned' AND last_seen < CURDATE() - INTERVAL $keep DAY LIMIT 10000", 10000];
+}
+
+/**
+ * Set an entry of a per-exporter map, keeping at most 64 exporters and 1024
+ * entries for each, the oldest going first.  A SonicWall describes a few
+ * dozen tables and columns, so the bound only stops a stream that does not.
+ *
+ * @param array  $map     The map, by exporter
+ * @param string $ex_addr The exporter
+ * @param int    $id      The entry
+ * @param string $value   Its value
+ *
+ * @return void
+ */
+function flowview_app_bounded_map(array &$map, string $ex_addr, int $id, string $value): void {
+	// unset rather than array_shift(), which would renumber the integer ids
+	if (!isset($map[$ex_addr]) && cacti_sizeof($map) >= 64) {
+		unset($map[array_key_first($map)]);
+	}
+
+	if (!isset($map[$ex_addr][$id]) && cacti_sizeof($map[$ex_addr] ?? []) >= 1024) {
+		unset($map[$ex_addr][array_key_first($map[$ex_addr])]);
+	}
+
+	$map[$ex_addr][$id] = $value;
 }
 
 /**
@@ -560,13 +663,13 @@ function flowview_app_learn_sonicwall(array $data, int $tid, string $ex_addr): b
 	static $columns = [];
 
 	if (isset($data['8741:28'], $data['8741:29'])) {
-		$tables[$ex_addr][(int) $data['8741:28']] = strtolower(flowview_app_text($data['8741:29']));
+		flowview_app_bounded_map($tables, $ex_addr, (int) $data['8741:28'], strtolower(flowview_app_text($data['8741:29'])));
 
 		return true;
 	}
 
 	if (isset($data['8741:30'], $data['8741:31'])) {
-		$columns[$ex_addr][(int) $data['8741:30']] = strtolower(flowview_app_text($data['8741:31']));
+		flowview_app_bounded_map($columns, $ex_addr, (int) $data['8741:30'], strtolower(flowview_app_text($data['8741:31'])));
 
 		return true;
 	}
@@ -778,6 +881,18 @@ function flowview_app_name(mixed $id): string {
 }
 
 /**
+ * The Applications criteria of a Filter as saved: text only, trimmed and cut
+ * to the column, so an array or anything else sent for it saves as nothing.
+ *
+ * @param mixed $value The submitted value
+ *
+ * @return string
+ */
+function flowview_app_filter_text(mixed $value): string {
+	return is_string($value) ? mb_substr(trim($value), 0, 255) : '';
+}
+
+/**
  * The application ids a Filter's Application criteria select.  Each comma
  * separated term is an application id, or a name that may use * as a
  * wildcard, matched without regard to case.
@@ -837,9 +952,11 @@ function flowview_app_create_tables(): void {
 		`source` varchar(10) NOT NULL DEFAULT 'learned',
 		`first_seen` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		`last_updated` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		`last_seen` date NOT NULL DEFAULT '1970-01-01',
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `identity` (`namespace`, `scope`, `app_key`),
-		KEY `name` (`name`))
+		KEY `name` (`name`),
+		KEY `learned` (`source`, `last_seen`))
 		ENGINE=InnoDB
 		ROW_FORMAT=DYNAMIC
 		COMMENT='Plugin Flowview - Applications reported by exporters (NBAR2 and vendor equivalents)'");

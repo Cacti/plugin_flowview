@@ -166,7 +166,7 @@ if (isset($options['add-column'])) {
 			continue;
 		}
 
-		if (!flowview_db_column_exists($table, 'app_id', false)) {
+		if (!flowview_db_column_exists_now($table, 'app_id')) {
 			$say("Adding app_id to $table");
 
 			if (flowview_app_add_column($table)) {

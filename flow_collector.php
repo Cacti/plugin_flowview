@@ -1661,7 +1661,7 @@ function get_sql_prefix($flowtime): string {
 			   to the live partition and cli/applications.php to older
 			   ones.  Until a partition has it, its rows are stored without
 			   their application, as with the NAT columns. */
-			$flowview_app_column_active = flowview_db_column_exists($table, 'app_id', false);
+			$flowview_app_column_active = flowview_db_column_exists_now($table, 'app_id');
 		}
 
 		$last_checked = $now;

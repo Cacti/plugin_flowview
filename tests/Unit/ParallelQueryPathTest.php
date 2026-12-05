@@ -233,6 +233,36 @@ describe('running a report', function () {
 		'a report with two map queries' => array(11, 2),
 	));
 
+	it('applies the Applications filter to every partition, threaded or not', function ($threads) {
+		$GLOBALS['__test_config']['flowview_parallel_threads']           = $threads;
+		$GLOBALS['__test_config']['flowview_parallel_runlimit']          = 60;
+		$GLOBALS['__test_columns']['plugin_flowview_raw_2024002']['app_id'] = true;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024002'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 27, 'applications' => '*webex*')));
+
+		// the dictionary has one matching application
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 61)));
+
+		if ($threads > 1) {
+			foreach (array('Applications', '', '0', json_encode(array()), '') as $value) {
+				plugin_test_queue_db_result('db_fetch_cell_prepared', $value);
+			}
+
+			plugin_test_queue_db_result('db_fetch_cell', '0');
+		}
+
+		run_flow_query(false, 4, strtotime('2024-01-03 00:00:00'), strtotime('2024-01-03 12:00:00'));
+
+		$single = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_raw_2024002');
+		$shards = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard');
+		$sql    = $threads > 1 ? implode(' ', array_map(fn ($c) => json_encode($c['params']), $shards)) : $single[0]['sql'];
+		$params = $threads > 1 ? $sql : $single[0]['params'];
+
+		expect($sql)->toContain('`app_id` IN (?)');
+		expect($threads > 1 ? $params : json_encode($params))->toContain('61');
+	})->with(array('without the parallel query' => 1, 'with the parallel query' => 4));
+
 	it('starts the filter with the Stream when the Filter is for every Listener', function ($threads) {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = $threads;
 

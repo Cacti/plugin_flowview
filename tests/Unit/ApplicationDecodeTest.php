@@ -26,7 +26,8 @@ it('decodes Cisco NBAR2 applicationIds as RFC 6759 engine and selector', functio
 it('places the public IANA engines in one namespace that names itself', function () {
 	expect(flowview_app_decode_ie95(hex2bin('03000050'), '192.0.2.1'))->toBe(['namespace' => 'iana', 'scope' => '', 'key' => '3:80']);
 	expect(flowview_app_decode_ie95(hex2bin('01000006'), '192.0.2.1'))->toBe(['namespace' => 'iana', 'scope' => '', 'key' => '1:6']);
-	expect(flowview_app_iana_name('1:6'))->toBe('tcp');
+	// named from the host's protocol and service databases, or by number on a host without them
+	expect(flowview_app_iana_name('1:6'))->toBe(getprotobynumber(6) !== false ? strtolower(getprotobynumber(6)) : 'ip-proto-6');
 	expect(flowview_app_iana_name('18:2048'))->toBe('ethertype-0x0800');
 	expect(flowview_app_iana_name('19:170'))->toBe('llc-0xaa');
 	expect(flowview_app_iana_name('13:1'))->toBe('');
@@ -145,9 +146,11 @@ it('adds an application the first time, with its IANA name, then answers from th
 	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => str_contains($c['sql'], 'INSERT IGNORE INTO plugin_flowview_applications')));
 	expect($inserts)->toHaveCount(1);
 	expect($inserts[0]['params'][0])->toBe('iana');
-	expect($inserts[0]['params'][3])->toBe(getservbyport(80, 'tcp'));
+	expect($inserts[0]['params'][3])->toBe(getservbyport(80, 'tcp') ?: (getservbyport(80, 'udp') ?: 'port-80'));
 	expect($inserts[0]['conn'])->toBe('applications-test');
-	expect(cacti_sizeof($GLOBALS['__test_db_calls']))->toBe(3);
+
+	// the learned applications are counted against their cap, then read, added and read back
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_fetch_cell', 'db_execute_prepared', 'db_fetch_row_prepared']);
 });
 
 it('does not store an identity without a namespace, or one the database did not keep', function () {
@@ -169,9 +172,10 @@ it('bounds the id cache of a long running collector', function () {
 
 	$GLOBALS['__test_db_calls'] = [];
 
-	// the cache was full, so it starts again and the first id is read once more
+	// the cache was full, so it starts again and the first id is read once more, and marked seen
 	expect(flowview_app_lookup(['namespace' => 'pen4242', 'scope' => '', 'key' => '1']))->toBe(920002);
-	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_execute_prepared']);
+	expect($GLOBALS['__test_db_calls'][1]['sql'])->toContain('SET last_seen = CURDATE()', 'AND last_seen < CURDATE()');
 });
 
 it('stores a name that arrives after the application, without rewriting flows', function () {
@@ -249,4 +253,70 @@ it('names an application by its id, falling back to its vendor key', function ()
 	expect(flowview_app_names([3, 4, 1234567]))->toBe([3 => 'cisco 13:1', 4 => 'dns', 1234567 => '#1234567']);
 	expect(flowview_app_name(4))->toBe('dns');
 	expect(flowview_app_name(0))->toBe('Unclassified');
+});
+
+it('stops learning applications at the cap, still storing imported ones, and warns once an hour', function () {
+	plugin_test_queue_db_result('db_fetch_cell', FLOWVIEW_APP_LEARN_LIMIT - 1);
+	expect(flowview_app_learn_room(true))->toBeTrue();
+	expect(flowview_app_learn_room())->toBeFalse();
+	expect(flowview_app_learn_room())->toBeFalse();
+	expect(array_values(array_filter($GLOBALS['__test_cacti_log'], fn ($l) => str_contains($l, 'learned ' . FLOWVIEW_APP_LEARN_LIMIT . ' applications'))))->toHaveCount(1);
+
+	// a learned identity is refused, an imported one is not
+	expect(flowview_app_lookup(['namespace' => 'pen4243', 'scope' => '', 'key' => '1']))->toBe(0);
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 77, 'name' => 'imported']);
+	expect(flowview_app_lookup(['namespace' => 'pen4243', 'scope' => '', 'key' => '2', 'name' => 'imported'], 'imported'))->toBe(77);
+
+	// room again for the tests that follow
+	plugin_test_queue_db_result('db_fetch_cell', 0);
+	expect(flowview_app_learn_room(true))->toBeTrue();
+});
+
+it('keeps learned applications as long as either retention can still use them', function ($raw) {
+	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_common.php');
+
+	$GLOBALS['__test_config']['flowview_retention'] = $raw;
+	$days                                           = max($raw, fv_nbar_retention_days()) + 2;
+
+	[$sql, $limit] = flowview_app_cleanup_query();
+
+	expect($sql)->toBe("DELETE FROM plugin_flowview_applications WHERE source = 'learned' AND last_seen < CURDATE() - INTERVAL $days DAY LIMIT 10000")
+		->and($limit)->toBe(10000);
+})->with([
+	'the raw retention is longer'  => [90],
+	'the NBAR retention is longer' => [0],
+]);
+
+it('bounds the SonicWall maps by exporter and by entry, dropping the oldest', function () {
+	$map = [];
+
+	for ($e = 0; $e < 70; $e++) {
+		flowview_app_bounded_map($map, "192.0.2.$e", 1, 'applications');
+	}
+
+	expect($map)->toHaveCount(64)->not->toHaveKey('192.0.2.0')->toHaveKey('192.0.2.69');
+
+	for ($i = 0; $i < 1030; $i++) {
+		flowview_app_bounded_map($map, '192.0.2.69', 1000 + $i, "column $i");
+	}
+
+	expect($map['192.0.2.69'])->toHaveCount(1024)->not->toHaveKey(1)->not->toHaveKey(1005)->toHaveKey(1006)->toHaveKey(2029);
+	expect($map['192.0.2.69'][2029])->toBe('column 1029');
+});
+
+it('records once a day that a cached application was seen', function () {
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 93, 'name' => 'seen']);
+
+	$identity = ['namespace' => 'pen4244', 'scope' => '', 'key' => '1'];
+
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(93);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(93);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(93);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(93);
+
+	// read and marked seen on the first day, then marked once more on the next, from the cache
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_execute_prepared', 'db_execute_prepared']);
+	expect($GLOBALS['__test_db_calls'][2]['params'])->toBe([93]);
 });

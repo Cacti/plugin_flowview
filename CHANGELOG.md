@@ -5,6 +5,10 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* feature: Keep the application dictionary bounded: learned applications record the day they were last seen, the NBAR maintenance removes the learned ones neither retention can still use, and at most 100,000 are learned
+* feature: Put app_id right after protocol in the raw partitions, with the flow metadata ahead of the counters, in fresh and upgraded partitions alike
+* issue: Read a column's presence from the server after altering a table, as Cacti caches it for the process, which made a backfill skip the partitions it had just given app_id and the second pass of an upgrade add a column twice
+* issue: Record the NBAR schema version only once every application column was added, so a failed upgrade step runs again
 * issue: The upgrade dropped the scheduled report log (reports_log) every time it ran, as it checked for its sent_by column with the table and column names swapped
 * issue: cli/drop_raw_tables.php listed the raw partitions in the FlowView database but dropped them through Cacti's connection, so it did nothing when the flow tables are in a separate database; cli/cleanup.php now only drops the map tables of its own database
 * dev: Move the operator command line scripts into cli/ without the flowview_ prefix: flowview_upgrade_nat_columns.php, flowview_bulkarin.php, flowview_cleanup.php and flowview_drop_raw_tables.php are now cli/upgrade_nat_columns.php, cli/bulkarin.php, cli/cleanup.php and cli/drop_raw_tables.php, and cli/flowview_upgrade.php and cli/flowview_applications.php are cli/upgrade.php and cli/applications.php.  They now run from any directory.  The upgrade removes the old files, so update any cron entries that called them.  irr_tables.php became includes/irr_tables.php with flowview_create_irr_tables()

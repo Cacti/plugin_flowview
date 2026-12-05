@@ -672,7 +672,7 @@ function flowview_filter_form_values(): array {
 	$save['postnatdestip']     = get_nfilter_request_var('postnatdestip');
 	$save['postnatdestport']   = get_nfilter_request_var('postnatdestport');
 
-	$save['applications']    = get_nfilter_request_var('applications');
+	$save['applications']    = flowview_app_filter_text(get_nfilter_request_var('applications'));
 
 	$save['statistics']      = get_nfilter_request_var('statistics');
 	$save['printed']         = get_nfilter_request_var('printed');
@@ -3446,7 +3446,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 	}
 
 	/* application filter, by id or by name, which may use * as a wildcard */
-	if (isset($data['applications']) && trim($data['applications']) != '') {
+	if (isset($data['applications']) && is_string($data['applications']) && trim($data['applications']) != '') {
 		$app_ids   = flowview_app_filter_ids($data['applications']);
 		$sql_where = get_numeric_filter($sql_where, $sql_params, cacti_sizeof($app_ids) ? $app_ids : 'none', 'app_id');
 	}

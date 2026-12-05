@@ -93,5 +93,6 @@ describe('output escaping in flowview', function () {
 		preg_match('/function save_stream_app_profile\(\): void \{(.*?)\n\}/s', $source, $body);
 
 		expect($body[1] ?? '')->toMatch("/REQUEST_METHOD'\] \?\? ''\) !== 'POST'.*?UPDATE plugin_flowview_device_streams/s");
+		expect($body[1] ?? '')->toContain('!is_string($ex_addr) || !is_string($profile)');
 	});
 });

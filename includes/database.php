@@ -434,6 +434,27 @@ function flowview_db_column_exists($table, $column, bool $log = true, mixed $cnn
 }
 
 /**
+ * flowview_db_column_exists_now - whether a column exists, read from the
+ * server every time.  Cacti keeps the answer of flowview_db_column_exists()
+ * for the life of the process, so a column that an ALTER of this process or
+ * of another one added since would still look missing.
+ *
+ * @param string $table
+ * @param string $column
+ * @param mixed  $cnn_id
+ *
+ * @return bool
+ */
+function flowview_db_column_exists_now(string $table, string $column, mixed $cnn_id = false): bool {
+	return (int) flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = ?
+		AND COLUMN_NAME = ?',
+		[$table, $column], '', false, $cnn_id) > 0;
+}
+
+/**
  * flowview_db_add_column - adds a column to a table if it does not already exist
  *
  * @param mixed $table
