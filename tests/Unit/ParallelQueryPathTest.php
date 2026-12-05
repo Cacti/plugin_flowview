@@ -207,6 +207,32 @@ describe('running a report', function () {
 			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard'))->toBeEmpty();
 	});
 
+	it('applies the filter and the date range to every partition without the parallel query', function ($statistics, $maps) {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024002'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => $statistics, 'protocols' => '6')));
+
+		run_flow_query(false, 4, strtotime('2024-01-03 00:00:00'), strtotime('2024-01-03 12:00:00'));
+
+		$query = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_raw_2024002');
+
+		expect($query)->toHaveCount(1);
+
+		preg_match_all('/FROM plugin_flowview_raw_2024002\s+(WHERE .*?)\s+GROUP BY/', $query[0]['sql'], $wheres);
+
+		expect($wheres[1])->toHaveCount($maps);
+
+		foreach ($wheres[1] as $where) {
+			expect($where)->toContain('protocol')->toContain('end_time')->not->toContain('WHERE  AND')->not->toContain('WHERE AND');
+		}
+
+		expect(cacti_sizeof($query[0]['params']))->toBe(substr_count($query[0]['sql'], '?'));
+	})->with(array(
+		'a report with one map query'  => array(10, 1),
+		'a report with two map queries' => array(11, 2),
+	));
+
 	it('renders the Bytes/Packet column header for non-summary statistical reports', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 
