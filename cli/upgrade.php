@@ -107,8 +107,6 @@ $current_version = $info['version'];
 if ($forcever == '' && $old_version == $current_version && (int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
 	cacti_log('Your Flowview is already up to date (v' . $current_version . ' vs v' . $old_version . ') not upgrading.  Use --forcever to override', true, 'FLOWVIEW');
 
-	unregister_process('flowview', 'upgrade_launch', 0);
-
 	exit(0);
 }
 
@@ -119,16 +117,12 @@ if (!register_process_start('flowview', 'upgrade', 1, 14400)) {
 	}
 }
 
-// The launcher row holds the web worker's PID.  Hand it to this process so a timeout recovery can only
-// ever signal this upgrade, never a PHP-FPM worker that has since been reused for another request.
-if (db_table_exists('processes')) {
-	db_execute_prepared('UPDATE processes SET pid = ? WHERE tasktype = ? AND taskname = ? AND taskid = ?', [getmypid(), 'flowview', 'upgrade_launch', 0]);
-}
+// a launch registration an earlier build left for a web worker is not needed any more, and must not be signalled
+unregister_process('flowview', 'upgrade_launch', 0);
 
-// release this run and the web launcher's lock however the script ends, including a fatal error
+// release this run however the script ends, including a fatal error
 register_shutdown_function(static function (): void {
 	unregister_process('flowview', 'upgrade', 1);
-	unregister_process('flowview', 'upgrade_launch', 0);
 });
 
 cacti_log('Upgrading from v' . $old_version . ' to ' . $current_version, true, 'FLOWVIEW');

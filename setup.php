@@ -192,6 +192,11 @@ function plugin_flowview_check_upgrade(bool $force = false): void {
  * and clears the notice flag when it finishes, which stops this hook from
  * relaunching it.
  *
+ * A launch is reserved for five minutes in a setting rather than registered as
+ * a process: the registry signals a registered process that outlives its
+ * timeout, and the process here is a web worker that lives on to serve other
+ * requests.  A CLI that never starts only delays the next launch.
+ *
  * @param bool $force Launch even when an upgrade run is already registered.
  *
  * @return void
@@ -215,7 +220,9 @@ function flowview_launch_background_upgrade(bool $force = false): void {
 	if ($force || !flowview_background_upgrade_running()) {
 		$php_binary = read_config_option('path_php_binary');
 
-		if ($php_binary != '' && ($force || register_process_start('flowview', 'upgrade_launch', 0, 14400))) {
+		if ($php_binary != '' && ($force || (int) read_config_option('flowview_upgrade_launched', true) < time() - 300)) {
+			set_config_option('flowview_upgrade_launched', (string) time());
+
 			exec_background($php_binary, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/upgrade.php'));
 		}
 	}
@@ -227,8 +234,8 @@ function flowview_launch_background_upgrade(bool $force = false): void {
  * second copy and re-raising the operator notice on every page load. A run
  * that outlived its timeout, or whose recorded PID has exited, is treated as
  * not running so the upgrade is relaunched rather than blocked for the rest of
- * the 24-hour timeout. Matches the registration cli/upgrade.php makes with
- * register_process_start('flowview', 'upgrade', 1, 86400).
+ * the 4-hour timeout. Matches the registration cli/upgrade.php makes with
+ * register_process_start('flowview', 'upgrade', 1, 14400).
  *
  * @return bool True when a non-stale, live upgrade process is registered.
  */

@@ -130,3 +130,25 @@ it('recovers a non-stale registration whose worker PID has exited', function () 
 
 	expect(flowview_background_upgrade_running())->toBeFalse();
 });
+
+it('reserves a launch for five minutes instead of registering the web worker as a process', function () {
+	plugin_test_queue_db_result('db_fetch_row_prepared', array());
+	plugin_test_queue_db_result('db_fetch_row_prepared', array());
+
+	flowview_launch_background_upgrade();
+	flowview_launch_background_upgrade();
+
+	// the second request finds the launch reserved, as the CLI has not registered yet
+	expect($GLOBALS['__test_exec'])->toHaveCount(1)
+		->and((int) $GLOBALS['__test_config']['flowview_upgrade_launched'])->toBeGreaterThanOrEqual(time() - 1)
+		->and(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'register_process_start'))->toBe(array());
+});
+
+it('launches again once a reservation lapsed, as when the CLI never started', function () {
+	$GLOBALS['__test_config']['flowview_upgrade_launched'] = (string) (time() - 301);
+	plugin_test_queue_db_result('db_fetch_row_prepared', array());
+
+	flowview_launch_background_upgrade();
+
+	expect($GLOBALS['__test_exec'])->toHaveCount(1);
+});
