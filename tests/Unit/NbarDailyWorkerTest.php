@@ -50,13 +50,17 @@ it('does not publish a day when any daily mutation fails', function ($stage) {
 			plugin_test_queue_db_result('db_execute_prepared', $value);
 		}
 	} else {
-		foreach ([true, true, true, true, true, true, false] as $value) {
-			plugin_test_queue_db_result('db_execute', $value);
-		}
+		$GLOBALS['__test_fail_sql'] = ['COMMIT'];
 	}
 	expect(fv_nbar_daily_build(1, 1800000000, 1800003600))->toBe(0);
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
 	expect($sql)->toContain('ROLLBACK');
+
+	if ($stage === 'commit') {
+		// the three aggregates and the checkpoint ran, then the commit failed
+		expect(count(array_filter($sql, fn ($s) => str_starts_with(ltrim($s), 'INSERT INTO plugin_flowview_nbar_'))))->toBe(4);
+		expect(array_slice($sql, array_search('COMMIT', $sql, true) + 1, 1))->toBe(['ROLLBACK']);
+	}
 	expect(end($sql))->toBe('SET SESSION max_statement_time=4.5');
 })->with(['reset', 'aggregate', 'checkpoint', 'commit']);
 

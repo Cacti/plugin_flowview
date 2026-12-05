@@ -53,19 +53,30 @@ it('does not draw a chart slice for a zero-byte application', function () {
 
 it('does not build summaries when transaction creation or commit fails', function ($stage) {
 	if ($stage === 'start') {
-		plugin_test_queue_db_result('db_execute', false);
+		$GLOBALS['__test_fail_sql'] = ['START TRANSACTION'];
+
 		expect(fv_nbar_summary_build(1, 1800000000))->toBeFalse();
-		plugin_test_queue_db_result('db_execute', false);
+		$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+		expect($sql)->toContain('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'START TRANSACTION');
+		expect(implode(' ', $sql))->not->toContain('INSERT INTO', 'COMMIT');
+
+		$GLOBALS['__test_db_calls'] = [];
 		expect(fv_nbar_daily_build(1, 1800000000, 1800003600))->toBe(0);
+		$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+		expect($sql)->toContain('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'START TRANSACTION');
+		expect(implode(' ', $sql))->not->toContain('INSERT INTO', 'COMMIT');
 	} else {
+		$GLOBALS['__test_fail_sql'] = ['COMMIT'];
+
 		plugin_test_queue_db_result('db_fetch_row_prepared', ['revision' => 4]);
 		plugin_test_queue_db_result('db_fetch_row_prepared', ['revision' => 4]);
 
-		foreach ([true, true, true, false] as $result) {
-			plugin_test_queue_db_result('db_execute', $result);
-		}
 		expect(fv_nbar_summary_build(1, 1800000000))->toBeFalse();
-		expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain('ROLLBACK');
+
+		// every aggregate ran, the commit failed, and nothing was left half done
+		$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+		expect(count(array_filter($sql, fn ($s) => str_starts_with($s, 'INSERT INTO plugin_flowview_nbar_'))))->toBe(3);
+		expect(array_slice($sql, array_search('COMMIT', $sql, true) + 1, 1))->toBe(['ROLLBACK']);
 	}
 })->with(['start', 'commit']);
 

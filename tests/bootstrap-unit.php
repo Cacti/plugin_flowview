@@ -104,6 +104,7 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_get_timespan'] = null;
 		$GLOBALS['__test_tables']     = array();
 		$GLOBALS['__test_processes']  = array();
+		$GLOBALS['__test_fail_sql']   = array();
 		$GLOBALS['flowview_locks_held'] = array();
 		$_GET     = array();
 		$_POST    = array();
@@ -209,6 +210,10 @@ if (!function_exists('plugin_test_hold_lock')) {
 if (!function_exists('db_execute')) {
 	function db_execute($sql, $log = true, $conn = false) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute', 'sql' => $sql, 'params' => array(), 'conn' => $conn);
+		/* a test can fail one statement by its text, whatever runs before it */
+		if (in_array(trim($sql), $GLOBALS['__test_fail_sql'] ?? array(), true)) {
+			return false;
+		}
 		return plugin_test_db_result('db_execute', true);
 	}
 }
