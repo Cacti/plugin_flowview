@@ -44,7 +44,7 @@ it('normalizes saved navigation fields without restoring NBAR into Flow Reports'
 
 it('does not draw a chart slice for a zero-byte application', function () {
 	$GLOBALS['lid'] = 1;
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'Empty app', 'bytes' => 0]]);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'Empty app', 'bytes' => 0, 'total' => 0]]);
 	ob_start();
 	fv_nbar_chart('d.listener_id=?', [1, time() - 1200, time()], 'all');
 	$html = ob_get_clean();

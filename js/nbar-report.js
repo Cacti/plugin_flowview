@@ -13,6 +13,15 @@ $(function () {
 });
 
 $(function () {
+	// a themed menu is a jQuery UI selectmenu, or a Select2 on newer Cacti; a plain select needs nothing
+	function refreshMenu(menu) {
+		if (menu.data('select2')) {
+			menu.trigger('change.select2');
+		} else if (typeof menu.selectmenu === 'function' && menu.selectmenu('instance')) {
+			menu.selectmenu('refresh');
+		}
+	}
+
 	// only the answer to the latest choice fills the dates, as an earlier request can answer last
 	var timespanRequest = 0;
 
@@ -28,6 +37,6 @@ $(function () {
 	$('#nbar_period').on('change', refreshTimespan);
 	$('#nbar_date1,#nbar_date2').on('change', function () {
 		$('#nbar_period').val('0');
-		if (theme !== 'classic') $('#nbar_period').selectmenu('refresh');
+		refreshMenu($('#nbar_period'));
 	});
 });

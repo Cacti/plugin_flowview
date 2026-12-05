@@ -93,11 +93,12 @@ it('shows the conversations error and returns to the caller when the raw slices 
 });
 
 it('shows the top five application totals plus Other without exposing application markup', function () {
+	// the database returns the five largest, each with the total of every application
+	$total = 2000000000 + 4000000 + 3000000 + 2000000 + 1000000 + 500000;
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [
-		['name' => '<script>alert(1)</script>', 'bytes' => 2000000000],
-		['name' => 'Two', 'bytes' => 4000000], ['name'  => 'Three', 'bytes' => 3000000],
-		['name' => 'Four', 'bytes' => 2000000], ['name' => 'Five', 'bytes' => 1000000],
-		['name' => 'Six', 'bytes' => 500000], ['name'   => 'Zero', 'bytes' => 0],
+		['name' => '<script>alert(1)</script>', 'bytes' => 2000000000, 'total' => $total],
+		['name' => 'Two', 'bytes' => 4000000, 'total' => $total], ['name'  => 'Three', 'bytes' => 3000000, 'total' => $total],
+		['name' => 'Four', 'bytes' => 2000000, 'total' => $total], ['name' => 'Five', 'bytes' => 1000000, 'total' => $total],
 	]);
 	ob_start();
 	fv_nbar_chart('d.listener_id=?', [1, 1800000000, 1800001800], 'all');
@@ -194,6 +195,6 @@ it('groups chart rows by the complete fallback label for missing names', functio
 	ob_end_clean();
 	$queries = array_column($GLOBALS['__test_db_calls'], 'sql');
 	$sql     = implode(' ', $queries);
-	expect($sql)->toContain("GROUP BY COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id)) ORDER BY bytes DESC");
+	expect($sql)->toContain("GROUP BY COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id))) c ORDER BY bytes DESC,name LIMIT 5", 'SUM(bytes) OVER () total');
 	expect($sql)->not->toContain('GROUP BY name ORDER BY');
 });

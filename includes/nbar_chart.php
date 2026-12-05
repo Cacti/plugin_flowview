@@ -54,8 +54,9 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 		$where .= ' AND (d.src=INET6_ATON(?) OR d.dst=INET6_ATON(?))';
 		array_push($args, $host, $host);
 	}
+	// only the five largest reach PHP; the window total, taken before the LIMIT, gives Other its share
 	$rows = fv_nbar_query_cached(
-		"SELECT COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id)) name,SUM(d.bytes) bytes FROM (SELECT d.listener_id,d.app_id,d.router,SUM(d.bytes) bytes FROM " . $source . ' d WHERE ' . $where . ' GROUP BY d.listener_id,d.app_id,d.router) d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN plugin_flowview_applications n ON n.id=d.app_id GROUP BY COALESCE(NULLIF(n.name,\'\'),CONCAT(\'Application \',d.app_id)) ORDER BY bytes DESC',
+		"SELECT name,bytes,SUM(bytes) OVER () total FROM (SELECT COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id)) name,SUM(d.bytes) bytes FROM (SELECT d.listener_id,d.app_id,d.router,SUM(d.bytes) bytes FROM " . $source . ' d WHERE ' . $where . ' GROUP BY d.listener_id,d.app_id,d.router) d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN plugin_flowview_applications n ON n.id=d.app_id GROUP BY COALESCE(NULLIF(n.name,\'\'),CONCAT(\'Application \',d.app_id))) c ORDER BY bytes DESC,name LIMIT 5',
 		$args
 	);
 
@@ -64,8 +65,8 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 
 		return;
 	}
-	$total = array_sum(array_column($rows, 'bytes'));
-	$items = array_slice($rows, 0, 5);
+	$items = array_map(static fn (array $row): array => ['name' => $row['name'], 'bytes' => $row['bytes']], $rows);
+	$total = max((float) ($rows[0]['total'] ?? 0), (float) array_sum(array_column($items, 'bytes')));
 	$other = $total - array_sum(array_column($items, 'bytes'));
 
 	if ($other > 0) {
