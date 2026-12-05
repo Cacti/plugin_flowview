@@ -34,7 +34,7 @@ it('adds app_id to a partition as its last column, instantly where the database 
 	expect(flowview_app_add_column($table))->toBeTrue();
 
 	$alters = array_values(array_filter(flowview_test_sql('db_execute'), fn ($sql) => str_starts_with($sql, 'ALTER TABLE')));
-	expect($alters[0])->toBe("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0', ALGORITHM=INSTANT");
+	expect($alters[0])->toBe("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0' AFTER protocol, ALGORITHM=INSTANT");
 	expect($alters)->toHaveCount($instant ? 1 : 2);
 
 	expect(plugin_test_lock_events())->toBe(["register lock_alter_$table", "unregister lock_alter_$table"]);
@@ -314,6 +314,8 @@ it('drops every legacy table on request, whatever was copied, but keeps the summ
 });
 
 it('adds the application columns of the console tables once', function () {
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['postnatdestport'] = true;
+
 	foreach (['plugin_flowview_queries', 'plugin_flowview_device_streams', 'plugin_flowview_device_templates'] as $table) {
 		plugin_test_queue_db_result('db_fetch_cell', $table);
 	}
@@ -322,7 +324,7 @@ it('adds the application columns of the console tables once', function () {
 
 	$sql = implode("\n", flowview_test_sql('db_execute'));
 	expect($sql)->toContain(
-		"ALTER TABLE plugin_flowview_queries\n\t\t\tADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''",
+		"ALTER TABLE plugin_flowview_queries\n\t\t\t\tADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT '' AFTER postnatdestport",
 		"ADD COLUMN app_profile VARCHAR(12) NOT NULL DEFAULT 'auto' AFTER version",
 		"ADD COLUMN app_profile_detected VARCHAR(12) NOT NULL DEFAULT '' AFTER app_profile",
 		"ADD COLUMN has_app TINYINT UNSIGNED NOT NULL DEFAULT '0' AFTER supported"
@@ -330,11 +332,37 @@ it('adds the application columns of the console tables once', function () {
 
 	plugin_test_reset();
 	$GLOBALS['__test_columns']['plugin_flowview_queries']['applications']        = true;
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['postnatdestport']     = true;
 	$GLOBALS['__test_columns']['plugin_flowview_device_streams']['app_profile']  = true;
 	$GLOBALS['__test_columns']['plugin_flowview_device_templates']['has_app']    = true;
 
+	// already after the post-NAT filters
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_queries');
+	plugin_test_queue_db_result('db_fetch_cell', 'postnatdestport');
+
 	flowview_app_schema_upgrade();
 	expect(flowview_test_sql('db_execute'))->toBe([]);
+});
+
+it('moves an applications column an earlier build added at the end to where a fresh install has it', function () {
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['applications']    = true;
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['postnatdestport'] = true;
+
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_queries');
+	plugin_test_queue_db_result('db_fetch_cell', 'cutoffoctets');
+
+	flowview_app_schema_upgrade();
+
+	expect(flowview_test_sql('db_execute'))->toBe(["ALTER TABLE plugin_flowview_queries\n\t\t\t\tMODIFY COLUMN applications VARCHAR(255) NOT NULL DEFAULT '' AFTER postnatdestport"]);
+});
+
+it('puts app_id with the flow metadata in a new partition, ahead of the counters', function () {
+	create_raw_partition('plugin_flowview_raw_2026065');
+
+	$create = array_values(array_filter(flowview_test_sql('db_execute'), fn ($sql) => str_starts_with($sql, 'CREATE TABLE')));
+
+	expect($create)->toHaveCount(1);
+	expect($create[0])->toMatch('/`protocol`[^,]*,\s*`app_id`[^,]*,\s*`start_time`.*`flows`/s');
 });
 
 it('leaves a partition another process is altering', function () {

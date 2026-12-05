@@ -9390,6 +9390,9 @@ function create_raw_partition($table): void {
 	$data['columns'][] = array('name' => 'nexthop', 'type' => 'varchar(48)', 'NULL' => false, 'default' => '0');
 	$data['columns'][] = array('name' => 'protocol', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
 
+	// Application (NBAR2 or the vendor equivalent), an id in plugin_flowview_applications, with the other metadata ahead of the counters
+	$data['columns'][] = array('name' => 'app_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
+
 	// Timing for flow reports
 	$data['columns'][] = array('name' => 'start_time', 'type' => 'timestamp(6)', 'NULL' => false, 'default' => '0000-00-00');
 	$data['columns'][] = array('name' => 'end_time', 'type' => 'timestamp(6)', 'NULL' => false, 'default' => '0000-00-00');
@@ -9405,9 +9408,6 @@ function create_raw_partition($table): void {
 	// Type of service and flags
 	$data['columns'][] = array('name' => 'tos', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
 	$data['columns'][] = array('name' => 'flags', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
-
-	// Application (NBAR2 or the vendor equivalent), an id in plugin_flowview_applications
-	$data['columns'][] = array('name' => 'app_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
 
 	$data['primary']   = 'sequence';
 	$data['keys'][]    = ['name' => 'listener_id', 'columns' => 'listener_id'];

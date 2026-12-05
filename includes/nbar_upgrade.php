@@ -56,11 +56,28 @@ if (!defined('FLOWVIEW_NBAR_LEGACY_LOCK')) {
  * @return void
  */
 function flowview_app_schema_upgrade(): void {
-	if (flowview_db_table_exists('plugin_flowview_queries', false) && !flowview_db_column_exists('plugin_flowview_queries', 'applications', false)) {
-		cacti_log('Adding the applications filter column to plugin_flowview_queries table.', true, 'FLOWVIEW');
+	// where a fresh install has it: after the post-NAT filters, once an older install has those
+	if (flowview_db_table_exists('plugin_flowview_queries', false)) {
+		$after = flowview_db_column_exists('plugin_flowview_queries', 'postnatdestport', false) ? ' AFTER postnatdestport' : '';
 
-		flowview_db_execute("ALTER TABLE plugin_flowview_queries
-			ADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''");
+		if (!flowview_db_column_exists('plugin_flowview_queries', 'applications', false)) {
+			cacti_log('Adding the applications filter column to plugin_flowview_queries table.', true, 'FLOWVIEW');
+
+			flowview_db_execute("ALTER TABLE plugin_flowview_queries
+				ADD COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''$after");
+		} elseif ($after !== '' && flowview_db_fetch_cell("SELECT p.COLUMN_NAME
+			FROM information_schema.COLUMNS AS a
+			INNER JOIN information_schema.COLUMNS AS p
+			ON p.TABLE_SCHEMA = a.TABLE_SCHEMA
+			AND p.TABLE_NAME = a.TABLE_NAME
+			AND p.ORDINAL_POSITION = a.ORDINAL_POSITION - 1
+			WHERE a.TABLE_SCHEMA = DATABASE()
+			AND a.TABLE_NAME = 'plugin_flowview_queries'
+			AND a.COLUMN_NAME = 'applications'") !== 'postnatdestport') {
+			// added at the end by an earlier build, or before the post-NAT filters existed
+			flowview_db_execute("ALTER TABLE plugin_flowview_queries
+				MODIFY COLUMN applications VARCHAR(255) NOT NULL DEFAULT ''$after");
+		}
 	}
 
 	if (flowview_db_table_exists('plugin_flowview_device_streams', false) && !flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false)) {
@@ -76,10 +93,11 @@ function flowview_app_schema_upgrade(): void {
 }
 
 /**
- * Add the app_id column to one raw flow partition.  It is the last column,
- * so InnoDB on MariaDB 10.3+ and MySQL 8.0.12+ adds it instantly; other
- * engines and versions copy the table, which is why only the live partition
- * is altered by the upgrade, and older partitions only on request.
+ * Add the app_id column to one raw flow partition, after protocol with the
+ * other metadata, where a new partition has it.  InnoDB on MariaDB 10.4+ and
+ * MySQL 8.0.29+ adds it there instantly; other engines and versions copy the
+ * table, which is why only the live partition is altered by the upgrade, and
+ * older partitions only on request.
  *
  * @param string $table
  * @param float  $wait  Seconds to wait for another process altering it
@@ -105,8 +123,8 @@ function flowview_app_add_column(string $table, float $wait = 600): bool {
 		if (!flowview_db_column_exists($table, 'app_id', false)) {
 			cacti_log("Adding the app_id column to $table.", false, 'FLOWVIEW');
 
-			if (flowview_db_execute("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0', ALGORITHM=INSTANT", false) === false) {
-				flowview_db_execute("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0'");
+			if (flowview_db_execute("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0' AFTER protocol, ALGORITHM=INSTANT", false) === false) {
+				flowview_db_execute("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0' AFTER protocol");
 			}
 		}
 

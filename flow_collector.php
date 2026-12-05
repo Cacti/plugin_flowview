@@ -1657,7 +1657,7 @@ function get_sql_prefix($flowtime): string {
 			   up a backfill that happened after the first check. */
 			$flowview_nat_columns_active = flowview_db_column_exists($table, 'post_nat_src_addr', false);
 
-			/* The application id is the last column, which the upgrade adds
+			/* The application id follows protocol, and the upgrade adds it
 			   to the live partition and cli/applications.php to older
 			   ones.  Until a partition has it, its rows are stored without
 			   their application, as with the NAT columns. */

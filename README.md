@@ -577,8 +577,10 @@ exporter.
   stream.
 * `--add-column [--start=DATE] [--end=DATE]` adds `app_id` to raw partitions
   created before application support.  New partitions always have it, and the
-  upgrade adds it to the live partition.  On InnoDB with MariaDB 10.3+ or
-  MySQL 8.0.12+ the column is added instantly; on other engines, such as Aria
+  upgrade adds it to the live partition.  It goes after `protocol`, with the
+  other flow metadata ahead of the counters, where new partitions have it.  On
+  InnoDB with MariaDB 10.4+ or MySQL 8.0.29+ the column is added instantly; on
+  other engines, such as Aria
   partitions that have rotated, the table is copied, so run it at a quiet
   time.  Until a partition has the column, reports read its flows as having
   no application.
