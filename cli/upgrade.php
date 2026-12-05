@@ -409,20 +409,29 @@ function flowview_upgrade($current, $old): void {
 		}
 
 		// the week, two week and month intervals used to be 5, 10 and 20 days
-		$short_intervals = flowview_db_fetch_cell('SELECT COUNT(*)
-			FROM plugin_flowview_schedules
-			WHERE sendinterval IN (432000, 864000, 1728000)');
+		$interval_map = [
+			432000  => 604800,
+			864000  => 1209600,
+			1728000 => 2592000,
+		];
 
-		if ($short_intervals) {
+		$short_intervals = flowview_db_fetch_assoc('SELECT id, sendinterval, lastsent
+			FROM plugin_flowview_schedules
+			WHERE sendinterval IN (' . implode(', ', array_keys($interval_map)) . ')');
+
+		if (cacti_sizeof($short_intervals)) {
 			cacti_log('Correcting the Week, 2 Week and Month Send Intervals in the plugin_flowview_schedules table.', true, 'FLOWVIEW');
 
-			flowview_db_execute('UPDATE plugin_flowview_schedules
-				SET sendinterval = CASE sendinterval
-					WHEN 432000 THEN 604800
-					WHEN 864000 THEN 1209600
-					WHEN 1728000 THEN 2592000
-				END
-				WHERE sendinterval IN (432000, 864000, 1728000)');
+			// keep each schedule's next send where it is, only the interval after it changes
+			foreach ($short_intervals as $schedule) {
+				$old = (int) $schedule['sendinterval'];
+				$new = $interval_map[$old];
+
+				flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
+					SET sendinterval = ?, lastsent = ?
+					WHERE id = ?',
+					[$new, flowview_schedule_rebase_lastsent((int) $schedule['lastsent'], $old, $new), $schedule['id']]);
+			}
 		}
 
 		flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams` (
