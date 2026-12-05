@@ -2370,6 +2370,55 @@ function get_port_name($port_num, int $port_proto = 6) {
 }
 
 /**
+ * Calculate the lastsent anchor for a schedule saved with base time $start,
+ * so the next send lands on the first $start + n * $interval slot at or
+ * after $now.
+ *
+ * @param string $start    the Scheduled Base Time as entered
+ * @param int    $interval the send interval in seconds
+ * @param int    $now      the current time
+ *
+ * @return int|false false when the base time or interval is unusable
+ */
+function flowview_schedule_initial_lastsent(string $start, int $interval, int $now): int|false {
+	if ($interval <= 0 || trim($start) === '') {
+		return false;
+	}
+
+	$base = strtotime($start);
+
+	if ($base === false) {
+		return false;
+	}
+
+	$steps = 0;
+
+	if ($base < $now) {
+		$steps = intdiv($now - $base + $interval - 1, $interval);
+	}
+
+	return $base + ($steps - 1) * $interval;
+}
+
+/**
+ * Advance lastsent to the latest scheduled slot at or before $now, so a
+ * late or manual run does not shift the schedule off its base time.
+ *
+ * @param int $lastsent the stored lastsent anchor
+ * @param int $interval the send interval in seconds
+ * @param int $now      the time of the run
+ *
+ * @return int
+ */
+function flowview_schedule_advance_lastsent(int $lastsent, int $interval, int $now): int {
+	if ($interval <= 0 || $lastsent <= 0 || $now < $lastsent) {
+		return intval($now / 60) * 60;
+	}
+
+	return $lastsent + intdiv($now - $lastsent, $interval) * $interval;
+}
+
+/**
  * @param mixed $id
  * @param mixed $report_id
  *

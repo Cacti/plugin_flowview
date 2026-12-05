@@ -42,3 +42,49 @@ it('skips a schedule that no longer exists and logs why', function () {
 
 	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Flowview Schedule 7 no longer exists');
 });
+
+/*
+ * Schedule anchoring, kept in step with Cacti core's api_scheduler fixes: a
+ * zero interval or unparsable base time is refused instead of looping or
+ * counting from 1970, and runs advance in whole intervals from the base
+ * time rather than drifting to whenever the poller picked them up.
+ */
+it('anchors a past base time to the slot before the next send', function () {
+	$base = strtotime('2026-01-01 08:00:00');
+	$now  = $base + 3 * 86400 + 3600;
+
+	expect(flowview_schedule_initial_lastsent('2026-01-01 08:00:00', 86400, $now))->toBe($base + 3 * 86400);
+});
+
+it('anchors a future base time one interval before it', function () {
+	$base = strtotime('2026-01-10 08:00:00');
+
+	expect(flowview_schedule_initial_lastsent('2026-01-10 08:00:00', 3600, $base - 60))->toBe($base - 3600);
+});
+
+it('refuses a zero interval or an unusable base time', function () {
+	expect(flowview_schedule_initial_lastsent('2026-01-01 08:00:00', 0, time()))->toBeFalse()
+		->and(flowview_schedule_initial_lastsent('', 3600, time()))->toBeFalse()
+		->and(flowview_schedule_initial_lastsent('not a date', 3600, time()))->toBeFalse();
+});
+
+it('advances lastsent in whole intervals from the schedule', function () {
+	$lastsent = strtotime('2026-01-01 08:00:00');
+
+	// picked up late, and after several missed slots
+	expect(flowview_schedule_advance_lastsent($lastsent, 3600, $lastsent + 3600 + 290))->toBe($lastsent + 3600)
+		->and(flowview_schedule_advance_lastsent($lastsent, 3600, $lastsent + 5 * 3600 + 10))->toBe($lastsent + 5 * 3600);
+});
+
+it('leaves lastsent alone for a manual send between slots', function () {
+	$lastsent = strtotime('2026-01-01 08:00:00');
+
+	expect(flowview_schedule_advance_lastsent($lastsent, 86400, $lastsent + 3600))->toBe($lastsent);
+});
+
+it('falls back to the run minute without a usable anchor', function () {
+	$now = strtotime('2026-01-01 08:07:42');
+
+	expect(flowview_schedule_advance_lastsent(0, 3600, $now))->toBe(strtotime('2026-01-01 08:07:00'))
+		->and(flowview_schedule_advance_lastsent(strtotime('2026-01-01 07:00:00'), 0, $now))->toBe(strtotime('2026-01-01 08:07:00'));
+});

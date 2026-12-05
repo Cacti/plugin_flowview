@@ -166,7 +166,6 @@ if ($scheduled == true) {
 		}
 
 		$t = time();
-		$r = intval($t / 60) * 60;
 		$start = microtime(true);
 
 		$schedule = flowview_db_fetch_row_prepared('SELECT *
@@ -175,6 +174,8 @@ if ($scheduled == true) {
 			[$id]);
 
 		if (cacti_sizeof($schedule)) {
+			$r = flowview_schedule_advance_lastsent((int) $schedule['lastsent'], (int) $schedule['sendinterval'], $t);
+
 			flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
 				SET lastsent = ?, start = ?
 				WHERE id = ?',
