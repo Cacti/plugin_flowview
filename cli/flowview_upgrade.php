@@ -30,6 +30,7 @@ require_once('./plugins/flowview/includes/functions.php');
 require_once('./plugins/flowview/setup.php');
 require_once('./plugins/flowview/includes/database.php');
 require_once('./plugins/flowview/includes/nbar_common.php');
+require_once('./plugins/flowview/includes/nbar_upgrade.php');
 
 flowview_connect();
 
@@ -85,7 +86,7 @@ if (cacti_sizeof($parms)) {
 if ($nbar_worker !== '') {
 	if ($nbar_worker === 'supervise') {
 		fv_nbar_supervise_maintenance();
-	} elseif ((int) read_config_option('flowview_nbar_schema_version') >= 2) {
+	} elseif ((int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
 		fv_nbar_cleanup();
 		fv_nbar_summary_refresh(20, true);
 	}
@@ -103,7 +104,7 @@ $info            = plugin_flowview_version();
 $current_version = $info['version'];
 
 /* do a version check */
-if ($forcever == '' && $old_version == $current_version && (int) read_config_option('flowview_nbar_schema_version') >= 2) {
+if ($forcever == '' && $old_version == $current_version && (int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
 	cacti_log('Your Flowview is already up to date (v' . $current_version . ' vs v' . $old_version . ') not upgrading.  Use --forcever to override', true, 'FLOWVIEW');
 
 	unregister_process('flowview', 'upgrade_launch', 0);
@@ -161,10 +162,11 @@ exit(0);
  * @return void
  */
 function flowview_upgrade($current, $old): void {
-	if (!flowview_db_create_nbar_tables()) {
+	// applications in the raw flow partitions, converting the history of the first NBAR reports
+	if (!flowview_nbar_upgrade()) {
 		throw new RuntimeException('Unable to upgrade NBAR history schema');
 	}
-	set_config_option('flowview_nbar_schema_version', '2');
+	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
 
 	global $config, $info;
 
@@ -630,7 +632,14 @@ function flowview_upgrade($current, $old): void {
 		 * partitions; new partitions already include the columns.  See
 		 * flowview_nat_safe_sql() in functions.php for how queries degrade
 		 * gracefully against partitions that haven't been backfilled yet.
+		 *
+		 * The same holds for the app_id column: flowview_nbar_upgrade()
+		 * adds it to the live partition only, and flowview_applications.php
+		 * --add-column adds it to older partitions on request.
 		 */
+
+		/* the tables this block may just have created get their application columns too */
+		flowview_app_schema_upgrade();
 
 		cacti_log('Flowview Database Upgrade Complete', true, 'FLOWVIEW');
 	}

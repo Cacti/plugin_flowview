@@ -12,10 +12,10 @@ beforeEach(function () {
 	plugin_test_reset();
 	$GLOBALS['flowview_cnn'] = 'paging-test';
 	$this->start             = (int) floor((time() - 86400) / 3600) * 3600;
-	$this->tuple             = ['app_id' => '0d000001', 'src_hex' => bin2hex(inet_pton('2001:db8::10')), 'dst_hex' => bin2hex(inet_pton('2001:db8::20')), 'sport' => 1000, 'dport' => 443, 'protocol' => 6, 'bytes' => '9007199254740993', 'packets' => '5', 'records' => '1', 'first_seen' => $this->start, 'last_seen' => $this->start + 60];
+	$this->tuple             = ['app_id' => '7', 'src_hex' => bin2hex(inet_pton('2001:db8::10')), 'dst_hex' => bin2hex(inet_pton('2001:db8::20')), 'sport' => 1000, 'dport' => 443, 'protocol' => 6, 'bytes' => '9007199254740993', 'packets' => '5', 'records' => '1', 'first_seen' => $this->start, 'last_seen' => $this->start + 60];
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['hour' => $this->start], ['hour' => $this->start + 3600]]);
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['listener_id' => 1, 'app_id' => '0d000001', 'name_id' => 1, 'name' => 'youtube']]);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['listener_id' => 1, 'app_id' => '7', 'name_id' => 1, 'name' => 'youtube']]);
 });
 
 it('totals every candidate across all segments without rounding large counters', function () {
@@ -26,7 +26,7 @@ it('totals every candidate across all segments without rounding large counters',
 	foreach ([[$a, $b], [$late], [$a, $b], [$late]] as $rows) {
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);
 	}
-	$rows = fv_nbar_connections_direct([1], $this->start, $this->start + 7200, 'd.app_id=?', ['0d000001'], 1);
+	$rows = fv_nbar_connections_direct([1], $this->start, $this->start + 7200, 'd.app_id=?', ['7'], 1);
 	expect($rows)->toHaveCount(2);
 	expect($rows[0]['bytes'])->toBe('9007199254740995');
 	expect($rows[0]['packets'])->toBe('10');
@@ -41,7 +41,7 @@ it('totals every candidate across all segments without rounding large counters',
 	expect(end($sql))->toBe('COMMIT');
 	$lookups = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'UNHEX(?)')));
 	expect($lookups)->toHaveCount(2);
-	expect($lookups[0]['params'][0])->toBe('0d000001');
+	expect($lookups[0]['params'][0])->toBe('7');
 });
 
 it('uses deterministic tuple ordering for equal-volume connections and preserves missing dates', function () {
@@ -104,8 +104,9 @@ it('falls back to raw hours when a daily checkpoint is stale or uses another tim
 
 	foreach ($plan as $i => $part) {
 		expect($part['daily'])->toBeFalse();
-		expect($part['source'])->toContain('`' . fv_nbar_data_table($day + $i * 3600) . '`');
-		expect($part['source'])->not->toContain('`' . fv_nbar_data_table($day + ($i + 1) * 3600) . '`');
+		// a flow ending in this hour is stored with the next hour's exports, never with the previous hour's
+		expect($part['source'])->toContain('`' . fv_nbar_data_table($day + $i * 3600) . '`', '`' . fv_nbar_data_table($day + ($i + 1) * 3600) . '`');
+		expect($part['source'])->not->toContain('`' . fv_nbar_data_table($day + ($i - 1) * 3600) . '`', '`' . fv_nbar_data_table($day + ($i + 2) * 3600) . '`');
 	}
 })->with(['timezone', 'revision']);
 
@@ -119,19 +120,18 @@ it('rejects failed planning metadata instead of returning an empty report', func
 	expect(fn () => fv_nbar_connection_plan([1], $this->start, $this->start + 7200, time()))->toThrow(RuntimeException::class);
 })->with(['day', 'hour']);
 
-it('keeps exporter name ranks ahead of endpoints when candidate pages contain ties', function () {
+it('orders tied connections by application, then name rank, then endpoints', function () {
 	plugin_test_reset();
 	$names  = [];
-	$ranks  = [3, 1, 0, 2];
 	$labels = ['Zulu', 'Alpha', null, 'Bravo'];
 
 	foreach ([0, 1, 3] as $i) {
-		$names[] = ['listener_id' => 1, 'router' => '192.0.2.' . (201 + $i), 'app_id' => '0d000001', 'name_id' => $ranks[$i], 'name' => $labels[$i]];
+		$names[] = ['app_id' => (string) (7 + $i), 'name_id' => [3, 1, 0, 2][$i], 'name' => $labels[$i]];
 	}
 	$tuples = [];
 
 	for ($i = 0; $i < 256; $i++) {
-		$tuples[] = array_replace($this->tuple, ['router' => '192.0.2.' . (201 + $i % 4), 'sport' => 1000 + intdiv($i, 4), 'bytes' => $i < 101 ? '10' : '1']);
+		$tuples[] = array_replace($this->tuple, ['app_id' => (string) (7 + $i % 4), 'router' => '192.0.2.' . (201 + $i % 4), 'sport' => 1000 + intdiv($i, 4), 'bytes' => $i < 101 ? '10' : '1']);
 	}
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['hour' => $this->start]]);
@@ -140,15 +140,12 @@ it('keeps exporter name ranks ahead of endpoints when candidate pages contain ti
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', $tuples);
 	$rows     = fv_nbar_connections_direct([1], $this->start, $this->start + 3600, '1=1', [], 1);
 	$expected = array_slice($tuples, 0, 101);
-	usort($expected, function ($a, $b) use ($ranks) {
-		$ai = (int) substr($a['router'], -3) - 201;
-		$bi = (int) substr($b['router'], -3) - 201;
-
-		return ($ranks[$ai] <=> $ranks[$bi]) ?: ($a['sport'] <=> $b['sport']);
+	usort($expected, function ($a, $b) {
+		return strcmp($a['app_id'], $b['app_id']) ?: ($a['sport'] <=> $b['sport']);
 	});
-	expect(array_column($rows, 'router'))->toBe(array_column($expected, 'router'));
+	expect(array_column($rows, 'app_id'))->toBe(array_column($expected, 'app_id'));
 	expect(array_column($rows, 'sport'))->toBe(array_column($expected, 'sport'));
-	expect($rows[0]['name'])->toBeNull()->and($rows[100]['name'])->toBe('Zulu');
+	expect($rows[0]['name'])->toBe('Bravo')->and(end($rows)['name'])->toBeNull();
 
 	foreach ($GLOBALS['__test_db_calls'] as $call) {
 		expect($call['sql'])->not->toContain('OFFSET');

@@ -26,47 +26,6 @@
 require_once(__DIR__ . '/nbar_daily.php');
 
 /**
- * Write raw records and invalidate affected hours in one transaction.
- *
- * @param list<array{0: string, 1: array}> $statements One prepared INSERT per raw slice, as [sql, values].
- * @param int                              $listener   Capture identifier.
- * @param array                            $hours      Affected UTC hour boundaries.
- *
- * @return bool
- */
-function fv_nbar_summary_store(array $statements, int $listener, array $hours): bool {
-	if (flowview_db_execute('START TRANSACTION') === false) {
-		return false;
-	}
-	$ok = true;
-
-	foreach ($statements as [$sql, $args]) {
-		if (flowview_db_execute_prepared($sql, $args) === false) {
-			$ok = false;
-
-			break;
-		}
-	}
-
-	if ($ok) {
-		$values = [];
-
-		foreach (array_keys($hours) as $hour) {
-			$values[] = '(' . (int) $listener . ',' . (int) $hour . ',1,-1)';
-		}
-		$ok = flowview_db_execute('INSERT INTO plugin_flowview_nbar_hours (listener_id,hour,revision,built) VALUES ' . implode(',', $values) . ' ON DUPLICATE KEY UPDATE revision=revision+1') !== false;
-	}
-
-	if (!$ok) {
-		flowview_db_execute('ROLLBACK');
-
-		return false;
-	}
-
-	return flowview_db_execute('COMMIT') !== false;
-}
-
-/**
  * Maintain closed-hour summaries under a database-scoped worker lock.
  *
  * @param int $budget Worker time budget in seconds.

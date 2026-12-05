@@ -74,7 +74,7 @@ function html_end_box(mixed ...$args): void {
 function bottom_footer(): void {
 	$GLOBALS['__test_footer_rendered'] = true;
 }
-$GLOBALS['__test_config']['flowview_nbar_schema_version']     = '2';
+$GLOBALS['__test_config']['flowview_nbar_schema_version']     = '3';
 $GLOBALS['__test_user_settings']['flowview_nbar_preferences'] = json_encode(['prefixes' => ['192.0.2.0/24'], 'listeners' => [], 'dns' => '0']);
 $graph_timespans                                              = [GT_LAST_HALF_HOUR => 'Last Half Hour', GT_LAST_HOUR => 'Last Hour', GT_LAST_DAY => 'Last Day', GT_LAST_YEAR => 'Last Year'];
 $_REQUEST                                                     = ['action' => 'view', 'report' => 'nbar', 'mode' => 'apps', 'listener' => '1'];
@@ -112,7 +112,7 @@ if (str_starts_with($scenario, 'nav-redirect')) {
 } elseif ($scenario === 'legacy') {
 	$_REQUEST['period'] = '3600';
 } elseif ($scenario === 'drilldown') {
-	$_REQUEST = array_replace($_REQUEST, ['mode' => 'connections', 'app' => '0d000001', 'parent_app' => '0d000001', 'internal' => '192.0.2.10', 'external' => '198.51.100.20', 'context' => json_encode(['report' => 'bad', 'nested' => ['bad']])]);
+	$_REQUEST = array_replace($_REQUEST, ['mode' => 'connections', 'app' => '7', 'parent_app' => '7', 'internal' => '192.0.2.10', 'external' => '198.51.100.20', 'context' => json_encode(['report' => 'bad', 'nested' => ['bad']])]);
 } elseif ($scenario === 'conversations') {
 	$_REQUEST['mode'] = 'conversations';
 } elseif ($scenario === 'apps-failure') {
@@ -140,7 +140,7 @@ if (str_starts_with($scenario, 'nav-redirect')) {
 	$rows = [];
 
 	foreach (range(1, 101) as $i) {
-		$rows[] = ['app_id' => '0d000001', 'src_hex' => bin2hex(inet_pton('192.0.2.' . $i)), 'dst_hex' => bin2hex(inet_pton('198.51.100.20')), 'sport' => $i, 'dport' => 443, 'protocol' => 6, 'bytes' => '10', 'packets' => '1', 'records' => '1', 'first_seen' => $from, 'last_seen' => $from + 60];
+		$rows[] = ['app_id' => '7', 'src_hex' => bin2hex(inet_pton('192.0.2.' . $i)), 'dst_hex' => bin2hex(inet_pton('198.51.100.20')), 'sport' => $i, 'dport' => 443, 'protocol' => 6, 'bytes' => '10', 'packets' => '1', 'records' => '1', 'first_seen' => $from, 'last_seen' => $from + 60];
 	}
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);

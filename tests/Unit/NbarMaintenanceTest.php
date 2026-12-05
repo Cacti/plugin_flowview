@@ -13,49 +13,6 @@ beforeEach(function () {
 	$GLOBALS['flowview_cnn'] = 'maintenance-test-connection';
 });
 
-it('publishes raw data and revision invalidation in one transaction', function () {
-	expect(fv_nbar_summary_store([['INSERT fixture VALUES (?)', [42]]], 3, [1800000000 => true, 1800003600 => true]))->toBeTrue();
-	$calls = $GLOBALS['__test_db_calls'];
-	expect(array_column($calls, 'sql')[0])->toBe('START TRANSACTION');
-	expect($calls[1]['params'])->toBe([42]);
-	expect($calls[2]['sql'])->toContain('(3,1800000000,1,-1)', '(3,1800003600,1,-1)', 'revision=revision+1');
-	expect(end($calls)['sql'])->toBe('COMMIT');
-
-	foreach ($calls as $call) {
-		expect($call['conn'])->toBe('maintenance-test-connection');
-	}
-});
-
-it('does not publish revisions when transaction creation fails', function () {
-	plugin_test_queue_db_result('db_execute', false);
-	expect(fv_nbar_summary_store([['INSERT fixture VALUES (?)', [42]]], 3, [1800000000 => true]))->toBeFalse();
-	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
-});
-
-it('rolls back when invalidation fails after the raw write', function () {
-	plugin_test_queue_db_result('db_execute', true);
-	plugin_test_queue_db_result('db_execute', false);
-	expect(fv_nbar_summary_store([['INSERT fixture VALUES (?)', [42]]], 3, [1800000000 => true]))->toBeFalse();
-	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
-	expect(end($sql))->toBe('ROLLBACK');
-	expect($sql)->not->toContain('COMMIT');
-});
-
-it('writes every slice in one transaction and rolls back when any slice fails', function () {
-	$statements = [['INSERT slice_a VALUES (?)', [1]], ['INSERT slice_b VALUES (?)', [2]]];
-	expect(fv_nbar_summary_store($statements, 3, [1800000000 => true]))->toBeTrue();
-	$prepared = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_execute_prepared'));
-	expect(array_column($prepared, 'sql'))->toBe(['INSERT slice_a VALUES (?)', 'INSERT slice_b VALUES (?)']);
-
-	plugin_test_reset();
-	plugin_test_queue_db_result('db_execute_prepared', true);
-	plugin_test_queue_db_result('db_execute_prepared', false);
-	expect(fv_nbar_summary_store($statements, 3, [1800000000 => true]))->toBeFalse();
-	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
-	expect(end($sql))->toBe('ROLLBACK');
-	expect(implode(' ', $sql))->not->toContain('revision=revision+1');
-});
-
 it('rebuilds all hourly tables and publishes only a matching revision', function () {
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['revision' => '123']);
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['revision' => '123']);
@@ -139,7 +96,9 @@ it('aggregates an hour from only the slices that cover it', function () {
 	foreach ($inserts as $insert) {
 		expect($insert['sql'])->toContain(fv_nbar_data_table(1800000000));
 		expect($insert['sql'])->not->toContain(fv_nbar_data_table(1799996400));
-		expect($insert['sql'])->not->toContain(fv_nbar_data_table(1800003600));
+		// flows ending in the hour are also stored with the next hour's exports, but never earlier or later
+		expect($insert['sql'])->toContain(fv_nbar_data_table(1800003600));
+		expect($insert['sql'])->not->toContain(fv_nbar_data_table(1800007200));
 		expect($insert['sql'])->toContain('listener_id=3 AND minute>=1800000000 AND minute<1800003600');
 	}
 });
@@ -217,14 +176,14 @@ it('expires all summary levels with bounded database deletions and drops raw sli
 });
 
 it('stops dropping raw slices and summary batches once the maintenance deadline passes', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(0, 0, 0, 1, 1, 2000)), fv_nbar_data_table(gmmktime(1, 0, 0, 1, 1, 2000))]);
+	plugin_test_queue_slices(['plugin_flowview_nbar_data_200000000', 'plugin_flowview_nbar_data_200000001']);
 	fv_nbar_cleanup(0);
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
-	expect($sql)->toBe(["SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data\\_%'"]);
+	expect($sql)->toBe(["SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data%'"]);
 });
 
 it('shares one deadline between the raw slice drops and the summary deletions', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(0, 0, 0, 1, 1, 2000)), fv_nbar_data_table(gmmktime(1, 0, 0, 1, 1, 2000))]);
+	plugin_test_queue_slices(['plugin_flowview_nbar_data_200000000', 'plugin_flowview_nbar_data_200000001']);
 	fv_nbar_cleanup(30);
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
 	expect(array_slice($sql, 1, 2))->toBe(['DROP TABLE IF EXISTS `plugin_flowview_nbar_data_200000000`', 'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_200000001`']);
@@ -232,10 +191,10 @@ it('shares one deadline between the raw slice drops and the summary deletions', 
 });
 
 it('drops expired slices oldest first and leaves the rest for the next pass at the deadline', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(0, 0, 0, 1, 1, 2000)), fv_nbar_data_table(gmmktime(1, 0, 0, 1, 1, 2000))]);
+	plugin_test_queue_slices(['plugin_flowview_nbar_data_200000000', 'plugin_flowview_nbar_data_200000001']);
 	expect(fv_nbar_data_drop_expired(PHP_INT_MAX, microtime(true) - 1))->toBe(0);
 	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->not->toContain('db_execute');
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(0, 0, 0, 1, 1, 2000)), fv_nbar_data_table(gmmktime(1, 0, 0, 1, 1, 2000))]);
+	plugin_test_queue_slices(['plugin_flowview_nbar_data_200000000', 'plugin_flowview_nbar_data_200000001']);
 	expect(fv_nbar_data_drop_expired(PHP_INT_MAX, microtime(true) + 60))->toBe(2);
 });
 

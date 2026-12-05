@@ -40,7 +40,9 @@
             <file>includes/functions.php</file>
             <file>includes/database.php</file>
             <file>includes/nbar_chart.php</file>
-            <file>includes/nbar_collector.php</file>
+            <file>includes/applications.php</file>
+            <file>includes/flow_templates.php</file>
+            <file>includes/nbar_upgrade.php</file>
             <file>includes/nbar_common.php</file>
             <file>includes/nbar_connections.php</file>
             <file>nbar_conversations.php</file>

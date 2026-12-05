@@ -24,19 +24,25 @@
 */
 
 /*
- * The raw NBAR records are stored one table per time slice, the same way the raw flow tables
- * are: plugin_flowview_nbar_data_<year><day of year>[<hour>].  The Database Partitioning Scheme
- * setting picks hourly (the default) or daily slices, slices are created when the first record
- * for them arrives, and expired slices are dropped instead of deleted row by row.
+ * The NBAR (application) reports read the raw flow partitions, plugin_flowview_raw_*, that every
+ * other FlowView report reads.  The collector stores the application of each flow in their app_id
+ * column, so there is one copy of every flow and one template engine: the application history is
+ * whatever the raw partitions hold, and the hourly and daily NBAR summaries are materialised from
+ * them and can be materialised again at any time while the partitions are retained.
  *
- * Slices are named by UTC time.  NBAR's hour boundaries are UTC aligned, so a UTC hour is always
- * inside exactly one hourly slice, and the repeated hour when daylight saving time ends cannot
- * make two different hours share a table.  Readers never recompute names: they list the slices
- * that exist and test each slice's time range, so slices from before a scheme change keep working.
+ * The reports see the raw partitions as one relation with the columns of fv_nbar_data_columns():
+ * the minute is the end time of the flow, src/dst are the binary addresses and router is the
+ * exporter.  Only flows with an application are part of it.
+ *
+ * Before this, the NBAR records were kept in their own UTC named time slices,
+ * plugin_flowview_nbar_data_<year><day>[<hour>].  Those legacy slices are no longer written; the
+ * upgrade converts their summaries and can copy their applications onto the raw flows
+ * (flowview_applications.php --backfill-from-nbar), and they are dropped once they are older
+ * than the NBAR retention.
  */
 
 /**
- * The raw record columns shared by every slice, with the observation dates the summaries expect.
+ * The record columns of the relation, with the observation dates the summaries expect.
  *
  * @return string
  */
@@ -45,77 +51,48 @@ function fv_nbar_data_columns(): string {
 }
 
 /**
- * Name the slice that holds the records of a given minute.
+ * The raw flow partitions that exist, oldest first, with the time each covers.  Only partitions
+ * with the app_id column can hold an application.  A flow is stored in the partition of the time
+ * it was exported, which is after it ended, so each range starts an hour early.
  *
- * @param int $time Unix time of the record.
- *
- * @return string
- */
-function fv_nbar_data_table(int $time): string {
-	$suffix = gmdate('Y', $time) . substr('000' . gmdate('z', $time), -3);
-
-	if ((string) read_config_option('flowview_partition') !== '0') {
-		$suffix .= gmdate('H', $time);
-	}
-
-	return 'plugin_flowview_nbar_data_' . $suffix;
-}
-
-/**
- * The time range [start, end) covered by a slice, taken from its name.
- *
- * @param string $table Slice table name.
- *
- * @return array{0: int, 1: int}|null null when the name is not a slice.
- */
-function fv_nbar_data_bounds(string $table): ?array {
-	if (!preg_match('/^plugin_flowview_nbar_data_([0-9]{4})([0-9]{3})([0-9]{2})?$/D', $table, $match)) {
-		return null;
-	}
-	$hourly = isset($match[3]);
-
-	if ((int) $match[2] > 365 || ($hourly && (int) $match[3] > 23)) {
-		return null;
-	}
-	$start = (int) gmmktime($hourly ? (int) $match[3] : 0, 0, 0, 1, 1 + (int) $match[2], (int) $match[1]);
-
-	return [$start, $start + ($hourly ? 3600 : 86400)];
-}
-
-/**
- * List the slices that exist, oldest first.
- *
- * @throws RuntimeException When the database cannot list its tables, so a failure is never mistaken for "no slices".
+ * @throws RuntimeException When the database cannot list its tables, so a failure is never mistaken for "no partitions".
  *
  * @return list<array{table: string, start: int, end: int}>
  */
 function fv_nbar_data_tables(): array {
-	$rows = flowview_db_fetch_assoc("SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data\\_%'");
+	$rows = flowview_db_fetch_assoc("SELECT TABLE_NAME AS `table`
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE 'plugin\\_flowview\\_raw\\_%'
+		AND COLUMN_NAME = 'app_id'");
 
 	if (!is_array($rows)) {
-		throw new RuntimeException('Cannot list the NBAR raw tables');
+		throw new RuntimeException('Cannot list the raw flow partitions');
 	}
+
 	$tables = [];
 
 	foreach ($rows as $row) {
-		$name   = (string) reset($row);
-		$bounds = fv_nbar_data_bounds($name);
+		$name  = (string) ($row['table'] ?? reset($row));
+		$start = flowview_table_name_to_time($name, 'start_time');
+		$end   = flowview_table_name_to_time($name, 'end_time');
 
-		if ($bounds !== null) {
-			$tables[] = ['table' => $name, 'start' => $bounds[0], 'end' => $bounds[1]];
+		if ($start !== false && $end !== false) {
+			$tables[] = ['table' => $name, 'start' => (int) $start - 3600, 'end' => (int) $end];
 		}
 	}
+
 	usort($tables, static fn (array $a, array $b): int => [$a['start'], $a['table']] <=> [$b['start'], $b['table']]);
 
 	return $tables;
 }
 
 /**
- * The existing slices that overlap a time range.
+ * The partitions that can hold flows ending in a time range.
  *
  * @param int                                                   $from   Inclusive range start in Unix seconds.
  * @param int                                                   $to     Exclusive range end in Unix seconds.
- * @param list<array{table: string, start: int, end: int}>|null $tables Slices from fv_nbar_data_tables(), or null to list them.
+ * @param list<array{table: string, start: int, end: int}>|null $tables Partitions from fv_nbar_data_tables(), or null to list them.
  *
  * @return list<string>
  */
@@ -132,32 +109,54 @@ function fv_nbar_data_slices(int $from, int $to, ?array $tables = null): array {
 }
 
 /**
- * One SELECT per slice that overlaps the range, each carrying the same filter so no slice is read whole.
+ * The flows with an application of one raw partition that end in a time range, under the
+ * column names of the relation.  The end time bounds use the end_time index, so only the
+ * flows of the range are read.
+ *
+ * @param string $table Raw partition.
+ * @param int    $from  Inclusive range start in Unix seconds.
+ * @param int    $to    Exclusive range end in Unix seconds.
+ *
+ * @return string
+ */
+function fv_nbar_data_raw(string $table, int $from, int $to): string {
+	return '(SELECT listener_id, FLOOR(UNIX_TIMESTAMP(end_time) / 60) * 60 AS minute, app_id,
+		src_addr AS src, dst_addr AS dst, src_port AS sport, dst_port AS dport, protocol,
+		bytes, packets, flows, ex_addr AS router
+		FROM `' . $table . '`
+		WHERE app_id > 0
+		AND end_time >= FROM_UNIXTIME(' . $from . ')
+		AND end_time < FROM_UNIXTIME(' . $to . '))';
+}
+
+/**
+ * One SELECT per partition that overlaps the range, each carrying the same filter so no
+ * partition is read whole.
  *
  * @param string                                                $columns Select list.
  * @param string                                                $where   Trusted filter.
  * @param int                                                   $from    Inclusive range start in Unix seconds.
  * @param int                                                   $to      Exclusive range end in Unix seconds.
- * @param list<array{table: string, start: int, end: int}>|null $tables  Slices from fv_nbar_data_tables(), or null to list them.
+ * @param list<array{table: string, start: int, end: int}>|null $tables  Partitions from fv_nbar_data_tables(), or null to list them.
  *
  * @return list<string>
  */
 function fv_nbar_data_parts(string $columns, string $where, int $from, int $to, ?array $tables = null): array {
 	return array_map(
-		static fn (string $table): string => "SELECT $columns FROM `$table` WHERE $where",
+		static fn (string $table): string => "SELECT $columns FROM " . fv_nbar_data_raw($table, $from, $to) . " fv_nbar_raw WHERE $where",
 		fv_nbar_data_slices($from, $to, $tables)
 	);
 }
 
 /**
- * A relation over the slices of a range.  An empty relation with the right columns is returned
- * when no slice exists yet, so reports on a fresh installation still run.
+ * A relation over the partitions of a range.  An empty relation with the right columns is
+ * returned when no partition has an application yet, so reports on a fresh installation still run.
  *
  * @param string                                                $columns Select list.
  * @param string                                                $where   Trusted filter.
  * @param int                                                   $from    Inclusive range start in Unix seconds.
  * @param int                                                   $to      Exclusive range end in Unix seconds.
- * @param list<array{table: string, start: int, end: int}>|null $tables  Slices from fv_nbar_data_tables(), or null to list them.
+ * @param list<array{table: string, start: int, end: int}>|null $tables  Partitions from fv_nbar_data_tables(), or null to list them.
  *
  * @return string
  */
@@ -165,35 +164,71 @@ function fv_nbar_data_source(string $columns, string $where, int $from, int $to,
 	$parts = fv_nbar_data_parts($columns, $where, $from, $to, $tables);
 
 	if (!$parts) {
-		$parts[] = "SELECT $columns FROM (SELECT CAST(0 AS UNSIGNED) listener_id,CAST(0 AS UNSIGNED) minute,CAST('' AS CHAR(32)) app_id,CAST('' AS BINARY(16)) src,CAST('' AS BINARY(16)) dst,CAST(0 AS UNSIGNED) sport,CAST(0 AS UNSIGNED) dport,CAST(0 AS UNSIGNED) protocol,CAST(0 AS UNSIGNED) bytes,CAST(0 AS UNSIGNED) packets,CAST(0 AS UNSIGNED) flows,CAST('' AS CHAR(45)) router) fv_nbar_empty WHERE 1=0";
+		$parts[] = "SELECT $columns FROM (SELECT CAST(0 AS UNSIGNED) listener_id,CAST(0 AS UNSIGNED) minute,CAST(0 AS UNSIGNED) app_id,CAST('' AS BINARY(16)) src,CAST('' AS BINARY(16)) dst,CAST(0 AS UNSIGNED) sport,CAST(0 AS UNSIGNED) dport,CAST(0 AS UNSIGNED) protocol,CAST(0 AS UNSIGNED) bytes,CAST(0 AS UNSIGNED) packets,CAST(0 AS UNSIGNED) flows,CAST('' AS CHAR(46)) router) fv_nbar_empty WHERE 1=0";
 	}
 
 	return '(' . implode(' UNION ALL ', $parts) . ')';
 }
 
 /**
- * Create a slice the first time a record for it arrives.  The answer is remembered for a minute so
- * the collector does not check for the table on every packet.
+ * The time range [start, end) of a legacy NBAR table, taken from its name.  The first
+ * reports (#295) kept every record in one plugin_flowview_nbar_data table, which covers any time.
  *
  * @param string $table Slice table name.
  *
- * @return bool
+ * @return array{0: int, 1: int}|null null when the name is not a legacy table.
  */
-function fv_nbar_data_ensure(string $table): bool {
-	if (($GLOBALS['fv_nbar_data_known'][$table] ?? 0) > time() - 60) {
-		return true;
+function fv_nbar_legacy_bounds(string $table): ?array {
+	if ($table === 'plugin_flowview_nbar_data') {
+		return [0, PHP_INT_MAX];
 	}
 
-	if (!flowview_db_create_nbar_data_partition($table)) {
-		return false;
+	if (!preg_match('/^plugin_flowview_nbar_data_([0-9]{4})([0-9]{3})([0-9]{2})?$/D', $table, $match)) {
+		return null;
 	}
-	$GLOBALS['fv_nbar_data_known'][$table] = time();
 
-	return true;
+	$hourly = isset($match[3]);
+
+	if ((int) $match[2] > 365 || ($hourly && (int) $match[3] > 23)) {
+		return null;
+	}
+
+	$start = (int) gmmktime($hourly ? (int) $match[3] : 0, 0, 0, 1, 1 + (int) $match[2], (int) $match[1]);
+
+	return [$start, $start + ($hourly ? 3600 : 86400)];
 }
 
 /**
- * Drop the slices that ended before the retention cutoff.
+ * The legacy NBAR slices that still exist, oldest first.
+ *
+ * @return list<array{table: string, start: int, end: int}>
+ */
+function fv_nbar_legacy_tables(): array {
+	$rows = flowview_db_fetch_assoc("SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data%'");
+
+	if (!is_array($rows)) {
+		return [];
+	}
+
+	$tables = [];
+
+	foreach ($rows as $row) {
+		$name   = (string) reset($row);
+		$bounds = fv_nbar_legacy_bounds($name);
+
+		if ($bounds !== null) {
+			$tables[] = ['table' => $name, 'start' => $bounds[0], 'end' => $bounds[1]];
+		}
+	}
+
+	usort($tables, static fn (array $a, array $b): int => [$a['start'], $a['table']] <=> [$b['start'], $b['table']]);
+
+	return $tables;
+}
+
+/**
+ * Drop the legacy NBAR slices that ended before the retention cutoff.  The raw flow partitions
+ * are expired by FlowView's own retention, not here.
  *
  * @param int        $cutoff   Unix time before which records are no longer retained.
  * @param float|null $deadline Unix time with microseconds after which no further slice is dropped, or null for no limit.
@@ -203,21 +238,24 @@ function fv_nbar_data_ensure(string $table): bool {
 function fv_nbar_data_drop_expired(int $cutoff, ?float $deadline = null): int {
 	$dropped = 0;
 
-	try {
-		$tables = fv_nbar_data_tables();
-	} catch (RuntimeException $e) {
-		// Nothing is dropped; retention simply runs again on the next maintenance pass.
-		return 0;
-	}
-
 	// Oldest slices first, so an interrupted pass leaves only the newest expired slices for the next one.
-	foreach ($tables as $slice) {
+	foreach (fv_nbar_legacy_tables() as $slice) {
 		if ($deadline !== null && microtime(true) >= $deadline) {
 			break;
 		}
 
+		// the single table of the first reports is emptied in batches, then dropped
+		if ($slice['end'] === PHP_INT_MAX) {
+			flowview_db_execute('DELETE FROM `' . $slice['table'] . '` WHERE minute < ' . $cutoff . ' LIMIT 50000');
+
+			if ((int) flowview_db_fetch_cell('SELECT COUNT(*) FROM `' . $slice['table'] . '`') === 0 && flowview_db_execute('DROP TABLE IF EXISTS `' . $slice['table'] . '`') !== false) {
+				$dropped++;
+			}
+
+			continue;
+		}
+
 		if ($slice['end'] <= $cutoff && flowview_db_execute('DROP TABLE IF EXISTS `' . $slice['table'] . '`') !== false) {
-			unset($GLOBALS['fv_nbar_data_known'][$slice['table']]);
 			$dropped++;
 		}
 	}
@@ -226,10 +264,10 @@ function fv_nbar_data_drop_expired(int $cutoff, ?float $deadline = null): int {
 }
 
 /**
- * The oldest or newest retained record of a capture.
+ * The oldest or newest retained flow with an application of a capture.
  *
- * The slices are probed in batches of 32, one query per batch, so a capture with no records does
- * not cost a query per retained slice.
+ * The collector records every hour that received such a flow in plugin_flowview_nbar_hours, so
+ * the edge hour is found there, and only that hour of the raw partitions is read for the minute.
  *
  * @param int  $listener Capture identifier.
  * @param bool $latest   True for the newest record instead of the oldest.
@@ -237,37 +275,37 @@ function fv_nbar_data_drop_expired(int $cutoff, ?float $deadline = null): int {
  * @return array|false A row with the minute, an empty array when the capture has no records, or false when the database cannot be read.
  */
 function fv_nbar_data_edge(int $listener, bool $latest = false): array|false {
+	$row = flowview_db_fetch_row_prepared('SELECT ' . ($latest ? 'MAX' : 'MIN') . '(hour) AS hour
+		FROM plugin_flowview_nbar_hours
+		WHERE listener_id = ?
+		AND revision > 0',
+		[$listener]);
+
+	if (!is_array($row)) {
+		return false;
+	}
+
+	if (!isset($row['hour'])) {
+		return [];
+	}
+
+	$hour = (int) $row['hour'];
+
 	try {
-		$tables = fv_nbar_data_tables();
+		$parts = fv_nbar_data_parts('minute', 'listener_id=' . $listener, $hour, $hour + 3600);
 	} catch (RuntimeException $e) {
 		return false;
 	}
 
-	// Slices from different schemes overlap, so the first slice with a record is not necessarily the
-	// answer.  Keep going until no remaining slice can hold an earlier (or later) minute.
-	if ($latest) {
-		usort($tables, static fn (array $a, array $b): int => [$b['end'], $b['table']] <=> [$a['end'], $a['table']]);
-	}
-	$found = [];
-
-	foreach (array_chunk($tables, 32) as $batch) {
-		if ($found && ($latest ? $batch[0]['end'] <= (int) $found['minute'] : $batch[0]['start'] >= (int) $found['minute'])) {
-			break;
-		}
-		$members = array_map(
-			static fn (array $slice): string => '(SELECT minute FROM `' . $slice['table'] . '` WHERE listener_id=? ORDER BY minute' . ($latest ? ' DESC' : '') . ' LIMIT 1)',
-			$batch
-		);
-		$row = flowview_db_fetch_row_prepared('SELECT ' . ($latest ? 'MAX' : 'MIN') . '(minute) minute FROM (' . implode(' UNION ALL ', $members) . ') edge', array_fill(0, cacti_sizeof($batch), $listener));
-
-		if (!is_array($row)) {
-			return false;
-		}
-
-		if (isset($row['minute']) && (!$found || ($latest ? (int) $row['minute'] > (int) $found['minute'] : (int) $row['minute'] < (int) $found['minute']))) {
-			$found = ['minute' => $row['minute']];
-		}
+	if (!$parts) {
+		return ['minute' => $hour];
 	}
 
-	return $found;
+	$edge = flowview_db_fetch_row('SELECT ' . ($latest ? 'MAX' : 'MIN') . '(minute) AS minute FROM (' . implode(' UNION ALL ', $parts) . ') edge');
+
+	if (!is_array($edge)) {
+		return false;
+	}
+
+	return ['minute' => isset($edge['minute']) ? (int) $edge['minute'] : $hour];
 }

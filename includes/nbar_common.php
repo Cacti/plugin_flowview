@@ -29,6 +29,11 @@ require_once(__DIR__ . '/nbar_summary.php');
 
 // Shared NBAR report and retention helpers.
 
+// 3: applications are an app_id of the raw flow partitions, named in plugin_flowview_applications
+if (!defined('FLOWVIEW_NBAR_SCHEMA_VERSION')) {
+	define('FLOWVIEW_NBAR_SCHEMA_VERSION', 3);
+}
+
 /**
  * Escape report text and quoted HTML attributes.
  *

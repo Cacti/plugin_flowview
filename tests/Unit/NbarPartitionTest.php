@@ -1,6 +1,12 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
+/*
+ * The NBAR reports read the applications of the raw flow partitions
+ * (plugin_flowview_raw_*) as one relation, and only the legacy NBAR slices of
+ * the first reports (#295/#297) are handled separately, to be expired.
+ */
+
 beforeAll(function () {
 	flowview_test_load(dirname(__DIR__, 2) . '/setup.php');
 	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_partition.php');
@@ -11,355 +17,131 @@ beforeEach(function () {
 	$GLOBALS['flowview_cnn'] = 'nbar-partition-test';
 });
 
-it('names hourly slices by default and daily slices when the scheme is daily', function () {
-	$time = gmmktime(5, 30, 0, 3, 1, 2026);
-	expect(fv_nbar_data_table($time))->toBe('plugin_flowview_nbar_data_202605905');
-	$GLOBALS['__test_config']['flowview_partition'] = '1';
-	expect(fv_nbar_data_table($time))->toBe('plugin_flowview_nbar_data_202605905');
-	$GLOBALS['__test_config']['flowview_partition'] = '0';
-	expect(fv_nbar_data_table($time))->toBe('plugin_flowview_nbar_data_2026059');
-	expect(fv_nbar_data_table(gmmktime(23, 59, 59, 12, 31, 2024)))->toBe('plugin_flowview_nbar_data_2024365');
-	expect(fv_nbar_data_table(gmmktime(0, 0, 0, 1, 1, 2026)))->toBe('plugin_flowview_nbar_data_2026000');
-});
+it('lists only the raw partitions that can hold an application, oldest first, from an hour before each', function () {
+	$hour = strtotime('2026-03-01 05:00:00');
 
-it('names slices by UTC so the repeated daylight saving hour cannot share a table', function () {
-	$old = date_default_timezone_get();
+	plugin_test_queue_slices([fv_nbar_data_table($hour + 7200), 'plugin_flowview_raw_garbage', fv_nbar_data_table($hour)]);
 
-	try {
-		foreach (['Australia/Adelaide', 'America/New_York', 'UTC'] as $zone) {
-			date_default_timezone_set($zone);
-			expect(fv_nbar_data_table(gmmktime(5, 30, 0, 3, 1, 2026)))->toBe('plugin_flowview_nbar_data_202605905');
-		}
-		date_default_timezone_set('America/New_York');
-		$first  = gmmktime(5, 30, 0, 11, 1, 2026);
-		$second = $first + 3600;
-		expect(fv_nbar_data_table($first))->not->toBe(fv_nbar_data_table($second));
-	} finally {
-		date_default_timezone_set($old);
-	}
-});
-
-it('reads the time range of a slice from its name and rejects names that are not slices', function () {
-	$hour = gmmktime(5, 0, 0, 3, 1, 2026);
-	expect(fv_nbar_data_bounds('plugin_flowview_nbar_data_202605905'))->toBe([$hour, $hour + 3600]);
-	$day = gmmktime(0, 0, 0, 3, 1, 2026);
-	expect(fv_nbar_data_bounds('plugin_flowview_nbar_data_2026059'))->toBe([$day, $day + 86400]);
-	expect(fv_nbar_data_bounds('plugin_flowview_nbar_data_2024365'))->toBe([gmmktime(0, 0, 0, 12, 31, 2024), gmmktime(0, 0, 0, 12, 31, 2024) + 86400]);
-
-	foreach (['plugin_flowview_nbar_data', 'plugin_flowview_nbar_data_x', 'plugin_flowview_nbar_data_2026366', 'plugin_flowview_nbar_data_202605924', 'plugin_flowview_nbar_data_2026059123', 'plugin_flowview_nbar_data_2026059' . "\n", 'plugin_flowview_nbar_hours', 'plugin_flowview_raw_202605905'] as $name) {
-		expect(fv_nbar_data_bounds($name))->toBeNull();
-	}
-});
-
-it('lists the slices oldest first and ignores unrelated tables', function () {
-	$rows = array_map(fn ($name) => ['Tables_in_cacti (plugin\_flowview\_nbar\_data\_%)' => $name], [
-		'plugin_flowview_nbar_data_202605907',
-		'plugin_flowview_nbar_data_2026058',
-		'plugin_flowview_nbar_data_garbage',
-		'plugin_flowview_nbar_data_202605905',
-	]);
-	plugin_test_queue_db_result('db_fetch_assoc', $rows);
 	$tables = fv_nbar_data_tables();
-	expect(array_column($tables, 'table'))->toBe(['plugin_flowview_nbar_data_2026058', 'plugin_flowview_nbar_data_202605905', 'plugin_flowview_nbar_data_202605907']);
-	expect($tables[0])->toBe(['table' => 'plugin_flowview_nbar_data_2026058', 'start' => gmmktime(0, 0, 0, 2, 28, 2026), 'end' => gmmktime(0, 0, 0, 3, 1, 2026)]);
-	expect($GLOBALS['__test_db_calls'][0]['sql'])->toBe("SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data\\_%'");
+
+	expect($tables)->toBe([
+		['table' => fv_nbar_data_table($hour), 'start' => $hour - 3600, 'end' => $hour + 3600],
+		['table' => fv_nbar_data_table($hour + 7200), 'start' => $hour + 3600, 'end' => $hour + 10800],
+	]);
+
+	$sql = $GLOBALS['__test_db_calls'][0]['sql'];
+	expect($sql)->toContain('information_schema.COLUMNS', "COLUMN_NAME = 'app_id'", 'plugin\\_flowview\\_raw\\_%');
 	expect($GLOBALS['__test_db_calls'][0]['conn'])->toBe('nbar-partition-test');
 });
 
-/**
- * The slice list fv_nbar_data_tables() would return for hourly slices starting at the given UTC hours of 2026-03-01.
- *
- * @param list<int> $hours UTC hours.
- *
- * @return list<array{table: string, start: int, end: int}>
- */
-function flowview_test_hourly_slices(array $hours): array {
-	$tables = [];
-
-	foreach ($hours as $hour) {
-		$start    = gmmktime($hour, 0, 0, 3, 1, 2026);
-		$tables[] = ['table' => fv_nbar_data_table($start), 'start' => $start, 'end' => $start + 3600];
-	}
-
-	return $tables;
-}
-
-it('selects only the slices that overlap a range, with the range end exclusive', function () {
-	$tables = flowview_test_hourly_slices([4, 5, 6, 7]);
-	$h5     = gmmktime(5, 0, 0, 3, 1, 2026);
-	expect(fv_nbar_data_slices($h5, $h5 + 3600, $tables))->toBe(['plugin_flowview_nbar_data_202605905']);
-	expect(fv_nbar_data_slices($h5 + 1, $h5 + 3601, $tables))->toBe(['plugin_flowview_nbar_data_202605905', 'plugin_flowview_nbar_data_202605906']);
-	expect(fv_nbar_data_slices($h5 - 7200, $h5 - 3600, $tables))->toBe([]);
-	expect(fv_nbar_data_slices($h5 + 86400, $h5 + 90000, $tables))->toBe([]);
-	expect($GLOBALS['__test_db_calls'])->toBe([]);
+it('throws when the partitions cannot be listed so no reader sees an empty relation', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', false);
+	expect(fn () => fv_nbar_data_tables())->toThrow(RuntimeException::class, 'Cannot list the raw flow partitions');
+	plugin_test_queue_db_result('db_fetch_assoc', false);
+	expect(fn () => fv_nbar_data_source('minute', '1=1', 0, 3600))->toThrow(RuntimeException::class);
 });
 
-it('lists the slices itself when none are supplied', function () {
-	$name = fv_nbar_data_table(gmmktime(5, 0, 0, 3, 1, 2026));
-	plugin_test_queue_slices([$name]);
-	expect(fv_nbar_data_slices(gmmktime(5, 0, 0, 3, 1, 2026), gmmktime(6, 0, 0, 3, 1, 2026)))->toBe([$name]);
-	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
-});
+it('reads only the flows with an application, ending in the range, under the relation column names', function () {
+	$hour = strtotime('2026-03-01 05:00:00');
 
-it('reads a daily slice for an hourly range that falls inside it, so a scheme change keeps old data readable', function () {
-	$daily = 'plugin_flowview_nbar_data_2026059';
-	plugin_test_queue_slices([$daily, fv_nbar_data_table(gmmktime(0, 0, 0, 3, 2, 2026))]);
-	$from = gmmktime(5, 0, 0, 3, 1, 2026);
-	expect(fv_nbar_data_slices($from, $from + 3600))->toBe([$daily]);
-});
+	plugin_test_queue_slices([fv_nbar_data_table($hour - 3600), fv_nbar_data_table($hour), fv_nbar_data_table($hour + 3600), fv_nbar_data_table($hour + 7200)]);
 
-it('builds one filtered select per overlapping slice so no slice is read whole', function () {
-	$tables = flowview_test_hourly_slices([4, 5, 6]);
-	$from   = gmmktime(4, 30, 0, 3, 1, 2026);
-	$to     = gmmktime(5, 30, 0, 3, 1, 2026);
-	$parts  = fv_nbar_data_parts('a,b', "listener_id=3 AND minute>=$from AND minute<$to", $from, $to, $tables);
-	expect($parts)->toBe([
-		"SELECT a,b FROM `plugin_flowview_nbar_data_202605904` WHERE listener_id=3 AND minute>=$from AND minute<$to",
-		"SELECT a,b FROM `plugin_flowview_nbar_data_202605905` WHERE listener_id=3 AND minute>=$from AND minute<$to",
-	]);
-	$source = fv_nbar_data_source('a,b', "listener_id=3 AND minute>=$from AND minute<$to", $from, $to, $tables);
-	expect($source)->toBe('(' . implode(' UNION ALL ', $parts) . ')');
-});
+	$parts = fv_nbar_data_parts('listener_id,minute', 'listener_id=3', $hour, $hour + 3600);
 
-it('uses a single select without a union when one slice covers the range', function () {
-	$tables = flowview_test_hourly_slices([5]);
-	$from   = gmmktime(5, 0, 0, 3, 1, 2026);
-	$source = fv_nbar_data_source(fv_nbar_data_columns(), 'minute>=1', $from, $from + 3600, $tables);
-	expect($source)->toStartWith('(SELECT listener_id,minute,')->not->toContain('UNION ALL');
-	expect($source)->toContain('minute first_seen,minute last_seen,router FROM `plugin_flowview_nbar_data_202605905` WHERE minute>=1');
-});
+	// a flow ending in the hour is stored with that hour's exports or the next hour's
+	expect($parts)->toHaveCount(2);
+	expect($parts[0])->toContain('`' . fv_nbar_data_table($hour) . '`');
+	expect($parts[1])->toContain('`' . fv_nbar_data_table($hour + 3600) . '`');
 
-it('returns an empty typed relation when no slice overlaps the range', function () {
-	$columns = fv_nbar_data_columns();
-	$from    = gmmktime(5, 0, 0, 3, 1, 2026);
-
-	foreach ([[], flowview_test_hourly_slices([9])] as $tables) {
-		$source = fv_nbar_data_source($columns, 'listener_id=3', $from, $from + 3600, $tables);
-		expect($source)->toContain('WHERE 1=0', 'fv_nbar_empty', 'CAST(0 AS UNSIGNED) listener_id', 'CAST(\'\' AS CHAR(45)) router');
-		expect($source)->toStartWith('(SELECT ' . $columns . ' FROM (SELECT CAST');
-		expect($source)->not->toContain('listener_id=3');
+	foreach ($parts as $part) {
+		expect($part)->toStartWith('SELECT listener_id,minute FROM (SELECT')
+			->toContain('FLOOR(UNIX_TIMESTAMP(end_time) / 60) * 60 AS minute', 'src_addr AS src', 'dst_addr AS dst', 'src_port AS sport', 'dst_port AS dport', 'ex_addr AS router')
+			->toContain('WHERE app_id > 0', 'end_time >= FROM_UNIXTIME(' . $hour . ')', 'end_time < FROM_UNIXTIME(' . ($hour + 3600) . ')')
+			->toEndWith(') fv_nbar_raw WHERE listener_id=3');
 	}
 });
 
-it('exposes the raw columns the summaries expect including observation dates', function () {
-	expect(fv_nbar_data_columns())->toBe('listener_id,minute,app_id,src,dst,sport,dport,protocol,bytes,packets,flows,minute first_seen,minute last_seen,router');
+it('returns an empty relation with integer application ids when no partition has an application', function () {
+	plugin_test_queue_slices([]);
+
+	$source = fv_nbar_data_source(fv_nbar_data_columns(), '1=1', 0, 3600);
+
+	expect($source)->toContain('CAST(0 AS UNSIGNED) app_id', 'WHERE 1=0')->not->toContain('CHAR(32)');
 });
 
-it('creates a slice once and remembers it for a minute', function () {
-	$name = 'plugin_flowview_nbar_data_202605905';
-	plugin_test_queue_db_result('db_fetch_cell', $name);
-	expect(fv_nbar_data_ensure($name))->toBeTrue();
-	$first = count($GLOBALS['__test_db_calls']);
-	expect($first)->toBeGreaterThan(0);
-	expect(fv_nbar_data_ensure($name))->toBeTrue();
-	expect($GLOBALS['__test_db_calls'])->toHaveCount($first);
+it('finds the oldest and newest application hour from the recorded hours, then its minute', function ($latest) {
+	$hour = strtotime('2026-03-01 05:00:00');
 
-	$GLOBALS['fv_nbar_data_known'][$name] = time() - 61;
-	plugin_test_queue_db_result('db_fetch_cell', $name);
-	expect(fv_nbar_data_ensure($name))->toBeTrue();
-	expect(count($GLOBALS['__test_db_calls']))->toBeGreaterThan($first);
-});
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => $hour]);
+	plugin_test_queue_slices([fv_nbar_data_table($hour)]);
+	plugin_test_queue_db_result('db_fetch_row', ['minute' => $hour + 1500]);
 
-it('does not remember a slice that could not be created', function () {
-	$name = 'plugin_flowview_nbar_data_202605905';
-	plugin_test_queue_db_result('db_fetch_cell', '');
-	expect(fv_nbar_data_ensure($name))->toBeFalse();
-	expect($GLOBALS['fv_nbar_data_known'] ?? [])->not->toHaveKey($name);
-	plugin_test_queue_db_result('db_fetch_cell', $name);
-	expect(fv_nbar_data_ensure($name))->toBeTrue();
-});
+	expect(fv_nbar_data_edge(3, $latest))->toBe(['minute' => $hour + 1500]);
 
-it('drops only the slices that ended before the retention cutoff', function () {
-	$cutoff = gmmktime(6, 0, 0, 3, 1, 2026);
-	plugin_test_queue_slices([
-		fv_nbar_data_table(gmmktime(4, 0, 0, 3, 1, 2026)),
-		fv_nbar_data_table(gmmktime(5, 0, 0, 3, 1, 2026)),
-		fv_nbar_data_table(gmmktime(6, 0, 0, 3, 1, 2026)),
-		fv_nbar_data_table(gmmktime(7, 0, 0, 3, 1, 2026)),
-	]);
-	$GLOBALS['fv_nbar_data_known']['plugin_flowview_nbar_data_202605904'] = time();
-	expect(fv_nbar_data_drop_expired($cutoff))->toBe(2);
-	$drops = array_column(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_execute'), 'sql');
-	expect($drops)->toBe(['DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202605904`', 'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202605905`']);
-	expect($GLOBALS['fv_nbar_data_known'])->not->toHaveKey('plugin_flowview_nbar_data_202605904');
-});
-
-it('keeps a daily slice until the whole day is outside retention', function () {
-	plugin_test_queue_slices(['plugin_flowview_nbar_data_2026059']);
-	expect(fv_nbar_data_drop_expired(gmmktime(23, 0, 0, 3, 1, 2026)))->toBe(0);
-	plugin_test_queue_slices(['plugin_flowview_nbar_data_2026059']);
-	expect(fv_nbar_data_drop_expired(gmmktime(0, 0, 0, 3, 2, 2026)))->toBe(1);
-});
-
-it('does not count a slice whose drop failed', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(4, 0, 0, 3, 1, 2026))]);
-	plugin_test_queue_db_result('db_execute', false);
-	expect(fv_nbar_data_drop_expired(gmmktime(9, 0, 0, 3, 1, 2026)))->toBe(0);
-});
-
-/**
- * Hourly slices of 2026-03-01 onwards, one per hour, for as many hours as requested.
- *
- * @param int $count Number of consecutive hourly slices.
- *
- * @return list<array{table: string, start: int, end: int}>
- */
-function flowview_test_many_slices(int $count): array {
-	return flowview_test_hourly_slices_from(gmmktime(0, 0, 0, 3, 1, 2026), $count);
-}
-
-/**
- * @param int $first Unix time of the first slice.
- * @param int $count Number of consecutive hourly slices.
- *
- * @return list<array{table: string, start: int, end: int}>
- */
-function flowview_test_hourly_slices_from(int $first, int $count): array {
-	$tables = [];
-
-	for ($i = 0; $i < $count; $i++) {
-		$start    = $first + $i * 3600;
-		$tables[] = ['table' => fv_nbar_data_table($start), 'start' => $start, 'end' => $start + 3600];
-	}
-
-	return $tables;
-}
-
-/**
- * Queue the slice list the way SHOW TABLES returns it.
- *
- * @param list<array{table: string, start: int, end: int}> $slices
- */
-function flowview_test_queue_slice_list(array $slices): void {
-	plugin_test_queue_slices(array_column($slices, 'table'));
-}
-
-/**
- * @return list<array{sql: string, params: array}>
- */
-function flowview_test_edge_reads(): array {
-	return array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_fetch_row_prepared'));
-}
-
-it('finds the oldest record of a capture with one query for a small set of slices', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(4, 0, 0, 3, 1, 2026)), fv_nbar_data_table(gmmktime(5, 0, 0, 3, 1, 2026)), fv_nbar_data_table(gmmktime(6, 0, 0, 3, 1, 2026))]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => 1772341260]);
-	expect(fv_nbar_data_edge(3))->toBe(['minute' => 1772341260]);
-	$reads = flowview_test_edge_reads();
-	expect($reads)->toHaveCount(1);
-	expect($reads[0]['sql'])->toStartWith('SELECT MIN(minute) minute FROM ((SELECT minute FROM `plugin_flowview_nbar_data_202605904` WHERE listener_id=? ORDER BY minute LIMIT 1) UNION ALL (SELECT minute FROM `plugin_flowview_nbar_data_202605905`');
-	expect($reads[0]['sql'])->toEndWith(') edge');
-	expect($reads[0]['params'])->toBe([3, 3, 3]);
-	expect($reads[0]['conn'])->toBe('nbar-partition-test');
-});
-
-it('finds the newest record of a capture with the slices ordered newest first', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(4, 0, 0, 3, 1, 2026)), fv_nbar_data_table(gmmktime(5, 0, 0, 3, 1, 2026))]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => 1772341260]);
-	expect(fv_nbar_data_edge(3, true))->toBe(['minute' => 1772341260]);
-	$reads = flowview_test_edge_reads();
-	expect($reads)->toHaveCount(1);
-	expect($reads[0]['sql'])->toStartWith('SELECT MAX(minute) minute FROM ((SELECT minute FROM `plugin_flowview_nbar_data_202605905` WHERE listener_id=? ORDER BY minute DESC LIMIT 1) UNION ALL');
-});
-
-it('resolves a daily slice that overlaps hourly slices inside the query', function () {
-	plugin_test_queue_slices(['plugin_flowview_nbar_data_2026059', fv_nbar_data_table(gmmktime(5, 0, 0, 3, 1, 2026))]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => gmmktime(5, 10, 0, 3, 1, 2026)]);
-	expect(fv_nbar_data_edge(3))->toBe(['minute' => gmmktime(5, 10, 0, 3, 1, 2026)]);
-	expect(flowview_test_edge_reads())->toHaveCount(1);
-});
-
-it('batches a capture with no records into bounded queries instead of one per slice', function ($latest) {
-	$slices = flowview_test_many_slices(720);
-	flowview_test_queue_slice_list($slices);
-
-	for ($i = 0; $i < 23; $i++) {
-		plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => null]);
-	}
-	expect(fv_nbar_data_edge(7, $latest))->toBe([]);
-	$reads = flowview_test_edge_reads();
-	expect($reads)->toHaveCount(23);
-
-	foreach ($reads as $i => $read) {
-		expect(count($read['params']))->toBe($i < 22 ? 32 : 16);
-		expect(substr_count($read['sql'], 'UNION ALL'))->toBe(count($read['params']) - 1);
-	}
+	$calls = $GLOBALS['__test_db_calls'];
+	expect($calls[0]['sql'])->toContain(($latest ? 'MAX' : 'MIN') . '(hour)', 'plugin_flowview_nbar_hours', 'revision > 0');
+	expect($calls[0]['params'])->toBe([3]);
+	expect(end($calls)['sql'])->toStartWith('SELECT ' . ($latest ? 'MAX' : 'MIN') . '(minute) AS minute FROM (')->toContain(fv_nbar_data_table($hour));
 })->with([false, true]);
 
-it('stops probing further batches once no remaining slice can hold an earlier record', function () {
-	flowview_test_queue_slice_list(flowview_test_many_slices(100));
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => gmmktime(0, 5, 0, 3, 1, 2026)]);
-	expect(fv_nbar_data_edge(3))->toBe(['minute' => gmmktime(0, 5, 0, 3, 1, 2026)]);
-	expect(flowview_test_edge_reads())->toHaveCount(1);
-});
-
-it('stops probing further batches once no remaining slice can hold a later record', function () {
-	flowview_test_queue_slice_list(flowview_test_many_slices(100));
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => gmmktime(0, 0, 0, 3, 1, 2026) + 99 * 3600 + 120]);
-	expect(fv_nbar_data_edge(3, true))->toBe(['minute' => gmmktime(0, 0, 0, 3, 1, 2026) + 99 * 3600 + 120]);
-	expect(flowview_test_edge_reads())->toHaveCount(1);
-});
-
-it('keeps looking in later batches when an earlier batch only holds a record that a later slice could beat', function () {
-	// A daily slice sorts by its start, so it can sit ahead of hourly slices that start later but hold older minutes.
-	$slices = flowview_test_many_slices(40);
-	flowview_test_queue_slice_list($slices);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $slices[39]['end'] + 1000]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $slices[33]['start'] + 60]);
-	expect(fv_nbar_data_edge(3))->toBe(['minute' => $slices[33]['start'] + 60]);
-	expect(flowview_test_edge_reads())->toHaveCount(2);
-});
-
-it('ignores a later batch that only holds a newer record when looking for the oldest', function () {
-	$slices = flowview_test_many_slices(40);
-	flowview_test_queue_slice_list($slices);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $slices[39]['end'] + 1000]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $slices[39]['end'] + 5000]);
-	expect(fv_nbar_data_edge(3))->toBe(['minute' => $slices[39]['end'] + 1000]);
-});
-
-it('keeps the newest record found when a later batch only holds an older one', function () {
-	$slices = flowview_test_many_slices(40);
-	flowview_test_queue_slice_list($slices);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $slices[7]['start'] - 100]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $slices[3]['start'] - 500]);
-	expect(fv_nbar_data_edge(3, true))->toBe(['minute' => $slices[7]['start'] - 100]);
-});
-
-it('reports no record when the capture has none and no slice exists', function () {
-	plugin_test_queue_slices([]);
+it('reports no history, the hour alone, or a failure as such', function () {
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
 	expect(fv_nbar_data_edge(3))->toBe([]);
-	expect(flowview_test_edge_reads())->toBe([]);
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(4, 0, 0, 3, 1, 2026))]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => null]);
-	expect(fv_nbar_data_edge(3))->toBe([]);
-});
 
-it('reports a database failure instead of an empty capture', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(gmmktime(4, 0, 0, 3, 1, 2026))]);
 	plugin_test_queue_db_result('db_fetch_row_prepared', false);
 	expect(fv_nbar_data_edge(3))->toBeFalse();
-});
 
-it('reports a failure to list the slices as a failure, never as an empty history', function () {
+	// the partitions of that hour were already dropped by the FlowView retention
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => 7200]);
+	plugin_test_queue_slices([]);
+	expect(fv_nbar_data_edge(3))->toBe(['minute' => 7200]);
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => 7200]);
 	plugin_test_queue_db_result('db_fetch_assoc', false);
 	expect(fv_nbar_data_edge(3))->toBeFalse();
-	plugin_test_queue_db_result('db_fetch_assoc', false);
-	expect(fv_nbar_data_edge(3, true))->toBeFalse();
-	expect(flowview_test_edge_reads())->toBe([]);
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => 7200]);
+	plugin_test_queue_slices([fv_nbar_data_table(7200)]);
+	plugin_test_queue_db_result('db_fetch_row', false);
+	expect(fv_nbar_data_edge(3))->toBeFalse();
 });
 
-it('throws when the slices cannot be listed so no reader sees an empty relation', function () {
+it('has no legacy slices to expire when they can not be listed', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', false);
-	expect(fn () => fv_nbar_data_tables())->toThrow(RuntimeException::class, 'Cannot list the NBAR raw tables');
-	plugin_test_queue_db_result('db_fetch_assoc', false);
-	expect(fn () => fv_nbar_data_source('a', '1=1', 0, 3600))->toThrow(RuntimeException::class);
-	plugin_test_queue_db_result('db_fetch_assoc', false);
-	expect(fn () => fv_nbar_hourly_source('apps', [1], 0, 3600))->toThrow(RuntimeException::class);
+	expect(fv_nbar_legacy_tables())->toBe([]);
 });
 
-it('drops nothing and does not fail when the slices cannot be listed', function () {
-	plugin_test_queue_db_result('db_fetch_assoc', false);
-	expect(fv_nbar_data_drop_expired(PHP_INT_MAX))->toBe(0);
-	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->not->toContain('db_execute');
+it('reads the time range of a legacy slice from its name, and the unsliced table of #295 as all time', function () {
+	$hour = gmmktime(5, 0, 0, 3, 1, 2026);
+	expect(fv_nbar_legacy_bounds('plugin_flowview_nbar_data_202605905'))->toBe([$hour, $hour + 3600]);
+	$day = gmmktime(0, 0, 0, 3, 1, 2026);
+	expect(fv_nbar_legacy_bounds('plugin_flowview_nbar_data_2026059'))->toBe([$day, $day + 86400]);
+	expect(fv_nbar_legacy_bounds('plugin_flowview_nbar_data'))->toBe([0, PHP_INT_MAX]);
+
+	foreach (['plugin_flowview_nbar_data_x', 'plugin_flowview_nbar_data_2026366', 'plugin_flowview_nbar_data_202605924', "plugin_flowview_nbar_data_2026059\n", 'plugin_flowview_nbar_daily_apps', 'plugin_flowview_raw_202605905'] as $name) {
+		expect(fv_nbar_legacy_bounds($name))->toBeNull();
+	}
 });
+
+it('drops only the legacy slices that ended before the retention cutoff', function () {
+	$old = gmmktime(0, 0, 0, 1, 1, 2026);
+
+	plugin_test_queue_slices(['plugin_flowview_nbar_data_202600000', 'plugin_flowview_nbar_data_202600001', 'plugin_flowview_nbar_data_garbage']);
+
+	expect(fv_nbar_data_drop_expired($old + 3600))->toBe(1);
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toBe([
+		"SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data%'",
+		'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202600000`',
+	]);
+});
+
+it('empties the unsliced table of #295 in batches and drops it once nothing is retained', function ($left) {
+	plugin_test_queue_slices(['plugin_flowview_nbar_data']);
+	plugin_test_queue_db_result('db_fetch_cell', $left);
+
+	expect(fv_nbar_data_drop_expired(1800000000))->toBe($left ? 0 : 1);
+
+	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+	expect($sql)->toContain('DELETE FROM `plugin_flowview_nbar_data` WHERE minute < 1800000000 LIMIT 50000');
+	expect(in_array('DROP TABLE IF EXISTS `plugin_flowview_nbar_data`', $sql, true))->toBe(!$left);
+})->with([0, 12]);

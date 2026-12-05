@@ -125,19 +125,20 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 				$group     = ($kind === 'apps' ? 'app_id,LENGTH(src)' : $fields) . ',router';
 				$keys      = array_merge($kind === 'apps' ? ['app_id', 'family'] : explode(',', $fields), ['router']);
 				$column    = flowview_db_fetch_row("SHOW FULL COLUMNS FROM plugin_flowview_nbar_$prefix$kind LIKE 'app_id'");
-				$collation = $column['Collation'];
+				$collation = (string) ($column['Collation'] ?? '');
 
-				if (!preg_match('/^[a-zA-Z0-9_]+$/D', $collation)) {
+				// application ids are integers, which have no collation
+				if ($collation !== '' && !preg_match('/^[a-zA-Z0-9_]+$/D', $collation)) {
 					throw new RuntimeException('Invalid application collation');
 				}
-				$join         = implode(' AND ', array_map(static function (string $k) use ($collation): string {return $k === 'app_id' ? "s.$k=r.$k COLLATE $collation" : "s.$k=r.$k"; }, $keys));
+				$join         = implode(' AND ', array_map(static function (string $k) use ($collation): string {return $k === 'app_id' && $collation !== '' ? "s.$k=r.$k COLLATE $collation" : "s.$k=r.$k"; }, $keys));
 				$source       = $isDay ? fv_nbar_hourly_source($kind, [$listener], $period, $end) : fv_nbar_data_source(fv_nbar_data_columns(), "listener_id=$listener AND minute>=$period AND minute<$end", $period, $end);
 				$dates        = 'IF(COUNT(first_seen)=COUNT(*),MIN(first_seen),NULL) first_seen,IF(COUNT(last_seen)=COUNT(*),MAX(last_seen),NULL) last_seen';
 				$sql          = "UPDATE plugin_flowview_nbar_$prefix$kind s JOIN (SELECT $fields,router,SUM(bytes) bytes,SUM(packets) packets,SUM(flows) flows,$dates FROM $source d WHERE listener_id=$listener AND minute>=$period AND minute<$end GROUP BY $group) r ON $join SET s.first_seen=r.first_seen,s.last_seen=r.last_seen WHERE s.listener_id=$listener AND s.hour=$period AND s.bytes=r.bytes AND s.packets=r.packets AND s.flows=r.flows AND (s.first_seen IS NULL OR s.last_seen IS NULL)";
 				$applications = [null];
 
 				if ($isDay && $kind === 'connections') {
-					$applications = array_column(flowview_db_fetch_assoc_prepared('SELECT DISTINCT app_id FROM plugin_flowview_nbar_daily_apps WHERE listener_id=? AND hour=? AND app_id>? ORDER BY app_id', [$listener, $period, ($job['app_cursor'] ?? '')]), 'app_id');
+					$applications = array_column(flowview_db_fetch_assoc_prepared('SELECT DISTINCT app_id FROM plugin_flowview_nbar_daily_apps WHERE listener_id=? AND hour=? AND app_id>? ORDER BY app_id', [$listener, $period, ($job['app_cursor'] ?? ($collation !== '' ? '' : 0))]), 'app_id');
 				}
 
 				foreach ($applications as $application) {
@@ -149,7 +150,7 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 					$statement = $sql;
 
 					if ($application !== null) {
-						$value     = 'CONVERT(0x' . bin2hex($application) . ' USING utf8mb4) COLLATE ' . $collation;
+						$value     = $collation !== '' ? 'CONVERT(0x' . bin2hex((string) $application) . ' USING utf8mb4) COLLATE ' . $collation : (string) (int) $application;
 						$statement = str_replace(' GROUP BY ', " AND app_id=$value GROUP BY ", $statement);
 						$statement .= " AND s.app_id=$value";
 					}

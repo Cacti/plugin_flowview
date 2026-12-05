@@ -19,12 +19,16 @@ beforeEach(function () {
 });
 
 it('escapes router names and reports freshness separately for three selected captures', function () {
-	foreach ([1, 2, 3] as $unused) {
+	// each capture's newest hour comes from the hours the collector recorded, its minute from that hour's partitions
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor(time() / 3600) * 3600)]);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor((time() - 600) / 3600) * 3600)]);
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+
+	foreach ([1, 2] as $unused) {
 		plugin_test_queue_slices([fv_nbar_data_table(time())]);
 	}
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => time()]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => time() - 600]);
-	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+	plugin_test_queue_db_result('db_fetch_row', ['minute' => time()]);
+	plugin_test_queue_db_result('db_fetch_row', ['minute' => time() - 600]);
 	ob_start();
 	fv_nbar_feed_status([
 		['id' => 1, 'name' => '<router>'], ['id' => 2, 'name' => 'Second'],
@@ -35,7 +39,7 @@ it('escapes router names and reports freshness separately for three selected cap
 	expect($html)->not->toContain('<router>', 'Excluded');
 	expect(substr_count($html, 'fa-check-circle'))->toBe(1);
 	expect(substr_count($html, 'fa-times-circle'))->toBe(2);
-	expect($GLOBALS['__test_db_calls'])->toHaveCount(6);
+	expect($GLOBALS['__test_db_calls'])->toHaveCount(7);
 });
 
 it('renders an explicit empty status when no capture is selected', function () {
@@ -63,7 +67,7 @@ it('shows the chart error instead of aborting when the raw slices cannot be list
 	$html = ob_get_clean();
 	expect($html)->toContain('Unable to load application chart. Please try again.')->not->toContain('conic-gradient');
 	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->not->toContain('db_fetch_assoc_prepared');
-	expect(end($GLOBALS['__test_cacti_log']))->toBe('NBAR chart: Cannot list the NBAR raw tables');
+	expect(end($GLOBALS['__test_cacti_log']))->toBe('NBAR chart: Cannot list the raw flow partitions');
 });
 
 it('shows the conversations error and returns to the caller when the raw slices cannot be listed', function () {
@@ -85,7 +89,7 @@ it('shows the conversations error and returns to the caller when the raw slices 
 	$html = ob_get_clean();
 	expect($html)->toContain('Unable to load conversations. Please try again.')->not->toContain('nbarConversationTable');
 	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->not->toContain('db_fetch_assoc_prepared');
-	expect(end($GLOBALS['__test_cacti_log']))->toBe('NBAR conversations: Cannot list the NBAR raw tables');
+	expect(end($GLOBALS['__test_cacti_log']))->toBe('NBAR conversations: Cannot list the raw flow partitions');
 });
 
 it('shows the top five application totals plus Other without exposing application markup', function () {
@@ -143,14 +147,14 @@ it('labels conversation directions, observation dates and the application drilld
 	$end                                                                                                                                                                                                                                                                                                                                                                                      = 1800001800;
 	$seconds                                                                                                                                                                                                                                                                                                                                                                                  = 1800;
 	$family                                                                                                                                                                                                                                                                                                                                                                                   = '4';
-	$aid                                                                                                                                                                                                                                                                                                                                                                                      = '0d000001';
+	$aid                                                                                                                                                                                                                                                                                                                                                                                      = '7';
 	$host                                                                                                                                                                                                                                                                                                                                                                                     = '192.0.2.10';
 	$base                                                                                                                                                                                                                                                                                                                                                                                     = 'flowview.php?report=nbar';
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['app_id' => $aid, 'name' => '<app>', 'internal' => $host, 'external' => '198.51.100.20', 'download' => 2000000, 'upload' => 10000, 'first_seen' => $start, 'last_seen' => $end - 60]]);
 	ob_start();
 	include(dirname(__DIR__, 2) . '/nbar_conversations.php');
 	$html = ob_get_clean();
-	expect($html)->toContain('Internal Host', 'External Host', '&lt;app&gt;', 'parent_app=0d000001', 'mode=connections', 'Back to top applications', 'First seen', 'Last seen');
+	expect($html)->toContain('Internal Host', 'External Host', '&lt;app&gt;', 'parent_app=7', 'mode=connections', 'Back to top applications', 'First seen', 'Last seen');
 	expect($html)->toContain('&lt;localized&gt; retention ' . fv_nbar_retention_days() . ' days.')->not->toContain('<localized>', 'Top 100 conversations by combined data volume.');
 	expect($html)->not->toContain('<app>');
 	$call = end($GLOBALS['__test_db_calls']);

@@ -178,7 +178,7 @@ function plugin_flowview_check_upgrade(bool $force = false): void {
 		FROM plugin_config
 		WHERE directory = ?', array('flowview'));
 
-	if ($current != $old || $force || (int) read_config_option('flowview_nbar_schema_version') < 2) {
+	if ($current != $old || $force || (int) read_config_option('flowview_nbar_schema_version') < FLOWVIEW_NBAR_SCHEMA_VERSION) {
 		flowview_launch_background_upgrade($force);
 	}
 }
@@ -900,7 +900,7 @@ function flowview_poller_bottom(): void {
 
 	flowview_connect();
 
-	if ((int) read_config_option('flowview_nbar_schema_version') >= 2) {
+	if ((int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
 		fv_nbar_launch_maintenance();
 	}
 
@@ -1204,7 +1204,7 @@ function flowview_setup_table(): void {
 		throw new RuntimeException('Unable to install NBAR history schema');
 	}
 
-	set_config_option('flowview_nbar_schema_version', '2');
+	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
 
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_dnscache` (
 		`id` int(11) unsigned NOT NULL AUTO_INCREMENT,
@@ -1262,6 +1262,8 @@ function flowview_setup_table(): void {
 		ex_addr varchar(46) NOT NULL default '',
 		name varchar(64) NOT NULL default '',
 		version varchar(5) NOT NULL default '',
+		app_profile varchar(12) NOT NULL default 'auto',
+		app_profile_detected varchar(12) NOT NULL default '',
 		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 		PRIMARY KEY (device_id, ex_addr))
 		ENGINE=InnoDB,
@@ -1273,6 +1275,7 @@ function flowview_setup_table(): void {
 		ex_addr varchar(46) NOT NULL default '',
 		template_id int(11) NOT NULL default '0',
 		supported tinyint unsigned NOT NULL default '0',
+		has_app tinyint unsigned NOT NULL default '0',
 		column_spec blob default '',
 		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 		PRIMARY KEY (device_id, ex_addr, template_id))
@@ -1304,6 +1307,7 @@ function flowview_setup_table(): void {
 		postnatsourceport varchar(255) NOT NULL DEFAULT '',
 		postnatdestip varchar(255) NOT NULL DEFAULT '',
 		postnatdestport varchar(255) NOT NULL DEFAULT '',
+		applications varchar(255) NOT NULL DEFAULT '',
 		statistics int(3) unsigned NOT NULL,
 		printed int(3) unsigned NOT NULL,
 		includeif int(2) unsigned NOT NULL,

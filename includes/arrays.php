@@ -23,6 +23,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once(__DIR__ . '/applications.php');
+
 global $graph_timespans;
 
 $stat_report_array = array(
@@ -56,7 +58,9 @@ $stat_report_array = array(
 
 	24 => __('Source Prefix', 'flowview'),
 	25 => __('Destination Prefix', 'flowview'),
-	26 => __('Source/Destination Prefix', 'flowview')
+	26 => __('Source/Destination Prefix', 'flowview'),
+
+	27 => __('Application', 'flowview')
 );
 
 $print_report_array = array(
@@ -251,6 +255,11 @@ $flow_fields = [
 // extracted/stored -- NAT is an opt-in aggregate extension, not one of the
 // original core fields, so it is called out with its own status/color.
 $flow_fieldids_nat = [225, 226, 227, 228, 281, 282];
+
+// Field keys that carry or describe the application of a flow (Cisco NBAR2
+// applicationId and the vendor equivalents), stored in the app_id column and
+// plugin_flowview_applications.
+$flow_fieldids_app = array_merge(flowview_app_field_keys(), flowview_app_metadata_keys());
 
 $flow_fieldids = array(
 	1 => [
@@ -520,6 +529,12 @@ $stat_columns_array = array(
 	26 => array(
 		'src_prefix'  => __('Source Prefix', 'flowview'),
 		'dst_prefix'  => __('Destingation Prefix', 'flowview'),
+		'flows'       => __('Flows', 'flowview'),
+		'bytes'       => __('Bytes', 'flowview'),
+		'packets'     => __('Packets', 'flowview')
+	),
+	27 => array(
+		'app_id'      => __('Application', 'flowview'),
 		'flows'       => __('Flows', 'flowview'),
 		'bytes'       => __('Bytes', 'flowview'),
 		'packets'     => __('Packets', 'flowview')
@@ -928,6 +943,14 @@ $filter_edit = array(
 		'value' => '|arg1:postnatdestport|',
 		'max_length' => '20',
 		'size' => '14'
+	),
+	'applications' => array(
+		'friendly_name' => __('Applications', 'flowview'),
+		'description' => __('Filter on the Application the exporter classified the flow as (Cisco NBAR2, or the equivalent of another vendor).  This can be a comma delimited list of Application names, where * matches anything, or Application IDs.', 'flowview'),
+		'method' => 'textbox',
+		'value' => '|arg1:applications|',
+		'max_length' => '255',
+		'size' => '60'
 	),
 	'return' => array(
 		'method' => 'hidden',

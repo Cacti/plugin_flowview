@@ -55,6 +55,8 @@ if (
 	require_once(__DIR__ . '/functions-pre13.php');
 }
 
+require_once(__DIR__ . '/applications.php');
+
 /**
  * @param mixed $id
  *
@@ -574,6 +576,7 @@ function flowview_filter_change_is_material(array $old, array $new): bool {
 		'sourceip', 'sourceport', 'sourceinterface', 'sourceas',
 		'destip', 'destport', 'destinterface', 'destas',
 		'postnatsourceip', 'postnatsourceport', 'postnatdestip', 'postnatdestport',
+		'applications',
 	];
 
 	/* these mean no restriction, however they were saved */
@@ -667,6 +670,8 @@ function flowview_filter_form_values(): array {
 	$save['postnatsourceport'] = get_nfilter_request_var('postnatsourceport');
 	$save['postnatdestip']     = get_nfilter_request_var('postnatdestip');
 	$save['postnatdestport']   = get_nfilter_request_var('postnatdestport');
+
+	$save['applications']    = get_nfilter_request_var('applications');
 
 	$save['statistics']      = get_nfilter_request_var('statistics');
 	$save['printed']         = get_nfilter_request_var('printed');
@@ -2861,6 +2866,48 @@ function flowview_nat_columns_supported($table) {
 }
 
 /**
+ * flowview_app_column_supported - checks (and caches for this request)
+ * whether a raw partition table has the app_id column.  Partitions created
+ * before application support have it only once flowview_applications.php
+ * --add-column has been run against them.
+ *
+ * @param mixed $table
+ *
+ * @return bool
+ */
+function flowview_app_column_supported($table): bool {
+	static $cache = [];
+
+	if (!isset($cache[$table])) {
+		$cache[$table] = (bool) flowview_db_column_exists($table, 'app_id', false);
+	}
+
+	return $cache[$table];
+}
+
+/**
+ * flowview_app_safe_sql - make a per-table SQL fragment safe to run against a
+ * raw partition that has no app_id column, by reading its flows as having no
+ * application (0).  Called from flowview_nat_safe_sql(), so every place that
+ * already guards the NAT columns guards the application as well.
+ *
+ * @param mixed $sql
+ * @param mixed $table
+ *
+ * @return mixed
+ */
+function flowview_app_safe_sql($sql, $table) {
+	if ($sql == '' || stripos($sql, 'app_id') === false || flowview_app_column_supported($table)) {
+		return $sql;
+	}
+
+	// an alias keeps its name, so the column is still called app_id
+	return preg_replace_callback('/(\bAS\s+)?`?\bapp_id\b`?/i', function ($matches) {
+		return $matches[1] !== null ? $matches[0] : 'CAST(0 AS UNSIGNED)';
+	}, $sql, -1, $count, PREG_UNMATCHED_AS_NULL);
+}
+
+/**
  * flowview_nat_safe_sql - given a fragment of a per-table SQL query, make
  * it safe to run against a raw partition table that pre-dates the NAT
  * columns (issue#110) by substituting NULL for any NAT column reference.
@@ -2877,6 +2924,8 @@ function flowview_nat_safe_sql($sql, $table) {
 		'post_nat_src_addr', 'post_nat_src_domain', 'post_nat_src_rdomain', 'post_nat_src_port',
 		'post_nat_dst_addr', 'post_nat_dst_domain', 'post_nat_dst_rdomain', 'post_nat_dst_port'
 	];
+
+	$sql = flowview_app_safe_sql($sql, $table);
 
 	// Cheap string check first so ordinary fragments with no NAT reference
 	// never trigger a per-table schema lookup.
@@ -3037,7 +3086,9 @@ function flowview_get_chartdata(): void {
 							cacti_log("ERROR: Unable to process domain column:$c information for report:$report, type:$type.  Please open a ticket on GitHub", false, 'FLOWVIEW');
 						}
 					} else {
-						if (isset($row[$c])) {
+						if (isset($row[$c]) && $c == 'app_id') {
+							$catstring .= ($catstring != '' ? ' / ':'') . flowview_app_name($row[$c]);
+						} elseif (isset($row[$c])) {
 							$catstring .= ($catstring != '' ? ' / ':'') . $row[$c];
 						} else {
 							cacti_log("ERROR: Unable to process column:$c information for report:$report, type:$type.  Please open a ticket on GitHub", false, 'FLOWVIEW');
@@ -3163,6 +3214,9 @@ function get_category_columns($statistics, $domain) {
 				break;
 			case 26:
 				$category = ['src_prefix', 'dst_prefix'];
+				break;
+			case 27:
+				$category = ['app_id'];
 				break;
 		}
 	}
@@ -3388,6 +3442,12 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 	/* post-nat destination port filter */
 	if (isset($data['postnatdestport']) && $data['postnatdestport'] != '') {
 		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['postnatdestport'], 'post_nat_dst_port');
+	}
+
+	/* application filter, by id or by name, which may use * as a wildcard */
+	if (isset($data['applications']) && trim($data['applications']) != '') {
+		$app_ids   = flowview_app_filter_ids($data['applications']);
+		$sql_where = get_numeric_filter($sql_where, $sql_params, cacti_sizeof($app_ids) ? $app_ids : 'none', 'app_id');
 	}
 
 	/* protocols filter */
@@ -3713,6 +3773,18 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 					$sql_groupby       = 'GROUP BY src_prefix, dst_prefix';
 					$sql_inner_groupby = 'GROUP BY src_prefix, dst_prefix';
+
+					break;
+				case 27:
+					$sql_outer = 'SELECT app_id,
+						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
+
+					// aliased, so a partition without the column still yields app_id
+					$sql_inner = 'SELECT app_id AS app_id,
+						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
+
+					$sql_groupby       = 'GROUP BY app_id';
+					$sql_inner_groupby = 'GROUP BY app_id';
 
 					break;
 			}
@@ -4134,6 +4206,10 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Dest Prefix', 'flowview') . '</th>';
 						}
 
+						if (isset($r['app_id'])) {
+							$table .= '<th class="left">' . __('Application', 'flowview') . '</th>';
+						}
+
 						if (isset($r['protocol'])) {
 							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Protocol', 'flowview') . '</th>';
 						}
@@ -4243,6 +4319,10 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 					if (isset($r['dst_prefix'])) {
 						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_prefix']) . '</td>';
+					}
+
+					if (isset($r['app_id'])) {
+						$table .= '<td class="left">' . html_escape(flowview_app_name($r['app_id'])) . '</td>';
 					}
 
 					if (isset($r['protocol'])) {
@@ -8221,11 +8301,13 @@ function flowview_get_color(bool $as_array = false) {
  * @return string
  */
 function get_colored_field_column($field_id): string {
-	global $flow_fieldids, $flow_fieldids_nat;
+	global $flow_fieldids, $flow_fieldids_nat, $flow_fieldids_app;
 
 	if (in_array($field_id, $flow_fieldids_nat, true)) {
 		return "<span class='deviceRecovering'>" . __('Supported (NAT)', 'flowview') . "</span>";
-	} elseif (isset($flow_fieldids[$field_id])) {
+	} elseif (in_array($field_id, $flow_fieldids_app ?? [], true)) {
+		return "<span class='deviceRecovering'>" . __('Supported (Application)', 'flowview') . "</span>";
+	} elseif (is_int($field_id) && isset($flow_fieldids[$field_id])) {
 		return "<span class='deviceUp'>" . __('Supported', 'flowview') . "</span>";
 	} else {
 		return "<span class='deviceDown'>" . __('Not Supported', 'flowview') . "</span>";
@@ -9320,6 +9402,9 @@ function create_raw_partition($table): void {
 	// Type of service and flags
 	$data['columns'][] = array('name' => 'tos', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
 	$data['columns'][] = array('name' => 'flags', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
+
+	// Application (NBAR2 or the vendor equivalent), an id in plugin_flowview_applications
+	$data['columns'][] = array('name' => 'app_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
 
 	$data['primary']   = 'sequence';
 	$data['keys'][]    = ['name' => 'listener_id', 'columns' => 'listener_id'];

@@ -99,7 +99,7 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_user_settings'] = array();
 		$GLOBALS['__test_csrf_valid'] = true;
 		$GLOBALS['__test_translations'] = array();
-		$GLOBALS['fv_nbar_data_known']  = array();
+		$GLOBALS['__test_columns']    = array();
 		$GLOBALS['__test_exec']       = array();
 		$GLOBALS['__test_get_timespan'] = null;
 		$GLOBALS['__test_tables']     = array();
@@ -133,9 +133,22 @@ if (!function_exists('plugin_test_queue_db_result')) {
 }
 
 if (!function_exists('plugin_test_queue_slices')) {
-	// Queue the answer to the SHOW TABLES that lists the raw NBAR slices.
+	// Queue the answer to the query that lists the raw partitions with an app_id column (or the legacy NBAR slices).
 	function plugin_test_queue_slices(array $tables) {
 		plugin_test_queue_db_result('db_fetch_assoc', array_map(fn ($table) => array('Tables_in_cacti (plugin_flowview_nbar_data_%)' => $table), $tables));
+	}
+}
+
+if (!function_exists('fv_nbar_data_table')) {
+	/* the raw flow partition the collector stores flows exported at a time in, as get_sql_prefix() names it */
+	function fv_nbar_data_table(int $time): string {
+		$suffix = date('Y', $time) . substr('000' . date('z', $time), -3);
+
+		if ((string) read_config_option('flowview_partition') !== '0') {
+			$suffix .= date('H', $time);
+		}
+
+		return 'plugin_flowview_raw_' . $suffix;
 	}
 }
 
@@ -237,7 +250,9 @@ if (!function_exists('db_add_column')) {
 
 if (!function_exists('db_column_exists')) {
 	function db_column_exists($table, $column) {
-		return false;
+		$exists = $GLOBALS['__test_columns'][$table][$column] ?? false;
+
+		return $exists instanceof Closure ? $exists() : $exists;
 	}
 }
 

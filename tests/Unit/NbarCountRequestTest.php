@@ -21,7 +21,7 @@ it('handles terminating count requests and preserves bounded account cache state
 			if ($scenario === 'scoped') {
 				// The SQL that runs is built from the criteria and the slices that exist now, not the saved text.
 				expect($counts)->toHaveCount(1);
-				expect($counts[0]['sql'])->toContain('max_statement_time=90', 'COUNT(DISTINCT', 'plugin_flowview_nbar_data_2027')->not->toContain('before_the_slice_existed');
+				expect($counts[0]['sql'])->toContain('max_statement_time=90', 'COUNT(DISTINCT', 'plugin_flowview_raw_2027')->not->toContain('before_the_slice_existed');
 				expect($entry['total'])->toBe(12345);
 			} else {
 				expect($counts)->toBe([]);

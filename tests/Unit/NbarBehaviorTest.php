@@ -3,7 +3,6 @@
 
 beforeAll(function () {
 	flowview_test_load(dirname(__DIR__, 2) . '/setup.php');
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_collector.php');
 	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_connections.php');
 	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_query.php');
 	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_preferences.php');
@@ -51,43 +50,6 @@ it('validates internal IPv4 and IPv6 prefixes and rejects invalid masks', functi
 	expect(fv_nbar_cidrs(''))->toBe([]);
 });
 
-it('decodes template-defined IPv4 and IPv6 application records using the dedicated connection', function () {
-	$GLOBALS['listener_id'] = 3;
-	$now                    = time();
-	$slice                  = fv_nbar_data_table((int) (floor($now / 60) * 60));
-	plugin_test_queue_db_result('db_fetch_cell', $slice);
-
-	foreach ([4, 16] as $length) {
-		$src         = inet_pton($length === 4 ? '192.0.2.10' : '2001:db8::10');
-		$dst         = inet_pton($length === 4 ? '198.51.100.20' : '2001:db8:1::20');
-		$fields      = [95 => 4, $length === 4 ? 8 : 27 => $length, $length === 4 ? 12 : 28 => $length, 7 => 2, 11 => 2, 4 => 1, 1 => 4, 2 => 4];
-		$definitions = '';
-
-		foreach ($fields as $id => $size) {
-			$definitions .= pack('nn', $id, $size);
-		}
-		$template = pack('nnnn', 0, 8 + strlen($definitions), 400 + $length, count($fields)) . $definitions;
-		$record   = hex2bin('0d000001') . $src . $dst . pack('nnCNN', 50000, 443, 6, 123456, 120);
-		$data     = pack('nn', 400 + $length, 4 + strlen($record)) . $record;
-		$packet   = pack('nnNNNN', 9, 2, 100000, $now, 1, 100 + $length) . $template . $data;
-		fv_nbar_packet($packet, '192.0.2.1');
-		$calls = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_execute_prepared' && str_contains($c['sql'], 'INSERT INTO `' . $slice . '`')));
-		$call  = end($calls);
-		expect($call['conn'])->toBe('nbar-test-connection');
-		expect($call['params'][2])->toBe('0d000001');
-		expect($call['params'][3])->toBe(bin2hex($src));
-		expect($call['params'][4])->toBe(bin2hex($dst));
-		expect(array_slice($call['params'], 5))->toBe([50000, 443, 6, 123456, 120, '192.0.2.1']);
-	}
-});
-
-it('ignores malformed or unsupported packets without writing data', function () {
-	fv_nbar_packet('short', '192.0.2.1');
-	fv_nbar_packet(pack('nnNNNN', 10, 0, 0, time(), 0, 0), '192.0.2.1');
-	fv_nbar_packet(pack('nnNNNN', 9, 1, 0, time(), 0, 0) . pack('nn', 0, 65535), '192.0.2.1');
-	expect($GLOBALS['__test_db_calls'])->toBe([]);
-});
-
 it('saves two or three combined captures without depending on a success message', function () {
 	$_SERVER['REQUEST_METHOD'] = 'POST';
 	$_REQUEST                  = ['prefs_apply' => '1', 'combine_apply' => '1', 'local_prefixes' => '192.0.2.0/24', 'site_listeners' => ['1', '2']];
@@ -115,43 +77,8 @@ it('rejects a single combined capture but permits saving networks with none sele
 	$_SERVER['REQUEST_METHOD'] = 'GET';
 });
 
-it('rolls back a failed raw batch before publishing a summary revision', function () {
-	plugin_test_queue_db_result('db_execute_prepared', false);
-	expect(fv_nbar_summary_store([['INSERT fixture VALUES (?)', [123]]], 1, [1800000000 => true]))->toBeFalse();
-	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
-	expect(end($sql))->toBe('ROLLBACK');
-	expect(implode(' ', $sql))->not->toContain('revision=revision+1');
-});
-
 it('escapes quotes and markup in attributes on Cacti 1.2', function () {
 	expect(plugin_flowview_escape_attr('"<host>&'))->toBe('&quot;&lt;host&gt;&amp;');
-});
-
-it('decodes unsigned 64-bit exporter counters without rounding', function () {
-	expect(fv_nbar_uint(hex2bin('7fffffffffffffff')))->toBe(PHP_INT_MAX);
-	expect(fv_nbar_uint(hex2bin('8000000000000000')))->toBe('9223372036854775808');
-	expect(fv_nbar_uint(hex2bin('ffffffffffffffff')))->toBe('18446744073709551615');
-	expect(fv_nbar_uint(hex2bin('00000000000000ff')))->toBe(255);
-});
-
-it('passes full-width byte counters to the database as exact decimal strings', function () {
-	$GLOBALS['listener_id'] = 3;
-	$now                    = time();
-	$slice                  = fv_nbar_data_table((int) (floor($now / 60) * 60));
-	plugin_test_queue_db_result('db_fetch_cell', $slice);
-	$fields      = [95 => 4, 8 => 4, 12 => 4, 1 => 8];
-	$definitions = '';
-
-	foreach ($fields as $id => $size) {
-		$definitions .= pack('nn', $id, $size);
-	}
-	$template = pack('nnnn', 0, 8 + strlen($definitions), 777, count($fields)) . $definitions;
-	$record   = hex2bin('0d000001') . inet_pton('192.0.2.10') . inet_pton('198.51.100.20') . hex2bin('ffffffffffffffff');
-	$data     = pack('nn', 777, 4 + strlen($record)) . $record;
-	fv_nbar_packet(pack('nnNNNN', 9, 2, 100000, $now, 1, 777) . $template . $data, '192.0.2.1');
-	$calls = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_execute_prepared' && str_contains($c['sql'], 'INSERT INTO `' . $slice . '`')));
-	expect($calls)->toHaveCount(1);
-	expect($calls[0]['params'][8])->toBe('18446744073709551615');
 });
 
 it('uses a single grouped fallback before probing a sparse history across every segment', function () {
@@ -163,7 +90,7 @@ it('uses a single grouped fallback before probing a sparse history across every 
 		$rows = [];
 
 		for ($i = 0; $i < 257; $i++) {
-			$rows[] = ['app_id' => '0d000001', 'src_hex' => 'C000020A', 'dst_hex' => strtoupper(bin2hex(inet_pton('198.18.0.' . ($segment + 1)))), 'sport' => $i, 'dport' => 443, 'protocol' => 6, 'bytes' => '100', 'packets' => '1', 'records' => '1', 'first_seen' => 1800000000, 'last_seen' => 1800000000];
+			$rows[] = ['app_id' => '7', 'src_hex' => 'C000020A', 'dst_hex' => strtoupper(bin2hex(inet_pton('198.18.0.' . ($segment + 1)))), 'sport' => $i, 'dport' => 443, 'protocol' => 6, 'bytes' => '100', 'packets' => '1', 'records' => '1', 'first_seen' => 1800000000, 'last_seen' => 1800000000];
 		}
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);
 	}

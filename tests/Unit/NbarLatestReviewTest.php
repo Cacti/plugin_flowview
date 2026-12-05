@@ -36,10 +36,11 @@ it('leaves legacy timespan dispatch to its original handler', function () {
 	expect(fv_nbar_timespan_request())->toBeFalse();
 });
 it('distinguishes a status read failure from an empty feed and keeps other captures visible', function () {
-	plugin_test_queue_slices([fv_nbar_data_table(time())]);
-	plugin_test_queue_slices([fv_nbar_data_table(time())]);
+	// the edge hour comes from the hours the collector recorded, its minute from the raw partitions of that hour
 	plugin_test_queue_db_result('db_fetch_row_prepared', false);
-	plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => time()]);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor(time() / 3600) * 3600)]);
+	plugin_test_queue_slices([fv_nbar_data_table(time())]);
+	plugin_test_queue_db_result('db_fetch_row', ['minute' => time()]);
 	ob_start();
 	fv_nbar_feed_status([['id' => 1, 'name' => 'Broken'], ['id' => 2, 'name' => 'Healthy']], [1, 2]);
 	$html = ob_get_clean();

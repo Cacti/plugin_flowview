@@ -69,7 +69,7 @@ function fv_nbar_decimal_compare(int|string $a, int|string $b): int {
  * @return string
  */
 function fv_nbar_connection_key(array $row, array $names, int $listener): string {
-	return json_encode([(string) $row['app_id'], (int) ($names[$listener][($row['router'] ?? '') . ':' . $row['app_id']]['name_id'] ?? 0), $row['src_hex'], $row['dst_hex'], (int) $row['sport'], (int) $row['dport'], (int) $row['protocol'], (string) ($row['router'] ?? '')], JSON_THROW_ON_ERROR);
+	return json_encode([(string) $row['app_id'], (int) ($names[(int) $row['app_id']]['name_id'] ?? 0), $row['src_hex'], $row['dst_hex'], (int) $row['sport'], (int) $row['dport'], (int) $row['protocol'], (string) ($row['router'] ?? '')], JSON_THROW_ON_ERROR);
 }
 /**
  * Order connection totals by exact byte count and deterministic tuple fields.
@@ -216,21 +216,16 @@ function fv_nbar_connections_direct(array $listeners, int $start, int $end, stri
 
 	try {
 		$segments = fv_nbar_connection_plan($listeners, (int) $start, (int) $end, time());
-		$nameRows = flowview_db_fetch_assoc_prepared('SELECT l.id listener_id,l.allowfrom,n.router,n.app_id,n.name,DENSE_RANK() OVER (ORDER BY n.name) name_id FROM plugin_flowview_devices l CROSS JOIN plugin_flowview_nbar_names n WHERE l.id IN (' . implode(',', $listeners) . ')', []);
+		$nameRows = flowview_db_fetch_assoc_prepared('SELECT id app_id,name,DENSE_RANK() OVER (ORDER BY name) name_id FROM plugin_flowview_applications WHERE name<>SPACE(0)', []);
 
 		if (!is_array($nameRows)) {
 			throw new RuntimeException('Cannot read application names');
 		}
 		$names = [];
 
+		// Application ids are global, so a name applies to every capture and exporter.
 		foreach ($nameRows as $row) {
-			if ($row['app_id'] !== null) {
-				$names[(int) $row['listener_id']][($row['router'] ?? '') . ':' . $row['app_id']] = $row;
-
-				if (($row['router'] ?? '') === ($row['allowfrom'] ?? '')) {
-					$names[(int) $row['listener_id']][':' . $row['app_id']] = $row;
-				}
-			}
+			$names[(int) $row['app_id']] = $row;
 		}
 		$fields   = 'd.router,d.app_id,HEX(d.src) src_hex,HEX(d.dst) dst_hex,d.sport,d.dport,d.protocol';
 		$group    = 'd.router,d.app_id,d.src,d.dst,d.sport,d.dport,d.protocol';

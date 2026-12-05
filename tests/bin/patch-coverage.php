@@ -169,6 +169,7 @@ $unmeasured_allowlist = [
 	// includes/ library relocation + include_once -> require_once sweep.
 	'cli/fixprivate.php',
 	'cli/import_flows.php',
+	'cli/flowview_applications.php',
 	'cli/materialize_queries.php',
 	'cli/repair_tables.php',
 	'flow_collector.php',

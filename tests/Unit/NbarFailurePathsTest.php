@@ -16,7 +16,7 @@ beforeEach(function () {
 });
 
 it('compares identical connection tuples consistently', function () {
-	$row = ['bytes' => '9007199254740993', '_key' => ['0d000001', 1, 'C0000201', 'C6336401', 1000, 443, 6]];
+	$row = ['bytes' => '9007199254740993', '_key' => ['7', 1, 'C0000201', 'C6336401', 1000, 443, 6]];
 	expect(fv_nbar_connection_compare($row, $row))->toBe(0);
 	expect(fv_nbar_connection_compare($row, array_replace($row, ['bytes' => '9007199254740994'])))->toBeGreaterThan(0);
 });

@@ -33,9 +33,9 @@
  * @return string
  */
 function fv_nbar_count_sql(string $source, string $where): string {
-	$map = '(SELECT router,app_id,DENSE_RANK() OVER (ORDER BY name) name_id FROM plugin_flowview_nbar_names)';
+	$map = '(SELECT id app_id,DENSE_RANK() OVER (ORDER BY name) name_id FROM plugin_flowview_applications WHERE name<>SPACE(0))';
 
-	return 'SELECT COUNT(DISTINCT d.router,d.app_id,COALESCE(n.name_id,0),d.src,d.dst,d.sport,d.dport,d.protocol) total FROM ' . $source . ' d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN ' . $map . ' n ON n.router=COALESCE(NULLIF(d.router,SPACE(0)),l.allowfrom) AND n.app_id=d.app_id WHERE ' . $where;
+	return 'SELECT COUNT(DISTINCT d.router,d.app_id,COALESCE(n.name_id,0),d.src,d.dst,d.sport,d.dport,d.protocol) total FROM ' . $source . ' d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN ' . $map . ' n ON n.app_id=d.app_id WHERE ' . $where;
 }
 /**
  * Store a bounded account-scoped context for an asynchronous exact count.

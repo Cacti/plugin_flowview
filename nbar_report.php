@@ -51,7 +51,7 @@ include(__DIR__ . '/includes/arrays.php');
  * @var array<int, array<string, mixed>> $stat_report_array
  * @var array<int, array<string, mixed>> $print_report_array
  */
-if ((int) read_config_option('flowview_nbar_schema_version') < 2) {
+if ((int) read_config_option('flowview_nbar_schema_version') < FLOWVIEW_NBAR_SCHEMA_VERSION) {
 	plugin_flowview_check_upgrade();
 	print '<p class="textInfo nbarReportText">' . html_escape(__('NBAR history is being upgraded. Refresh this report shortly.', 'flowview')) . '</p>';
 	bottom_footer();
@@ -105,7 +105,7 @@ if ($lid === 0 && !$combined_lids) {
 $listener_scope = $lid === 0 ? 'd.listener_id IN (' . implode(',', $combined_lids ?: [0]) . ')' : 'd.listener_id=?';
 $aid            = (string) ($nbar_request['app'] ?? '');
 
-if (!preg_match('/^[a-f0-9]{2,32}$/D', $aid)) {
+if (!preg_match('/^[1-9][0-9]{0,9}$/D', $aid)) {
 	$aid = '';
 }
 $host = (string) ($nbar_request['host'] ?? '');
@@ -116,7 +116,7 @@ if (!filter_var($host, FILTER_VALIDATE_IP)) {
 $page       = max(1, min(1000000, (int) ($nbar_request['page'] ?? 1)));
 $parent_app = (string) ($nbar_request['parent_app'] ?? '');
 
-if (!preg_match('/^[a-f0-9]{2,32}$/D', $parent_app)) {
+if (!preg_match('/^[1-9][0-9]{0,9}$/D', $parent_app)) {
 	$parent_app = '';
 }
 $end              = (int) (floor(time() / 60) * 60) - 60;
@@ -158,7 +158,7 @@ if ($timespan === 1000) {
 	$custom = false;
 } elseif ($timespan > 0) {
 	$nbar_span = [];
-	get_timespan($nbar_span, $nbar_now, $timespan, read_user_setting('first_weekdayid'));
+	get_timespan($nbar_span, $nbar_now, $timespan, (int) read_user_setting('first_weekdayid'));
 	$start  = strtotime($nbar_span['current_value_date1']);
 	$end    = strtotime($nbar_span['current_value_date2']);
 	$custom = false;
@@ -340,8 +340,8 @@ if ($mode === 'connections' && filter_var($internal, FILTER_VALIDATE_IP) && filt
 	array_push($args, $internal, $external, $external, $internal);
 	print '<p class="textInfo nbarReportText"><a class="ui-button ui-corner-all ui-widget" href="' . fv_nbar_h($base . '&mode=conversations' . ($parent_app !== '' ? '&app=' . $parent_app : '')) . '">' . html_escape(__('← Back to conversations', 'flowview')) . '</a> &nbsp; ' . fv_nbar_h($internal) . ' &harr; ' . fv_nbar_h($external) . '</p>';
 }
-$fields = 'd.app_id,n.name,SUM(d.bytes) bytes,SUM(d.packets) packets,SUM(d.flows) records,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen';
-$group  = 'd.app_id,n.name';
+$fields = 'd.app_id,NULLIF(n.name,SPACE(0)) name,SUM(d.bytes) bytes,SUM(d.packets) packets,SUM(d.flows) records,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen';
+$group  = 'd.app_id,name';
 
 if ($mode === 'connections') {
 	$fields .= ',INET6_NTOA(d.src) src,INET6_NTOA(d.dst) dst,d.sport,d.dport,d.protocol';
@@ -363,7 +363,7 @@ if ($mode === 'apps') {
 
 if ($mode === 'apps') {
 	// Resolve names after reducing raw records to one row per capture/application.
-	$sql = 'SELECT d.app_id,n.name,SUM(d.bytes) bytes,SUM(d.packets) packets,SUM(d.flows) records,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen FROM (SELECT d.listener_id,d.app_id,d.router,SUM(d.bytes) bytes,SUM(d.packets) packets,SUM(d.flows) flows,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen FROM ' . $nbar_source . ' d WHERE ' . $where . ' GROUP BY d.listener_id,d.app_id,d.router) d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN plugin_flowview_nbar_names n ON n.router=COALESCE(NULLIF(d.router,SPACE(0)),l.allowfrom) AND n.app_id=d.app_id GROUP BY d.app_id,n.name ORDER BY bytes DESC LIMIT 100';
+	$sql = 'SELECT d.app_id,NULLIF(n.name,SPACE(0)) name,SUM(d.bytes) bytes,SUM(d.packets) packets,SUM(d.flows) records,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen FROM (SELECT d.listener_id,d.app_id,d.router,SUM(d.bytes) bytes,SUM(d.packets) packets,SUM(d.flows) flows,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen FROM ' . $nbar_source . ' d WHERE ' . $where . ' GROUP BY d.listener_id,d.app_id,d.router) d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN plugin_flowview_applications n ON n.id=d.app_id GROUP BY d.app_id,name ORDER BY bytes DESC LIMIT 100';
 }
 
 if ($mode === 'connections') {

@@ -39,11 +39,11 @@ it('renders combined IPv6 reports with protected controls and escaped rows', fun
 		}
 	}
 	$empty                                                        = $view === 'no-devices';
-	$GLOBALS['__test_config']['flowview_nbar_schema_version']     = '2';
+	$GLOBALS['__test_config']['flowview_nbar_schema_version']     = '3';
 	$GLOBALS['__test_user_settings']['flowview_nbar_preferences'] = json_encode(['listeners' => $empty ? [] : [1, 2, 3], 'prefixes' => ['2001:db8::/64'], 'dns' => '0']);
 	$graph_timespans                                              = [GT_LAST_HALF_HOUR => 'Last Half Hour', GT_LAST_HOUR => 'Last Hour', GT_LAST_DAY => 'Last Day', GT_LAST_WEEK => 'Last Week'];
 	$now                                                          = (int) floor(time() / 60) * 60;
-	$_REQUEST                                                     = ['mode' => in_array($view, ['no-devices', 'listing-failed', 'apps-late-failed'], true) ? 'apps' : $view, 'page' => '500', 'listener' => '0', 'family' => '6', 'host' => '2001:db8::10', 'app' => '0d000001', 'predefined_timespan' => '0', 'date1' => date('Y-m-d H:i', $now - 1200), 'date2' => date('Y-m-d H:i', $now), 'lock_range' => '1', 'context' => json_encode(['report' => 's10', 'unexpected' => ['nested']])];
+	$_REQUEST                                                     = ['mode' => in_array($view, ['no-devices', 'listing-failed', 'apps-late-failed'], true) ? 'apps' : $view, 'page' => '500', 'listener' => '0', 'family' => '6', 'host' => '2001:db8::10', 'app' => '7', 'predefined_timespan' => '0', 'date1' => date('Y-m-d H:i', $now - 1200), 'date2' => date('Y-m-d H:i', $now), 'lock_range' => '1', 'context' => json_encode(['report' => 's10', 'unexpected' => ['nested']])];
 	$_SERVER['REQUEST_METHOD']                                    = 'GET';
 
 	if ($empty) {
@@ -66,12 +66,13 @@ it('renders combined IPv6 reports with protected controls and escaped rows', fun
 	plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1, 'name' => '<router>'], ['id' => 2, 'name' => 'Second'], ['id' => 3, 'name' => 'Third']]);
 
 	for ($i = 0; $i < 3; $i++) {
-		// A failed slice listing must stop the page instead of reading as an empty history.
-		$view === 'listing-failed' ? plugin_test_queue_db_result('db_fetch_assoc', false) : plugin_test_queue_slices([fv_nbar_data_table($now - 60)]);
+		// A failed history read must stop the page instead of reading as an empty history.
+		$view === 'listing-failed' ? plugin_test_queue_db_result('db_fetch_row_prepared', false) : plugin_test_queue_slices([fv_nbar_data_table($now - 60)]);
 	}
 
 	for ($i = 0; $i < 6; $i++) {
-		plugin_test_queue_db_result('db_fetch_row_prepared', ['minute' => $now - 60]);
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor(($now - 60) / 3600) * 3600)]);
+		plugin_test_queue_db_result('db_fetch_row', ['minute' => $now - 60]);
 	}
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => '<app>', 'bytes' => 1000000]]);
 
@@ -115,7 +116,7 @@ it('renders combined IPv6 reports with protected controls and escaped rows', fun
 			plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
 		}
 	}
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['src' => '2001:db8::10', 'dst' => '2001:db8::20', 'sport' => 12345, 'dport' => 443, 'protocol' => 6, 'app_id' => '0d000001', 'name' => '<app>', 'bytes' => 1000000, 'packets' => 20, 'records' => 2, 'first_seen' => $now - 600, 'last_seen' => $now - 60]]);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['src' => '2001:db8::10', 'dst' => '2001:db8::20', 'sport' => 12345, 'dport' => 443, 'protocol' => 6, 'app_id' => '7', 'name' => '<app>', 'bytes' => 1000000, 'packets' => 20, 'records' => 2, 'first_seen' => $now - 600, 'last_seen' => $now - 60]]);
 	ob_start();
 	require_once(dirname(__DIR__, 2) . '/flowview_sections.php');
 	require(dirname(__DIR__, 2) . '/nbar_report.php');

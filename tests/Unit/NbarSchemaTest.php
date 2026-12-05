@@ -17,7 +17,7 @@ function flowview_test_create_nbar_tables(): array {
 
 	foreach ($GLOBALS['__test_db_calls'] as $call) {
 		if ($call['fn'] === 'db_execute' && str_starts_with($call['sql'], 'CREATE TABLE')) {
-			preg_match('/`(plugin_flowview_nbar_[a-z_]+)`/', $call['sql'], $match);
+			preg_match('/`(plugin_flowview_(?:nbar_[a-z_]+|applications))`/', $call['sql'], $match);
 			$created[$match[1]] = $call['sql'];
 		}
 	}
@@ -31,10 +31,10 @@ function flowview_test_create_nbar_tables(): array {
  * @return list<string>
  */
 function flowview_test_nbar_tables(): array {
-	return array_map(
+	return array_merge(['plugin_flowview_applications'], array_map(
 		fn ($suffix) => 'plugin_flowview_nbar_' . $suffix,
-		['names', 'hours', 'apps', 'pairs', 'connections', 'daily_apps', 'daily_pairs', 'daily_connections', 'days', 'seen_upgrade']
-	);
+		['hours', 'apps', 'pairs', 'connections', 'daily_apps', 'daily_pairs', 'daily_connections', 'days', 'seen_upgrade']
+	));
 }
 
 beforeAll(function () {
@@ -59,7 +59,7 @@ it('creates every NBAR table with one standard CREATE TABLE IF NOT EXISTS on the
 
 	foreach ($created as $table => $sql) {
 		expect($sql)->toStartWith('CREATE TABLE IF NOT EXISTS `' . $table . '`')
-			->toContain('PRIMARY KEY (', 'ENGINE=InnoDB', "COMMENT='Plugin Flowview - NBAR");
+			->toContain('PRIMARY KEY (', 'ENGINE=InnoDB', $table === 'plugin_flowview_applications' ? "COMMENT='Plugin Flowview - Applications" : "COMMENT='Plugin Flowview - NBAR");
 	}
 });
 
@@ -78,30 +78,16 @@ it('keeps the exporter identity as the last primary key column of every raw and 
 		->toContain("`router` varchar(45) NOT NULL DEFAULT ''");
 })->with(['apps', 'pairs', 'connections', 'daily_apps', 'daily_pairs', 'daily_connections']);
 
-it('does not create the raw table with the fixed tables because raw records live in time slices', function () {
-	expect(array_keys(flowview_test_create_nbar_tables()))->not->toContain('plugin_flowview_nbar_data');
+it('keeps no copy of the flows and no per-exporter name table, as both live elsewhere now', function () {
+	expect(array_keys(flowview_test_create_nbar_tables()))->not->toContain('plugin_flowview_nbar_data', 'plugin_flowview_nbar_names');
 });
 
-it('creates a raw slice with the standard layout and the exporter as the last key column', function ($table) {
-	plugin_test_queue_db_result('db_fetch_cell', $table);
-	expect(flowview_db_create_nbar_data_partition($table))->toBeTrue();
-	$call = $GLOBALS['__test_db_calls'][0];
-	expect($call['conn'])->toBe('nbar-schema-test');
-	expect($call['sql'])->toStartWith('CREATE TABLE IF NOT EXISTS `' . $table . '`')
-		->toContain('ENGINE=InnoDB', "COMMENT='Plugin Flowview - NBAR raw", 'KEY `minute` (`minute`)', '`bytes` bigint(20) unsigned NOT NULL')
-		->toMatch('/PRIMARY KEY \(`listener_id`,`minute`,[^)]*,`router`\)/');
-	$verify = end($GLOBALS['__test_db_calls']);
-	expect($verify['sql'])->toBe("SHOW TABLES LIKE '$table'");
-})->with(['plugin_flowview_nbar_data_202601412', 'plugin_flowview_nbar_data_2026014']);
+it('keys every summary by the integer application id of the dictionary', function ($suffix) {
+	expect(flowview_test_create_nbar_tables()['plugin_flowview_nbar_' . $suffix])->toContain('`app_id` int(10) unsigned NOT NULL');
+})->with(['apps', 'pairs', 'connections', 'daily_apps', 'daily_pairs', 'daily_connections']);
 
-it('refuses to create a raw slice for a name that is not a slice', function ($table) {
-	expect(flowview_db_create_nbar_data_partition($table))->toBeFalse();
-	expect($GLOBALS['__test_db_calls'])->toBe([]);
-})->with(['plugin_flowview_nbar_data', 'plugin_flowview_nbar_data_x', 'plugin_flowview_nbar_data_2026014123', 'plugin_flowview_nbar_data_2026014; DROP TABLE x', "plugin_flowview_nbar_data_2026014\n", 'other_2026014']);
-
-it('reports a raw slice that cannot be verified after creation', function () {
-	plugin_test_queue_db_result('db_fetch_cell', '');
-	expect(flowview_db_create_nbar_data_partition('plugin_flowview_nbar_data_202601412'))->toBeFalse();
+it('identifies an application once by namespace, scope and vendor key', function () {
+	expect(flowview_test_create_nbar_tables()['plugin_flowview_applications'])->toContain('UNIQUE KEY `identity` (`namespace`, `scope`, `app_key`)', '`id` int(10) unsigned NOT NULL AUTO_INCREMENT');
 });
 
 it('includes the observation dates and indexes that earlier builds added with ALTER TABLE', function () {
@@ -116,7 +102,7 @@ it('includes the observation dates and indexes that earlier builds added with AL
 });
 
 it('stops and reports failure as soon as a table cannot be verified', function () {
-	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_nbar_names');
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_applications');
 	plugin_test_queue_db_result('db_fetch_cell', '');
 
 	expect(flowview_db_create_nbar_tables())->toBeFalse();
