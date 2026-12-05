@@ -391,6 +391,137 @@ Application ids are only meaningful within their vendor's registry, so the
 namespace is part of every identity: the same number from Cisco and from
 Fortinet is two different applications.
 
+### Vendor by vendor
+
+Every vendor follows the same path through FlowView:
+
+1. The exporter sends its templates.  FlowView parses them, notes which carry
+   an application, and works out the stream's vendor (or uses the profile
+   you set).
+2. Each flow record is decoded with its template.  The vendor's application
+   value becomes an identity: a namespace (the vendor), an optional scope
+   (the exporter, for device local ids) and the vendor's own key.
+3. The identity is looked up in, or added to, `plugin_flowview_applications`,
+   and its id is stored in the flow's `app_id`.
+4. Names arrive from the exporter's options or table records, from an import,
+   or from the IANA registries, and are written to the dictionary only.
+5. Filters, the Application report and the Cisco Apps (NBAR) summaries read
+   `app_id` from the raw partitions.
+
+What differs by vendor is where the application value and its name come from,
+and how much you have to do:
+
+| Vendor | Effort | What you do |
+|---|---|---|
+| Cisco NBAR2 | Easy | Export the application in the flow record and the application options |
+| ntop nProbe | Easy | Add the L7 fields to the nProbe template |
+| Palo Alto PAN-OS | Easy, with caveats | Enable PAN-OS field types; names only |
+| Citrix NetScaler | Moderate | Enable AppFlow with the AppName map; ids are per appliance |
+| Fortinet FortiGate | Moderate | Export application control data; set the Fortinet profile if needed |
+| Citrix SD-WAN | Moderate | Set the stream's profile to Citrix |
+| Juniper SRX | Challenging | Export the app-id extension, import the names, mind custom ids |
+| SonicWall | Challenging | IPFIX with extensions and the static tables; only some templates classify |
+
+**Cisco NBAR2** (IOS-XE Flexible NetFlow, ISR, ASR, Catalyst, SD-WAN).  Add
+`match application name` to the flow record, and `option application-table`
+(plus `option application-attributes` for categories) to the flow exporter.
+The flows carry IE 95, an RFC 6759 classification engine and selector, and
+the options records name every application each time the exporter sends
+them (the option timeout, ten minutes by default).  Auto Detect handles Cisco without a profile.  If the options are
+not exported, applications appear as `cisco engine:selector` until named;
+`show ip nbar protocol-id` can be imported instead.
+
+**ntop nProbe** (nDPI).  Add `%L7_PROTO` and `%L7_PROTO_NAME` to the nProbe
+template (`-T`).  Every flow carries both the nDPI id and its name, so the
+dictionary fills itself.  nDPI renumbers protocols between releases, so when
+importing `ndpi_protocol_ids.h` use the one matching the probe's version.
+
+**Palo Alto Networks PAN-OS**.  In the NetFlow server profile, enable
+**PAN-OS Field Types**.  PAN-OS exports NetFlow v9 only, and sends the App-ID
+name (field 56701) without a number, so each application is keyed by its
+name.  Names arrive with every flow, but there are no categories, and an
+application that App-ID renames after a content update is a new application.
+
+**Citrix NetScaler AppFlow**.  Enable AppFlow and an AppFlow collector, and
+keep the AppName map refresh (`appnameRefresh`) enabled.  Flows carry the
+application id (5951.151) and an incarnation (5951.150) that changes when the
+appliance rebuilds its id table, and the AppName records name them.  The ids
+only mean something on the appliance that issued them, so each application
+is scoped to its exporter: the same application on two appliances is two
+dictionary rows with the same name.
+
+**Fortinet FortiGate**.  Enable NetFlow or IPFIX export with application
+control on the policies whose traffic you want classified.  FortiOS sends IE 95
+as the PANA-L7-PEN engine (20), Fortinet's enterprise number (12356) and the
+FortiGuard application id, and names it in options template 257, so Auto
+Detect recognises it.  A FortiGate that sends IE 95 without that engine needs
+the **Fortinet FortiGate** profile on its stream.  This layout follows
+Fortinet's documentation and RFC 6759; it has not yet been checked against a
+packet capture from a FortiGate.
+
+**Citrix SD-WAN**.  The appliance sends IE 95 and IE 96 using RFC 6759
+proprietary engines, which are byte for byte the same as Cisco's.  Auto Detect
+therefore files them as Cisco: set the stream's profile to **Citrix NetScaler
+/ SD-WAN**.  Names arrive in IE 96 with the flows.
+
+**Juniper SRX** (AppSecure / AppID).  Enable `export-extension app-id` in the
+inline flow monitoring template (IPFIX or v9).  This is the hardest vendor:
+
+* IE 95 holds Juniper's 4 byte AppID, not an RFC 6759 engine and selector,
+  so its bytes have to be recognised as Juniper.  Auto Detect does this when
+  the first byte is zero, which covers every predefined application, or when
+  the first byte is one and the rest exceeds 255, which no IANA protocol
+  number does (custom applications start at 16777216).  It then remembers
+  that the stream is Juniper.  The first custom ids up to 16777471 look like
+  IANA protocols until then, so set the **Juniper SRX** profile to remove the
+  guesswork.
+* The SRX exports no names.  Import the output of `show services
+  application-identification application summary` (`--format=juniper`),
+  and again after signature package updates.
+* Custom applications (16777216 and up) are numbered by each device, so
+  import their names per exporter with `--scope=<exporter address>`.
+
+**SonicWall** (IPFIX with Extensions).  Select IPFIX with extensions as the
+external collector format, and enable sending the static AppFlow tables.  The
+application id is the enterprise element 8741.22, and the names are in the
+Applications static table, described by the Table Map and Column Map
+templates; FlowView reads both and learns the names.  The difficulty is that
+SonicWall's own flow template (257) uses SonicWall-only fields, both
+directions in one record and integer addresses, and FlowView does not turn it
+into flows.  Applications are recorded only for the templates that carry the
+IANA addresses together with 8741.22, see Known limitations.
+
+**Any RFC 6759 IANA engine** (IANA-L3 protocol numbers, IANA-L4 ports,
+EtherType, LLC).  These need nothing: they share the `iana` namespace across
+vendors and are named from the host's protocol and service databases.
+
+### Comparing applications across vendors
+
+Application ids are kept per vendor registry, because the same number means
+different applications to different vendors, and there is no common catalog
+to map them onto.  To see one application across a mixed estate, filter by
+name: the **Applications** filter matches names in every namespace, so
+`*webex*` selects Cisco's, Fortinet's and Palo Alto's Webex applications
+together.  The Application report lists each vendor's application on its own
+row, under its own name.
+
+### Which vendors are more challenging
+
+* **Juniper SRX**: no names on the wire, an applicationId that is not RFC 6759
+  encoded, device local custom ids, and catalogs that change with every
+  signature update.  Plan on the Juniper profile and on importing names.
+* **SonicWall**: only part of its traffic is classified, because its main flow
+  template is not translated, and names depend on the static tables being sent.
+* **Citrix SD-WAN** and some **Fortinet** setups: the bytes are valid RFC 6759,
+  so they are taken for Cisco unless the stream's profile is set.
+* **Palo Alto**: easy to set up, but name only keys break history when App-ID
+  renames an application, and there are no categories.
+* **Citrix NetScaler**: ids are per appliance, so the same application appears
+  once per appliance.
+
+Cisco NBAR2, ntop nProbe and the IANA engines work without any setup beyond
+the exporter.
+
 ### Decoder profiles
 
 IE 95 can not always be decoded from its bytes alone: a Juniper AppID looks
