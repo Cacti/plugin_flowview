@@ -141,11 +141,12 @@ it('orders tied connections by application, then name rank, then endpoints', fun
 	$rows     = fv_nbar_connections_direct([1], $this->start, $this->start + 3600, '1=1', [], 1);
 	$expected = array_slice($tuples, 0, 101);
 	usort($expected, function ($a, $b) {
-		return strcmp($a['app_id'], $b['app_id']) ?: ($a['sport'] <=> $b['sport']);
+		// application ids are numbers, so 7 comes before 10 as it does in the SQL fallback
+		return ((int) $a['app_id'] <=> (int) $b['app_id']) ?: ($a['sport'] <=> $b['sport']);
 	});
 	expect(array_column($rows, 'app_id'))->toBe(array_column($expected, 'app_id'));
 	expect(array_column($rows, 'sport'))->toBe(array_column($expected, 'sport'));
-	expect($rows[0]['name'])->toBe('Bravo')->and(end($rows)['name'])->toBeNull();
+	expect($rows[0]['name'])->toBe('Zulu')->and(end($rows)['name'])->toBe('Bravo');
 
 	foreach ($GLOBALS['__test_db_calls'] as $call) {
 		expect($call['sql'])->not->toContain('OFFSET');
