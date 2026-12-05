@@ -86,4 +86,12 @@ describe('output escaping in flowview', function () {
 
 		expect($missing)->toBe(array());
 	});
+
+	it('changes a stream application profile only from a POST, which Cacti checks for its CSRF token', function () {
+		$source = (string) file_get_contents(__DIR__ . '/../../flowview_devices.php');
+
+		preg_match('/function save_stream_app_profile\(\): void \{(.*?)\n\}/s', $source, $body);
+
+		expect($body[1] ?? '')->toMatch("/REQUEST_METHOD'\] \?\? ''\) !== 'POST'.*?UPDATE plugin_flowview_device_streams/s");
+	});
 });

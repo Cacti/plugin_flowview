@@ -87,7 +87,8 @@ function fv_nbar_connection_compare(array $a, array $b): int {
 	}
 
 	foreach ($a['_key'] as $i => $v) {
-		$cmp = ($i === 0 || $i === 2 || $i === 3 || $i === 7) ? strcmp((string) $v, (string) $b['_key'][$i]) : ($v <=> $b['_key'][$i]);
+		// the order of the SQL fallback: numbers for the application and ports, bytes for addresses and router
+		$cmp = ($i === 2 || $i === 3 || $i === 7) ? strcmp((string) $v, (string) $b['_key'][$i]) : ((int) $v <=> (int) $b['_key'][$i]);
 
 		if ($cmp) {
 			return $cmp;

@@ -15,15 +15,14 @@ function flowview_test_request(string $fixture, string $scenario, string $direct
 		array_push($command, '-d', 'zend_extension=' . $zendExtension);
 	}
 	array_push($command, $fixture, $scenario, $directory);
-	$process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	// stderr goes to a file, so a fixture that writes a lot to it can never block while stdout is read
+	$process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $directory . '/stderr.txt', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	fclose($pipes[0]);
 	$stdout = stream_get_contents($pipes[1]);
-	$stderr = stream_get_contents($pipes[2]);
 	fclose($pipes[1]);
-	fclose($pipes[2]);
 	expect(proc_close($process))->toBe(0);
-	expect($stderr)->toBe('');
+	expect(file_get_contents($directory . '/stderr.txt'))->toBe('');
 	$result   = json_decode(file_get_contents($directory . '/result.json'), true, 512, JSON_THROW_ON_ERROR);
 	$coverage = \PHPUnit\Runner\CodeCoverage::instance();
 

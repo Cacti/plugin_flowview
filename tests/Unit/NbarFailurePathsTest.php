@@ -21,6 +21,20 @@ it('compares identical connection tuples consistently', function () {
 	expect(fv_nbar_connection_compare($row, array_replace($row, ['bytes' => '9007199254740994'])))->toBeGreaterThan(0);
 });
 
+it('orders tied connections by application id as numbers, as the SQL fallback does', function () {
+	$two = ['bytes' => '100', '_key' => ['2', 0, 'C0000201', 'C6336401', 1000, 443, 6, '192.0.2.1']];
+	$ten = ['bytes' => '100', '_key' => ['10', 0, 'C0000201', 'C6336401', 1000, 443, 6, '192.0.2.1']];
+
+	$rows = [$ten, $two];
+	usort($rows, 'fv_nbar_connection_compare');
+
+	expect(array_column(array_column($rows, '_key'), 0))->toBe(['2', '10']);
+
+	// the SQL fallback orders by the integer app_id first, so both paths agree on tied rows
+	flowview_test_load(dirname(__DIR__, 2) . '/includes/nbar_query.php');
+	expect(fv_nbar_connections_sql('t', '1=1', 1))->toEndWith('ORDER BY d.bytes DESC,d.app_id,d.name_id,d.src,d.dst,d.sport,d.dport,d.protocol,d.router');
+});
+
 it('normalizes saved navigation fields without restoring NBAR into Flow Reports', function () {
 	$GLOBALS['__test_user_settings']['flowview_section_flows'] = json_encode(['report' => 'nbar', 'query' => ['bad'], 'mode' => 'apps']);
 	$params                                                    = fv_section_params('flows');
