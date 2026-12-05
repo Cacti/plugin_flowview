@@ -9749,3 +9749,59 @@ function get_set_default_fast_engine() {
 
 	return $myengine;
 }
+
+/**
+ * Read the arguments of a developer tool that only changes data when given
+ * --proceed.  --version and --help print and end the run, and anything else,
+ * or no --proceed, ends it with an error.
+ *
+ * @param array    $args    The arguments, without the script name
+ * @param string   $warning What the tool does, for the warning shown without --proceed
+ * @param callable $version Prints the version banner
+ * @param callable $help    Prints the usage
+ *
+ * @return void
+ */
+function flowview_cli_proceed(array $args, string $warning, callable $version, callable $help): void {
+	$proceed = false;
+	$status  = null;
+
+	foreach ($args as $parameter) {
+		switch (explode('=', (string) $parameter, 2)[0]) {
+			case '--proceed':
+				$proceed = true;
+
+				break;
+			case '--version':
+			case '-V':
+			case '-v':
+				$version();
+				$status = 0;
+
+				break 2;
+			case '--help':
+			case '-H':
+			case '-h':
+				$help();
+				$status = 0;
+
+				break 2;
+			default:
+				print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
+				$help();
+				$status = 1;
+
+				break 2;
+		}
+	}
+
+	if ($status === null && !$proceed) {
+		print 'WARNING: This utility is meant for development purposes only.  ' . $warning . PHP_EOL;
+		print 'Use the --proceed option if you wish to do so.' . PHP_EOL;
+		$status = 1;
+	}
+
+	if ($status !== null) {
+		flowview_exit($status);
+	}
+}

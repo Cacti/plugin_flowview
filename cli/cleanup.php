@@ -33,48 +33,7 @@ flowview_connect();
 
 ini_set('max_execution_time', '0');
 
-/* process calling arguments */
-$parms = $_SERVER['argv'];
-array_shift($parms);
-
-$proceed = false;
-
-if (cacti_sizeof($parms)) {
-	foreach($parms as $parameter) {
-		if (strpos($parameter, '=')) {
-			list($arg, $value) = explode('=', $parameter, 2);
-		} else {
-			$arg = $parameter;
-			$value = '';
-		}
-
-		switch ($arg) {
-			case '--proceed':
-				$proceed = true;
-				break;
-			case '--version':
-			case '-V':
-			case '-v':
-				display_version();
-				exit(0);
-			case '--help':
-			case '-H':
-			case '-h':
-				display_help();
-				exit(0);
-			default:
-				print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
-				display_help();
-				exit(1);
-		}
-	}
-}
-
-if ($proceed == false) {
-	print "WARNING: This utility is meant for development purposes only.  It will kill and cleanup parallel queries." . PHP_EOL;
-	print "Use the --proceed option if you wish to do so.". PHP_EOL;
-	exit(1);
-}
+flowview_cli_proceed(array_slice($_SERVER['argv'], 1), 'It will kill and cleanup parallel queries.', 'display_version', 'display_help');
 
 print "NOTE: Check for Lingering Processes" . PHP_EOL;
 
@@ -96,15 +55,17 @@ if (cacti_sizeof($processes)) {
 
 print "NOTE: Check for Lingering Map Tables" . PHP_EOL;
 
+// only this database's map tables, not those of another copy of it on the same server
 $parallel_tables = flowview_db_fetch_assoc('SELECT TABLE_NAME, TABLE_COLLATION
 	FROM information_schema.TABLES
-	WHERE TABLE_NAME LIKE "parallel_database_query_map%"
+	WHERE TABLE_SCHEMA = DATABASE()
+	AND TABLE_NAME LIKE "parallel_database_query_map%"
 	ORDER BY TABLE_NAME DESC');
 
 if (cacti_sizeof($parallel_tables)) {
 	foreach($parallel_tables as $t) {
 		print "WARNING: Dropping Table {$t['TABLE_NAME']}" . PHP_EOL;
-		flowview_db_execute("DROP TABLE {$t['TABLE_NAME']}");
+		flowview_db_execute("DROP TABLE IF EXISTS `{$t['TABLE_NAME']}`");
 	}
 }
 

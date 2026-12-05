@@ -28,7 +28,8 @@ it('creates every registry table in the fast engine of the raw partitions', func
 		expect($sql)->toContain("ENGINE=$engine", $row_format);
 	}
 
-	expect($creates[0])->toContain('`plugin_flowview_irr_route`');
+	expect($creates[0])->toContain('`plugin_flowview_irr_route`', "`member_of` varchar(30) NOT NULL DEFAULT ''", 'PRIMARY KEY (`route`,`source`,`origin`)', "COMMENT='Holds the basic whois database from RADB'");
+	expect(implode("\n", $creates))->toContain("`member_of` varchar(64) NOT NULL DEFAULT ''");
 })->with([
 	'Aria'   => ['Aria', 'ROW_FORMAT=Page'],
 	'InnoDB' => ['InnoDB', 'ROW_FORMAT=Dynamic'],

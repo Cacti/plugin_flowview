@@ -316,7 +316,8 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC
 			COMMENT='Holds ARIN Records Downloaded for Caching'");
 
-		if (!db_column_exists('sent_by', 'reports_log', false)) {
+		// the table, then the column: swapped, this dropped the report log on every upgrade
+		if (!db_column_exists('reports_log', 'sent_by')) {
 			db_execute('DROP TABLE IF EXISTS reports_log');
 		}
 
@@ -363,7 +364,7 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC
 			COMMENT='Holds Scheduled Reports'");
 
-		if (db_column_exists('reports_queued', 'requeste_type', false)) {
+		if (db_column_exists('reports_queued', 'requeste_type')) {
 			db_execute('ALTER TABLE reports_queued
 				CHANGE COLUMN requeste_type request_type int(10) unsigned NOT NULL DEFAULT 0');
 		}

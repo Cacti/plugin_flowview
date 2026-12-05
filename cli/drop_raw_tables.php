@@ -33,57 +33,12 @@ flowview_connect();
 
 ini_set('max_execution_time', '0');
 
-/* process calling arguments */
-$parms = $_SERVER['argv'];
-array_shift($parms);
+flowview_cli_proceed(array_slice($_SERVER['argv'], 1), 'It will drop all FlowView raw tables.', 'display_version', 'display_help');
 
-$proceed = false;
-
-if (cacti_sizeof($parms)) {
-	foreach($parms as $parameter) {
-		if (strpos($parameter, '=')) {
-			list($arg, $value) = explode('=', $parameter, 2);
-		} else {
-			$arg = $parameter;
-			$value = '';
-		}
-
-		switch ($arg) {
-			case '--proceed':
-				$proceed = true;
-				break;
-			case '--version':
-			case '-V':
-			case '-v':
-				display_version();
-				exit(0);
-			case '--help':
-			case '-H':
-			case '-h':
-				display_help();
-				exit(0);
-			default:
-				print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
-				display_help();
-				exit(1);
-		}
-	}
-}
-
-if ($proceed == false) {
-	print "WARNING: This utility is meant for development purposes only.  It will drop all FlowView raw tables." . PHP_EOL;
-	print "Use the --proceed option if you wish to do so.". PHP_EOL;
-	exit(1);
-}
-
-$raw_tables = flowview_db_fetch_assoc('SELECT TABLE_NAME, TABLE_COLLATION
-	FROM information_schema.TABLES
-	WHERE TABLE_NAME LIKE "plugin_flowview_raw_%"
-	ORDER BY TABLE_NAME DESC');
-
-foreach($raw_tables as $t) {
-	print "Dropping Table {$t['TABLE_NAME']}" . PHP_EOL;
-	db_execute("DROP TABLE {$t['TABLE_NAME']}");
+// the partitions of the FlowView database, which can be a separate server from Cacti's
+foreach (flowview_get_partition_tables() as $table) {
+	print "Dropping Table $table" . PHP_EOL;
+	flowview_db_execute("DROP TABLE IF EXISTS `$table`");
 }
 
 exit(0);
