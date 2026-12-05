@@ -513,7 +513,7 @@ the dictionary yet.  The NBAR summaries are kept, and an unfinished conversion
 of them still completes: the table that records its progress is never dropped.
 
 The upgrade, the backfill, the drops and the expiry of the legacy tables take
-turns through one lock, so `--backfill-from-nbar` and `--drop-legacy` say so
+turns through one task of the process registry, so `--backfill-from-nbar` and `--drop-legacy` say so
 and stop while the background upgrade is converting the history, and the
 upgrade tries again later while either runs.
 
@@ -524,16 +524,14 @@ is neither shared by the nodes of a Galera cluster or a proxy that spreads
 connections over them, nor kept across a failover.  The work that must not
 run twice at once (altering a raw partition, the NBAR summary and daily
 workers, the page count of a report, the shared scan of the live partition
-and the legacy NBAR tables) takes a lease in the InnoDB table
-`plugin_flowview_locks` of the FlowView database instead.  A lease is taken by
-one conditional write whose affected row count decides the winner, so the
-cluster settles a race between nodes and a read replica can not make two
-processes think they hold it.  It is released when the work ends, or when the
-process does, even on a fatal error.  A lease that was not released, because
-its host went down, expires on the database clock: within an hour for the
-NBAR workers, and a day for an alter, as a copying `ALTER TABLE` of a large
-partition can run for hours.  The lease of a process of the same host that
-has exited is taken over at once.
+and the legacy NBAR tables) registers a task of the `flowview` type in
+Cacti's process registry instead, through `register_process_start()`.  Cacti
+keeps that registry in InnoDB with a unique task key, so one process at a time
+holds a task across the nodes of a cluster.  A task is unregistered when its
+work ends, or when its process does, even on a fatal error.  Its timeout is
+far beyond the work it guards (an hour for the NBAR workers, a day for an
+alter, as a copying `ALTER TABLE` of a large partition can run for hours), as
+the registry retires a holder that outlives it.
 
 ### Known limitations
 

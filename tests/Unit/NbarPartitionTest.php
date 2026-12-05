@@ -129,14 +129,13 @@ it('drops only the legacy slices that ended before the retention cutoff', functi
 	plugin_test_queue_slices(['plugin_flowview_nbar_data_202600000', 'plugin_flowview_nbar_data_202600001', 'plugin_flowview_nbar_data_garbage']);
 
 	expect(fv_nbar_data_drop_expired($old + 3600))->toBe(1);
-	expect(array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => !str_contains($sql, 'plugin_flowview_locks'))))->toBe([
+	expect(array_column(plugin_test_unlocked_calls(), 'sql'))->toBe([
 		"SHOW TABLES LIKE 'plugin\\_flowview\\_nbar\\_data%'",
 		'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202600000`',
 	]);
 
 	// under the legacy lock, which is given back
-	expect($GLOBALS['__test_locks'])->toBe([]);
-	expect(array_column(array_column(array_filter($GLOBALS['__test_db_calls'], fn ($c) => str_contains($c['sql'], 'INSERT IGNORE INTO plugin_flowview_locks')), 'params'), 0))->toBe(['flowview_nbar_legacy']);
+	expect(plugin_test_lock_events())->toBe(['register lock_nbar_legacy', 'unregister lock_nbar_legacy']);
 });
 
 it('stops dropping slices when the deadline passes during a pass', function () {
@@ -148,7 +147,7 @@ it('stops dropping slices when the deadline passes during a pass', function () {
 	});
 
 	expect(fv_nbar_data_drop_expired(gmmktime(0, 0, 0, 1, 2, 2026), microtime(true) + 0.1))->toBe(1);
-	expect($GLOBALS['__test_locks'])->toBe([]);
+	expect(plugin_test_held_locks())->toBe([]);
 });
 
 it('leaves the legacy slices to the next pass while another process holds them', function () {

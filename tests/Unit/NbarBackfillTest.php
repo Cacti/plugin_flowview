@@ -61,7 +61,8 @@ it('leaves failed date jobs pending and restores database session settings', fun
 	expect(fv_nbar_seen_backfill())->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
 	expect($sql)->not->toContain('SET done=1', 'unsafe;SQL');
-	expect($sql)->toContain('max_statement_time=7.5', 'REPEATABLE READ', 'DELETE FROM plugin_flowview_locks');
+	expect($sql)->toContain('max_statement_time=7.5', 'REPEATABLE READ');
+	expect(plugin_test_held_locks())->toBe([]);
 })->with(['collation', 'write']);
 
 it('does not begin a job when the backfill budget is exhausted', function () {
@@ -69,7 +70,7 @@ it('does not begin a job when the backfill budget is exhausted', function () {
 	expect(fv_nbar_seen_backfill(0))->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
 	expect($sql)->not->toContain('SHOW FULL COLUMNS', 'SET done=1');
-	expect($sql)->toContain('DELETE FROM plugin_flowview_locks');
+	expect(plugin_test_held_locks())->toBe([]);
 });
 
 it('keeps a completed date job pending when its checkpoint cannot be saved', function () {
@@ -80,7 +81,8 @@ it('keeps a completed date job pending when its checkpoint cannot be saved', fun
 	}
 	plugin_test_queue_db_result('db_execute_prepared', false);
 	expect(fv_nbar_seen_backfill())->toBe(0);
-	expect(implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql')))->toContain('DELETE FROM plugin_flowview_locks', 'SET done=1');
+	expect(implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql')))->toContain('SET done=1');
+	expect(plugin_test_held_locks())->toBe([]);
 });
 
 it('leaves a job pending if its application work exhausts the budget', function () {
@@ -93,5 +95,5 @@ it('leaves a job pending if its application work exhausts the budget', function 
 	expect(fv_nbar_seen_backfill(1))->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
 	expect($sql)->not->toContain('SET done=1');
-	expect($sql)->toContain('DELETE FROM plugin_flowview_locks');
+	expect(plugin_test_held_locks())->toBe([]);
 });

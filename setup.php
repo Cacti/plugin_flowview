@@ -1200,8 +1200,6 @@ function flowview_setup_table(): void {
 
 	flowview_connect();
 
-	flowview_lock_create_table();
-
 	if (!flowview_db_create_nbar_tables()) {
 		throw new RuntimeException('Unable to install NBAR history schema');
 	}

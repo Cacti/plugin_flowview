@@ -37,8 +37,7 @@ it('adds app_id to a partition as its last column, instantly where the database 
 	expect($alters[0])->toBe("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0', ALGORITHM=INSTANT");
 	expect($alters)->toHaveCount($instant ? 1 : 2);
 
-	$locks = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => str_contains($c['sql'], 'plugin_flowview_locks')));
-	expect(array_map(fn ($c) => strtok(ltrim($c['sql']), ' ') . ' ' . $c['params'][0], $locks))->toBe(["INSERT flowview_alter_$table", "DELETE flowview_alter_$table"]);
+	expect(plugin_test_lock_events())->toBe(["register lock_alter_$table", "unregister lock_alter_$table"]);
 })->with([true, false]);
 
 it('leaves a partition that has app_id alone and refuses anything that is not a partition', function () {
@@ -252,7 +251,7 @@ it('reports the legacy tables it copied completely, the single table of #295 by 
 
 	expect($result['complete'])->toBe($complete ? ['plugin_flowview_nbar_data', $slice] : [$slice]);
 	expect($result['slices'])->toBe(2);
-	expect($GLOBALS['__test_locks'])->toBe([]);
+	expect(plugin_test_held_locks())->toBe([]);
 })->with([
 	'#295 records inside the range'      => [strtotime('2026-03-07 12:00:00'), strtotime('2026-03-07 12:59:00'), true],
 	'#295 records before the range'      => [strtotime('2026-03-07 10:00:00'), strtotime('2026-03-07 12:59:00'), false],
@@ -300,7 +299,7 @@ it('drops every legacy table on request, whatever was copied, but keeps the summ
 		'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202606612`',
 		'DROP TABLE IF EXISTS `plugin_flowview_nbar_names`'
 	)->not->toContain('plugin_flowview_nbar_apps', 'plugin_flowview_app_migrate_tables');
-	expect($GLOBALS['__test_locks'])->toBe([]);
+	expect(plugin_test_held_locks())->toBe([]);
 
 	// without a reporter, both log what they drop
 	plugin_test_reset();
@@ -444,8 +443,8 @@ describe('the upgrade to applications in the raw partitions', function () {
 		flowview_test_upgrade_tables();
 		plugin_test_queue_db_result('db_fetch_row', ['Field' => 'app_id', 'Type' => 'varchar(32)']);
 
-		// the twelve CREATE TABLE statements succeed, then the first conversion step fails
-		foreach (range(1, 12) as $unused) {
+		// the drop of the old lock table and the twelve CREATE TABLE statements succeed, then the first conversion step fails
+		foreach (range(1, 13) as $unused) {
 			plugin_test_queue_db_result('db_execute', true);
 		}
 		plugin_test_queue_db_result('db_execute', false);

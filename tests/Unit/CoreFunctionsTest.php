@@ -1311,15 +1311,9 @@ describe('preparing the partitions before they are scanned', function () {
 			return $call['fn'] == 'db_execute';
 		}), 'sql');
 
-		$locks = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return strpos($call['sql'], 'plugin_flowview_locks') !== false;
-		}));
-
 		expect(array_values($sql))->toBe(array('ALTER TABLE plugin_flowview_raw_202629214 ENGINE=Aria'))
-			->and($locks[0]['sql'])->toContain('INSERT IGNORE INTO plugin_flowview_locks')
-			->and($locks[0]['params'][0])->toBe('flowview_alter_plugin_flowview_raw_202629214')
-			->and(end($locks)['sql'])->toContain('DELETE FROM plugin_flowview_locks')
-			->and($GLOBALS['__test_locks'])->toBe(array());
+			->and(plugin_test_lock_events())->toBe(array('register lock_alter_plugin_flowview_raw_202629214', 'unregister lock_alter_plugin_flowview_raw_202629214'))
+			->and(plugin_test_held_locks())->toBe(array());
 	});
 
 	it('does not wait for, or repeat, an alter another process holds the lock for', function () {
@@ -1718,18 +1712,12 @@ describe('sharing one scan of the live partition', function () {
 		$GLOBALS['__test_config']['flowview_parallel_runlimit'] = 900;
 
 		expect(flowview_live_shard_lock('k1'))->toBeTrue()
-			->and($GLOBALS['__test_locks']['flowview_live_k1']['expires'])->toBeGreaterThanOrEqual(time() + 1800);
+			->and($GLOBALS['__test_db_calls'][0]['params'])->toBe(array('lock_live_k1', 0, 1800));
 
 		flowview_live_shard_unlock('k1');
 
-		$calls = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return strpos($call['sql'], 'plugin_flowview_locks') !== false;
-		}));
-
-		expect($calls[0]['sql'])->toContain('INSERT IGNORE INTO plugin_flowview_locks')
-			->and($calls[0]['params'][0])->toBe('flowview_live_k1')
-			->and(end($calls)['sql'])->toContain('DELETE FROM plugin_flowview_locks')
-			->and($GLOBALS['__test_locks'])->toBe(array());
+		expect(plugin_test_lock_events())->toBe(array('register lock_live_k1', 'unregister lock_live_k1'))
+			->and(plugin_test_held_locks())->toBe(array());
 	});
 
 	it('reports a lock another worker holds as not obtained', function () {
@@ -1949,15 +1937,14 @@ describe('altering a partition under its lock, from the table as it is then', fu
 		});
 
 		$lock = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return strpos($call['sql'], 'plugin_flowview_locks') !== false;
+			return $call['fn'] == 'register_process_start';
 		}));
 
 		expect($result)->toBe('altered')
 			->and($seen)->toBe(array('ENGINE=Aria ROW_FORMAT=page'))
 			->and(($this->alters)())->toBe(array("ALTER TABLE $table  ENGINE=Aria ROW_FORMAT=page"))
-			->and($lock[0]['params'][0])->toBe("flowview_alter_$table")
-			->and($lock[0]['params'][3])->toBe(FLOWVIEW_LOCK_ALTER_TTL)
-			->and(end($lock)['sql'])->toContain('DELETE FROM plugin_flowview_locks');
+			->and($lock[0]['params'])->toBe(array("lock_alter_$table", 0, FLOWVIEW_LOCK_ALTER_TTL))
+			->and(plugin_test_lock_events())->toBe(array("register lock_alter_$table", "unregister lock_alter_$table"));
 	});
 
 	it('does not alter a table another process already altered', function () {
@@ -1967,9 +1954,7 @@ describe('altering a partition under its lock, from the table as it is then', fu
 
 		expect(flowview_alter_partition($table, 'Aria', false, 60))->toBe('current')
 			->and(($this->alters)())->toBe(array())
-			->and(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-				return strpos($call['sql'], 'DELETE FROM plugin_flowview_locks') !== false;
-			}))->toHaveCount(1);
+			->and(plugin_test_held_locks())->toBe(array());
 	});
 
 	it('leaves a table alone when the lock is not had in time', function () {

@@ -553,7 +553,8 @@ function flowview_app_rematerialize(array $partitions): array {
  * @return bool
  */
 function flowview_nbar_upgrade(?callable $say = null): bool {
-	flowview_lock_create_table();
+	// the locks moved to Cacti's process registry, from a table of an early build of this change
+	flowview_db_execute('DROP TABLE IF EXISTS plugin_flowview_locks');
 
 	if (!flowview_db_create_nbar_tables()) {
 		return false;

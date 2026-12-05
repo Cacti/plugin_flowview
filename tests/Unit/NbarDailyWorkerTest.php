@@ -63,7 +63,7 @@ it('does not publish a day when any daily mutation fails', function ($stage) {
 it('skips daily maintenance when another worker owns the lock', function () {
 	plugin_test_hold_lock('flowview_nbar_daily');
 	expect(fv_nbar_daily_refresh())->toBe(0);
-	expect(array_filter($GLOBALS['__test_db_calls'], fn ($c) => !str_contains($c['sql'], 'plugin_flowview_locks')))->toBe([]);
+	expect(plugin_test_unlocked_calls())->toBe([]);
 });
 
 it('plans retained calendar days and seeds only empty hours before the first record', function () {
@@ -79,7 +79,8 @@ it('plans retained calendar days and seeds only empty hours before the first rec
 	expect($seeds)->toHaveCount(3);
 	expect($seeds[0]['params'])->toBe([2, strtotime('yesterday')]);
 	$sql = implode(' ', array_column($calls, 'sql'));
-	expect($sql)->toContain('START TRANSACTION WITH CONSISTENT SNAPSHOT', 'DELETE FROM plugin_flowview_locks');
+	expect($sql)->toContain('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+	expect(plugin_test_held_locks())->toBe([]);
 	expect($sql)->not->toContain('INSERT INTO plugin_flowview_nbar_days');
 });
 
@@ -95,9 +96,9 @@ it('seeds and publishes closed hours before handing off to the daily worker', fu
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['revision' => 4]);
 	expect(fv_nbar_summary_refresh())->toBe(1);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('INSERT IGNORE INTO plugin_flowview_nbar_hours', 'SET built=?,connection_built=?', 'DELETE FROM plugin_flowview_locks');
-	expect($GLOBALS['__test_locks'])->toBe([]);
-	expect(array_column(array_column(array_filter($GLOBALS['__test_db_calls'], fn ($c) => str_starts_with($c['sql'], 'DELETE FROM plugin_flowview_locks')), 'params'), 0))->toBe(['flowview_nbar_summary', 'flowview_nbar_daily', 'flowview_nbar_daily', 'flowview_nbar_summary']);
+	expect($sql)->toContain('INSERT IGNORE INTO plugin_flowview_nbar_hours', 'SET built=?,connection_built=?');
+	expect(plugin_test_held_locks())->toBe([]);
+	expect(array_values(array_filter(plugin_test_lock_events(), fn ($e) => str_starts_with($e, 'unregister'))))->toBe(['unregister lock_nbar_summary', 'unregister lock_nbar_daily', 'unregister lock_nbar_daily', 'unregister lock_nbar_summary']);
 });
 
 it('releases the hourly worker lock when checkpoint seeding fails', function () {
@@ -108,7 +109,8 @@ it('releases the hourly worker lock when checkpoint seeding fails', function () 
 	plugin_test_queue_db_result('db_execute', false);
 	expect(fv_nbar_summary_refresh())->toBe(0);
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
-	expect(end($sql))->toContain('DELETE FROM plugin_flowview_locks');
+	expect(end($GLOBALS['__test_db_calls'])['fn'])->toBe('unregister_process');
+	expect(plugin_test_held_locks())->toBe([]);
 	expect(implode(' ', $sql))->not->toContain('START TRANSACTION');
 });
 
@@ -121,7 +123,7 @@ it('stops the hourly work queue when its time budget expires', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', [['listener_id' => 1, 'hour' => time() - 7200, 'revision' => 4]]);
 	expect(fv_nbar_summary_refresh(1))->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('DELETE FROM plugin_flowview_locks');
+	expect(plugin_test_held_locks())->toBe([]);
 	expect($sql)->not->toContain('START TRANSACTION');
 });
 
@@ -136,7 +138,7 @@ it('stops daily work after the worker deadline while releasing its lock', functi
 	plugin_test_queue_db_result('db_fetch_row', ['minute' => time() - 7200]);
 	expect(fv_nbar_daily_refresh(1))->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('DELETE FROM plugin_flowview_locks');
+	expect(plugin_test_held_locks())->toBe([]);
 	expect($sql)->not->toContain('START TRANSACTION');
 });
 

@@ -54,7 +54,8 @@ it('does not change session isolation when its original value is unavailable', f
 	}
 	expect(fv_nbar_seen_backfill())->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('transaction_isolation', 'tx_isolation', 'DELETE FROM plugin_flowview_locks')->not->toContain('SET SESSION');
+	expect($sql)->toContain('transaction_isolation', 'tx_isolation')->not->toContain('SET SESSION');
+	expect(plugin_test_held_locks())->toBe([]);
 });
 it('defers date backfill when DML limits are unsupported', function () {
 	foreach (['REPEATABLE-READ', false] as $value) {

@@ -512,10 +512,12 @@ describe('a shard worker on the live partition', function () {
 
 		parallel_database_child_runner(5, 2);
 
+		$task = flowview_lock_task(FLOWVIEW_LIVE_SHARD_LOCK . flowview_live_shard_key($query, $shard));
+
 		expect(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO parallel_database_query_shard_cache'))->toHaveCount(1)
-			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_locks'))->toHaveCount(1)
+			->and(plugin_test_lock_events())->toBe(array('register ' . $task, 'unregister ' . $task))
 			->and(plugin_test_db_calls('db_execute', 'INSERT INTO parallel_database_query_map_5'))->toHaveCount(1)
-			->and($GLOBALS['__test_unregistered'])->toBe(array(array('flowview', 'db_shard_5', 2)));
+			->and($GLOBALS['__test_unregistered'])->toBe(array(array('flowview', $task, 0), array('flowview', 'db_shard_5', 2)));
 	});
 
 	it('reuses the scan another worker just ran', function () use ($query, $shard) {
@@ -538,7 +540,7 @@ describe('a shard worker on the live partition', function () {
 		parallel_database_child_runner(5, 2);
 
 		expect(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toHaveCount(1)
-			->and(plugin_test_db_calls('db_execute_prepared', 'plugin_flowview_locks'))->toBeEmpty();
+			->and(plugin_test_lock_events())->toBeEmpty();
 	});
 
 	it('scans a whole cold partition and caches it for the next report', function () use ($query, $shard) {
