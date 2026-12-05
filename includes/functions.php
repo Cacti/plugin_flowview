@@ -3347,7 +3347,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* the Stream is part of the Filter too, so it is also taken from the saved Filter */
 	if (isset($data['ex_addr']) && $data['ex_addr'] != '-1' && $data['ex_addr'] != '' && $data['ex_addr'] != '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'ex_addr = ?';
+		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . 'ex_addr = ?';
 		$sql_params[] = $data['ex_addr'];
 	}
 
@@ -4064,15 +4064,15 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						$full_scan = false;
 					}
 
-					if ($sql_inner1 != '') {
-						if (!$full_scan) {
-							$fsql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
-							$fsql_params = array_merge($sql_params, $sql_range_params);
-						} else {
-							$fsql_where  = $sql_where;
-							$fsql_params = $sql_params;
-						}
+					if (!$full_scan) {
+						$fsql_where  = $sql_where . ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
+						$fsql_params = array_merge($sql_params, $sql_range_params);
+					} else {
+						$fsql_where  = $sql_where;
+						$fsql_params = $sql_params;
+					}
 
+					if ($sql_inner1 != '') {
 						$safe_fsql_where          = flowview_nat_safe_sql($fsql_where, $table_name);
 						$safe_sql_inner1          = flowview_nat_safe_sql($sql_inner1, $table_name);
 						$safe_sql_inner2          = flowview_nat_safe_sql($sql_inner2, $table_name);
