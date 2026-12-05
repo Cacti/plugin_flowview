@@ -450,9 +450,11 @@ exporter.
   partitions that have rotated, the table is copied, so run it at a quiet
   time.  Until a partition has the column, reports read its flows as having
   no application.
-* `--backfill-from-nbar [--start] [--end] [--add-column] [--no-rematerialize]`
-  copies the applications of the first NBAR reports onto the raw flows, see
-  Upgrading below.
+* `--backfill-from-nbar [--start] [--end] [--add-column] [--no-rematerialize] [--keep-legacy]`
+  copies the applications of the first NBAR reports onto the raw flows, then
+  drops the legacy tables it copied completely, see Upgrading below.
+* `--drop-legacy` drops every table of the first NBAR reports at once, whether
+  or not it was copied, see Upgrading below.
 * `--rebuild-summaries [--start] [--end]` summarises the retained hours again,
   for instance after a backfill or a profile change.  Only hours whose raw
   partitions are still retained are rebuilt, so history is never replaced by
@@ -489,6 +491,49 @@ same capture, exporter, addresses, ports and protocol that ended within a
 minute of it, and only sets flows that have no application.  It then drops the
 cached results of the partitions it changed and starts a materialization of
 every Filter for them.
+
+When it finishes, the backfill drops each legacy table it copied completely:
+one whose records all fall inside `--start`/`--end` and whose raw partitions
+all have `app_id` (so use `--add-column`) and were updated.  The legacy tables
+it could not finish are kept and listed, for a later run or the retention.
+Add `--keep-legacy` to keep them all.  Once no legacy table is left, the map
+of their ids, `plugin_flowview_app_migrate`, is dropped too.
+
+To remove the legacy tables at once regardless of what was copied, for
+instance to reclaim their space, run:
+
+```shell
+php cli/flowview_applications.php --drop-legacy
+```
+
+It drops the slices, the single table of #295, `plugin_flowview_nbar_names`
+and `plugin_flowview_app_migrate`.  The applications of the raw flows not
+backfilled yet are lost, and so are the names the upgrade had not moved into
+the dictionary yet.  The NBAR summaries are kept, and an unfinished conversion
+of them still completes: the table that records its progress is never dropped.
+
+The upgrade, the backfill, the drops and the expiry of the legacy tables take
+turns through one lock, so `--backfill-from-nbar` and `--drop-legacy` say so
+and stop while the background upgrade is converting the history, and the
+upgrade tries again later while either runs.
+
+### Locks and high availability
+
+FlowView does not use `GET_LOCK()`, which lives on one database server and so
+is neither shared by the nodes of a Galera cluster or a proxy that spreads
+connections over them, nor kept across a failover.  The work that must not
+run twice at once (altering a raw partition, the NBAR summary and daily
+workers, the page count of a report, the shared scan of the live partition
+and the legacy NBAR tables) takes a lease in the InnoDB table
+`plugin_flowview_locks` of the FlowView database instead.  A lease is taken by
+one conditional write whose affected row count decides the winner, so the
+cluster settles a race between nodes and a read replica can not make two
+processes think they hold it.  It is released when the work ends, or when the
+process does, even on a fatal error.  A lease that was not released, because
+its host went down, expires on the database clock: within an hour for the
+NBAR workers, and a day for an alter, as a copying `ALTER TABLE` of a large
+partition can run for hours.  The lease of a process of the same host that
+has exited is taken over at once.
 
 ### Known limitations
 

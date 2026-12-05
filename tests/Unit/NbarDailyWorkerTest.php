@@ -61,13 +61,12 @@ it('does not publish a day when any daily mutation fails', function ($stage) {
 })->with(['reset', 'aggregate', 'checkpoint', 'commit']);
 
 it('skips daily maintenance when another worker owns the lock', function () {
-	plugin_test_queue_db_result('db_fetch_cell', 0);
+	plugin_test_hold_lock('flowview_nbar_daily');
 	expect(fv_nbar_daily_refresh())->toBe(0);
-	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($c) => !str_contains($c['sql'], 'plugin_flowview_locks')))->toBe([]);
 });
 
 it('plans retained calendar days and seeds only empty hours before the first record', function () {
-	plugin_test_queue_db_result('db_fetch_cell', 1);
 	$first = strtotime('yesterday') + 3 * 3600;
 	plugin_test_queue_db_result('db_fetch_assoc', [['listener_id' => 2, 'first_hour' => $first], ['listener_id' => 3, 'first_hour' => $first]]);
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor($first / 3600) * 3600)]);
@@ -80,13 +79,12 @@ it('plans retained calendar days and seeds only empty hours before the first rec
 	expect($seeds)->toHaveCount(3);
 	expect($seeds[0]['params'])->toBe([2, strtotime('yesterday')]);
 	$sql = implode(' ', array_column($calls, 'sql'));
-	expect($sql)->toContain('START TRANSACTION WITH CONSISTENT SNAPSHOT', 'RELEASE_LOCK');
+	expect($sql)->toContain('START TRANSACTION WITH CONSISTENT SNAPSHOT', 'DELETE FROM plugin_flowview_locks');
 	expect($sql)->not->toContain('INSERT INTO plugin_flowview_nbar_days');
 });
 
 it('seeds and publishes closed hours before handing off to the daily worker', function () {
 	$hour = (int) floor((time() - 7200) / 3600) * 3600;
-	plugin_test_queue_db_result('db_fetch_row', ['acquired' => 1]);
 	plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1], ['id' => 2]]);
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => $hour]);
 	plugin_test_queue_slices([fv_nbar_data_table($hour)]);
@@ -97,11 +95,12 @@ it('seeds and publishes closed hours before handing off to the daily worker', fu
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['revision' => 4]);
 	expect(fv_nbar_summary_refresh())->toBe(1);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('INSERT IGNORE INTO plugin_flowview_nbar_hours', 'SET built=?,connection_built=?', 'RELEASE_LOCK', 'flowview_nbar_daily:');
+	expect($sql)->toContain('INSERT IGNORE INTO plugin_flowview_nbar_hours', 'SET built=?,connection_built=?', 'DELETE FROM plugin_flowview_locks');
+	expect($GLOBALS['__test_locks'])->toBe([]);
+	expect(array_column(array_column(array_filter($GLOBALS['__test_db_calls'], fn ($c) => str_starts_with($c['sql'], 'DELETE FROM plugin_flowview_locks')), 'params'), 0))->toBe(['flowview_nbar_summary', 'flowview_nbar_daily', 'flowview_nbar_daily', 'flowview_nbar_summary']);
 });
 
 it('releases the hourly worker lock when checkpoint seeding fails', function () {
-	plugin_test_queue_db_result('db_fetch_row', ['acquired' => 1]);
 	plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1]]);
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor((time() - 7200) / 3600) * 3600)]);
 	plugin_test_queue_slices([fv_nbar_data_table(time() - 7200)]);
@@ -109,12 +108,11 @@ it('releases the hourly worker lock when checkpoint seeding fails', function () 
 	plugin_test_queue_db_result('db_execute', false);
 	expect(fv_nbar_summary_refresh())->toBe(0);
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
-	expect(end($sql))->toContain('RELEASE_LOCK');
+	expect(end($sql))->toContain('DELETE FROM plugin_flowview_locks');
 	expect(implode(' ', $sql))->not->toContain('START TRANSACTION');
 });
 
 it('stops the hourly work queue when its time budget expires', function () {
-	plugin_test_queue_db_result('db_fetch_row', ['acquired' => 1]);
 	plugin_test_queue_db_result('db_fetch_assoc', static function () {
 		usleep(1100000);
 
@@ -123,12 +121,11 @@ it('stops the hourly work queue when its time budget expires', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', [['listener_id' => 1, 'hour' => time() - 7200, 'revision' => 4]]);
 	expect(fv_nbar_summary_refresh(1))->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('RELEASE_LOCK');
+	expect($sql)->toContain('DELETE FROM plugin_flowview_locks');
 	expect($sql)->not->toContain('START TRANSACTION');
 });
 
 it('stops daily work after the worker deadline while releasing its lock', function () {
-	plugin_test_queue_db_result('db_fetch_cell', 1);
 	plugin_test_queue_db_result('db_fetch_assoc', static function () {
 		usleep(1100000);
 
@@ -139,13 +136,12 @@ it('stops daily work after the worker deadline while releasing its lock', functi
 	plugin_test_queue_db_result('db_fetch_row', ['minute' => time() - 7200]);
 	expect(fv_nbar_daily_refresh(1))->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('RELEASE_LOCK');
+	expect($sql)->toContain('DELETE FROM plugin_flowview_locks');
 	expect($sql)->not->toContain('START TRANSACTION');
 });
 
 it('does not materialize a calendar day that begins before the retention cutoff', function () {
 	$cutoff = time() - fv_nbar_retention_days() * 86400;
-	plugin_test_queue_db_result('db_fetch_cell', 1);
 	plugin_test_queue_db_result('db_fetch_assoc', [['listener_id' => 2, 'first_hour' => $cutoff - 86400]]);
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['hour' => (int) (floor(($cutoff - 86400) / 3600) * 3600)]);
 	plugin_test_queue_slices([fv_nbar_data_table($cutoff - 86400)]);

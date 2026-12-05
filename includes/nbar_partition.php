@@ -236,10 +236,36 @@ function fv_nbar_legacy_tables(): array {
  * @return int The number of slices dropped.
  */
 function fv_nbar_data_drop_expired(int $cutoff, ?float $deadline = null): int {
+	$slices = fv_nbar_legacy_tables();
+
+	// a backfill or the upgrade may be reading them, the next pass drops them then
+	if (!cacti_sizeof($slices) || ($deadline !== null && microtime(true) >= $deadline) || !flowview_lock_acquire('flowview_nbar_legacy', FLOWVIEW_LOCK_ALTER_TTL)) {
+		return 0;
+	}
+
+	try {
+		$dropped = fv_nbar_data_drop_expired_locked($slices, $cutoff, $deadline);
+	} finally {
+		flowview_lock_release('flowview_nbar_legacy');
+	}
+
+	return $dropped;
+}
+
+/**
+ * The expiry of the legacy slices, under the legacy lock.
+ *
+ * @param array      $slices   The legacy slices, oldest first.
+ * @param int        $cutoff   Unix time before which records are no longer retained.
+ * @param float|null $deadline Unix time with microseconds after which no further slice is dropped, or null for no limit.
+ *
+ * @return int The number of slices dropped.
+ */
+function fv_nbar_data_drop_expired_locked(array $slices, int $cutoff, ?float $deadline): int {
 	$dropped = 0;
 
 	// Oldest slices first, so an interrupted pass leaves only the newest expired slices for the next one.
-	foreach (fv_nbar_legacy_tables() as $slice) {
+	foreach ($slices as $slice) {
 		if ($deadline !== null && microtime(true) >= $deadline) {
 			break;
 		}

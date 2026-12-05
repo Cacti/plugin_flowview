@@ -29,7 +29,6 @@ it('adds app_id to a partition as its last column, instantly where the database 
 	$GLOBALS['__test_columns'][$table]['app_id'] = fn () => cacti_sizeof(array_filter(flowview_test_sql('db_execute'), fn ($sql) => str_starts_with($sql, 'ALTER TABLE'))) > ($instant ? 0 : 1);
 
 	plugin_test_queue_db_result('db_fetch_cell', $table);
-	plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
 	plugin_test_queue_db_result('db_execute', $instant);
 
 	expect(flowview_app_add_column($table))->toBeTrue();
@@ -38,8 +37,8 @@ it('adds app_id to a partition as its last column, instantly where the database 
 	expect($alters[0])->toBe("ALTER TABLE `$table` ADD COLUMN app_id int(10) unsigned NOT NULL DEFAULT '0', ALGORITHM=INSTANT");
 	expect($alters)->toHaveCount($instant ? 1 : 2);
 
-	$locks = flowview_test_sql('db_fetch_cell_prepared');
-	expect($locks)->toBe(['SELECT GET_LOCK(?, ?)', 'SELECT RELEASE_LOCK(?)']);
+	$locks = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => str_contains($c['sql'], 'plugin_flowview_locks')));
+	expect(array_map(fn ($c) => strtok(ltrim($c['sql']), ' ') . ' ' . $c['params'][0], $locks))->toBe(["INSERT flowview_alter_$table", "DELETE flowview_alter_$table"]);
 })->with([true, false]);
 
 it('leaves a partition that has app_id alone and refuses anything that is not a partition', function () {
@@ -161,7 +160,8 @@ it('copies the applications of a legacy slice onto the matching raw flows of the
 
 	$result = flowview_nbar_backfill($hour, $hour + 3600);
 
-	expect($result)->toMatchArray(['slices' => 1, 'rows' => 40, 'partitions' => [$raw[1]], 'skipped' => [$raw[2]]]);
+	// a partition of the slice was skipped, so the slice is kept for a later backfill
+	expect($result)->toMatchArray(['slices' => 1, 'rows' => 40, 'partitions' => [$raw[1]], 'skipped' => [$raw[2]], 'complete' => [], 'busy' => false]);
 
 	$updates = array_values(array_filter(flowview_test_sql('db_execute'), fn ($sql) => str_starts_with($sql, 'UPDATE')));
 	expect($updates)->toHaveCount(1);
@@ -229,7 +229,89 @@ it('carries on with the other partitions when one can not be backfilled', functi
 	plugin_test_queue_db_result('db_execute', true);
 	plugin_test_queue_db_result('db_affected_rows', 3);
 
-	expect(flowview_nbar_backfill($hour, $hour + 3600, fn () => null))->toMatchArray(['rows' => 3, 'partitions' => [$raw[1]]]);
+	expect(flowview_nbar_backfill($hour, $hour + 3600, fn () => null))->toMatchArray(['rows' => 3, 'partitions' => [$raw[1]], 'complete' => []]);
+});
+
+it('reports the legacy tables it copied completely, the single table of #295 by its records', function ($first, $last, $complete) {
+	$hour  = strtotime('2026-03-07 12:00:00');
+	$slice = 'plugin_flowview_nbar_data_' . gmdate('Y', $hour) . substr('000' . gmdate('z', $hour), -3) . gmdate('H', $hour);
+	$early = 'plugin_flowview_nbar_data_' . gmdate('Y', $hour - 7200) . substr('000' . gmdate('z', $hour - 7200), -3) . gmdate('H', $hour - 7200);
+	$raw   = fv_nbar_data_table($hour);
+
+	$GLOBALS['__test_columns'][$raw]['app_id'] = true;
+
+	plugin_test_queue_db_result('db_fetch_assoc', [['table' => $raw]]);
+	plugin_test_queue_slices(['plugin_flowview_nbar_data', $early, $slice]);
+
+	// the ids of the #295 table and its records, the ids of the slice before the range, and of the slice in it
+	plugin_test_queue_db_result('db_fetch_assoc', []);
+	plugin_test_queue_db_result('db_fetch_row', $first === false ? false : ['first' => $first, 'last' => $last]);
+	plugin_test_queue_db_result('db_fetch_assoc', []);
+
+	$result = flowview_nbar_backfill($hour, $hour + 3600, fn () => null);
+
+	expect($result['complete'])->toBe($complete ? ['plugin_flowview_nbar_data', $slice] : [$slice]);
+	expect($result['slices'])->toBe(2);
+	expect($GLOBALS['__test_locks'])->toBe([]);
+})->with([
+	'#295 records inside the range'      => [strtotime('2026-03-07 12:00:00'), strtotime('2026-03-07 12:59:00'), true],
+	'#295 records before the range'      => [strtotime('2026-03-07 10:00:00'), strtotime('2026-03-07 12:59:00'), false],
+	'#295 table that is already empty'   => [null, null, true],
+	'#295 records that can not be read'  => [false, null, false],
+]);
+
+it('leaves the legacy tables alone while another process works on them', function () {
+	plugin_test_hold_lock('flowview_nbar_legacy');
+
+	expect(flowview_nbar_backfill(0, PHP_INT_MAX, fn () => null))->toMatchArray(['busy' => true, 'slices' => 0, 'complete' => []]);
+	expect(flowview_nbar_drop_legacy(['plugin_flowview_nbar_data_2026066']))->toBeFalse();
+	expect(flowview_nbar_purge_legacy(fn () => null))->toBeFalse();
+	expect(implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql')))->not->toContain('DROP TABLE', 'UPDATE `');
+});
+
+it('drops only legacy tables, and the id map once none is left', function ($left, $map_dropped) {
+	$said = [];
+
+	plugin_test_queue_slices($left);
+
+	expect(flowview_nbar_drop_legacy(['plugin_flowview_nbar_data_202606612', 'plugin_flowview_queries', 'plugin_flowview_nbar_data'], function ($text) use (&$said) {
+		$said[] = $text;
+	}))->toBe(2);
+
+	$drops = array_values(array_filter(flowview_test_sql('db_execute'), fn ($sql) => str_starts_with($sql, 'DROP')));
+	expect($drops)->toBe(array_merge(['DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202606612`', 'DROP TABLE IF EXISTS `plugin_flowview_nbar_data`'], $map_dropped ? ['DROP TABLE IF EXISTS plugin_flowview_app_migrate'] : []));
+	expect($said)->toBe(['NBAR legacy: dropped plugin_flowview_nbar_data_202606612', 'NBAR legacy: dropped plugin_flowview_nbar_data']);
+})->with([
+	'none left'    => [[], true],
+	'others left'  => [['plugin_flowview_nbar_data_202606613'], false],
+]);
+
+it('drops every legacy table on request, whatever was copied, but keeps the summaries', function () {
+	plugin_test_queue_slices(['plugin_flowview_nbar_data', 'plugin_flowview_nbar_data_202606612']);
+	plugin_test_queue_slices([]);
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_nbar_names');
+	plugin_test_queue_db_result('db_fetch_cell', '');
+
+	expect(flowview_nbar_purge_legacy(fn () => null))->toBe(3);
+
+	$sql = implode("\n", flowview_test_sql('db_execute'));
+	expect($sql)->toContain(
+		'DROP TABLE IF EXISTS `plugin_flowview_nbar_data`',
+		'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_202606612`',
+		'DROP TABLE IF EXISTS `plugin_flowview_nbar_names`'
+	)->not->toContain('plugin_flowview_nbar_apps', 'plugin_flowview_app_migrate_tables');
+	expect($GLOBALS['__test_locks'])->toBe([]);
+
+	// without a reporter, both log what they drop
+	plugin_test_reset();
+	plugin_test_queue_slices([]);
+	flowview_nbar_drop_legacy(['plugin_flowview_nbar_data_202606612']);
+	plugin_test_queue_slices([]);
+	plugin_test_queue_slices([]);
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_nbar_names');
+	flowview_nbar_purge_legacy();
+
+	expect(array_slice($GLOBALS['__test_cacti_log'], -2))->toBe(['NBAR legacy: dropped plugin_flowview_nbar_data_202606612', 'NBAR legacy: dropped plugin_flowview_nbar_names']);
 });
 
 it('adds the application columns of the console tables once', function () {
@@ -258,9 +340,9 @@ it('adds the application columns of the console tables once', function () {
 
 it('leaves a partition another process is altering', function () {
 	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_raw_2026066');
-	plugin_test_queue_db_result('db_fetch_cell_prepared', 0);
+	plugin_test_hold_lock('flowview_alter_plugin_flowview_raw_2026066');
 
-	expect(flowview_app_add_column('plugin_flowview_raw_2026066'))->toBeFalse();
+	expect(flowview_app_add_column('plugin_flowview_raw_2026066', 0))->toBeFalse();
 	expect(flowview_test_sql('db_execute'))->toBe([]);
 });
 
@@ -344,6 +426,14 @@ describe('the upgrade to applications in the raw partitions', function () {
 
 		plugin_test_reset();
 		expect(flowview_nbar_keep_unbuildable_hours())->toBe(0);
+	});
+
+	it('tries again later while another process works on the legacy tables', function () {
+		flowview_test_upgrade_tables();
+		plugin_test_hold_lock('flowview_nbar_legacy');
+
+		expect(flowview_nbar_upgrade(fn () => null))->toBeFalse();
+		expect(end($GLOBALS['__test_cacti_log']))->toContain('another process is working on the legacy NBAR tables');
 	});
 
 	it('stops when the NBAR tables can not be created or the history can not be converted', function () {

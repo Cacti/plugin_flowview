@@ -49,6 +49,8 @@ $longopts  = [
 	'add-column',
 	'backfill-from-nbar',
 	'no-rematerialize',
+	'keep-legacy',
+	'drop-legacy',
 	'rebuild-summaries',
 	'start:',
 	'end:',
@@ -179,6 +181,11 @@ if (isset($options['add-column'])) {
 if (isset($options['backfill-from-nbar'])) {
 	$result = flowview_nbar_backfill((int) $start, (int) $end, $say, isset($options['add-column']));
 
+	if ($result['busy']) {
+		print 'ERROR: Another process, such as the upgrade, is working on the legacy NBAR tables, try again later' . PHP_EOL;
+		exit(1);
+	}
+
 	$say(sprintf('Backfill complete: %d legacy slice(s), %d flow(s) given their application, %d partition(s) changed', $result['slices'], $result['rows'], cacti_sizeof($result['partitions'])));
 
 	if (cacti_sizeof($result['skipped'])) {
@@ -190,6 +197,31 @@ if (isset($options['backfill-from-nbar'])) {
 
 		$say(sprintf('Dropped the cached results of the changed partitions, and started materializing %d Filter(s) for them', cacti_sizeof($filters)));
 	}
+
+	if (isset($options['keep-legacy'])) {
+		$say(sprintf('Kept the %d legacy table(s) that were copied completely, as --keep-legacy asked', cacti_sizeof($result['complete'])));
+	} elseif (cacti_sizeof($result['complete'])) {
+		$say(sprintf('Dropped %d legacy table(s) that were copied completely', (int) flowview_nbar_drop_legacy($result['complete'], $say)));
+	}
+
+	$left = cacti_sizeof(fv_nbar_legacy_tables());
+
+	if ($left) {
+		$say(sprintf('%d legacy table(s) remain, as their range was not covered or a partition of theirs was skipped.  The NBAR retention drops them, or use --drop-legacy', $left));
+	}
+}
+
+if (isset($options['drop-legacy'])) {
+	$say('Dropping every table of the first NBAR reports, whether or not their applications were copied onto the raw flows');
+
+	$dropped = flowview_nbar_purge_legacy($say);
+
+	if ($dropped === false) {
+		print 'ERROR: Another process, such as the upgrade or a backfill, is working on the legacy NBAR tables, try again later' . PHP_EOL;
+		exit(1);
+	}
+
+	$say(sprintf('Dropped %d legacy table(s).  The NBAR summaries are kept', $dropped));
 }
 
 if (isset($options['rebuild-summaries'])) {
@@ -245,9 +277,13 @@ function display_help(): void {
 	print '--profile=EXPORTER=PROFILE --listener-id=N' . PHP_EOL;
 	print '                                   Set the application decoder of a stream: ' . implode(', ', array_keys(flowview_app_profiles())) . PHP_EOL;
 	print '--add-column [--start --end]       Add app_id to raw partitions created before application support' . PHP_EOL;
-	print '--backfill-from-nbar [--start --end] [--add-column] [--no-rematerialize]' . PHP_EOL;
+	print '--backfill-from-nbar [--start --end] [--add-column] [--no-rematerialize] [--keep-legacy]' . PHP_EOL;
 	print '                                   Copy the applications of the legacy NBAR slices onto the raw flows,' . PHP_EOL;
-	print '                                   then materialize the Filters of the changed partitions again' . PHP_EOL;
+	print '                                   materialize the Filters of the changed partitions again, and drop' . PHP_EOL;
+	print '                                   the legacy tables that were copied completely unless --keep-legacy' . PHP_EOL;
+	print '--drop-legacy                      Drop every table of the first NBAR reports (#295/#297) now, copied or' . PHP_EOL;
+	print '                                   not.  Their applications are lost for the flows not backfilled yet,' . PHP_EOL;
+	print '                                   and their names if the upgrade has not moved them yet' . PHP_EOL;
 	print '--rebuild-summaries [--start --end]' . PHP_EOL;
 	print '                                   Summarise the retained hours again, for instance after a backfill' . PHP_EOL . PHP_EOL;
 }

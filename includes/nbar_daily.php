@@ -163,7 +163,7 @@ function fv_nbar_daily_build(int $listener, int $day, int $target): int {
  * @return int
  */
 function fv_nbar_daily_refresh(int $budget = 20): int {
-	if ((int) flowview_db_fetch_cell("SELECT GET_LOCK(CONCAT('flowview_nbar_daily:',LEFT(SHA2(DATABASE(),256),16)),0)") !== 1) {
+	if (!flowview_lock_acquire('flowview_nbar_daily', FLOWVIEW_LOCK_WORKER_TTL)) {
 		return 0;
 	}
 	$deadline = microtime(true) + max(1, (int) $budget);
@@ -215,7 +215,7 @@ function fv_nbar_daily_refresh(int $budget = 20): int {
 			$done += $progress;
 		} while ($progress && microtime(true) < $deadline);
 	} finally {
-		flowview_db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('flowview_nbar_daily:',LEFT(SHA2(DATABASE(),256),16)))");
+		flowview_lock_release('flowview_nbar_daily');
 	}
 
 	return $done;

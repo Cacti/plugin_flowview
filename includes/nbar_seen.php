@@ -69,7 +69,7 @@ function fv_nbar_seen_merge(array &$total, array $row): void {
  * @return int
  */
 function fv_nbar_seen_backfill(int $budget = 10): int {
-	if ((int) flowview_db_fetch_cell("SELECT GET_LOCK(CONCAT('flowview_nbar_summary:',LEFT(SHA2(DATABASE(),256),16)),0)") !== 1) {
+	if (!flowview_lock_acquire('flowview_nbar_summary', FLOWVIEW_LOCK_WORKER_TTL)) {
 		return 0;
 	}
 	$daily     = false;
@@ -83,7 +83,7 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 	}
 
 	try {
-		$daily = (int) flowview_db_fetch_cell("SELECT GET_LOCK(CONCAT('flowview_nbar_daily:',LEFT(SHA2(DATABASE(),256),16)),0)") === 1;
+		$daily = flowview_lock_acquire('flowview_nbar_daily', FLOWVIEW_LOCK_WORKER_TTL);
 
 		if (!$daily) {
 			return 0;
@@ -197,9 +197,9 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 		}
 
 		if ($daily) {
-			flowview_db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('flowview_nbar_daily:',LEFT(SHA2(DATABASE(),256),16)))");
+			flowview_lock_release('flowview_nbar_daily');
 		}
-		flowview_db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('flowview_nbar_summary:',LEFT(SHA2(DATABASE(),256),16)))");
+		flowview_lock_release('flowview_nbar_summary');
 	}
 
 	return $done;

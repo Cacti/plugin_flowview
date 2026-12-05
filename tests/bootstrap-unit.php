@@ -103,6 +103,11 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_exec']       = array();
 		$GLOBALS['__test_get_timespan'] = null;
 		$GLOBALS['__test_tables']     = array();
+		$GLOBALS['__test_locks']      = array();
+		$GLOBALS['__test_lock_affected'] = 0;
+		$GLOBALS['flowview_locks_held'] = array();
+		$GLOBALS['__test_lock_table_missing'] = false;
+		unset($GLOBALS['__test_lock_read']);
 		$_GET     = array();
 		$_POST    = array();
 		$_REQUEST = array();
@@ -162,9 +167,85 @@ if (!function_exists('plugin_test_db_result')) {
 	}
 }
 
+if (!function_exists('plugin_test_lock_sql')) {
+	/*
+	 * The lease table of includes/locks.php, kept in $GLOBALS['__test_locks'] so a lock
+	 * never takes a queued result.  A test holds a lock for another process by adding
+	 * name => ['token' => ..., 'owner' => ..., 'expires' => ...] to it.
+	 */
+	function plugin_test_lock_sql(string $sql, array $params) {
+		$locks = &$GLOBALS['__test_locks'];
+		$GLOBALS['__test_lock_affected'] = 0;
+
+		$sql = ltrim($sql);
+
+		if (str_starts_with($sql, 'CREATE TABLE')) {
+			$GLOBALS['__test_lock_table_missing'] = false;
+
+			return true;
+		}
+
+		if (str_starts_with($sql, 'INSERT IGNORE')) {
+			if (!empty($GLOBALS['__test_lock_table_missing'])) {
+				return false;
+			}
+
+			if (!isset($locks[$params[0]])) {
+				$locks[$params[0]] = array('token' => $params[1], 'owner' => $params[2], 'expires' => time() + $params[3]);
+				$GLOBALS['__test_lock_affected'] = 1;
+			}
+
+			return true;
+		}
+
+		if (str_starts_with($sql, 'SELECT')) {
+			/* a test can make the read return an older lease, as a replica might */
+			return $GLOBALS['__test_lock_read'] ?? ($locks[$params[0]] ?? array());
+		}
+
+		if (str_starts_with($sql, 'DELETE')) {
+			if (($locks[$params[0]]['token'] ?? '') === $params[1]) {
+				unset($locks[$params[0]]);
+				$GLOBALS['__test_lock_affected'] = 1;
+			}
+
+			return true;
+		}
+
+		if (str_contains($sql, 'beats = beats + 1')) {
+			if (($locks[$params[1]]['token'] ?? '') === $params[2]) {
+				$locks[$params[1]]['expires'] = time() + $params[0];
+				$GLOBALS['__test_lock_affected'] = 1;
+			}
+
+			return true;
+		}
+
+		/* a takeover, of an expired lease or of the token that was read */
+		$name = $params[3];
+
+		if (isset($locks[$name]) && (isset($params[4]) ? $locks[$name]['token'] === $params[4] : $locks[$name]['expires'] < time())) {
+			$locks[$name] = array('token' => $params[0], 'owner' => $params[1], 'expires' => time() + $params[2]);
+			$GLOBALS['__test_lock_affected'] = 1;
+		}
+
+		return true;
+	}
+}
+
+if (!function_exists('plugin_test_hold_lock')) {
+	/* a lock another host holds, which this process can not take over */
+	function plugin_test_hold_lock(string $name, int $expires_in = 600) {
+		$GLOBALS['__test_locks'][$name] = array('token' => str_repeat('f', 32), 'owner' => 'another-host:1', 'expires' => time() + $expires_in);
+	}
+}
+
 if (!function_exists('db_execute')) {
 	function db_execute($sql, $log = true, $conn = false) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute', 'sql' => $sql, 'params' => array(), 'conn' => $conn);
+		if (str_contains($sql, 'plugin_flowview_locks')) {
+			return plugin_test_lock_sql($sql, array());
+		}
 		return plugin_test_db_result('db_execute', true);
 	}
 }
@@ -172,6 +253,9 @@ if (!function_exists('db_execute')) {
 if (!function_exists('db_execute_prepared')) {
 	function db_execute_prepared($sql, $params = array(), $log = true, $conn = false) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute_prepared', 'sql' => $sql, 'params' => $params, 'conn' => $conn);
+		if (str_contains($sql, 'plugin_flowview_locks')) {
+			return plugin_test_lock_sql($sql, $params);
+		}
 		return plugin_test_db_result('db_execute_prepared', true);
 	}
 }
@@ -200,6 +284,9 @@ if (!function_exists('db_fetch_row')) {
 if (!function_exists('db_fetch_row_prepared')) {
 	function db_fetch_row_prepared($sql, $params = array(), $log = true, $conn = false) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_fetch_row_prepared', 'sql' => $sql, 'params' => $params, 'conn' => $conn);
+		if (str_contains($sql, 'plugin_flowview_locks')) {
+			return plugin_test_lock_sql($sql, $params);
+		}
 		return plugin_test_db_result('db_fetch_row_prepared', array());
 	}
 }
@@ -634,6 +721,12 @@ if (!function_exists('exec_with_timeout')) {
 
 if (!function_exists('db_affected_rows')) {
 	function db_affected_rows($conn = false) {
+		$last = end($GLOBALS['__test_db_calls']);
+
+		if (is_array($last) && str_contains($last['sql'], 'plugin_flowview_locks')) {
+			return $GLOBALS['__test_lock_affected'];
+		}
+
 		return plugin_test_db_result('db_affected_rows', 0);
 	}
 }

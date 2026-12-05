@@ -56,6 +56,7 @@ if (
 }
 
 require_once(__DIR__ . '/applications.php');
+require_once(__DIR__ . '/locks.php');
 
 /**
  * @param mixed $id
@@ -5056,8 +5057,10 @@ function flowview_live_shard_key(array $query, array $shard): string {
  * @return bool Whether the lock was taken within the wait time
  */
 function flowview_live_shard_lock(string $key): bool {
-	return (int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)',
-		[FLOWVIEW_LIVE_SHARD_LOCK . $key, FLOWVIEW_LIVE_SHARD_LOCK_WAIT]) === 1;
+	// a worker runs the map query under the lock for at most the parallel run limit
+	$ttl = max(600, 2 * (int) read_config_option('flowview_parallel_runlimit'));
+
+	return flowview_lock_acquire(FLOWVIEW_LIVE_SHARD_LOCK . $key, $ttl, FLOWVIEW_LIVE_SHARD_LOCK_WAIT);
 }
 
 /**
@@ -5068,7 +5071,7 @@ function flowview_live_shard_lock(string $key): bool {
  * @return void
  */
 function flowview_live_shard_unlock(string $key): void {
-	flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [FLOWVIEW_LIVE_SHARD_LOCK . $key]);
+	flowview_lock_release(FLOWVIEW_LIVE_SHARD_LOCK . $key);
 }
 
 /**
@@ -5412,7 +5415,7 @@ function flowview_get_pending_partition_alters(array $tables, string $raw_engine
 function flowview_alter_partition(string $table, string $raw_engine, bool $print = true, int $wait = FLOWVIEW_ALTER_LOCK_WAIT, ?callable $before = null): string {
 	$lock = FLOWVIEW_ALTER_LOCK . $table;
 
-	if ((int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', [$lock, $wait]) !== 1) {
+	if (!flowview_lock_acquire($lock, FLOWVIEW_LOCK_ALTER_TTL, $wait)) {
 		return 'busy';
 	}
 
@@ -5431,7 +5434,7 @@ function flowview_alter_partition(string $table, string $raw_engine, bool $print
 
 		return 'altered';
 	} finally {
-		flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [$lock]);
+		flowview_lock_release($lock);
 	}
 }
 
@@ -5734,7 +5737,7 @@ function flowview_convert_partition_engine(string $table, string $raw_engine): b
 	/* the poller does not wait for another process altering it, and checks it again under the lock */
 	$lock = FLOWVIEW_ALTER_LOCK . $table;
 
-	if ((int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', [$lock, 0]) !== 1) {
+	if (!flowview_lock_acquire($lock, FLOWVIEW_LOCK_ALTER_TTL)) {
 		return false;
 	}
 
@@ -5749,7 +5752,7 @@ function flowview_convert_partition_engine(string $table, string $raw_engine): b
 			flowview_db_execute("ALTER TABLE $table ENGINE=$raw_engine");
 		}
 	} finally {
-		flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [$lock]);
+		flowview_lock_release($lock);
 	}
 
 	return true;

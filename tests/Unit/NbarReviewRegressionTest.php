@@ -49,15 +49,15 @@ it('renders a chart failure without aborting the report', function () {
 	expect(ob_get_clean())->toContain('Unable to load application chart');
 });
 it('does not change session isolation when its original value is unavailable', function () {
-	foreach ([1, false, false, 1] as $value) {
+	foreach ([false, false] as $value) {
 		plugin_test_queue_db_result('db_fetch_cell', $value);
 	}
 	expect(fv_nbar_seen_backfill())->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('transaction_isolation', 'tx_isolation', 'RELEASE_LOCK')->not->toContain('SET SESSION');
+	expect($sql)->toContain('transaction_isolation', 'tx_isolation', 'DELETE FROM plugin_flowview_locks')->not->toContain('SET SESSION');
 });
 it('defers date backfill when DML limits are unsupported', function () {
-	foreach ([1, 'REPEATABLE-READ', 1, false] as $value) {
+	foreach (['REPEATABLE-READ', false] as $value) {
 		plugin_test_queue_db_result('db_fetch_cell', $value);
 	}
 	expect(fv_nbar_seen_backfill())->toBe(0);

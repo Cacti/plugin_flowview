@@ -33,9 +33,7 @@ require_once(__DIR__ . '/nbar_daily.php');
  * @return int
  */
 function fv_nbar_summary_refresh(int $budget = 20, bool $supervised = false): int {
-	$lock = flowview_db_fetch_row("SELECT GET_LOCK(CONCAT('flowview_nbar_summary:',LEFT(SHA2(DATABASE(),256),16)),0) acquired");
-
-	if ((int) ($lock['acquired'] ?? 0) !== 1) {
+	if (!flowview_lock_acquire('flowview_nbar_summary', FLOWVIEW_LOCK_WORKER_TTL)) {
 		return 0;
 	}
 	$done    = 0;
@@ -75,7 +73,7 @@ function fv_nbar_summary_refresh(int $budget = 20, bool $supervised = false): in
 			}
 		}
 	} finally {
-		flowview_db_fetch_row("SELECT RELEASE_LOCK(CONCAT('flowview_nbar_summary:',LEFT(SHA2(DATABASE(),256),16))) released");
+		flowview_lock_release('flowview_nbar_summary');
 	}
 
 	return $done + fv_nbar_daily_refresh() + fv_nbar_seen_backfill(5);

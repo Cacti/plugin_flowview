@@ -15,7 +15,7 @@ it('handles terminating count requests and preserves bounded account cache state
 		$entry = $result['session']['fv_nbar_counts'][str_repeat('a', 64)] ?? [];
 
 		if (in_array($scenario, ['scoped', 'scoped-listing-failed'], true)) {
-			expect($sql)->toContain('GET_LOCK', 'RELEASE_LOCK');
+			expect($sql)->toContain('INSERT IGNORE INTO plugin_flowview_locks', 'DELETE FROM plugin_flowview_locks');
 			$counts = array_values(array_filter($result['calls'], fn ($c) => $c['fn'] === 'db_fetch_row_prepared'));
 
 			if ($scenario === 'scoped') {
@@ -29,7 +29,7 @@ it('handles terminating count requests and preserves bounded account cache state
 				expect($entry)->not->toHaveKey('total');
 			}
 		} elseif (in_array($scenario, ['ready', 'failed', 'background-ready', 'background-failed'], true)) {
-			expect($sql)->toContain('GET_LOCK', 'max_statement_time=90', 'RELEASE_LOCK');
+			expect($sql)->toContain('INSERT IGNORE INTO plugin_flowview_locks', 'max_statement_time=90', 'DELETE FROM plugin_flowview_locks');
 			$counts = array_values(array_filter($result['calls'], fn ($c) => $c['fn'] === 'db_fetch_row_prepared'));
 			expect($counts[0]['params'])->toBe([3]);
 

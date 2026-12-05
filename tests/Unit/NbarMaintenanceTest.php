@@ -121,8 +121,9 @@ it('rejects a build with no initial hourly state', function () {
 });
 
 it('skips hourly maintenance while another worker holds its lock', function () {
+	plugin_test_hold_lock('flowview_nbar_summary');
 	expect(fv_nbar_summary_refresh())->toBe(0);
-	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($c) => !str_contains($c['sql'], 'plugin_flowview_locks')))->toBe([]);
 });
 
 it('requires all overlapping hours to be ready before using a daily revision', function ($state, $expected) {
@@ -151,13 +152,19 @@ it('keeps observation dates unknown when any contributing row lacks dates', func
 	expect($total['_seen_missing'])->toBeTrue();
 });
 
+it('does not start date backfill while the hourly worker runs', function () {
+	plugin_test_hold_lock('flowview_nbar_summary');
+	expect(fv_nbar_seen_backfill())->toBe(0);
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($c) => !str_contains($c['sql'], 'plugin_flowview_locks')))->toBe([]);
+});
+
 it('does not start date backfill without both scoped locks', function () {
-	plugin_test_queue_db_result('db_fetch_cell', 1);
+	plugin_test_hold_lock('flowview_nbar_daily');
 	plugin_test_queue_db_result('db_fetch_cell', 'REPEATABLE-READ');
-	plugin_test_queue_db_result('db_fetch_cell', 0);
 	expect(fv_nbar_seen_backfill())->toBe(0);
 	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
-	expect($sql)->toContain('RELEASE_LOCK', 'REPEATABLE READ');
+	expect($sql)->toContain('DELETE FROM plugin_flowview_locks', 'REPEATABLE READ');
+	expect(array_keys($GLOBALS['__test_locks']))->toBe(['flowview_nbar_daily']);
 	expect($sql)->not->toContain('UPDATE plugin_flowview_nbar_');
 });
 
@@ -185,7 +192,7 @@ it('stops dropping raw slices and summary batches once the maintenance deadline 
 it('shares one deadline between the raw slice drops and the summary deletions', function () {
 	plugin_test_queue_slices(['plugin_flowview_nbar_data_200000000', 'plugin_flowview_nbar_data_200000001']);
 	fv_nbar_cleanup(30);
-	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+	$sql = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => !str_contains($sql, 'plugin_flowview_locks')));
 	expect(array_slice($sql, 1, 2))->toBe(['DROP TABLE IF EXISTS `plugin_flowview_nbar_data_200000000`', 'DROP TABLE IF EXISTS `plugin_flowview_nbar_data_200000001`']);
 	expect(implode(' ', array_slice($sql, 3)))->toContain('DELETE FROM plugin_flowview_nbar_apps');
 });

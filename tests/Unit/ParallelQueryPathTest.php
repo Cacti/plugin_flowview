@@ -508,13 +508,12 @@ describe('a shard worker on the live partition', function () {
 	it('runs the scan once and keeps it for the other panels', function () use ($query, $shard) {
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', $shard);
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
 
 		parallel_database_child_runner(5, 2);
 
 		expect(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO parallel_database_query_shard_cache'))->toHaveCount(1)
-			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'RELEASE_LOCK'))->toHaveCount(1)
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_locks'))->toHaveCount(1)
 			->and(plugin_test_db_calls('db_execute', 'INSERT INTO parallel_database_query_map_5'))->toHaveCount(1)
 			->and($GLOBALS['__test_unregistered'])->toBe(array(array('flowview', 'db_shard_5', 2)));
 	});
@@ -522,7 +521,6 @@ describe('a shard worker on the live partition', function () {
 	it('reuses the scan another worker just ran', function () use ($query, $shard) {
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', $shard);
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		plugin_test_queue_db_result('db_fetch_row_prepared', array('results' => json_encode(array(array('src_addr' => '10.0.0.1', 'bytes' => 5)))));
 
 		parallel_database_child_runner(5, 2);
@@ -540,7 +538,7 @@ describe('a shard worker on the live partition', function () {
 		parallel_database_child_runner(5, 2);
 
 		expect(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toHaveCount(1)
-			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'GET_LOCK'))->toBeEmpty();
+			->and(plugin_test_db_calls('db_execute_prepared', 'plugin_flowview_locks'))->toBeEmpty();
 	});
 
 	it('scans a whole cold partition and caches it for the next report', function () use ($query, $shard) {

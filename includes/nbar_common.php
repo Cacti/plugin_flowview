@@ -23,6 +23,7 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once(__DIR__ . '/locks.php');
 require_once(__DIR__ . '/nbar_partition.php');
 require_once(__DIR__ . '/nbar_seen.php');
 require_once(__DIR__ . '/nbar_summary.php');

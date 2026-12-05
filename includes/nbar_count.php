@@ -117,9 +117,8 @@ function fv_nbar_count_request(): never {
 	}
 	// Release the account session lock so navigation remains available during counting.
 	session_write_close();
-	$locked = flowview_db_fetch_cell("SELECT GET_LOCK(CONCAT('flowview_nbar_page_count:',LEFT(SHA2(DATABASE(),256),16)),0)");
-
-	if ((int) $locked !== 1) {
+	// the count is bounded by set_time_limit(100) below, well inside the lease
+	if (!flowview_lock_acquire('flowview_nbar_page_count', 300)) {
 		fv_nbar_count_response(['status' => 'busy']);
 	}
 	// Return promptly; subsequent polls read the completed session cache.
@@ -144,7 +143,7 @@ function fv_nbar_count_request(): never {
 		// The raw slices could not be listed, so the count is reported as unavailable.
 		cacti_log('NBAR count: ' . $e->getMessage(), false, 'FLOWVIEW');
 	} finally {
-		flowview_db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('flowview_nbar_page_count:',LEFT(SHA2(DATABASE(),256),16)))");
+		flowview_lock_release('flowview_nbar_page_count');
 	}
 
 	if (!is_array($row) || !isset($row['total'])) {

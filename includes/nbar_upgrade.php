@@ -45,6 +45,11 @@
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/nbar_common.php');
 
+if (!defined('FLOWVIEW_NBAR_LEGACY_LOCK')) {
+	/* the upgrade, the backfill and the drops of the legacy NBAR tables take turns under this lock */
+	define('FLOWVIEW_NBAR_LEGACY_LOCK', 'flowview_nbar_legacy');
+}
+
 /**
  * Add the application columns of the console tables.
  *
@@ -77,10 +82,11 @@ function flowview_app_schema_upgrade(): void {
  * is altered by the upgrade, and older partitions only on request.
  *
  * @param string $table
+ * @param float  $wait  Seconds to wait for another process altering it
  *
  * @return bool Whether the partition has the column
  */
-function flowview_app_add_column(string $table): bool {
+function flowview_app_add_column(string $table, float $wait = 600): bool {
 	if (!preg_match('/^plugin_flowview_raw_[0-9]+$/', $table) || !flowview_db_table_exists($table, false)) {
 		return false;
 	}
@@ -91,7 +97,7 @@ function flowview_app_add_column(string $table): bool {
 
 	$lock = FLOWVIEW_ALTER_LOCK . $table;
 
-	if ((int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', [$lock, 600]) !== 1) {
+	if (!flowview_lock_acquire($lock, FLOWVIEW_LOCK_ALTER_TTL, $wait)) {
 		return false;
 	}
 
@@ -106,7 +112,7 @@ function flowview_app_add_column(string $table): bool {
 
 		return (bool) flowview_db_column_exists($table, 'app_id', false);
 	} finally {
-		flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [$lock]);
+		flowview_lock_release($lock);
 	}
 }
 
@@ -283,15 +289,45 @@ function flowview_nbar_legacy_migrate(?callable $say = null): bool {
  * @param callable|null $say         Progress reporter
  * @param bool          $add_columns Add app_id to partitions that do not have it yet
  *
- * @return array slices, rows, partitions (that were updated) and skipped (partitions without app_id)
+ * A legacy table is complete when the range covered all of its records and
+ * every partition they could belong to was updated, so it can be dropped.
+ *
+ * @return array slices, rows, partitions (that were updated), skipped (partitions without app_id),
+ *               complete (the legacy tables fully copied) and busy (another process holds the legacy tables)
  */
 function flowview_nbar_backfill(int $from, int $to, ?callable $say = null, bool $add_columns = false): array {
 	$say ??= static function (string $text): void {
 		cacti_log($text, false, 'FLOWVIEW');
 	};
 
-	$result = ['slices' => 0, 'rows' => 0, 'partitions' => [], 'skipped' => []];
-	$raw    = [];
+	$result = ['slices' => 0, 'rows' => 0, 'partitions' => [], 'skipped' => [], 'complete' => [], 'busy' => false];
+
+	if (!flowview_lock_acquire(FLOWVIEW_NBAR_LEGACY_LOCK, FLOWVIEW_LOCK_ALTER_TTL)) {
+		$result['busy'] = true;
+
+		return $result;
+	}
+
+	try {
+		return flowview_nbar_backfill_locked($from, $to, $say, $add_columns, $result);
+	} finally {
+		flowview_lock_release(FLOWVIEW_NBAR_LEGACY_LOCK);
+	}
+}
+
+/**
+ * The backfill, under the legacy lock.
+ *
+ * @param int      $from        Inclusive start in Unix seconds
+ * @param int      $to          Exclusive end in Unix seconds
+ * @param callable $say         Progress reporter
+ * @param bool     $add_columns Add app_id to partitions that do not have it yet
+ * @param array    $result      The empty result
+ *
+ * @return array
+ */
+function flowview_nbar_backfill_locked(int $from, int $to, callable $say, bool $add_columns, array $result): array {
+	$raw = [];
 
 	foreach (flowview_get_partition_tables() as $table) {
 		$start = flowview_table_name_to_time($table, 'start_time');
@@ -311,8 +347,9 @@ function flowview_nbar_backfill(int $from, int $to, ?callable $say = null, bool 
 
 		flowview_nbar_legacy_map($hexes);
 
-		$low  = max($slice['start'], $from);
-		$high = min($slice['end'], $to);
+		$low      = max($slice['start'], $from);
+		$high     = min($slice['end'], $to);
+		$complete = flowview_nbar_legacy_covered($slice, $from, $to);
 
 		foreach ($raw as [$table, $start, $end]) {
 			if ($end + 3600 <= $low || $start - 3600 >= $high) {
@@ -321,6 +358,7 @@ function flowview_nbar_backfill(int $from, int $to, ?callable $say = null, bool 
 
 			if (!flowview_db_column_exists($table, 'app_id', false) && (!$add_columns || !flowview_app_add_column($table))) {
 				$result['skipped'][$table] = true;
+				$complete                  = false;
 
 				continue;
 			}
@@ -350,6 +388,8 @@ function flowview_nbar_backfill(int $from, int $to, ?callable $say = null, bool 
 				AND r.end_time < FROM_UNIXTIME(' . ($part_high + 120) . ')');
 
 			if ($updated === false) {
+				$complete = false;
+
 				continue;
 			}
 
@@ -363,6 +403,10 @@ function flowview_nbar_backfill(int $from, int $to, ?callable $say = null, bool 
 
 		$result['slices']++;
 
+		if ($complete) {
+			$result['complete'][] = $slice['table'];
+		}
+
 		$say(sprintf('NBAR backfill: %s, %d flow(s) given their application so far', $slice['table'], $result['rows']));
 	}
 
@@ -370,6 +414,103 @@ function flowview_nbar_backfill(int $from, int $to, ?callable $say = null, bool 
 	$result['skipped']    = array_keys($result['skipped']);
 
 	return $result;
+}
+
+/**
+ * Whether a backfill range covers every record of a legacy table.  The single
+ * table of #295 covers any time, so its records are looked at.
+ *
+ * @param array $slice table, start and end
+ * @param int   $from  Inclusive start in Unix seconds
+ * @param int   $to    Exclusive end in Unix seconds
+ *
+ * @return bool
+ */
+function flowview_nbar_legacy_covered(array $slice, int $from, int $to): bool {
+	if ($slice['end'] !== PHP_INT_MAX) {
+		return $slice['start'] >= $from && $slice['end'] <= $to;
+	}
+
+	$bounds = flowview_db_fetch_row('SELECT MIN(minute) AS first, MAX(minute) AS last FROM `' . $slice['table'] . '`');
+
+	if (!is_array($bounds)) {
+		return false;
+	}
+
+	return !isset($bounds['first']) || ((int) $bounds['first'] >= $from && (int) $bounds['last'] < $to);
+}
+
+/**
+ * Drop legacy NBAR tables, and the map of their ids once none is left.
+ *
+ * @param array         $tables The legacy tables
+ * @param callable|null $say    Progress reporter
+ *
+ * @return int|false The number dropped, or false when another process holds the legacy tables
+ */
+function flowview_nbar_drop_legacy(array $tables, ?callable $say = null): int|false {
+	$say ??= static function (string $text): void {
+		cacti_log($text, false, 'FLOWVIEW');
+	};
+
+	if (!flowview_lock_acquire(FLOWVIEW_NBAR_LEGACY_LOCK, FLOWVIEW_LOCK_ALTER_TTL)) {
+		return false;
+	}
+
+	try {
+		$dropped = 0;
+
+		foreach ($tables as $table) {
+			if (fv_nbar_legacy_bounds((string) $table) !== null && flowview_db_execute('DROP TABLE IF EXISTS `' . $table . '`') !== false) {
+				$say("NBAR legacy: dropped $table");
+				$dropped++;
+			}
+		}
+
+		if (!cacti_sizeof(fv_nbar_legacy_tables())) {
+			flowview_db_execute('DROP TABLE IF EXISTS plugin_flowview_app_migrate');
+		}
+
+		return $dropped;
+	} finally {
+		flowview_lock_release(FLOWVIEW_NBAR_LEGACY_LOCK);
+	}
+}
+
+/**
+ * Drop every table of the first NBAR reports, whether or not its records were
+ * copied onto the raw flows yet: the slices, the single table of #295, the
+ * names and the id map.  The NBAR summaries are kept, and their conversion
+ * still finishes, without the names it had not moved into the dictionary yet.
+ *
+ * @param callable|null $say Progress reporter
+ *
+ * @return int|false The number of tables dropped, or false when another process holds the legacy tables
+ */
+function flowview_nbar_purge_legacy(?callable $say = null): int|false {
+	$say ??= static function (string $text): void {
+		cacti_log($text, false, 'FLOWVIEW');
+	};
+
+	if (!flowview_lock_acquire(FLOWVIEW_NBAR_LEGACY_LOCK, FLOWVIEW_LOCK_ALTER_TTL)) {
+		return false;
+	}
+
+	try {
+		// the legacy lock is held, so the drop can not be refused
+		$dropped = (int) flowview_nbar_drop_legacy(array_column(fv_nbar_legacy_tables(), 'table'), $say);
+
+		foreach (['plugin_flowview_nbar_names', 'plugin_flowview_app_migrate'] as $table) {
+			if (flowview_db_table_exists($table, false) && flowview_db_execute("DROP TABLE IF EXISTS `$table`") !== false) {
+				$say("NBAR legacy: dropped $table");
+				$dropped++;
+			}
+		}
+
+		return $dropped;
+	} finally {
+		flowview_lock_release(FLOWVIEW_NBAR_LEGACY_LOCK);
+	}
 }
 
 /**
@@ -412,6 +553,8 @@ function flowview_app_rematerialize(array $partitions): array {
  * @return bool
  */
 function flowview_nbar_upgrade(?callable $say = null): bool {
+	flowview_lock_create_table();
+
 	if (!flowview_db_create_nbar_tables()) {
 		return false;
 	}
@@ -424,6 +567,27 @@ function flowview_nbar_upgrade(?callable $say = null): bool {
 		flowview_app_add_column($live);
 	}
 
+	if (!flowview_lock_acquire(FLOWVIEW_NBAR_LEGACY_LOCK, FLOWVIEW_LOCK_ALTER_TTL)) {
+		cacti_log('NBAR upgrade: another process is working on the legacy NBAR tables, the upgrade will try again', false, 'FLOWVIEW');
+
+		return false;
+	}
+
+	try {
+		return flowview_nbar_upgrade_legacy($say);
+	} finally {
+		flowview_lock_release(FLOWVIEW_NBAR_LEGACY_LOCK);
+	}
+}
+
+/**
+ * The conversion of the legacy NBAR history, under the legacy lock.
+ *
+ * @param callable|null $say Progress reporter
+ *
+ * @return bool
+ */
+function flowview_nbar_upgrade_legacy(?callable $say): bool {
 	if (!flowview_nbar_legacy_migrate($say)) {
 		return false;
 	}

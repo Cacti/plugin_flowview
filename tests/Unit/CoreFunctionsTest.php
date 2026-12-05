@@ -1303,9 +1303,7 @@ describe('preparing the partitions before they are scanned', function () {
 
 	it('converts the engine of a partition when no alter is running on it', function () {
 		plugin_test_queue_db_result('db_fetch_assoc', array());
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		plugin_test_queue_db_result('db_fetch_cell_prepared', 'InnoDB');
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 
 		expect(flowview_convert_partition_engine('plugin_flowview_raw_202629214', 'Aria'))->toBeTrue();
 
@@ -1314,18 +1312,19 @@ describe('preparing the partitions before they are scanned', function () {
 		}), 'sql');
 
 		$locks = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return strpos($call['sql'], '_LOCK(') !== false;
+			return strpos($call['sql'], 'plugin_flowview_locks') !== false;
 		}));
 
 		expect(array_values($sql))->toBe(array('ALTER TABLE plugin_flowview_raw_202629214 ENGINE=Aria'))
-			->and($locks[0]['sql'])->toContain('GET_LOCK')
-			->and($locks[0]['params'])->toBe(array('flowview_alter_plugin_flowview_raw_202629214', 0))
-			->and($locks[1]['sql'])->toContain('RELEASE_LOCK');
+			->and($locks[0]['sql'])->toContain('INSERT IGNORE INTO plugin_flowview_locks')
+			->and($locks[0]['params'][0])->toBe('flowview_alter_plugin_flowview_raw_202629214')
+			->and(end($locks)['sql'])->toContain('DELETE FROM plugin_flowview_locks')
+			->and($GLOBALS['__test_locks'])->toBe(array());
 	});
 
 	it('does not wait for, or repeat, an alter another process holds the lock for', function () {
 		plugin_test_queue_db_result('db_fetch_assoc', array());
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+		plugin_test_hold_lock('flowview_alter_plugin_flowview_raw_202629214');
 
 		expect(flowview_convert_partition_engine('plugin_flowview_raw_202629214', 'Aria'))->toBeFalse()
 			->and(array_filter($GLOBALS['__test_db_calls'], function ($call) {
@@ -1335,9 +1334,7 @@ describe('preparing the partitions before they are scanned', function () {
 
 	it('does not convert a partition that was converted while it waited for the lock', function () {
 		plugin_test_queue_db_result('db_fetch_assoc', array());
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		plugin_test_queue_db_result('db_fetch_cell_prepared', 'Aria');
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 
 		expect(flowview_convert_partition_engine('plugin_flowview_raw_202629214', 'Aria'))->toBeTrue()
 			->and(array_filter($GLOBALS['__test_db_calls'], function ($call) {
@@ -1717,26 +1714,28 @@ describe('sharing one scan of the live partition', function () {
 			->and($key)->not->toBe('abc');
 	});
 
-	it('takes and releases a named lock on that key', function () {
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
+	it('takes and releases a lock on that key that outlives the parallel run limit', function () {
+		$GLOBALS['__test_config']['flowview_parallel_runlimit'] = 900;
 
-		expect(flowview_live_shard_lock('k1'))->toBeTrue();
+		expect(flowview_live_shard_lock('k1'))->toBeTrue()
+			->and($GLOBALS['__test_locks']['flowview_live_k1']['expires'])->toBeGreaterThanOrEqual(time() + 1800);
 
 		flowview_live_shard_unlock('k1');
 
-		$calls = array_values($GLOBALS['__test_db_calls']);
+		$calls = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+			return strpos($call['sql'], 'plugin_flowview_locks') !== false;
+		}));
 
-		expect($calls[0]['sql'])->toContain('GET_LOCK')
-			->and($calls[0]['params'])->toBe(array('flowview_live_k1', FLOWVIEW_LIVE_SHARD_LOCK_WAIT))
-			->and($calls[1]['sql'])->toContain('RELEASE_LOCK')
-			->and($calls[1]['params'])->toBe(array('flowview_live_k1'));
+		expect($calls[0]['sql'])->toContain('INSERT IGNORE INTO plugin_flowview_locks')
+			->and($calls[0]['params'][0])->toBe('flowview_live_k1')
+			->and(end($calls)['sql'])->toContain('DELETE FROM plugin_flowview_locks')
+			->and($GLOBALS['__test_locks'])->toBe(array());
 	});
 
-	it('reports a lock that was not obtained in time', function () {
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+	it('reports a lock another worker holds as not obtained', function () {
+		plugin_test_hold_lock('flowview_live_k1');
 
-		expect(flowview_live_shard_lock('k1'))->toBeFalse();
+		expect(flowview_lock_acquire('flowview_live_k1', 600, 0))->toBeFalse();
 	});
 
 	it('reuses a recent live result', function () {
@@ -1943,7 +1942,6 @@ describe('altering a partition under its lock, from the table as it is then', fu
 		$table = 'plugin_flowview_raw_202629214';
 		$seen  = array();
 
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		($this->schema)($table, 'InnoDB');
 
 		$result = flowview_alter_partition($table, 'Aria', false, 60, function ($plan) use (&$seen) {
@@ -1951,31 +1949,31 @@ describe('altering a partition under its lock, from the table as it is then', fu
 		});
 
 		$lock = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return strpos($call['sql'], '_LOCK(') !== false;
+			return strpos($call['sql'], 'plugin_flowview_locks') !== false;
 		}));
 
 		expect($result)->toBe('altered')
 			->and($seen)->toBe(array('ENGINE=Aria ROW_FORMAT=page'))
 			->and(($this->alters)())->toBe(array("ALTER TABLE $table  ENGINE=Aria ROW_FORMAT=page"))
-			->and($lock[0]['params'])->toBe(array("flowview_alter_$table", 60))
-			->and($lock[1]['sql'])->toContain('RELEASE_LOCK');
+			->and($lock[0]['params'][0])->toBe("flowview_alter_$table")
+			->and($lock[0]['params'][3])->toBe(FLOWVIEW_LOCK_ALTER_TTL)
+			->and(end($lock)['sql'])->toContain('DELETE FROM plugin_flowview_locks');
 	});
 
 	it('does not alter a table another process already altered', function () {
 		$table = 'plugin_flowview_raw_202629214';
 
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		($this->schema)($table, 'Aria');
 
 		expect(flowview_alter_partition($table, 'Aria', false, 60))->toBe('current')
 			->and(($this->alters)())->toBe(array())
 			->and(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-				return strpos($call['sql'], 'RELEASE_LOCK') !== false;
+				return strpos($call['sql'], 'DELETE FROM plugin_flowview_locks') !== false;
 			}))->toHaveCount(1);
 	});
 
 	it('leaves a table alone when the lock is not had in time', function () {
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+		plugin_test_hold_lock('flowview_alter_plugin_flowview_raw_202629214');
 
 		expect(flowview_alter_partition('plugin_flowview_raw_202629214', 'Aria', false, 1))->toBe('busy')
 			->and(($this->alters)())->toBe(array())
@@ -2004,7 +2002,7 @@ describe('altering a partition under its lock, from the table as it is then', fu
 			->and(plugin_test_read_source('cli/materialize_queries.php'))->not->toContain('flowview_apply_partition_alter(')
 			->and(plugin_test_read_source('cli/flowview_upgrade.php'))->toContain("flowview_alter_partition(\$t['TABLE_NAME'], \$raw_engine)")
 			->and(plugin_test_read_source('cli/flowview_upgrade.php'))->not->toContain('flowview_apply_partition_alter(')
-			->and(plugin_test_read_source('includes/functions.php'))->toMatch('/function flowview_convert_partition_engine.*?GET_LOCK\(\?, \?\)\', \[\$lock, 0\]/s');
+			->and(plugin_test_read_source('includes/functions.php'))->toMatch('/function flowview_convert_partition_engine.*?flowview_lock_acquire\(\$lock, FLOWVIEW_LOCK_ALTER_TTL\)\)/s');
 	});
 });
 
