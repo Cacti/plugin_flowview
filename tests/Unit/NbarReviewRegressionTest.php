@@ -16,6 +16,17 @@ it('selects an exact count deadline for the actual flow database', function ($ve
 	$call = end($GLOBALS['__test_db_calls']);
 	expect($call['sql'])->toContain($fragment)->and($call['params'])->toBe([3])->and($call['conn'])->toBe('review-database');
 })->with([['11.8.9-MariaDB', 'SET STATEMENT max_statement_time=90 FOR SELECT'], ['8.0.44', 'SELECT /*+ MAX_EXECUTION_TIME(90000) */']]);
+it('bounds a SELECT on MariaDB and on every MySQL from 8.0, and refuses where it can not', function ($version, $expected) {
+	plugin_test_queue_db_result('db_fetch_cell', $version);
+	expect(fv_nbar_bounded_select('SELECT 1', 30))->toBe($expected);
+})->with([
+	'MariaDB'            => ['11.8.9-MariaDB', 'SET STATEMENT max_statement_time=30 FOR SELECT 1'],
+	'MySQL 8'            => ['8.0.44', 'SELECT /*+ MAX_EXECUTION_TIME(30000) */ 1'],
+	'MySQL 9'            => ['9.1.0', 'SELECT /*+ MAX_EXECUTION_TIME(30000) */ 1'],
+	'MySQL 5.7'          => ['5.7.44', null],
+	'an unreadable server' => [false, null],
+]);
+
 it('does not execute an unbounded count when the backend is unknown', function () {
 	expect(fv_nbar_count_query('SELECT 1', []))->toBeFalse();
 	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);

@@ -190,18 +190,12 @@ if ($nbar_dates_adjusted) {
 	$custom            = true;
 	$nbar_range_notice = __('Dates adjusted to the %s-day NBAR retention window.', $nbar_retention_days, 'flowview');
 }
-// The primary key starts with capture/minute, so each lookup reads its first record.
-$nbar_earliest   = null;
+// a capture whose flows can not be read is reported, rather than shown as empty
 $nbar_data_error = false;
 
 foreach ($lid === 0 ? $combined_lids : [$lid] as $nbar_capture_id) {
-	$nbar_first = fv_nbar_data_edge($nbar_capture_id);
-
-	if ($nbar_first === false) {
+	if (fv_nbar_data_edge($nbar_capture_id) === false) {
 		$nbar_data_error = true;
-	} elseif (isset($nbar_first['minute'])) {
-		$nbar_first_minute = max($nbar_now - $nbar_retention_days * 86400, (int) $nbar_first['minute']);
-		$nbar_earliest     = $nbar_earliest === null ? $nbar_first_minute : min($nbar_earliest, $nbar_first_minute);
 	}
 }
 $seconds = max(1, $end - $start);
@@ -229,14 +223,6 @@ if (!isset(($context['report'][0] === 's' ? $stat_report_array : $print_report_a
 }
 $context_json                  = json_encode($context, JSON_THROW_ON_ERROR);
 $base                          = 'flowview.php?' . http_build_query(['action' => 'view', 'report' => 'nbar', 'listener' => $lid, 'predefined_timespan' => $timespan, 'lock_range' => 1, 'family' => $family, 'date1' => date('Y-m-d H:i', $start), 'date2' => date('Y-m-d H:i', $end), 'context' => $context_json, 'host' => $host]);
-$return                        = $context;
-$return['action']              = 'view';
-$return['device_id']           = $lid;
-$return['date1']               = date('Y-m-d H:i', $start);
-$return['date2']               = date('Y-m-d H:i', $end);
-$return['predefined_timespan'] = $timespan;
-$return['section']             = 'flows';
-$return_url                    = 'flowview.php?' . http_build_query($return);
 parse_str((string) parse_url($base, PHP_URL_QUERY), $section_params);
 $section_params['mode'] = $mode;
 fv_section_save('nbar', $section_params);
@@ -296,9 +282,9 @@ print '</div></td></tr>';
 html_end_box();
 include(__DIR__ . '/nbar_setup_guide.php');
 
-print '<script src="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/js/nbar-report.js') . '"></script>';
-print '<script src="' . $config['url_path'] . 'include/js/jquery.tablesorter.widgets.js"></script>';
-print '<script src="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/js/nbar-tables.js') . '"></script>';
+print '<script ' . plugin_flowview_csp_nonce() . ' src="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/js/nbar-report.js') . '"></script>';
+print '<script ' . plugin_flowview_csp_nonce() . ' src="' . plugin_flowview_escape_attr($config['url_path'] . 'include/js/jquery.tablesorter.widgets.js') . '"></script>';
+print '<script ' . plugin_flowview_csp_nonce() . ' src="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/js/nbar-tables.js') . '"></script>';
 
 if ($nbar_data_error) {
 	bottom_footer();

@@ -256,7 +256,8 @@ function flowview_app_is_juniper_id(string $bytes, bool $known = false): bool {
  * @return array|null namespace, scope and key, or null when there is no application
  */
 function flowview_app_decode_ie95(string $bytes, string $ex_addr, string $profile = 'auto', bool $juniper = false): ?array {
-	if ($bytes === '' || trim($bytes, "\0") === '') {
+	// RFC 6759 ids are a few bytes; a longer value is not an application id, and would not fit the dictionary key
+	if ($bytes === '' || strlen($bytes) > 32 || trim($bytes, "\0") === '') {
 		return null;
 	}
 

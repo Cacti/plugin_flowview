@@ -42,7 +42,7 @@ it('does not publish a day when any daily mutation fails', function ($stage) {
 	if ($stage === 'reset') {
 		plugin_test_queue_db_result('db_execute_prepared', false);
 	} elseif ($stage === 'aggregate') {
-		foreach ([true, true, false] as $value) {
+		foreach ([true, true, true, false] as $value) {
 			plugin_test_queue_db_result('db_execute', $value);
 		}
 	} elseif ($stage === 'checkpoint') {
@@ -50,7 +50,7 @@ it('does not publish a day when any daily mutation fails', function ($stage) {
 			plugin_test_queue_db_result('db_execute_prepared', $value);
 		}
 	} else {
-		foreach ([true, true, true, true, true, false] as $value) {
+		foreach ([true, true, true, true, true, true, false] as $value) {
 			plugin_test_queue_db_result('db_execute', $value);
 		}
 	}
@@ -79,7 +79,7 @@ it('plans retained calendar days and seeds only empty hours before the first rec
 	expect($seeds)->toHaveCount(3);
 	expect($seeds[0]['params'])->toBe([2, strtotime('yesterday')]);
 	$sql = implode(' ', array_column($calls, 'sql'));
-	expect($sql)->toContain('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+	expect($sql)->toContain('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'START TRANSACTION')->not->toContain('CONSISTENT SNAPSHOT');
 	expect(plugin_test_held_locks())->toBe([]);
 	expect($sql)->not->toContain('INSERT INTO plugin_flowview_nbar_days');
 });

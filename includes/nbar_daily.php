@@ -88,7 +88,9 @@ function fv_nbar_daily_build(int $listener, int $day, int $target): int {
 	$day      = (int) $day;
 	$target   = (int) $target;
 
-	if (!flowview_db_execute('START TRANSACTION WITH CONSISTENT SNAPSHOT')) {
+	// READ COMMITTED takes no shared locks on the hours read, so a late flow never waits for the build; an hour
+	// that changes meanwhile no longer matches the checkpoint's revision, and the day is built again
+	if (!flowview_db_execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED') || !flowview_db_execute('START TRANSACTION')) {
 		return 0;
 	}
 	$old   = flowview_db_fetch_row_prepared('SELECT * FROM plugin_flowview_nbar_days WHERE listener_id=? AND day=?', [$listener, $day]);

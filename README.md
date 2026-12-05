@@ -102,7 +102,7 @@ https://mariadb.com/resources/blog/mariadb-maxscale-2-1-and-ssl-certificates/
 ## Required:
 
 Before you start, with this version of Flowview, you have to ensure that you are
-at MariaDB 10.5 or above.  Cacti has been shown to support MariaDB upto 11.4.x. 
+running PHP 8.1 or above (CI tests PHP 8.2 through 8.6) and MariaDB 10.5 or above.  Cacti has been shown to support MariaDB upto 11.4.x. 
 MySQL 8.0+ is required. Unfortunately, MySQL does not support Aria Tables and will
 therefore have lower performance than MariaDB for scanning data.
 
@@ -328,17 +328,6 @@ which has the entries Listeners, Filters, Schedules and Databases.
   processes, drops leftover map tables and purges the parallel query cache and
   orphaned shards.  It is meant for developers who want to reset their
   database, must be run as a super user, and requires `--proceed`.
-
-# Possible Bugs?
-
-If you figure out this problem, goto GitHub and create a pulls request or open
-an issue.
-
-# Future Changes
-
-Got any ideas or complaints, please see the Cacti forums or GitHub for a
-resolution.
-
 
 ## Application Visibility (Cisco NBAR2 and vendor equivalents)
 
@@ -746,13 +735,13 @@ IP, application and IP-version filters are applied to the preserved summary fiel
 Daily history follows Cisco Apps (NBAR) History Retention, currently selectable up to
 30 days. Retention is a rolling data window, not a new retention period beginning each time
 a report is opened. Daily summaries are shared source data and are reused for different
-periods, filters and users, subject to listener permissions. Connections reads pages from
+periods, filters and users; access to them is the FlowView realm, as there are no per-capture
+permissions. Connections reads pages from
 this history rather than preparing another full copy for every selection.
 
------------------------------------------------
-Copyright (c) 2004-2026 - The Cacti Group, Inc.
+### Database requirements and exporter identity
 
-NBAR daily summary materialization and observation-date backfill require MariaDB statement deadlines. On MySQL 8, these workers safely defer their DML rather than running without a bound; reports continue through hourly/raw sources. Exact counts use the MySQL SELECT execution-time hint.
+NBAR daily summary materialization and observation-date backfill require MariaDB statement deadlines. On MySQL, these workers safely defer their DML rather than running without a bound, so daily summaries are never built there: reports of 7 to 30 days read the hourly summaries instead, which is slower but complete. Exact counts use the MySQL SELECT execution-time hint.
 
 New NBAR records retain the actual exporter address through hourly and daily summaries. Legacy rows keep their counters with an unknown exporter, and earlier multi-exporter rows cannot be attributed retrospectively.
 
@@ -760,8 +749,21 @@ NBAR maintenance is launched independently of the poller. A registered superviso
 
 NBAR timespan requests keep their session state separate from Flow Reports. Conversation totals exclude IPv4 and IPv6 multicast endpoints, and feed lookup failures are shown separately from empty captures. Retention maintenance drains additional batches across the hourly and daily tables, and expires the legacy NBAR tables of the first reports, within a shared ten-second cleanup budget, under the supervised worker deadline.  The raw flow partitions follow the FlowView Data Retention Policy, so the NBAR summaries can only be materialized again for hours that policy still retains.
 
-Template decoding rejects zero-length fields and invalidates the affected cached template until a valid refresh arrives. Chart fallback labels are grouped by their complete expression, so applications without learned names keep separate slices.
+Chart fallback labels are grouped by their complete expression, so applications without learned names keep separate slices.
 
-The NBAR template cache retains at most 256 templates / 8,192 field definitions in total and 64 templates / 2,048 fields per exporter, across all source IDs. Least recently used entries are evicted and inactive templates expire after 30 minutes (removed lazily on packet activity). Evicted templates are learned again from the next exporter refresh. Numeric data fields must fit unsigned 64-bit values; options scope fields are decoded separately and are not treated as counters.
+Applications are decoded by the collector's own template engine, so there is no separate NBAR template cache: templates are kept per listener, exporter and source id or observation domain, a template with no record length is ignored, a withdrawn IPFIX template is forgotten, and the collector keeps at most 20,000 application ids in memory, reading the rest from the dictionary.
 
 NBAR maintenance supervision uses PHP's direct argv-array process API rather than Cacti's version-dependent timeout command interface, so startup and hard child termination work on the minimum supported Cacti 1.2.29 and newer releases. Both output pipes are drained in bounded chunks.
+
+# Possible Bugs?
+
+If you figure out this problem, goto GitHub and create a pulls request or open
+an issue.
+
+# Future Changes
+
+Got any ideas or complaints, please see the Cacti forums or GitHub for a
+resolution.
+
+-----------------------------------------------
+Copyright (c) 2004-2026 - The Cacti Group, Inc.

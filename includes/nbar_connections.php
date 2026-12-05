@@ -356,7 +356,15 @@ function fv_nbar_connections_direct(array $listeners, int $start, int $end, stri
 		}
 		// Exact fallback for exceptionally deep pages or a flat traffic distribution.
 		$source = '(' . implode(' UNION ALL ', array_map(static function (array $segment): string {return 'SELECT * FROM ' . $segment['source'] . ' s'; }, $segments)) . ')';
-		$result = flowview_db_fetch_assoc_prepared(str_replace(' LIMIT 101 OFFSET ', ' LIMIT ' . $size . ' OFFSET ', fv_nbar_connections_sql($source, $where, $page)), $args);
+
+		// it runs in the web request, so it is bounded like the page count, and is unavailable where it can not be
+		$sql = fv_nbar_bounded_select(str_replace(' LIMIT 101 OFFSET ', ' LIMIT ' . $size . ' OFFSET ', fv_nbar_connections_sql($source, $where, $page)), 30);
+
+		if ($sql === null) {
+			throw new RuntimeException('Cannot bound the connection page query on this database server');
+		}
+
+		$result = flowview_db_fetch_assoc_prepared($sql, $args);
 
 		if (!is_array($result)) {
 			throw new RuntimeException('Cannot read connection page');

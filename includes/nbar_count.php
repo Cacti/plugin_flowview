@@ -176,15 +176,7 @@ function fv_nbar_count_request(): never {
 
 /** Bound a SELECT on the actual FlowView server rather than Cacti's server. */
 function fv_nbar_count_query(string $sql, array $args): array|false|null {
-	$version = flowview_db_fetch_cell('SELECT VERSION()');
+	$bounded = fv_nbar_bounded_select($sql, 90);
 
-	if (is_string($version) && stripos($version, 'MariaDB') !== false) {
-		return flowview_db_fetch_row_prepared('SET STATEMENT max_statement_time=90 FOR ' . $sql, $args);
-	}
-
-	if (is_string($version) && preg_match('/^8[.]/', $version)) {
-		return flowview_db_fetch_row_prepared(preg_replace('/^SELECT /', 'SELECT /*+ MAX_EXECUTION_TIME(90000) */ ', $sql), $args);
-	}
-
-	return false;
+	return $bounded === null ? false : flowview_db_fetch_row_prepared($bounded, $args);
 }

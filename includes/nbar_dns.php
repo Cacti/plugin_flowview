@@ -34,7 +34,10 @@
 function fv_nbar_dns(string $ip): string {
 	global $config;
 
-	if (($GLOBALS['fv_nbar_preferences']['dns'] ?? '1') === '0') {
+	// the account preference, and the Hostname Resolution setting of FlowView, which can turn it off for everyone
+	$method = (int) read_config_option('flowview_dns_method');
+
+	if (($GLOBALS['fv_nbar_preferences']['dns'] ?? '1') === '0' || $method == 2) {
 		return '';
 	}
 	static $names = [], $resolver = null, $started = null;
@@ -64,9 +67,10 @@ function fv_nbar_dns(string $ip): string {
 	if ($resolver === null) {
 		set_include_path($config['base_path'] . '/plugins/flowview' . PATH_SEPARATOR . get_include_path());
 		require_once($config['base_path'] . '/plugins/flowview/Net/DNS2.php');
-		$servers           = array_filter([read_config_option('settings_dns_primary'), read_config_option('settings_dns_secondary')]);
+		// the Mail/Reporting/DNS servers only when FlowView is set to use them, the host's resolvers otherwise
+		$servers           = $method == 1 ? array_filter([read_config_option('settings_dns_primary'), read_config_option('settings_dns_secondary')]) : [];
 		$resolver          = new Net_DNS2_Resolver($servers ? ['nameservers' => array_values($servers)] : []);
-		$resolver->timeout = 1;
+		$resolver->timeout = max(1, (int) ceil((int) read_config_option('settings_dns_timeout') / 1000));
 	}
 
 	try {
@@ -75,7 +79,8 @@ function fv_nbar_dns(string $ip): string {
 		foreach ($response->answer as $answer) {
 			if (!empty($answer->ptrdname)) {
 				$name = rtrim($answer->ptrdname, '.');
-				flowview_db_execute_prepared('INSERT INTO plugin_flowview_dnscache (ip,host,source,arin_verified,arin_id,time) VALUES (?,?,?,0,0,?) ON DUPLICATE KEY UPDATE host=VALUES(host),source=VALUES(source),time=VALUES(time)', [$ip, $name, 'DNS', time()]);
+				// a name the FlowView resolver or ARIN cached is never replaced
+				flowview_db_execute_prepared('INSERT IGNORE INTO plugin_flowview_dnscache (ip,host,source,arin_verified,arin_id,time) VALUES (?,?,?,0,0,?)', [$ip, $name, $method == 1 ? 'Specified DNS' : 'DNS', time()]);
 
 				return $names[$ip] = $name;
 			}

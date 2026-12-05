@@ -115,6 +115,9 @@ it('renders combined IPv6 reports with protected controls and escaped rows', fun
 		for ($i = 0; $i < 7; $i++) {
 			plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
 		}
+
+		// the grouped fallback runs bounded on MariaDB
+		plugin_test_queue_db_result('db_fetch_cell', '11.8.9-MariaDB');
 	}
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['src' => '2001:db8::10', 'dst' => '2001:db8::20', 'sport' => 12345, 'dport' => 443, 'protocol' => 6, 'app_id' => '7', 'name' => '<app>', 'bytes' => 1000000, 'packets' => 20, 'records' => 2, 'first_seen' => $now - 600, 'last_seen' => $now - 60]]);
 	ob_start();

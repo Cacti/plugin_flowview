@@ -81,3 +81,36 @@ it('stops further DNS lookups after the report lookup budget is exhausted', func
 		rmdir($directory);
 	}
 });
+
+it('follows FlowView Hostname Resolution and the DNS timeout, and never replaces another resolver\'s name', function ($method, $expected) {
+	$directory = sys_get_temp_dir() . '/flowview-dns-' . bin2hex(random_bytes(8));
+	mkdir($directory, 0700);
+
+	try {
+		[$stdout, $result] = flowview_test_request(dirname(__DIR__) . '/fixtures/nbar-dns-budget.php', 'method' . $method, $directory);
+		$payload           = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($payload['name'])->toBe($expected['name']);
+		expect($payload['queries'])->toBe($expected['queries']);
+
+		if ($expected['queries']) {
+			expect($payload['options'])->toBe($expected['options']);
+			expect($payload['timeout'])->toBe(3);
+
+			$insert = array_values(array_filter($result['calls'], fn ($c) => str_contains($c['sql'], 'plugin_flowview_dnscache') && str_starts_with($c['sql'], 'INSERT')));
+			expect($insert[0]['sql'])->toStartWith('INSERT IGNORE');
+			expect($insert[0]['params'][2])->toBe($expected['source']);
+		} else {
+			expect($result['calls'])->toBe([]);
+		}
+	} finally {
+		foreach (glob($directory . '/*') as $file) {
+			unlink($file);
+		}
+		rmdir($directory);
+	}
+})->with([
+	'the host\'s resolvers'          => [0, ['name' => 'host.example', 'queries' => 1, 'options' => [], 'source' => 'DNS']],
+	'the Mail/Reporting/DNS servers' => [1, ['name' => 'host.example', 'queries' => 1, 'options' => ['nameservers' => ['198.51.100.53']], 'source' => 'Specified DNS']],
+	'do not resolve'                 => [2, ['name' => '', 'queries' => 0]],
+]);

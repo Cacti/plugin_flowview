@@ -61,6 +61,9 @@ it('lets a stream profile place proprietary selectors in its vendor namespace', 
 it('has no application for an empty or zero applicationId, or when the stream ignores them', function () {
 	expect(flowview_app_decode_ie95('', '192.0.2.1'))->toBeNull();
 	expect(flowview_app_decode_ie95("\0\0\0\0", '192.0.2.1'))->toBeNull();
+	// a value longer than any application id is not stored, so its key can never be cut short and collide
+	expect(flowview_app_decode_ie95("\x0d" . str_repeat("\x01", 32), '192.0.2.1'))->toBeNull();
+	expect(flowview_app_decode_ie95("\x0d" . str_repeat("\x01", 31), '192.0.2.1')['key'])->toBe('13:' . str_repeat('01', 31));
 	expect(flowview_app_identity([95 => hex2bin('0d0001c5')], '192.0.2.1', 'none'))->toBeNull();
 	expect(flowview_app_identity([8 => '192.0.2.1', 12 => '192.0.2.2'], '192.0.2.1'))->toBeNull();
 });

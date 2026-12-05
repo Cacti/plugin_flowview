@@ -47,6 +47,35 @@ function fv_nbar_h(mixed $s): string {
 }
 
 /**
+ * Bound a SELECT on the FlowView database server by a statement time limit:
+ * max_statement_time on MariaDB, the MAX_EXECUTION_TIME hint on MySQL 8.0 and
+ * later.
+ *
+ * @param string $sql     The SELECT
+ * @param int    $seconds The limit
+ *
+ * @return string|null The bounded SELECT, or null when the server can not bound it
+ */
+function fv_nbar_bounded_select(string $sql, int $seconds): ?string {
+	$version = flowview_db_fetch_cell('SELECT VERSION()');
+
+	if (!is_string($version)) {
+		return null;
+	}
+
+	if (stripos($version, 'MariaDB') !== false) {
+		return 'SET STATEMENT max_statement_time=' . $seconds . ' FOR ' . $sql;
+	}
+
+	// MySQL 8.0 and every later release bound a SELECT with the optimizer hint
+	if (preg_match('/^(\d+)[.]/', $version, $major) && (int) $major[1] >= 8) {
+		return (string) preg_replace('/^SELECT /', 'SELECT /*+ MAX_EXECUTION_TIME(' . ($seconds * 1000) . ') */ ', $sql);
+	}
+
+	return null;
+}
+
+/**
  * Read the validated history-retention setting with a short cache.
  *
  * @return int

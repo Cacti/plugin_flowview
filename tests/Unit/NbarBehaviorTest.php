@@ -81,6 +81,44 @@ it('escapes quotes and markup in attributes on Cacti 1.2', function () {
 	expect(plugin_flowview_escape_attr('"<host>&'))->toBe('&quot;&lt;host&gt;&amp;');
 });
 
+it('reports a grouped fallback the server could not read', function () {
+	foreach (range(1, 3) as $unused) {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
+	}
+
+	for ($segment = 0; $segment < 4; $segment++) {
+		$rows = [];
+
+		for ($i = 0; $i < 257; $i++) {
+			$rows[] = ['app_id' => '7', 'src_hex' => 'C000020A', 'dst_hex' => strtoupper(bin2hex(inet_pton('198.18.0.' . ($segment + 1)))), 'sport' => $i, 'dport' => 443, 'protocol' => 6, 'bytes' => '100', 'packets' => '1', 'records' => '1', 'first_seen' => 1800000000, 'last_seen' => 1800000000];
+		}
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);
+	}
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+	plugin_test_queue_db_result('db_fetch_cell', '11.8.9-MariaDB');
+	expect(fn () => fv_nbar_connections_direct([1], 1799971200, 1799985600, '1=1', [], 1))->toThrow(RuntimeException::class, 'Cannot read connection page');
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain('ROLLBACK');
+});
+
+it('reports the grouped fallback as unavailable where the server can not bound it, rather than run it unbounded', function () {
+	foreach (range(1, 3) as $unused) {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
+	}
+
+	for ($segment = 0; $segment < 4; $segment++) {
+		$rows = [];
+
+		for ($i = 0; $i < 257; $i++) {
+			$rows[] = ['app_id' => '7', 'src_hex' => 'C000020A', 'dst_hex' => strtoupper(bin2hex(inet_pton('198.18.0.' . ($segment + 1)))), 'sport' => $i, 'dport' => 443, 'protocol' => 6, 'bytes' => '100', 'packets' => '1', 'records' => '1', 'first_seen' => 1800000000, 'last_seen' => 1800000000];
+		}
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);
+	}
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
+	expect(fn () => fv_nbar_connections_direct([1], 1799971200, 1799985600, '1=1', [], 1))->toThrow(RuntimeException::class, 'Cannot bound the connection page query');
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain('ROLLBACK');
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_fetch_assoc_prepared' && str_contains($c['sql'], 'UNION ALL')))->toBe([]);
+});
+
 it('uses a single grouped fallback before probing a sparse history across every segment', function () {
 	foreach (range(1, 3) as $unused) {
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
@@ -95,8 +133,9 @@ it('uses a single grouped fallback before probing a sparse history across every 
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', $rows);
 	}
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
+	plugin_test_queue_db_result('db_fetch_cell', '11.8.9-MariaDB');
 	expect(fv_nbar_connections_direct([1], 1799971200, 1799985600, '1=1', [], 1))->toBe([]);
 	$calls = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'db_fetch_assoc_prepared'));
 	expect($calls)->toHaveCount(8);
-	expect(end($calls)['sql'])->toContain('UNION ALL');
+	expect(end($calls)['sql'])->toStartWith('SET STATEMENT max_statement_time=30 FOR SELECT')->toContain('UNION ALL');
 });

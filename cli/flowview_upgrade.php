@@ -585,7 +585,10 @@ function flowview_upgrade($current, $old): void {
 
 		foreach($raw_tables as $t) {
 			/* the same locked plan the materializer and poller use, worked out from the table as it is now */
-			flowview_alter_partition($t['TABLE_NAME'], $raw_engine);
+			if (flowview_alter_partition($t['TABLE_NAME'], $raw_engine) === 'busy') {
+				// the materializer or the poller is altering it, and brings it up to date itself
+				cacti_log('WARNING: Partition ' . $t['TABLE_NAME'] . ' was left as it is, as another process held it for ' . FLOWVIEW_ALTER_LOCK_WAIT . ' seconds', false, 'FLOWVIEW');
+			}
 
 			flowview_db_execute('ALTER TABLE plugin_flowview_arin_information
 				MODIFY COLUMN comments VARCHAR(512) NOT NULL default ""');

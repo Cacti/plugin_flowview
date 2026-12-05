@@ -228,9 +228,9 @@ it('restores the database timeout after building or rolling back a daily block',
 	plugin_test_queue_db_result('db_fetch_cell', '7.5');
 
 	if ($fail) {
-		plugin_test_queue_db_result('db_execute', true);
-		plugin_test_queue_db_result('db_execute', true);
-		plugin_test_queue_db_result('db_execute', false);
+		foreach ([true, true, true, false] as $value) {
+			plugin_test_queue_db_result('db_execute', $value);
+		}
 	}
 	expect(fv_nbar_daily_build(3, 1800000000, 1800003600))->toBe($fail ? 0 : 1);
 	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
