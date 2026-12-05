@@ -53,7 +53,7 @@ if (!defined('FLOWVIEW_LOCK_WORKER_TTL')) {
 function flowview_lock_task(string $name): string {
 	$task = 'lock_' . preg_replace('/^flowview_/', '', $name);
 
-	return strlen($task) <= 40 ? $task : 'lock_' . md5($name);
+	return strlen($task) <= 40 ? $task : 'lock_' . substr(hash('sha256', $name), 0, 35);
 }
 
 /**

@@ -31,7 +31,7 @@ it('names a task within the 40 characters of the registry', function ($name, $ta
 })->with([
 	'a worker'          => ['flowview_nbar_daily', 'lock_nbar_daily'],
 	'an hourly table'   => ['flowview_alter_plugin_flowview_raw_202606512', 'lock_alter_plugin_flowview_raw_202606512'],
-	'a live shard key'  => ['flowview_live_' . md5('x'), 'lock_' . md5('flowview_live_' . md5('x'))],
+	'a live shard key'  => ['flowview_live_' . str_repeat('a', 32), 'lock_' . substr(hash('sha256', 'flowview_live_' . str_repeat('a', 32)), 0, 35)],
 ]);
 
 it('lets the process that holds a lock take it again, until it releases it as often', function () {
