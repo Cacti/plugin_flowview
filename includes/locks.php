@@ -27,9 +27,14 @@
  *
  * Every lock is a task of the flowview task type in the processes table,
  * which register_process_start() admits one process at a time.  Cacti keeps
- * that table in InnoDB with a unique task key, so the registry holds across
- * the nodes of a database cluster and a failover.  GET_LOCK() is not used, as
- * it lives on one database server.
+ * the registry in the database, so it holds across the nodes of a database
+ * cluster and a failover.  GET_LOCK() is not used, as it lives on one database
+ * server.
+ *
+ * register_process_start() reports success without checking its INSERT, and
+ * before Cacti serialized admission two contenders could both read an empty
+ * registry and both register, as the task key includes the pid.  A lock is
+ * therefore held only once the registry shows this process alone on the task.
  *
  * The registry retires, and signals, a holder that outlives its timeout, so
  * each lock is registered with a timeout well beyond the work it guards.
@@ -81,7 +86,7 @@ function flowview_lock_acquire(string $name, int $ttl, float $wait = 0): bool {
 	$until = microtime(true) + max(0, $wait);
 	$pause = 0.1;
 
-	while (!register_process_start('flowview', $task, 0, max(1, $ttl))) {
+	while (!flowview_lock_claim($task, $ttl)) {
 		$left = $until - microtime(true);
 
 		if ($left <= 0) {
@@ -104,6 +109,44 @@ function flowview_lock_acquire(string $name, int $ttl, float $wait = 0): bool {
 	}
 
 	return true;
+}
+
+/**
+ * Register for a lock's task, and keep the registration only if this process
+ * is then the only one on the task.  Two contenders that registered together
+ * cannot both see themselves alone, as each reads after its own INSERT; both
+ * may give way, and take turns as they retry.
+ *
+ * @param string $task The registry task
+ * @param int    $ttl  Seconds after which the registry retires the holder
+ *
+ * @return bool Whether this process holds the task
+ */
+function flowview_lock_claim(string $task, int $ttl): bool {
+	if (!register_process_start('flowview', $task, 0, max(1, $ttl))) {
+		return false;
+	}
+
+	// without a registry, register_process_start() admits every process
+	if (!db_table_exists('processes')) {
+		return true;
+	}
+
+	$pids = array_map('intval', array_column(db_fetch_assoc_prepared('SELECT pid
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = 0',
+		['flowview', $task]), 'pid'));
+
+	if ($pids === [getmypid()]) {
+		return true;
+	}
+
+	// a contender registered alongside, or the INSERT failed; give way to it
+	unregister_process('flowview', $task, 0, getmypid());
+
+	return false;
 }
 
 /**

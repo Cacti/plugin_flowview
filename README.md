@@ -659,9 +659,14 @@ connections over them, nor kept across a failover.  The work that must not
 run twice at once (altering a raw partition, the NBAR summary and daily
 workers, the page count of a report, the shared scan of the live partition
 and the legacy NBAR tables) registers a task of the `flowview` type in
-Cacti's process registry instead, through `register_process_start()`.  Cacti
-keeps that registry in InnoDB with a unique task key, so one process at a time
-holds a task across the nodes of a cluster.  A task is unregistered when its
+Cacti's process registry instead, through `register_process_start()`.  The
+registry lives in the database, so it is shared by the nodes of a cluster.
+`register_process_start()` does not check its own INSERT, and on Cacti 1.2.x
+two processes that read the registry at the same moment can both register, as
+the registry's key includes the pid.  FlowView therefore reads the registry
+back after registering, and holds a task only when its own process is the one
+registered on it; otherwise it removes its registration and waits its turn.
+A task is unregistered when its
 work ends, or when its process does, even on a fatal error.  Its timeout is
 far beyond the work it guards (an hour for the NBAR workers, a day for an
 alter, as a copying `ALTER TABLE` of a large partition can run for hours), as

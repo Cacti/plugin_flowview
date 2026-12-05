@@ -68,6 +68,40 @@ it('takes a lock once the holder lets it go while it waits', function () {
 	expect(plugin_test_lock_events())->toBe(['register lock_test', 'register lock_test']);
 });
 
+it('gives way to a contender that registered alongside it, and takes the lock once the contender leaves', function () {
+	// two processes that both read an empty registry both register; neither may hold the lock while both are there
+	$GLOBALS['__test_process_rivals']['flowview|lock_test|0'] = [getmypid() + 1];
+
+	expect(flowview_lock_acquire('test', 60, 0.2))->toBeFalse();
+	expect($GLOBALS['flowview_locks_held'])->toBe([]);
+	expect(plugin_test_held_locks())->toBe([]);
+	expect(end($GLOBALS['__test_db_calls']))->toMatchArray(['fn' => 'unregister_process', 'params' => ['lock_test', 0, getmypid()]]);
+
+	unset($GLOBALS['__test_process_rivals']['flowview|lock_test|0']);
+
+	expect(flowview_lock_acquire('test', 60))->toBeTrue();
+	expect(plugin_test_held_locks())->toBe(['lock_test']);
+});
+
+it('does not hold a lock whose registration never reached the registry', function () {
+	// register_process_start() reports success even when its INSERT fails
+	$GLOBALS['__test_registry_insert_fails'] = true;
+
+	expect(flowview_lock_acquire('test', 60, 0.2))->toBeFalse();
+	expect($GLOBALS['flowview_locks_held'])->toBe([]);
+
+	$GLOBALS['__test_registry_insert_fails'] = false;
+
+	expect(flowview_lock_acquire('test', 60))->toBeTrue();
+});
+
+it('takes a lock without a registry, as Cacti then admits every process', function () {
+	$GLOBALS['__test_tables']['processes']   = false;
+	$GLOBALS['__test_registry_insert_fails'] = true;
+
+	expect(flowview_lock_acquire('test', 60))->toBeTrue();
+});
+
 it('gives back the locks of this process as it ends, but not those a parent process holds', function () {
 	expect(flowview_lock_acquire('mine', 60))->toBeTrue();
 	expect(flowview_lock_acquire('mine', 60))->toBeTrue();

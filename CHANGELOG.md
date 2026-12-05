@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Hold a FlowView lock only once the process registry shows this process alone on the task, as register_process_start() does not check its INSERT and on Cacti 1.2.x two processes could both register and run a summary build or partition ALTER at once
+* issue: The application chart reads only the five largest applications and the overall total from the database, and the report refreshes its timespan menu whether it is a Select2 or a jQuery UI menu
 * issue: A DNS server setting the resolver rejects no longer fails the NBAR report pages, and the report ignores timespan answers that arrive after a newer choice
 * feature: Keep the application dictionary bounded: learned applications record the day they were last seen, the NBAR maintenance removes the learned ones neither retention can still use, and at most 100,000 are learned
 * feature: Put app_id right after protocol in the raw partitions, with the flow metadata ahead of the counters, in fresh and upgraded partitions alike

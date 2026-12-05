@@ -104,6 +104,8 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_get_timespan'] = null;
 		$GLOBALS['__test_tables']     = array();
 		$GLOBALS['__test_processes']  = array();
+		$GLOBALS['__test_process_rivals']        = array();
+		$GLOBALS['__test_registry_insert_fails'] = false;
 		$GLOBALS['__test_fail_sql']   = array();
 		$GLOBALS['flowview_locks_held'] = array();
 		$_GET     = array();
@@ -234,6 +236,14 @@ if (!function_exists('db_fetch_assoc')) {
 
 if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $conn = false) {
+		/* the registry read-back of a lock: the registered pid, and any rival that registered alongside */
+		if (str_starts_with($sql, 'SELECT pid') && str_contains($sql, 'FROM processes') && count($params) == 2) {
+			$key  = "{$params[0]}|{$params[1]}|0";
+			$pids = array_merge(isset($GLOBALS['__test_processes'][$key]) ? array($GLOBALS['__test_processes'][$key]) : array(), $GLOBALS['__test_process_rivals'][$key] ?? array());
+
+			return array_map(fn ($pid) => array('pid' => $pid), $pids);
+		}
+
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_fetch_assoc_prepared', 'sql' => $sql, 'params' => $params, 'conn' => $conn);
 		return plugin_test_db_result('db_fetch_assoc_prepared', array());
 	}
@@ -669,18 +679,27 @@ if (!function_exists('register_process_start')) {
 	function register_process_start($name, $type, $id = 0, $timeout = 300) {
 		$GLOBALS['__test_db_calls'][] = ['fn' => 'register_process_start', 'sql' => $name, 'params' => [$type, $id, $timeout]];
 
+		$key = "$name|$type|$id";
+
 		if (!empty($GLOBALS['__test_db_results']['register_process_start'])) {
-			return plugin_test_db_result('register_process_start', true);
+			$started = plugin_test_db_result('register_process_start', true);
+
+			if ($started) {
+				$GLOBALS['__test_processes'][$key] = getmypid();
+			}
+
+			return $started;
 		}
 
 		/* a registry: a task another process holds is refused */
-		$key = "$name|$type|$id";
 
 		if (isset($GLOBALS['__test_processes'][$key])) {
 			return false;
 		}
 
-		$GLOBALS['__test_processes'][$key] = getmypid();
+		if (empty($GLOBALS['__test_registry_insert_fails'])) {
+			$GLOBALS['__test_processes'][$key] = getmypid();
+		}
 
 		return true;
 	}
