@@ -3292,7 +3292,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* the Stream is part of the Filter too, so it is also taken from the saved Filter */
 	if (isset($data['ex_addr']) && $data['ex_addr'] != '-1' && $data['ex_addr'] != '' && $data['ex_addr'] != '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'ex_addr = ?';
+		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . 'ex_addr = ?';
 		$sql_params[] = $data['ex_addr'];
 	}
 

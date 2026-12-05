@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: A Filter for every Listener with one Stream selected produced invalid SQL, as the Stream condition did not start the WHERE clause
 * issue: With Max Concurrent Threads set to 1, apply the Filter and the date range to every partition.  Reports with one map query read every flow of each partition the time span touched, ignoring the Filter, and reports with two map queries failed with an SQL error whenever the Filter set a field
 * compat: Replace constructs deprecated in PHP 8.5 (the no-op `curl_close()` call in `setup.php`); the replacements also run on PHP 8.2
 * issue#308: Launch the background database upgrade only once and raise the "upgrading in the background" notice a single time, instead of relaunching the CLI and repeating the notice on every Plugins page visit while the recorded version still lags the code. A crashed upgrade past its process timeout is relaunched, and the CLI clears the notice and records the new version when it finishes. Whitelist the customer-created config.php in manifest.json so upgrade pruning never touches it, and run flowview_upgrade.php via __DIR__ so it works when invoked from outside the Cacti root
