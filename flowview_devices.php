@@ -116,6 +116,10 @@ switch (get_request_var('action')) {
 		export_template();
 
 		break;
+	case 'app_profile':
+		save_stream_app_profile();
+
+		break;
 	case 'save':
 		save_device();
 
@@ -132,6 +136,43 @@ switch (get_request_var('action')) {
 		bottom_footer();
 
 		break;
+}
+
+/**
+ * Saves the application decoder profile of one inbound stream, sent by the
+ * profile selector of the Inbound Streams table.  The listener reads it again
+ * within 5 minutes.  Called from this script's main request-dispatch switch
+ * when action=app_profile.
+ *
+ * @return void
+ */
+function save_stream_app_profile(): void {
+	$device_id = get_filter_request_var('id');
+	$ex_addr   = get_nfilter_request_var('ex_addr');
+	$profile   = get_nfilter_request_var('profile');
+
+	header('Content-Type: application/json');
+
+	if (!array_key_exists($profile, flowview_app_profiles()) || !flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false)) {
+		print json_encode(['saved' => false]);
+
+		exit;
+	}
+
+	flowview_db_execute_prepared('UPDATE plugin_flowview_device_streams
+		SET app_profile = ?
+		WHERE device_id = ?
+		AND ex_addr = ?',
+		[$profile, $device_id, $ex_addr]);
+
+	print json_encode(['saved' => flowview_db_affected_rows() > 0 || flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM plugin_flowview_device_streams
+		WHERE device_id = ?
+		AND ex_addr = ?
+		AND app_profile = ?',
+		[$device_id, $ex_addr, $profile]) > 0]);
+
+	exit;
 }
 
 /**
@@ -184,7 +225,7 @@ function export_template(): void {
 
 		exit;
 	} else {
-		raise_message_javascript('notemplate', __('No Flow Template was found for Device ID:%s and Template ID:%s', $device_id, $template_id, 'flowview'), MESSAGE_LEVEL_ERROR);
+		raise_message_javascript('notemplate', __('No Flow Template was found for Device ID:%s and Template ID:%s', $device_id, $template_id, 'flowview'), '', MESSAGE_LEVEL_ERROR);
 
 		exit;
 	}
@@ -480,6 +521,11 @@ function edit_device(): void {
 					'align'   => 'right'
 				),
 				array(
+					'display' => __('Application Profile', 'flowview'),
+					'align'   => 'left',
+					'tip'     => __('How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends.', 'flowview')
+				),
+				array(
 					'display' => __('Last Updated', 'flowview'),
 					'align'   => 'right',
 					'tip'     => __('Active Streams update every 5 minutes', 'flowview')
@@ -487,6 +533,9 @@ function edit_device(): void {
 			);
 
 			html_header($display_array, 1);
+
+			$profiles     = flowview_app_profiles();
+			$has_profiles = flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false);
 
 			if (cacti_sizeof($streams)) {
 				$i = 0;
@@ -519,6 +568,25 @@ function edit_device(): void {
 					form_selectable_cell(get_colored_device_status($disabled, $status), $i);
 					form_selectable_cell($row['version'], $i, '', 'right');
 					form_selectable_cell($row['templates'], $i, '', 'right');
+
+					if ($has_profiles) {
+						$select = '<select class="fvAppProfile" data-ex-addr="' . html_escape($row['ex_addr']) . '">';
+
+						foreach ($profiles as $key => $label) {
+							if ($key == 'auto' && !empty($row['app_profile_detected'])) {
+								$label = __('Auto Detect (%s)', $profiles[$row['app_profile_detected']] ?? $row['app_profile_detected'], 'flowview');
+							}
+
+							$select .= '<option value="' . html_escape($key) . '"' . ($key == ($row['app_profile'] ?? 'auto') ? ' selected' : '') . '>' . html_escape($label) . '</option>';
+						}
+
+						$select .= '</select>';
+
+						form_selectable_cell($select, $i);
+					} else {
+						form_selectable_cell(__('Upgrade Pending', 'flowview'), $i);
+					}
+
 					form_selectable_cell($row['last_updated'], $i, '', 'right');
 					form_end_row();
 
@@ -529,6 +597,21 @@ function edit_device(): void {
 			}
 
 			html_end_box(false);
+
+			?>
+			<script type='text/javascript' <?php print plugin_flowview_csp_nonce(); ?>>
+			$(function() {
+				$('.fvAppProfile').off('change').on('change', function() {
+					$.post('flowview_devices.php?action=app_profile', {
+						__csrf_magic: csrfMagicToken,
+						id: <?php print (int) $device['id']; ?>,
+						ex_addr: $(this).data('ex-addr'),
+						profile: $(this).val()
+					});
+				});
+			});
+			</script>
+			<?php
 		}
 	} else {
 		if (!isset_request_var('ex_addr')) {
@@ -747,8 +830,8 @@ function edit_device(): void {
 							form_selectable_cell($row['ex_addr'], $i);
 							form_selectable_cell($row['template_id'], $i);
 							form_selectable_cell($ti['name'], $i);
-							form_selectable_cell(get_colored_field_column($ti['field_id']), $i);
-							form_selectable_cell($ti['field_id'], $i, '', 'right');
+							form_selectable_cell(get_colored_field_column($ti['key'] ?? (int) $ti['field_id']), $i);
+							form_selectable_cell($ti['key'] ?? $ti['field_id'], $i, '', 'right');
 							form_selectable_cell($ti['pack'], $i, '', 'right');
 							form_selectable_cell($ti['length'], $i, '', 'right');
 							form_selectable_cell($ti['unpack'], $i, '', 'right');

@@ -6,6 +6,19 @@ installation guidance and source-checked behavior.
 --- develop ---
 
 * compat: Replace constructs deprecated in PHP 8.5 (the no-op `curl_close()` call in `setup.php`); the replacements also run on PHP 8.2
+* dev: Pass the timeout details and severity in their Cacti message argument positions.
+
+* feature: Add Cisco Apps (NBAR) reports with IPv4/IPv6 application totals, conversations, paged connections, per-account capture/network options, recent-record status, first/last observation dates and a router setup guide
+* feature: Maintain reusable per-capture NBAR hourly/daily summaries through the existing Cacti poller, with raw partial-boundary fallback and a separate retention setting capped at 30 days
+* feature: Store the application of every NetFlow v9 and IPFIX flow in the new app_id column of the raw partitions, decoded by the collector's one template engine (including Options Templates), and name it in the new plugin_flowview_applications dictionary; the NBAR summaries are materialized from the raw partitions instead of a second copy of the flows
+* feature: Decode the application of Cisco NBAR2 (RFC 6759), Fortinet, Juniper SRX AppID, Palo Alto App-ID, SonicWall, ntop nProbe and Citrix NetScaler/SD-WAN exports, with a per-stream Application Profile that is detected automatically or set on the Listener's Inbound Streams
+* feature: Add an Application statistical report and an Applications filter to FlowView Filters, and mark application-bearing templates as Supported (Application) in the template viewer
+* feature: Add cli/flowview_applications.php to import application catalogs produced from your own devices, set stream profiles, add app_id to older partitions, backfill the applications of the first NBAR reports onto the raw flows and rebuild the NBAR summaries
+* feature: Upgrade installations of the first NBAR reports (#295/#297) by moving their names into the application dictionary, converting their summaries, backfilling the hours not yet summarised and expiring their legacy plugin_flowview_nbar_data tables
+* issue: Read the enterprise number of IPFIX enterprise elements from after the field, key enterprise elements by enterprise and id, and stop treating NetFlow v9 field types above 32767 (Palo Alto, nProbe, Cisco ASA) as enterprise elements, which misaligned every later field of the template
+* issue: Decode numbers sent in fewer bytes than their type for any width, IPFIX variable length fields and template withdrawals, and keep templates per source id / observation domain
+* issue: Report every template that lacks a required field as unsupported, not only the first one
+
 * issue#308: Launch the background database upgrade only once and raise the "upgrading in the background" notice a single time, instead of relaunching the CLI and repeating the notice on every Plugins page visit while the recorded version still lags the code. A crashed upgrade past its process timeout is relaunched, and the CLI clears the notice and records the new version when it finishes. Whitelist the customer-created config.php in manifest.json so upgrade pruning never touches it, and run flowview_upgrade.php via __DIR__ so it works when invoked from outside the Cacti root
 * issue#306: Match flows that start before and end after the report time window; flows are still read only from the partitions inside that window
 * dev: Run the CI poller with the shared runner group so RRD files and structured directories pass permission verification

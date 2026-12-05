@@ -22,8 +22,8 @@ beforeAll(function () {
 	if (!function_exists('number_format_i18n'))  { function number_format_i18n($number, $decimals = 0) { return number_format($number, $decimals); } }
 
 	if (!function_exists('raise_message_javascript')) {
-		function raise_message_javascript($title, $message, $level) {
-			$GLOBALS['__test_javascript_messages'][] = array($title, $message, $level);
+		function raise_message_javascript($title, $header, $message, $level = null) {
+			$GLOBALS['__test_javascript_messages'][] = array($title, $header, $message, $level);
 		}
 	}
 
@@ -222,6 +222,52 @@ describe('running a report', function () {
 			->and($output['table'])->toContain('Bytes/Packet');
 	});
 
+	it('renders an Application report, filtered by application name, with the names of its applications', function () {
+		$GLOBALS['__test_config']['flowview_parallel_threads']              = 1;
+		$GLOBALS['__test_columns']['plugin_flowview_raw_2024001']['app_id'] = true;
+		$GLOBALS['__test_columns']['plugin_flowview_raw_2024002']['app_id'] = true;
+
+		plugin_test_queue_partitions(['plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002']);
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27, 'applications' => 'webex*']));
+
+		// the applications the Filter names, the report, then the names of its applications
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 501]]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['app_id' => 501, 'flows' => 2, 'bytes' => 200, 'packets' => 4]]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 501, 'namespace' => 'cisco', 'app_key' => '13:453', 'name' => 'webex-meeting']]);
+
+		$output = run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
+		$query  = plugin_test_db_calls('db_fetch_assoc_prepared', 'UNION ALL');
+		$lookup = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_applications');
+
+		expect($output)->toBeArray()
+			->and($output['table'])->toContain('<th class="left">Application</th>', 'webex-meeting')
+			->and($query)->toHaveCount(1)
+			->and($query[0]['sql'])->toContain('SELECT app_id AS app_id', 'GROUP BY app_id')
+			->and($lookup[0]['params'])->toBe(['webex%']);
+	});
+
+	it('plans its own cache for an Application report that names applications', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27]));
+		$all = flowview_plan_filter(4, false);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27, 'applications' => '7, 9']));
+		$some = flowview_plan_filter(4, false);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27, 'applications' => 'no-such-app']));
+		$none = flowview_plan_filter(4, false);
+
+		// the report before it in the list still plans its own query
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 26]));
+		$prefixes = flowview_plan_filter(4, false);
+
+		expect($all)->toHaveCount(1)
+			->and($some)->toHaveCount(1)
+			->and($some)->not->toBe($all)
+			->and($none)->not->toBe($some)
+			->and($prefixes)->toHaveCount(1)
+			->and($prefixes)->not->toBe($all);
+	});
+
 	it('says a report it does not know is a bug, and has nothing to show', function () {
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 98)));
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 0, 'printed' => 98)));
@@ -410,7 +456,8 @@ describe('a parallel query that does not finish in time', function () {
 		expect($printed)->toBe('')
 			->and($GLOBALS['__test_javascript_messages'])->toHaveCount(1)
 			->and($GLOBALS['__test_javascript_messages'][0][0])->toBe('parallel_query_timeout')
-			->and($GLOBALS['__test_javascript_messages'][0][2])->toBe(MESSAGE_LEVEL_ERROR)
+			->and($GLOBALS['__test_javascript_messages'][0][2])->toBe($GLOBALS['__test_cacti_log'][0])
+			->and($GLOBALS['__test_javascript_messages'][0][3])->toBe(MESSAGE_LEVEL_ERROR)
 			->and(isset($GLOBALS['flowview_error_reported']))->toBeFalse()
 			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Maximum Run Time of 30 seconds');
 	});

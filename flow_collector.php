@@ -43,6 +43,7 @@ global $config;
 require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/flow_templates.php');
 chdir(__DIR__);
 
 ini_set('max_execution_time', '-1');
@@ -112,8 +113,14 @@ if (function_exists('pcntl_signal')) {
 
 $templates  = [];
 $tlengths   = [];
+
+/** @var array<string, array<int, array{options: bool, flow: bool, app: bool}>> $tmeta */
+$tmeta      = [];
 $tsupported = [];
 $start     = 0;
+
+/* the hours that received flows with an application, to rebuild their NBAR summaries */
+$flowview_app_hours = [];
 
 $pacmap = [
 	'unsigned8'            => 'C',
@@ -148,7 +155,7 @@ $pacmap = [
  * Though the specification says fields like octetDeltaCount are 64bit, it can actually be
  * either 64bit or 32bit depending on the hardware vendors choice with V9.
  * So, as a corrective action, for all numeric types besides float64, we will so a custom mapping
- * when using V9.  See the function get_unpack_syntax() for more details.
+ * when using V9.  See the function flowview_template_unpack() for more details.
  */
 $allfields = array(
 	1   => ['name' => 'octetDeltaCount',                       'pack' => 'unsigned64'],
@@ -248,7 +255,7 @@ $allfields = array(
 	93  => ['name' => 'dstTrafficIndex',                       'pack' => 'unsigned32'],
 	94  => ['name' => 'applicationDescription',                'pack' => 'string'],
 	95  => ['name' => 'applicationId',                         'pack' => 'octetArray'],
-	96  => ['name' => 'applicationName',                       'pack' => 'unsigned8'],
+	96  => ['name' => 'applicationName',                       'pack' => 'string'],
 	97  => ['name' => 'Assigned For V9 Compatibility',         'pack' => ''],
 	98  => ['name' => 'postIpDiffServCodePoint',               'pack' => 'unsigned8'],
 	99  => ['name' => 'multicastReplicationFactor',            'pack' => 'unsigned32'],
@@ -657,6 +664,8 @@ flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams`
 	ex_addr varchar(46) NOT NULL default '',
 	name varchar(64) NOT NULL default '',
 	version varchar(5) NOT NULL default '',
+	app_profile varchar(12) NOT NULL default 'auto',
+	app_profile_detected varchar(12) NOT NULL default '',
 	last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	PRIMARY KEY (device_id, ex_addr))
 	ENGINE=InnoDB,
@@ -669,6 +678,8 @@ flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_template
 	device_id int(11) unsigned NOT NULL default '0',
 	ex_addr varchar(46) NOT NULL default '',
 	template_id int(11) unsigned NOT NULL default '0',
+	supported tinyint unsigned NOT NULL default '0',
+	has_app tinyint unsigned NOT NULL default '0',
 	column_spec blob default '',
 	last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	PRIMARY KEY (device_id, ex_addr, template_id))
@@ -831,15 +842,30 @@ if ($socket !== false) {
 				break;
 			}
 
-			if (!$tmpl_refreshed[$ex_addr] && isset($templates[$ex_addr]) && cacti_sizeof($templates[$ex_addr])) {
-				foreach($templates[$ex_addr] AS $template_id => $t) {
-					flowview_db_execute_prepared("INSERT INTO `plugin_flowview_device_templates`
-						(device_id, ex_addr, template_id, column_spec) VALUES (?, ?, ?, ?)
-						ON DUPLICATE KEY UPDATE column_spec=VALUES(column_spec), last_updated=NOW()",
-						array($listener['id'], $ex_addr, $template_id, json_encode($t)));
+			if (!$tmpl_refreshed[$ex_addr]) {
+				$stored = false;
+
+				foreach ($templates as $tkey => $list) {
+					if (strpos($tkey, $ex_addr . '/') !== 0) {
+						continue;
+					}
+
+					foreach ($list as $template_id => $t) {
+						// options templates describe the exporter, not flows
+						if (!empty($tmeta[$tkey][$template_id]['options'])) {
+							continue;
+						}
+
+						flowview_db_execute_prepared('INSERT INTO `plugin_flowview_device_templates`
+							(device_id, ex_addr, template_id, column_spec) VALUES (?, ?, ?, ?)
+							ON DUPLICATE KEY UPDATE column_spec=VALUES(column_spec), last_updated=NOW()',
+							[$listener['id'], $ex_addr, $template_id, json_encode($t)]);
+
+						$stored = true;
+					}
 				}
 
-				$tmpl_refreshed[$ex_addr] = true;
+				$tmpl_refreshed[$ex_addr] = $stored;
 			}
 		}
 	}
@@ -1157,7 +1183,10 @@ function process_fv5($p, $ex_addr): void {
 			db_qstr($data['flags'])         .
 
 			/* NetFlow v5 has no NAT fields; fill the shared post-NAT columns with defaults when present */
-			flowview_nat_value_segment('', '', '', '0', '', '', '', '0') . ')';
+			flowview_nat_value_segment('', '', '', '0', '', '', '', '0') .
+
+			/* nor an application */
+			flowview_app_value_segment(0) . ')';
 	}
 
 	if (cacti_sizeof($sql)) {
@@ -1180,335 +1209,403 @@ function debug($string): void {
 }
 
 /**
- * @param mixed $field
- * @param mixed $version
+ * process_fv9 - Process a NetFlow v9 packet.
  *
- * @return void
- */
-function get_unpack_syntax(&$field, $version): void {
-	global $pacmap, $allfields;
-
-	if (isset($allfields[$field['field_id']])) {
-		$prepac = $allfields[$field['field_id']]['pack'];
-	} else {
-		$prepac = 'string';
-	}
-
-	$field['pack'] = $prepac;
-	$length        = $field['length'];
-	$id            = $field['field_id'];
-	$name          = $field['name'];
-
-	$set = false;
-
-	/**
-	 * Some numeric data varies in width using the same specification
-	 * so, for numeric data, check the width and adjust.
-	 */
-	switch($prepac) {
-		case 'unsigned16':
-			if ($length == 2) {
-				$set = true;
-
-				$field['unpack'] = 'n';
-			} elseif ($length == 1) {
-				$set = true;
-
-				$field['unpack'] = 'C';
-			}
-
-			break;
-		case 'unsigned32':
-			if ($length == 4) {
-				$set = true;
-
-				$field['unpack'] = 'N';
-			} elseif ($length == 2) {
-				$set = true;
-
-				$field['unpack'] = 'n';
-			}
-
-			break;
-		case 'unsigned64':
-			if ($length == 8) {
-				$set = true;
-
-				$field['unpack'] = 'J';
-			} elseif ($length == 4) {
-				$set = true;
-
-				$field['unpack'] = 'N';
-			} elseif ($length == 2) {
-				$set = true;
-
-				$field['unpack'] = 'n';
-			} elseif ($length == 1) {
-				$set = true;
-
-				$field['unpack'] = 'C';
-			}
-
-			break;
-	}
-
-	if (!$set) {
-		if (isset($pacmap[$prepac]) && $pacmap[$prepac] != '') {
-			$field['pack']   = $prepac;
-			$field['unpack'] = $pacmap[$prepac];
-		} else {
-			$field['pack']   = $prepac;
-			$field['unpack'] = 'C' . $field['length'];
-		}
-	}
-
-	debug("Flow: Name: $name, Id: $id, Length: $length, Type: $prepac, Unpack: {$field['unpack']}");
-}
-
-/**
  * @param mixed $p
  * @param mixed $ex_addr
  *
  * @return void
  */
 function process_fv9($p, $ex_addr): void {
-	global $templates, $tlengths, $allfields, $pacmap, $listener_id;
+	process_template_flows((string) $p, (string) $ex_addr, 9);
+}
+
+/**
+ * process_template_flows - Process a NetFlow v9 or IPFIX packet.  Every set is
+ * stepped through by its length, so template, options template and data sets
+ * may come in any order and any number.  Templates are kept per exporter and
+ * source id (v9) or observation domain (IPFIX), as template ids are only
+ * unique within those.
+ *
+ * Data sets of a flow template become raw flow rows, with the application
+ * id when the template carries one.  Data sets of an options template, or of
+ * a vendor's own mapping templates, name the applications instead.
+ *
+ * @param string $p       The packet
+ * @param string $ex_addr The exporter
+ * @param int    $version 9 or 10
+ *
+ * @return void
+ */
+function process_template_flows(string $p, string $ex_addr, int $version): void {
+	global $templates, $tlengths, $tmeta;
 
 	flowview_connect();
 
-	if (!isset($templates[$ex_addr])) {
-		$templates[$ex_addr] = [];
+	if ($version == 9) {
+		if (strlen($p) < 20) {
+			return;
+		}
+
+		$header    = unpack('nversion/ncount/Nsysuptime/Nunix_seconds/Nseq_num/Nsource_id', substr($p, 0, 20)) ?: [];
+		$i         = 20;
+		$end       = strlen($p);
+		$flowtime  = $header['unix_seconds'];
+		$sysuptime = $header['sysuptime'];
+		$domain    = $header['source_id'];
+		$sets      = [0, 1];
+	} else {
+		if (strlen($p) < 16) {
+			return;
+		}
+
+		$header    = unpack('nversion/nlength/Nexporttime/Nseq_num/Ndomainid', substr($p, 0, 16)) ?: [];
+		$i         = 16;
+		$end       = min(strlen($p), $header['length']);
+		$flowtime  = $header['exporttime'];
+		$sysuptime = 0;
+		$domain    = $header['domainid'];
+		$sets      = [2, 3];
 	}
 
-	/* process header */
-	$header_len = 20;
-	$header     = unpack('nversion/ncount/Nsysuptime/Nunix_seconds/Nseq_num/Nsource_id', substr($p, 0, $header_len)) ?: [];
+	$tkey = $ex_addr . '/' . $domain;
 
-	/* prepare to process records */
-	$records    = $header['count'];
-	$i          = $header_len;
-	$j          = 0;
-	$flowtime   = $header['unix_seconds'];
-	$sysuptime  = $header['sysuptime'];
-	$flow_data  = false;
+	if (!isset($templates[$tkey])) {
+		$templates[$tkey] = [];
+	}
+
 	$sql        = [];
 	$sql_prefix = get_sql_prefix($flowtime);
+	$profile    = flowview_stream_app_profile($ex_addr);
 
-	debug('Flow: Processing v9 Data, Records: ' . $records);
+	debug(sprintf('Flow: Processing v%d Data, Bytes: %d, Domain: %d', $version, $end, $domain));
 
-	while ($j < $records) {
-		$header = substr($p, $i, 4);
-		$header = unpack('nflowset_id/nflowset_length', $header) ?: [];
-		$h      = $i + 4;
-		$fslen  = $header['flowset_length'];
-		$fsid   = $header['flowset_id'];
+	while ($i + 4 <= $end) {
+		$fsid    = flowview_u16($p, $i);
+		$fslen   = flowview_u16($p, $i + 2);
+		$set_end = $i + $fslen;
 
-		// Template Set
-		if ($fsid == 0) {
-			debug('===============================================');
-			debug('Flow: Template Sets Found');
+		if ($fslen < 4 || $set_end > $end) {
+			debug("Flow: ERROR: Bad Set with FSId:$fsid Length:$fslen");
 
-			$k = 4;
+			break;
+		}
 
-			if ($fslen > 0) {
-				debug('Flow: Template Set Length: ' . $fslen);
+		if ($fsid == $sets[0] || $fsid == $sets[1]) {
+			debug('Flow: ' . ($fsid == $sets[1] ? 'Options ' : '') . 'Template Set Found, Length: ' . $fslen);
 
-				while ($k < $fslen) {
-					$theader = substr($p, $h, 4);
-					$theader = unpack('ntemplate_id/nfieldcount', $theader) ?: [];
-					$tid     = $theader['template_id'];
-					$fcount  = $theader['fieldcount'];
-					$h += 4;
-					$k += 4;
-					$tlength = 0;
-
-					debug('===============================================');
-					debug("Flow: Template Id: $tid with $fcount fields");
-
-					$templates[$ex_addr][$tid] = [];
-
-					for ($a = 0; $a < $fcount; $a++) {
-						$field = substr($p, $h, 4);
-						$field = unpack('nfield_id/nfield_len', $field) ?: [];
-						$tf    = [];
-
-						$tf['field_id'] = $field['field_id'];
-						$tf['length']   = $field['field_len'];
-						$tlength       += $tf['length'];
-
-						if (($field['field_id'] & 32768)) {
-							$tf['field_id']   = $field['field_id'] & ~32768;
-							$tf['enterprise'] = 1;
-
-							$entnum = substr($p, $h, 4);
-							$entnum = unpack('Nentnum', $entnum) ?: [];
-
-							$tf['enterprise_number'] = $entnum['entnum'];
-
-							$h += 4;
-							$k += 4;
-						} else {
-							$tf['enterprise'] = 0;
-						}
-
-						if (isset($allfields[$tf['field_id']])) {
-							$tf['name'] = $allfields[$tf['field_id']]['name'];
-							get_unpack_syntax($tf, 9);
-						} else {
-							cacti_log('ERROR: Unknown field id ' . $tf['field_id'] . ' has length ' . $tf['length'], false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
-
-							$tf['name']   = 'Unknown';
-							$tf['unpack'] = 'C' . $tf['length'];
-						}
-
-						$templates[$ex_addr][$tid][] = $tf;
-						$h += 4;
-						$k += 4;
-						$j++;
-					}
-
-					if (!flowview_template_supported($templates[$ex_addr][$tid], $tid)) {
-						$tsupported[$ex_addr][$tid] = false;
-
-						flowview_db_execute_prepared('UPDATE plugin_flowview_device_templates
-							SET supported = 0
-							WHERE device_id = ? AND ex_addr = ? AND template_id = ?',
-							[$listener_id, $ex_addr, $tid]);
-					} else {
-						$tsupported[$ex_addr][$tid] = true;
-
-						flowview_db_execute_prepared('UPDATE plugin_flowview_device_templates
-							SET supported = 1
-							WHERE device_id = ? AND ex_addr = ? AND template_id = ?',
-							[$listener_id, $ex_addr, $tid]);
-					}
-
-					debug("Flow: Template Captured, Template:$tid Size:$tlength");
-
-					$tlengths[$ex_addr][$tid] = $tlength;
-				}
-
-				debug('Flow: Templates Captured');
-			} else {
-				debug('Flow: Bad Template Records');
+			foreach (flowview_parse_template_set($p, $i + 4, $set_end, $version, $fsid == $sets[1]) as $template) {
+				flowview_store_template($tkey, $ex_addr, $template);
 			}
-
-			$i += $fslen;
-		} elseif ($fsid == 1) {
-			// Option Set
-			debug('Flow: Options Found');
-
-			$i += $fslen;
-			$j++;
 		} elseif ($fsid > 255) {
-			// Flow Data Set
-			if (cacti_sizeof($templates[$ex_addr])) {
-				debug('Flow: Data Found, Processing');
-			} else {
-				debug('Flow: Data Found, Awaiting Templates');
-			}
+			if (isset($templates[$tkey][$fsid])) {
+				$meta    = $tmeta[$tkey][$fsid];
+				$records = flowview_decode_data_set($p, $i + 4, $set_end, $templates[$tkey][$fsid], $tlengths[$tkey][$fsid], $version);
 
-			$tid = $fsid;
-			$k   = 4;
+				debug(sprintf('Flow: Template %d, Records: %d', $fsid, cacti_sizeof($records)));
 
-			if (isset($templates[$ex_addr][$tid])) {
-				debug('Flow: Template Found: ' . $tid);
+				foreach ($records as $data) {
+					if (!$meta['flow']) {
+						flowview_app_learn_record($data, $fsid, $ex_addr, $profile['profile'], $profile['juniper']);
 
-				while ($k < $fslen) {
-					$data = [];
-
-					foreach ($templates[$ex_addr][$tid] as $t) {
-						$id = $t['field_id'];
-
-						$field = substr($p, $h, $t['length']);
-
-						$field = unpack($t['unpack'], $field) ?: [];
-
-						if ($t['pack'] == 'ipv4Address') {
-							$field = implode('.', $field);
-						} elseif ($t['pack'] == 'ipv6Address') {
-							$ofield = '';
-
-							foreach($field as $v) {
-								$ofield .= ($ofield != '' ? ':':'') . substr('0000' . dechex($v), -4);
-							}
-
-							$field = strtoupper($ofield);
-						} elseif ($t['pack'] == 'macAddress') {
-							$ofield = '';
-
-							foreach($field as $v) {
-								$ofield .= ($ofield != '' ? ':':'') . substr('00' . dechex($v), -2);
-							}
-
-							$field = strtoupper($ofield);
-						} elseif ($t['field_id'] == 95) {
-							$field = '';
-						} elseif (substr($t['unpack'], 0, 1) == 'C') {
-							$field = implode('', $field);
-						} elseif (cacti_count($field) > 1) {
-							$c = 0;
-							$d = 1;
-
-							for ($b = cacti_count($field); $b > 0; $b--) {
-								$c += $field[$b] * $d;
-								$d = $d * 256;
-							}
-
-							$field = $c;
-						} elseif (isset($field[1])) {
-							$field = $field[1];
-						}
-
-						$h += $t['length'];
-						$k += $t['length'];
-						$data[$id] = $field;
+						continue;
 					}
 
-					$remaining = $fslen - $k;
-
-					debug(sprintf("Flow: Processing Record: %s, Remaining: %s", $j+1, $remaining));
-
-					$result = false;
-
-					if (cacti_sizeof($data)) {
-						$result = process_v9_v10($data, $ex_addr, $flowtime, $fsid, $sysuptime);
-					}
+					$app_id = $meta['app'] ? flowview_record_app_id($data, $ex_addr, $profile) : 0;
+					$result = process_v9_v10($data, $ex_addr, $flowtime, $fsid, $sysuptime, $app_id);
 
 					if ($result !== false) {
 						$sql[] = $result;
 					} else {
 						debug("Flow: ERROR: Bad Record with FSId:$fsid");
 					}
-
-					$j++;
-
-					/**
-					 * version 9 flows can include padding check for a length
-					 * less than a total template and if found finish up.
-					 */
-					if ($remaining < $tlengths[$ex_addr][$tid]) {
-						$k = $fslen;
-					}
 				}
 			} else {
-				$j = $records;
-				debug('Flow: Template Not Found, Skipping');
+				debug("Flow: Template $fsid Not Found, Skipping");
 			}
-
-			$i += $fslen;
 		} else {
-			debug("Flow: ERROR: Bad Record with FSId:$fsid");
-
-			$i += $fslen;
-			$j++;
+			debug("Flow: Skipping Set with FSId:$fsid");
 		}
+
+		$i = $set_end;
 	}
 
 	if (cacti_sizeof($sql)) {
 		debug('Flow: Writing Records: ' . cacti_sizeof($sql));
 		flowview_db_execute($sql_prefix . implode(', ', $sql));
 	}
+
+	flowview_app_flush_hours();
+}
+
+/**
+ * flowview_store_template - Keep a template that was just received, or forget
+ * one that was withdrawn, and record whether the template is supported and
+ * carries an application.
+ *
+ * @param string $tkey     The exporter and domain the template belongs to
+ * @param string $ex_addr  The exporter
+ * @param array  $template From flowview_parse_template_set()
+ *
+ * @return void
+ */
+function flowview_store_template(string $tkey, string $ex_addr, array $template): void {
+	global $templates, $tlengths, $tmeta;
+
+	$tid = $template['id'];
+
+	if ($template['withdraw']) {
+		unset($templates[$tkey][$tid], $tlengths[$tkey][$tid], $tmeta[$tkey][$tid]);
+
+		debug("Flow: Template $tid Withdrawn");
+
+		return;
+	}
+
+	$fields = $template['fields'];
+	$keys   = array_column($fields, 'key');
+	$app    = flowview_template_has_application($fields);
+
+	// a template without any address is a mapping table, not flows
+	$flow = !$template['options'] && (in_array(8, $keys, true) || in_array(12, $keys, true) || in_array(27, $keys, true) || in_array(28, $keys, true));
+
+	$templates[$tkey][$tid] = $fields;
+	$tlengths[$tkey][$tid]  = $template['length'];
+	$tmeta[$tkey][$tid]     = ['options' => $template['options'], 'flow' => $flow, 'app' => $app];
+
+	debug(sprintf('Flow: Template %d Captured, Fields: %d, Size: %d%s%s', $tid, cacti_sizeof($fields), $template['length'],
+		$template['options'] ? ', Options' : '', $app ? ', Application' : ''));
+
+	if ($template['options']) {
+		return;
+	}
+
+	flowview_update_template_support($ex_addr, $tid, $fields, flowview_template_supported($fields, $tid), $app);
+
+	$profile = flowview_app_detect_profile($fields);
+
+	if ($profile != 'auto') {
+		flowview_stream_app_detected($ex_addr, $profile);
+	}
+}
+
+/**
+ * flowview_update_template_support - Record a template, whether FlowView
+ * supports it, and whether it carries an application.  Exporters resend
+ * their templates every few seconds, so nothing is written unless it changed.
+ *
+ * @param string $ex_addr
+ * @param int    $tid
+ * @param array  $fields
+ * @param bool   $supported
+ * @param bool   $app
+ *
+ * @return void
+ */
+function flowview_update_template_support(string $ex_addr, int $tid, array $fields, bool $supported, bool $app): void {
+	global $listener_id;
+
+	static $state   = [];
+	static $has_app = null;
+
+	$spec  = json_encode($fields);
+	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . $spec;
+
+	if (($state[$ex_addr][$tid] ?? '') === $value) {
+		return;
+	}
+
+	$state[$ex_addr][$tid] = $value;
+
+	if ($has_app === null) {
+		$has_app = (bool) flowview_db_column_exists('plugin_flowview_device_templates', 'has_app', false);
+	}
+
+	if ($has_app) {
+		flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
+			(device_id, ex_addr, template_id, supported, has_app, column_spec)
+			VALUES (?, ?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE supported = VALUES(supported), has_app = VALUES(has_app), column_spec = VALUES(column_spec)',
+			[$listener_id, $ex_addr, $tid, $supported ? 1 : 0, $app ? 1 : 0, $spec]);
+	} else {
+		flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
+			(device_id, ex_addr, template_id, supported, column_spec)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE supported = VALUES(supported), column_spec = VALUES(column_spec)',
+			[$listener_id, $ex_addr, $tid, $supported ? 1 : 0, $spec]);
+	}
+}
+
+/**
+ * flowview_stream_profile_columns - Whether the streams table has the
+ * application decoder profile columns yet, which the upgrade adds.
+ *
+ * @return bool
+ */
+function flowview_stream_profile_columns(): bool {
+	static $exists = null;
+
+	if ($exists === null) {
+		$exists = (bool) flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false);
+	}
+
+	return $exists;
+}
+
+/**
+ * flowview_stream_app_profile - The application decoder profile of a stream:
+ * the one an administrator set on it, otherwise the one detected from its
+ * templates and values.  It is read again every 5 minutes, so a change made
+ * in the console is picked up without restarting the listener.
+ *
+ * @param string $ex_addr
+ *
+ * @return array profile, and juniper when the stream sends Juniper AppIDs
+ */
+function flowview_stream_app_profile(string $ex_addr): array {
+	global $listener_id, $flowview_stream_profiles;
+
+	static $checked = [];
+
+	if (!isset($checked[$ex_addr]) || time() - $checked[$ex_addr] >= 300) {
+		$row = [];
+
+		if (flowview_stream_profile_columns()) {
+			$row = flowview_db_fetch_row_prepared('SELECT app_profile, app_profile_detected
+				FROM plugin_flowview_device_streams
+				WHERE device_id = ?
+				AND ex_addr = ?',
+				[$listener_id, $ex_addr]);
+		}
+
+		$flowview_stream_profiles[$ex_addr] = [
+			'configured' => is_array($row) && !empty($row['app_profile']) ? $row['app_profile'] : 'auto',
+			'detected'   => is_array($row) && !empty($row['app_profile_detected']) ? $row['app_profile_detected'] : ($flowview_stream_profiles[$ex_addr]['detected'] ?? ''),
+		];
+
+		$checked[$ex_addr] = time();
+	}
+
+	$stream  = $flowview_stream_profiles[$ex_addr];
+	$profile = $stream['configured'] != 'auto' ? $stream['configured'] : ($stream['detected'] != '' ? $stream['detected'] : 'auto');
+
+	return [
+		'profile' => $profile,
+		'juniper' => $profile == 'juniper' || $stream['detected'] == 'juniper',
+	];
+}
+
+/**
+ * flowview_stream_app_detected - Remember the decoder profile detected for a
+ * stream, so the console can show it and the listener keeps it on restart.
+ *
+ * @param string $ex_addr
+ * @param string $profile
+ *
+ * @return void
+ */
+function flowview_stream_app_detected(string $ex_addr, string $profile): void {
+	global $listener_id, $flowview_stream_profiles;
+
+	flowview_stream_app_profile($ex_addr);
+
+	if (($flowview_stream_profiles[$ex_addr]['detected'] ?? '') === $profile) {
+		return;
+	}
+
+	$flowview_stream_profiles[$ex_addr]['detected'] = $profile;
+
+	if (flowview_stream_profile_columns()) {
+		flowview_db_execute_prepared('UPDATE plugin_flowview_device_streams
+			SET app_profile_detected = ?
+			WHERE device_id = ?
+			AND ex_addr = ?',
+			[$profile, $listener_id, $ex_addr]);
+	}
+
+	cacti_log(sprintf('NOTE: FlowView Listener %s detected the %s application profile for Stream %s', $listener_id, $profile, $ex_addr), false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
+}
+
+/**
+ * flowview_record_app_id - The application id of a flow record, from the
+ * applicationId or the vendor equivalent the record carries.
+ *
+ * @param array  $data    The decoded record
+ * @param string $ex_addr The exporter
+ * @param array  $profile From flowview_stream_app_profile()
+ *
+ * @return int
+ */
+function flowview_record_app_id(array $data, string $ex_addr, array $profile): int {
+	$identity = flowview_app_identity($data, $ex_addr, $profile['profile'], $profile['juniper']);
+
+	if ($identity === null) {
+		return 0;
+	}
+
+	// a zero engine byte only ever comes from a Juniper AppID
+	if ($identity['namespace'] == 'juniper' && !$profile['juniper'] && $profile['profile'] == 'auto' && isset($data[95])) {
+		flowview_stream_app_detected($ex_addr, 'juniper');
+	}
+
+	return flowview_app_lookup($identity);
+}
+
+/**
+ * flowview_app_flush_hours - Tell the NBAR summaries which hours received
+ * flows with an application, so a summary built before late flows arrived
+ * is built again.  The hours are written at most every 10 seconds rather
+ * than for every packet.
+ *
+ * @param bool $force Write them now
+ *
+ * @return void
+ */
+function flowview_app_flush_hours(bool $force = false): void {
+	global $flowview_app_hours, $listener_id;
+
+	static $last  = 0;
+	static $table = null;
+
+	if (!cacti_sizeof($flowview_app_hours) || (!$force && time() - $last < 10)) {
+		return;
+	}
+
+	$last = time();
+
+	if ($table === null) {
+		$table = (bool) flowview_db_table_exists('plugin_flowview_nbar_hours', false);
+	}
+
+	if ($table) {
+		$values = [];
+
+		foreach (array_keys($flowview_app_hours) as $hour) {
+			$values[] = '(' . (int) $listener_id . ', ' . (int) $hour . ', 1, -1)';
+		}
+
+		flowview_db_execute('INSERT INTO plugin_flowview_nbar_hours
+			(listener_id, hour, revision, built)
+			VALUES ' . implode(', ', $values) . '
+			ON DUPLICATE KEY UPDATE revision = revision + 1');
+	}
+
+	$flowview_app_hours = [];
+}
+
+/**
+ * flowview_app_value_segment - The trailing app_id VALUES fragment of a raw
+ * partition INSERT, or nothing when the partition has no app_id column yet,
+ * so the tuple always matches the column list get_sql_prefix() chose.
+ *
+ * @param int $app_id
+ *
+ * @return string
+ */
+function flowview_app_value_segment(int $app_id): string {
+	global $flowview_app_column_active;
+
+	return empty($flowview_app_column_active) ? '' : ', ' . $app_id;
 }
 
 /**
@@ -1517,7 +1614,7 @@ function process_fv9($p, $ex_addr): void {
  * @return string
  */
 function get_sql_prefix($flowtime): string {
-	global $partition, $flowview_nat_columns_active;
+	global $partition, $flowview_nat_columns_active, $flowview_app_column_active;
 	static $last_table   = '';
 	static $last_checked = 0;
 
@@ -1546,6 +1643,7 @@ function get_sql_prefix($flowtime): string {
 		if (!flowview_db_table_exists($table)) {
 			create_raw_partition($table);
 			$flowview_nat_columns_active = true;
+			$flowview_app_column_active  = true;
 		} else {
 			/* Pre-existing partitions from before issue#110 lack the NAT
 			   columns. Backfilling them here with an ALTER TABLE would run
@@ -1558,6 +1656,12 @@ function get_sql_prefix($flowtime): string {
 			   per-table cache) so the periodic recheck above actually picks
 			   up a backfill that happened after the first check. */
 			$flowview_nat_columns_active = flowview_db_column_exists($table, 'post_nat_src_addr', false);
+
+			/* The application id is the last column, which the upgrade adds
+			   to the live partition and flowview_applications.php to older
+			   ones.  Until a partition has it, its rows are stored without
+			   their application, as with the NAT columns. */
+			$flowview_app_column_active = flowview_db_column_exists($table, 'app_id', false);
 		}
 
 		$last_checked = $now;
@@ -1565,252 +1669,33 @@ function get_sql_prefix($flowtime): string {
 
 	$last_table = $table;
 
-	if ($flowview_nat_columns_active) {
-		return 'INSERT INTO ' . $table . ' (listener_id, template_id, engine_type, engine_id, sampling_interval, ex_addr, sysuptime, src_addr, src_domain, src_rdomain, src_as, src_if, src_prefix, src_port, src_rport, dst_addr, dst_domain, dst_rdomain, dst_as, dst_if, dst_prefix, dst_port, dst_rport, nexthop, protocol, start_time, end_time, flows, packets, bytes, bytes_ppacket, tos, flags, post_nat_src_addr, post_nat_src_domain, post_nat_src_rdomain, post_nat_src_port, post_nat_dst_addr, post_nat_dst_domain, post_nat_dst_rdomain, post_nat_dst_port) VALUES ';
-	}
+	$columns = 'listener_id, template_id, engine_type, engine_id, sampling_interval, ex_addr, sysuptime, src_addr, src_domain, src_rdomain, src_as, src_if, src_prefix, src_port, src_rport, dst_addr, dst_domain, dst_rdomain, dst_as, dst_if, dst_prefix, dst_port, dst_rport, nexthop, protocol, start_time, end_time, flows, packets, bytes, bytes_ppacket, tos, flags';
 
 	/* Table not yet upgraded with the NAT columns: omit them from the
 	   insert entirely rather than failing with an unknown-column error.
 	   Reports against this partition simply see no NAT data until it is
 	   backfilled (see flowview_nat_safe_sql() in functions.php). */
-	return 'INSERT INTO ' . $table . ' (listener_id, template_id, engine_type, engine_id, sampling_interval, ex_addr, sysuptime, src_addr, src_domain, src_rdomain, src_as, src_if, src_prefix, src_port, src_rport, dst_addr, dst_domain, dst_rdomain, dst_as, dst_if, dst_prefix, dst_port, dst_rport, nexthop, protocol, start_time, end_time, flows, packets, bytes, bytes_ppacket, tos, flags) VALUES ';
+	if ($flowview_nat_columns_active) {
+		$columns .= ', post_nat_src_addr, post_nat_src_domain, post_nat_src_rdomain, post_nat_src_port, post_nat_dst_addr, post_nat_dst_domain, post_nat_dst_rdomain, post_nat_dst_port';
+	}
+
+	if ($flowview_app_column_active) {
+		$columns .= ', app_id';
+	}
+
+	return 'INSERT INTO ' . $table . ' (' . $columns . ') VALUES ';
 }
 
 /**
+ * process_fv10 - Process an IPFIX packet.
+ *
  * @param mixed $p
  * @param mixed $ex_addr
  *
  * @return void
  */
 function process_fv10($p, $ex_addr): void {
-	global $listener_id, $templates, $tlengths, $allfields, $pacmap;
-
-	flowview_connect();
-
-	if (!isset($templates[$ex_addr])) {
-		$templates[$ex_addr] = [];
-	}
-
-	/* process header */
-	$header_len = 16;
-	$header     = unpack('nversion/ncount/Nexporttime/Nseq_num/Ndomainid', substr($p, 0, $header_len)) ?: [];
-
-	/* prepare to process records */
-	$count      = $header['count'];
-	$i          = $header_len;
-	$flowtime   = $header['exporttime'];
-	$sql        = [];
-	$sql_prefix = get_sql_prefix($flowtime);
-
-	debug('Flow: Processing v10/IPFIX Data, Bytes: ' . $count);
-
-	while ($i < $count) {
-		$header = substr($p, $i, 4);
-		$header = unpack('nflowset_id/nflowset_length', $header) ?: [];
-
-		$h      = $i + 4;
-		$fsid   = $header['flowset_id'];
-		$fslen  = $header['flowset_length'];
-
-		// Template Set
-		if ($fsid == 2) {
-			debug('===============================================');
-			debug('Flow: Template Sets Found');
-
-			$k = 4;
-
-			if ($fslen > 0) {
-				debug('Flow: Template Set Length: ' . $fslen);
-
-				while ($k < $fslen) {
-					$theader = substr($p, $h, 4);
-					$theader = unpack('ntemplate_id/nfieldcount', $theader) ?: [];
-					$tid     = $theader['template_id'];
-					$fcount  = $theader['fieldcount'];
-					$h += 4;
-					$k += 4;
-					$tlength = 0;
-
-					debug('===============================================');
-					debug("Flow: Template Id: $tid with $fcount fields");
-
-					$templates[$ex_addr][$tid] = [];
-
-					for ($a = 0; $a < $fcount; $a++) {
-						$field = substr($p, $h, 4);
-						$field = unpack('nfield_id/nfield_len', $field) ?: [];
-						$tf    = [];
-
-						$tf['field_id'] = $field['field_id'];
-						$tf['length']   = $field['field_len'];
-						$tlength       += $tf['length'];
-
-						if (($field['field_id'] & 32768)) {
-							$tf['field_id']   = $field['field_id'] & ~32768;
-							$tf['enterprise'] = 1;
-
-							$entnum = substr($p, $h, 4);
-							$entnum = unpack('Nentnum', $entnum) ?: [];
-
-							$tf['enterprise_number'] = $entnum['entnum'];
-
-							$h += 4;
-							$k += 4;
-						} else {
-							$tf['enterprise'] = 0;
-						}
-
-						if (isset($allfields[$tf['field_id']])) {
-							$tf['name'] = $allfields[$tf['field_id']]['name'];
-							get_unpack_syntax($tf, 10);
-						} else {
-							cacti_log('ERROR: Unknown field id ' . $tf['field_id'] . ' has length ' . $tf['length'], false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
-
-							$tf['name']   = 'Unknown';
-							$tf['unpack'] = 'C' . $tf['length'];
-						}
-
-						$templates[$ex_addr][$tid][] = $tf;
-						$h += 4;
-						$k += 4;
-					}
-
-					if (!flowview_template_supported($templates[$ex_addr][$tid], $tid)) {
-						$tsupported[$ex_addr][$tid] = false;
-
-						flowview_db_execute_prepared('UPDATE plugin_flowview_device_templates
-							SET supported = 0
-							WHERE device_id = ? AND ex_addr = ? AND template_id = ?',
-							[$listener_id, $ex_addr, $tid]);
-					} else {
-						$tsupported[$ex_addr][$tid] = true;
-
-						flowview_db_execute_prepared('UPDATE plugin_flowview_device_templates
-							SET supported = 1
-							WHERE device_id = ? AND ex_addr = ? AND template_id = ?',
-							[$listener_id, $ex_addr, $tid]);
-					}
-
-					debug("Flow: Template Captured, Template:$tid Size: $tlength");
-
-					$tlengths[$ex_addr][$tid] = $tlength;
-				}
-			} else {
-				debug('Flow: Bad Template Records');
-			}
-
-			//print_r($templates);
-
-			$i += $fslen;
-		} elseif ($fsid == 3) {
-			// Option Set
-			debug('Flow: Options Found');
-
-			$i += $fslen;
-		} elseif ($fsid > 255) {
-			// Data Set
-			if (cacti_sizeof($templates[$ex_addr])) {
-				debug('Flow: Data Found, Processing');
-			} else {
-				debug('Flow: Data Found, Awaiting Templates');
-			}
-
-			$tid = $fsid;
-			$k   = 4;
-			$j   = 0;
-
-			if (isset($templates[$ex_addr][$tid])) {
-				debug('Flow: Template Found: ' . $tid);
-
-				while ($k < $fslen) {
-					$data = [];
-
-					foreach ($templates[$ex_addr][$tid] as $t) {
-						$id    = $t['field_id'];
-
-						$field = substr($p, $h, $t['length']);
-						$field = unpack($t['unpack'], $field) ?: [];
-
-						if ($t['pack'] == 'ipv4Address') {
-							$field = implode('.', $field);
-						} elseif ($t['pack'] == 'ipv6Address') {
-							$ofield = '';
-
-							foreach($field as $v) {
-								$ofield .= ($ofield != '' ? ':':'') . substr('0000' . dechex($v), -4);
-							}
-
-							$field = strtoupper($ofield);
-						} elseif ($t['pack'] == 'macAddress') {
-							$ofield = '';
-
-							foreach($field as $v) {
-								$ofield .= ($ofield != '' ? ':':'') . substr('00' . dechex($v), -2);
-							}
-
-							$field = strtoupper($ofield);
-						} elseif (cacti_count($field) > 1) {
-							$c = 0;
-							$d = 1;
-
-							for ($b = cacti_count($field); $b > 0; $b--) {
-								$c += $field[$b] * $d;
-								$d = $d * 256;
-							}
-
-							$field = $c;
-						} elseif (isset($field[1])) {
-							$field = $field[1];
-						}
-
-						$h += $t['length'];
-						$k += $t['length'];
-						$data[$id] = $field;
-					}
-
-					$remaining = $fslen - $k;
-
-					debug(sprintf("Flow: Processing Record: %s, Remaining: %s", $j+1, $remaining));
-
-					$result = false;
-
-					if (cacti_sizeof($data)) {
-						$result = process_v9_v10($data, $ex_addr, $flowtime, $fsid);
-					}
-
-					if ($result !== false) {
-						$sql[] = $result;
-					} else {
-						debug("Flow: ERROR: Bad Record with FSId:$fsid");
-					}
-
-					$j++;
-
-					/**
-					 * version 9 flows can include padding check for a length
-					 * less than a total template and if found finish up.
-					 */
-					if ($remaining < $tlengths[$ex_addr][$tid]) {
-						$k = $fslen;
-					}
-				}
-			} else {
-				$i = $count;
-				debug('Flow: Template Not Found, Skipping');
-			}
-
-			$i += $fslen;
-		} else {
-			debug("Flow: ERROR: Bad Record with FSId:$fsid");
-
-			$i += $fslen;
-		}
-	}
-
-	if (cacti_sizeof($sql)) {
-		debug('Flow: Writing Records: ' . cacti_sizeof($sql));
-		flowview_db_execute($sql_prefix . implode(', ', $sql));
-	}
+	process_template_flows((string) $p, (string) $ex_addr, 10);
 }
 
 /**
@@ -1825,29 +1710,33 @@ function flowview_template_supported($template, $tid): bool {
 	static $logged_ipv4_errors = false;
 	static $logged_ipv6_errors = false;
 
-	$fieldspec = ['field_id', 'name', 'pack', 'unpack'];
-	$columns   = [];
+	$columns = [];
 
+	/* keyed by field key, so an enterprise element never counts as the IANA element with its number */
 	foreach($template as $index => $field) {
-		$columns[$field['field_id']] = true;
+		$columns[$field['key'] ?? $field['field_id']] = true;
 	}
 
-	if (isset($columns['12'])) {
+	if (isset($columns[12])) {
 		foreach($required_fields_v4 as $columnName => $field_id) {
-			if (!isset($columns[$field_id]) && !$logged_ipv4_errors) {
-				cacti_log('Column with field id ' . $field_id . ' does not exist for ipv4 flow template.');
+			if (!isset($columns[$field_id])) {
+				if (!$logged_ipv4_errors) {
+					cacti_log('Column with field id ' . $field_id . ' does not exist for ipv4 flow template.');
 
-				$logged_ipv4_errors = true;
+					$logged_ipv4_errors = true;
+				}
 
 				return false;
 			}
 		}
-	} elseif (isset($columns['28'])) {
+	} elseif (isset($columns[28])) {
 		foreach($required_fields_v6 as $columnName => $field_id) {
-			if (!isset($columns[$field_id]) && !$logged_ipv6_errors) {
-				cacti_log('Column with field id ' . $field_id . ' does not exist for ipv6 flow template.');
+			if (!isset($columns[$field_id])) {
+				if (!$logged_ipv6_errors) {
+					cacti_log('Column with field id ' . $field_id . ' does not exist for ipv6 flow template.');
 
-				$logged_ipv6_errors = true;
+					$logged_ipv6_errors = true;
+				}
 
 				return false;
 			}
@@ -1865,11 +1754,12 @@ function flowview_template_supported($template, $tid): bool {
  * @param mixed $flowtime
  * @param mixed $fsid
  * @param int $sysuptime
+ * @param int $app_id    The application of the flow, 0 for none
  *
  * @return mixed
  */
-function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0) {
-	global $listener_id, $partition, $flow_fields;
+function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, int $app_id = 0) {
+	global $listener_id, $partition, $flow_fields, $flowview_app_hours;
 
 	$flows = 1;
 
@@ -2077,7 +1967,17 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0) {
 		flowview_nat_value_segment(
 			$post_nat_src_addr, $post_nat_src_domain, $post_nat_src_rdomain, check_set($data, $flow_fields['post_nat_src_port']),
 			$post_nat_dst_addr, $post_nat_dst_domain, $post_nat_dst_rdomain, check_set($data, $flow_fields['post_nat_dst_port'])
-		) . ')';
+		) .
+
+		flowview_app_value_segment($app_id) . ')';
+
+	if ($app_id > 0) {
+		$end_ts = strtotime(substr($end_date, 0, 19));
+
+		if ($end_ts !== false) {
+			$flowview_app_hours[(int) (floor($end_ts / 3600) * 3600)] = true;
+		}
+	}
 
 	return $sql;
 }

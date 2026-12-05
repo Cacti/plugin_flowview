@@ -41,7 +41,7 @@ it('launches the CLI and raises the notice once when no upgrade is running', fun
 	flowview_launch_background_upgrade();
 
 	expect($GLOBALS['__test_exec'])->toBe(array(
-		array('/usr/bin/php', "-q '/var/www/cacti/plugins/flowview/flowview_upgrade.php'"),
+		array('/usr/bin/php', "-q '/var/www/cacti/plugins/flowview/cli/flowview_upgrade.php'"),
 	));
 
 	expect($GLOBALS['__test_messages'])->toHaveCount(1)

@@ -23,6 +23,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once(__DIR__ . '/applications.php');
+
 /**
  * flowview_db_connect_real - makes a connection to the database server
  * on this machine
@@ -414,6 +416,10 @@ function flowview_db_table_create($table, $data, mixed $cnn_id = false): void {
 /**
  * flowview_db_column_exists - checks whether a column exists
  *
+ * The answer can change between calls, as another process may alter the table.
+ *
+ * @phpstan-impure
+ *
  * @param mixed $table
  * @param mixed $column
  * @param bool $log
@@ -506,11 +512,185 @@ function flowview_db_get_table_column_types($table, mixed $cnn_id = false) {
 
     $columns = db_fetch_assoc("SHOW COLUMNS FROM $table", false, $flowview_cnn);
     $cols    = [];
-    if (cacti_sizeof($columns)) {
+    if (is_array($columns) && cacti_sizeof($columns)) {
         foreach($columns as $col) {
             $cols[$col['Field']] = ['type' => $col['Type'], 'null' => $col['Null'], 'default' => $col['Default'], 'extra' => $col['Extra']];
         }
     }
 
     return $cols;
+}
+
+/**
+ * flowview_db_create_nbar_tables - creates the Cisco Apps (NBAR) tables if they do not already exist
+ *
+ * The application dictionary, the hourly and daily summaries, the daily coverage
+ * checkpoints and the observation date backfill checkpoints.  The daily summary
+ * tables store the start of the day in their hour column.  There is no separate
+ * copy of the flows: the summaries are materialised from the app_id column of the
+ * raw flow partitions, and app_id is the id in plugin_flowview_applications.
+ * Every table is checked after it is created, so a failure is reported instead
+ * of surfacing later as a missing table.
+ *
+ * @return bool true when every table exists
+ */
+function flowview_db_create_nbar_tables(): bool {
+	flowview_app_create_tables();
+
+	$tables = [
+		'plugin_flowview_applications' => '',
+		'plugin_flowview_nbar_hours' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_hours` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`revision` bigint(20) unsigned NOT NULL DEFAULT 0,
+			`built` bigint(20) DEFAULT -1,
+			`connection_built` bigint(20) DEFAULT -1,
+			PRIMARY KEY (`listener_id`,`hour`),
+			KEY `hour` (`hour`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR hourly summary build state per capture'",
+
+		'plugin_flowview_nbar_apps' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_apps` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`app_id` int(10) unsigned NOT NULL,
+			`family` tinyint(3) unsigned NOT NULL,
+			`bytes` bigint(20) unsigned NOT NULL,
+			`packets` bigint(20) unsigned NOT NULL,
+			`flows` bigint(20) unsigned NOT NULL,
+			`first_seen` int(10) unsigned DEFAULT NULL,
+			`last_seen` int(10) unsigned DEFAULT NULL,
+			`router` varchar(45) NOT NULL DEFAULT '',
+			PRIMARY KEY (`listener_id`,`hour`,`app_id`,`family`,`router`),
+			KEY `hour` (`hour`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR hourly traffic per application'",
+
+		'plugin_flowview_nbar_pairs' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_pairs` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`app_id` int(10) unsigned NOT NULL,
+			`src` varbinary(16) NOT NULL,
+			`dst` varbinary(16) NOT NULL,
+			`bytes` bigint(20) unsigned NOT NULL,
+			`packets` bigint(20) unsigned NOT NULL,
+			`flows` bigint(20) unsigned NOT NULL,
+			`first_seen` int(10) unsigned DEFAULT NULL,
+			`last_seen` int(10) unsigned DEFAULT NULL,
+			`router` varchar(45) NOT NULL DEFAULT '',
+			PRIMARY KEY (`listener_id`,`hour`,`app_id`,`src`,`dst`,`router`),
+			KEY `hour` (`hour`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR hourly traffic per application and endpoint pair'",
+
+		'plugin_flowview_nbar_connections' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_connections` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`app_id` int(10) unsigned NOT NULL,
+			`src` varbinary(16) NOT NULL,
+			`dst` varbinary(16) NOT NULL,
+			`sport` smallint(5) unsigned NOT NULL,
+			`dport` smallint(5) unsigned NOT NULL,
+			`protocol` tinyint(3) unsigned NOT NULL,
+			`bytes` bigint(20) unsigned NOT NULL,
+			`packets` bigint(20) unsigned NOT NULL,
+			`flows` bigint(20) unsigned NOT NULL,
+			`first_seen` int(10) unsigned DEFAULT NULL,
+			`last_seen` int(10) unsigned DEFAULT NULL,
+			`router` varchar(45) NOT NULL DEFAULT '',
+			PRIMARY KEY (`listener_id`,`hour`,`app_id`,`src`,`dst`,`sport`,`dport`,`protocol`,`router`),
+			KEY `hour` (`hour`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR hourly traffic per application connection'",
+
+		'plugin_flowview_nbar_daily_apps' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_daily_apps` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`app_id` int(10) unsigned NOT NULL,
+			`family` tinyint(3) unsigned NOT NULL,
+			`bytes` bigint(20) unsigned NOT NULL,
+			`packets` bigint(20) unsigned NOT NULL,
+			`flows` bigint(20) unsigned NOT NULL,
+			`first_seen` int(10) unsigned DEFAULT NULL,
+			`last_seen` int(10) unsigned DEFAULT NULL,
+			`router` varchar(45) NOT NULL DEFAULT '',
+			PRIMARY KEY (`listener_id`,`hour`,`app_id`,`family`,`router`),
+			KEY `hour` (`hour`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR daily traffic per application'",
+
+		'plugin_flowview_nbar_daily_pairs' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_daily_pairs` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`app_id` int(10) unsigned NOT NULL,
+			`src` varbinary(16) NOT NULL,
+			`dst` varbinary(16) NOT NULL,
+			`bytes` bigint(20) unsigned NOT NULL,
+			`packets` bigint(20) unsigned NOT NULL,
+			`flows` bigint(20) unsigned NOT NULL,
+			`first_seen` int(10) unsigned DEFAULT NULL,
+			`last_seen` int(10) unsigned DEFAULT NULL,
+			`router` varchar(45) NOT NULL DEFAULT '',
+			PRIMARY KEY (`listener_id`,`hour`,`app_id`,`src`,`dst`,`router`),
+			KEY `hour` (`hour`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR daily traffic per application and endpoint pair'",
+
+		'plugin_flowview_nbar_daily_connections' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_daily_connections` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`hour` int(10) unsigned NOT NULL,
+			`app_id` int(10) unsigned NOT NULL,
+			`src` varbinary(16) NOT NULL,
+			`dst` varbinary(16) NOT NULL,
+			`sport` smallint(5) unsigned NOT NULL,
+			`dport` smallint(5) unsigned NOT NULL,
+			`protocol` tinyint(3) unsigned NOT NULL,
+			`bytes` bigint(20) unsigned NOT NULL,
+			`packets` bigint(20) unsigned NOT NULL,
+			`flows` bigint(20) unsigned NOT NULL,
+			`first_seen` int(10) unsigned DEFAULT NULL,
+			`last_seen` int(10) unsigned DEFAULT NULL,
+			`router` varchar(45) NOT NULL DEFAULT '',
+			PRIMARY KEY (`listener_id`,`hour`,`app_id`,`src`,`dst`,`sport`,`dport`,`protocol`,`router`),
+			KEY `hour` (`hour`),
+			KEY `capture_day_bytes` (`listener_id`,`hour`,`bytes`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR daily traffic per application connection'",
+
+		'plugin_flowview_nbar_days' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_days` (
+			`listener_id` int(10) unsigned NOT NULL,
+			`day` int(10) unsigned NOT NULL,
+			`covered_to` int(10) unsigned NOT NULL,
+			`revision` decimal(30,0) NOT NULL,
+			`timezone` varchar(64) CHARACTER SET ascii NOT NULL,
+			`updated` int(10) unsigned NOT NULL,
+			PRIMARY KEY (`listener_id`,`day`),
+			KEY `day` (`day`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR daily summary coverage checkpoints'",
+
+		'plugin_flowview_nbar_seen_upgrade' => "CREATE TABLE IF NOT EXISTS `plugin_flowview_nbar_seen_upgrade` (
+			`kind` tinyint(3) unsigned NOT NULL,
+			`listener_id` int(10) unsigned NOT NULL,
+			`period` int(10) unsigned NOT NULL,
+			`done` tinyint(3) unsigned NOT NULL DEFAULT 0,
+			`phase` tinyint(3) unsigned NOT NULL DEFAULT 0,
+			`app_cursor` varchar(32) DEFAULT NULL,
+			PRIMARY KEY (`kind`,`listener_id`,`period`),
+			KEY `pending` (`done`,`kind`,`period`))
+			ENGINE=InnoDB
+			COMMENT='Plugin Flowview - NBAR observation date backfill checkpoints'",
+	];
+
+	foreach ($tables as $table => $sql) {
+		if ($sql !== '') {
+			flowview_db_execute($sql);
+		}
+
+		if (flowview_db_fetch_cell("SHOW TABLES LIKE '$table'") !== $table) {
+			return false;
+		}
+	}
+
+	return true;
 }
