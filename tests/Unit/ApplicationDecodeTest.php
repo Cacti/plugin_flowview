@@ -12,6 +12,12 @@ beforeAll(function () {
 
 beforeEach(function () {
 	plugin_test_reset();
+
+	// room to learn, whatever an earlier test left in the cap's count
+	plugin_test_queue_db_result('db_fetch_cell', 0);
+	flowview_app_learn_room(true);
+	plugin_test_reset();
+
 	$GLOBALS['flowview_cnn'] = 'applications-test';
 });
 
@@ -149,8 +155,8 @@ it('adds an application the first time, with its IANA name, then answers from th
 	expect($inserts[0]['params'][3])->toBe(getservbyport(80, 'tcp') ?: (getservbyport(80, 'udp') ?: 'port-80'));
 	expect($inserts[0]['conn'])->toBe('applications-test');
 
-	// the learned applications are counted against their cap, then read, added and read back
-	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_fetch_cell', 'db_execute_prepared', 'db_fetch_row_prepared']);
+	// read, added and read back; the cap's count was read just before, so it is not read again
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_execute_prepared', 'db_fetch_row_prepared']);
 });
 
 it('does not store an identity without a namespace, or one the database did not keep', function () {
@@ -269,9 +275,6 @@ it('stops learning applications at the cap, still storing imported ones, and war
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 77, 'name' => 'imported']);
 	expect(flowview_app_lookup(['namespace' => 'pen4243', 'scope' => '', 'key' => '2', 'name' => 'imported'], 'imported'))->toBe(77);
 
-	// room again for the tests that follow
-	plugin_test_queue_db_result('db_fetch_cell', 0);
-	expect(flowview_app_learn_room(true))->toBeTrue();
 });
 
 it('keeps learned applications as long as either retention can still use them', function ($raw) {

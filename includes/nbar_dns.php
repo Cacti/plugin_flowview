@@ -68,9 +68,20 @@ function fv_nbar_dns(string $ip): string {
 		set_include_path($config['base_path'] . '/plugins/flowview' . PATH_SEPARATOR . get_include_path());
 		require_once($config['base_path'] . '/plugins/flowview/Net/DNS2.php');
 		// the Mail/Reporting/DNS servers only when FlowView is set to use them, the host's resolvers otherwise
-		$servers           = $method == 1 ? array_filter([read_config_option('settings_dns_primary'), read_config_option('settings_dns_secondary')]) : [];
-		$resolver          = new Net_DNS2_Resolver($servers ? ['nameservers' => array_values($servers)] : []);
-		$resolver->timeout = max(1, (int) ceil((int) read_config_option('settings_dns_timeout') / 1000));
+		$servers = $method == 1 ? array_filter([read_config_option('settings_dns_primary'), read_config_option('settings_dns_secondary')]) : [];
+
+		try {
+			$resolver          = new Net_DNS2_Resolver($servers ? ['nameservers' => array_values($servers)] : []);
+			$resolver->timeout = max(1, (int) ceil((int) read_config_option('settings_dns_timeout') / 1000));
+		} catch (Exception $e) {
+			// a server setting the resolver rejects leaves the names unresolved for the rest of the request
+			cacti_log('NBAR DNS: ' . $e->getMessage(), false, 'FLOWVIEW');
+			$resolver = false;
+		}
+	}
+
+	if ($resolver === false) {
+		return $names[$ip] = __('Not resolved', 'flowview');
 	}
 
 	try {

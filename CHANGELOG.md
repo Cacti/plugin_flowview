@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: A DNS server setting the resolver rejects no longer fails the NBAR report pages, and the report ignores timespan answers that arrive after a newer choice
 * feature: Keep the application dictionary bounded: learned applications record the day they were last seen, the NBAR maintenance removes the learned ones neither retention can still use, and at most 100,000 are learned
 * feature: Put app_id right after protocol in the raw partitions, with the flow metadata ahead of the counters, in fresh and upgraded partitions alike
 * issue: Read a column's presence from the server after altering a table, as Cacti caches it for the process, which made a backfill skip the partitions it had just given app_id and the second pass of an upgrade add a column twice

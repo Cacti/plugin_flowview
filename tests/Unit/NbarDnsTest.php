@@ -114,3 +114,22 @@ it('follows FlowView Hostname Resolution and the DNS timeout, and never replaces
 	'the Mail/Reporting/DNS servers' => [1, ['name' => 'host.example', 'queries' => 1, 'options' => ['nameservers' => ['198.51.100.53']], 'source' => 'Specified DNS']],
 	'do not resolve'                 => [2, ['name' => '', 'queries' => 0]],
 ]);
+
+it('leaves names unresolved, without failing the page, when the resolver rejects its server setting', function () {
+	$directory = sys_get_temp_dir() . '/flowview-dns-' . bin2hex(random_bytes(8));
+	mkdir($directory, 0700);
+
+	try {
+		[$stdout] = flowview_test_request(dirname(__DIR__) . '/fixtures/nbar-dns-budget.php', 'bad-server', $directory);
+		$payload  = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($payload['names'])->toBe(['Not resolved', 'Not resolved'])
+			->and($payload['queries'])->toBe(0)
+			->and(implode("\n", $payload['log']))->toContain('NBAR DNS: invalid nameserver entry');
+	} finally {
+		foreach (glob($directory . '/*') as $file) {
+			unlink($file);
+		}
+		rmdir($directory);
+	}
+});

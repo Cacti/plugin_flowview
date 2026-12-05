@@ -32,6 +32,10 @@ class Net_DNS2_Resolver {
 	public static int $queries = 0;
 	public static array $options = [];
 	public function __construct(array $options) {
+		if (($options['nameservers'][0] ?? '') === 'not-an-address') {
+			throw new Exception('invalid nameserver entry: not-an-address');
+		}
+
 		self::$options = $options;
 	}
 	public function query(string $ip, string $type): object {
@@ -49,6 +53,11 @@ if ($scenario === 'budget') {
 	fv_nbar_dns('192.0.2.249');
 	usleep(1100000);
 	print json_encode(['name' => fv_nbar_dns('192.0.2.250'), 'queries' => Net_DNS2_Resolver::$queries]);
+} elseif ($scenario === 'bad-server') {
+	$GLOBALS['__test_config']['flowview_dns_method']  = 1;
+	$GLOBALS['__test_config']['settings_dns_primary'] = 'not-an-address';
+
+	print json_encode(['names' => [fv_nbar_dns('192.0.2.251'), fv_nbar_dns('192.0.2.252')], 'queries' => Net_DNS2_Resolver::$queries, 'log' => $GLOBALS['__test_cacti_log'] ?? []]);
 } else {
 	// Hostname Resolution 0, 1 or 2, with the Mail/Reporting/DNS servers and a 2.5 second timeout set
 	$GLOBALS['__test_config']['flowview_dns_method']    = (int) substr($scenario, -1);
