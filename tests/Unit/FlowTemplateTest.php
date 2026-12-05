@@ -198,7 +198,15 @@ it('stops at a record that runs past the end of its set', function ($fields, $re
 
 it('decodes the application name and description of an options record with the collector\'s own field table', function () {
 	preg_match('/\\$allfields = array\\((.*?)\\n\\);/s', file_get_contents(dirname(__DIR__, 2) . '/flow_collector.php'), $table);
-	$GLOBALS['allfields'] = eval('return array(' . $table[1] . ');');
+	preg_match_all("/^\\s*(\\d+)\\s*=>\\s*\\['name'\\s*=>\\s*'([^']*)',\\s*'pack'\\s*=>\\s*'([^']*)'\\],/m", $table[1], $entries, PREG_SET_ORDER);
+
+	$GLOBALS['allfields'] = [];
+
+	foreach ($entries as [, $id, $name, $pack]) {
+		$GLOBALS['allfields'][(int) $id] = ['name' => $name, 'pack' => $pack];
+	}
+
+	expect($GLOBALS['allfields'])->toHaveKeys([94, 95, 96]);
 
 	$v9      = flowview_test_set(1, pack('nnn', 265, 4, 12) . pack('nn', 1, 4) . pack('nnnnnn', 95, 4, 96, 24, 94, 32));
 	$parsed  = flowview_parse_template_set($v9, 4, strlen($v9), 9, true);

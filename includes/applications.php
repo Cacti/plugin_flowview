@@ -479,7 +479,7 @@ function flowview_app_lookup(array $identity, string $source = 'learned'): int {
 	if (isset($cache[$cache_key])) {
 		$entry = $cache[$cache_key];
 
-		if (!cacti_sizeof($meta) || $entry['meta'] === md5(serialize($meta))) {
+		if (!cacti_sizeof($meta) || $entry['meta'] === serialize($meta)) {
 			return $entry['id'];
 		}
 	}
@@ -537,7 +537,7 @@ function flowview_app_lookup(array $identity, string $source = 'learned'): int {
 		}
 	}
 
-	$cache[$cache_key] = ['id' => (int) $row['id'], 'meta' => md5(serialize($meta))];
+	$cache[$cache_key] = ['id' => (int) $row['id'], 'meta' => serialize($meta)];
 
 	return (int) $row['id'];
 }

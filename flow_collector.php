@@ -1409,7 +1409,7 @@ function flowview_update_template_support(string $ex_addr, int $tid, array $fiel
 	static $has_app = null;
 
 	$spec  = json_encode($fields);
-	$value = md5(($supported ? '1' : '0') . ($app ? '1' : '0') . $spec);
+	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . $spec;
 
 	if (($state[$ex_addr][$tid] ?? '') === $value) {
 		return;
