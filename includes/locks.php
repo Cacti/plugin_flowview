@@ -132,19 +132,19 @@ function flowview_lock_claim(string $task, int $ttl): bool {
 		return true;
 	}
 
-	$pids = array_map('intval', array_column(db_fetch_assoc_prepared('SELECT pid
+	$rows = db_fetch_assoc_prepared('SELECT pid
 		FROM processes
 		WHERE tasktype = ?
 		AND taskname = ?
 		AND taskid = 0',
-		['flowview', $task]), 'pid'));
+		['flowview', $task]);
 
-	if ($pids === [getmypid()]) {
+	if (is_array($rows) && array_map('intval', array_column($rows, 'pid')) === [getmypid()]) {
 		return true;
 	}
 
-	// a contender registered alongside, or the INSERT failed; give way to it
-	unregister_process('flowview', $task, 0, getmypid());
+	// a contender registered alongside, the INSERT failed, or the registry could not be read; give way
+	unregister_process('flowview', $task, 0, (int) getmypid());
 
 	return false;
 }
@@ -168,7 +168,7 @@ function flowview_lock_release(string $name): void {
 	unset($flowview_locks_held[$name]);
 
 	// only this process's registration, never one that took the task over after a timeout
-	unregister_process('flowview', $task, 0, getmypid());
+	unregister_process('flowview', $task, 0, (int) getmypid());
 }
 
 /**

@@ -106,6 +106,7 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_processes']  = array();
 		$GLOBALS['__test_process_rivals']        = array();
 		$GLOBALS['__test_registry_insert_fails'] = false;
+		$GLOBALS['__test_registry_read_fails']   = false;
 		$GLOBALS['__test_fail_sql']   = array();
 		$GLOBALS['flowview_locks_held'] = array();
 		$_GET     = array();
@@ -238,6 +239,10 @@ if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $conn = false) {
 		/* the registry read-back of a lock: the registered pid, and any rival that registered alongside */
 		if (str_starts_with($sql, 'SELECT pid') && str_contains($sql, 'FROM processes') && count($params) == 2) {
+			if (!empty($GLOBALS['__test_registry_read_fails'])) {
+				return false;
+			}
+
 			$key  = "{$params[0]}|{$params[1]}|0";
 			$pids = array_merge(isset($GLOBALS['__test_processes'][$key]) ? array($GLOBALS['__test_processes'][$key]) : array(), $GLOBALS['__test_process_rivals'][$key] ?? array());
 

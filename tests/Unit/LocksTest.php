@@ -95,6 +95,14 @@ it('does not hold a lock whose registration never reached the registry', functio
 	expect(flowview_lock_acquire('test', 60))->toBeTrue();
 });
 
+it('gives back its registration when the registry cannot be read back, rather than leave it behind', function () {
+	$GLOBALS['__test_registry_read_fails'] = true;
+
+	expect(flowview_lock_acquire('test', 60, 0.2))->toBeFalse();
+	expect($GLOBALS['flowview_locks_held'])->toBe([]);
+	expect(plugin_test_held_locks())->toBe([]);
+});
+
 it('takes a lock without a registry, as Cacti then admits every process', function () {
 	$GLOBALS['__test_tables']['processes']   = false;
 	$GLOBALS['__test_registry_insert_fails'] = true;
