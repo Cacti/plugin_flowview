@@ -23,7 +23,7 @@
  +-------------------------------------------------------------------------+
 */
 
-chdir('../../');
+chdir(__DIR__ . '/../../../');
 require('./include/cli_check.php');
 require_once('./plugins/flowview/includes/functions.php');
 require_once('./plugins/flowview/setup.php');
@@ -111,7 +111,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: flowview_drop_raw_tables.php [--proceed]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: drop_raw_tables.php [--proceed]' . PHP_EOL . PHP_EOL;
 	print 'A command line version of the Cacti Flowview database drop tables utility.  You must execute' . PHP_EOL;
 	print 'this command as a super user and to force the dropping of the tables.' . PHP_EOL;
 	print 'You must use the --proceed option.' . PHP_EOL . PHP_EOL;

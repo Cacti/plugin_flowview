@@ -151,7 +151,7 @@ exit(0);
  * differs from the current one. Called from this script's main flow
  * after determining the old/current versions.
  * @global array $config Cacti global configuration array; used to
- * locate and include irr_tables.php during the
+ * locate and include includes/irr_tables.php during the
  * schema upgrade steps.
  * @global array $info   The plugin's INFO metadata, used to update the
  * plugin_config record.
@@ -565,7 +565,9 @@ function flowview_upgrade($current, $old): void {
 			flowview_db_execute('DROP TABLE IF EXISTS plugin_flowview_irr_route');
 		}
 
-		require($config['base_path'] . '/plugins/flowview/irr_tables.php');
+		require_once($config['base_path'] . '/plugins/flowview/includes/irr_tables.php');
+
+		flowview_create_irr_tables();
 
 		if (flowview_db_column_exists('plugin_flowview_arin_information', 'origin_as', false)) {
 			flowview_db_execute("ALTER TABLE plugin_flowview_arin_information CHANGE COLUMN origin_as origin varchar(20) NOT NULL DEFAULT ''");
@@ -631,13 +633,13 @@ function flowview_upgrade($current, $old): void {
 		 * partition tables are intentionally NOT altered here -- a busy
 		 * install can have hundreds of large partitions, and this
 		 * background upgrade needs to stay fast.  Run
-		 * flowview_upgrade_nat_columns.php manually to backfill existing
+		 * cli/upgrade_nat_columns.php manually to backfill existing
 		 * partitions; new partitions already include the columns.  See
 		 * flowview_nat_safe_sql() in functions.php for how queries degrade
 		 * gracefully against partitions that haven't been backfilled yet.
 		 *
 		 * The same holds for the app_id column: flowview_nbar_upgrade()
-		 * adds it to the live partition only, and flowview_applications.php
+		 * adds it to the live partition only, and cli/applications.php
 		 * --add-column adds it to older partitions on request.
 		 */
 
@@ -672,7 +674,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: flowview_database.php [--forcever=VERSION]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: upgrade.php [--forcever=VERSION]' . PHP_EOL . PHP_EOL;
 	print 'A command line version of the Cacti Flowview database upgrade tool.  You must execute' . PHP_EOL;
 	print 'this command as a super user, or someone who can write a PHP session file.' . PHP_EOL;
 	print 'Typically, this user account will be apache, www-run, or root.' . PHP_EOL . PHP_EOL;

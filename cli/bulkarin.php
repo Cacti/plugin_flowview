@@ -23,7 +23,7 @@
  +-------------------------------------------------------------------------+
 */
 
-chdir('../../');
+chdir(__DIR__ . '/../../../');
 require('./include/cli_check.php');
 require_once('./plugins/flowview/includes/functions.php');
 require_once('./plugins/flowview/setup.php');
@@ -212,7 +212,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: flowview_bulkarin.php [--proceed] [--ips] [--origins]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: bulkarin.php [--proceed] [--ips] [--origins]' . PHP_EOL . PHP_EOL;
 	print 'A command line version of the Cacti Flowview Arin bulk loader.' . PHP_EOL;
 	print 'To perform a bulk resolution of unverified Arin details and to' . PHP_EOL;
 	print 'locate Origin AS via whois when Arin does not do this directly.' . PHP_EOL;

@@ -37,7 +37,7 @@
  *    the raw flows, which the summaries are built from from now on,
  *  - and leaves the legacy slices to expire with the NBAR retention.
  *
- * flowview_applications.php --backfill-from-nbar copies the applications of
+ * cli/applications.php --backfill-from-nbar copies the applications of
  * the legacy slices onto all of the retained raw flows, so FlowView Filters
  * can report on them as well.
  */

@@ -258,7 +258,7 @@ upgrade, and then does the alters that are still due itself, one partition at a
 time.  The partition still receiving flows is left alone.  The post-NAT columns
 are not added, as that is a deliberate choice for large installs.  The script
 notes the partitions that do not have them, and they have no NAT data until
-`flowview_upgrade_nat_columns.php` is run.
+`cli/upgrade_nat_columns.php` is run.
 
 You can also start it from the Filters page by selecting one or more Filters
 and choosing the 'Materialize' action.  It runs in the background after
@@ -317,17 +317,29 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/fixprivate.php` - repairs the domain and remote domain of flows in the
   `plugin_flowview_raw` tables whose source or destination address starts with
   `192.` but is not in `192.168.`, by looking the address up again in DNS.
-* `flowview_bulkarin.php [--proceed] [--ips] [--origins]` - bulk resolves
+* `cli/bulkarin.php [--proceed] [--ips] [--origins]` - bulk resolves
   unverified ARIN details and locates the Origin AS via whois when ARIN does
   not provide it.  `--proceed` is required to run it.
-* `cli/flowview_applications.php` - imports application names, sets the
+* `cli/applications.php` - imports application names, sets the
   application decoder profile of a stream, adds `app_id` to older partitions,
   backfills the applications of the first NBAR reports and rebuilds the NBAR
   summaries; see Application Visibility below.
-* `flowview_cleanup.php [--proceed]` - kills lingering parallel query
+* `cli/cleanup.php [--proceed]` - kills lingering parallel query
   processes, drops leftover map tables and purges the parallel query cache and
   orphaned shards.  It is meant for developers who want to reset their
   database, must be run as a super user, and requires `--proceed`.
+* `cli/drop_raw_tables.php [--proceed]` - drops the raw flow partition tables.
+  Like `cli/cleanup.php`, it is meant for developers resetting their database,
+  must be run as a super user, and requires `--proceed`.
+* `cli/upgrade_nat_columns.php [--dry-run]` - adds the post-NAT columns to raw
+  partitions created before NAT support.  It is safe to run again, and
+  `--dry-run` lists the partitions it would alter.
+* `cli/upgrade.php [--forcever=VERSION]` - the background schema upgrade, which
+  FlowView starts by itself when the plugin is upgraded.  Run it by hand only to
+  repeat an upgrade from `VERSION`.
+
+All of these change to the Cacti directory themselves, so they can be run from
+anywhere, for example `php /var/www/html/cacti/plugins/flowview/cli/cleanup.php --proceed`.
 
 ## Application Visibility (Cisco NBAR2 and vendor equivalents)
 
@@ -545,12 +557,12 @@ For Juniper, which exports no names, or to name applications before the
 exporter sends them, import a catalog you produce from your own devices:
 
 ```shell
-php cli/flowview_applications.php --import --format=juniper --file=srx-apps.txt
-php cli/flowview_applications.php --import --format=juniper --file=custom.txt --scope=192.0.2.1
-php cli/flowview_applications.php --import --format=cisco --file=nbar-protocol-id.txt
-php cli/flowview_applications.php --import --format=ndpi --file=nDPI/src/include/ndpi_protocol_ids.h
-php cli/flowview_applications.php --import --format=csv --file=names.csv
-php cli/flowview_applications.php --list [--namespace=juniper]
+php cli/applications.php --import --format=juniper --file=srx-apps.txt
+php cli/applications.php --import --format=juniper --file=custom.txt --scope=192.0.2.1
+php cli/applications.php --import --format=cisco --file=nbar-protocol-id.txt
+php cli/applications.php --import --format=ndpi --file=nDPI/src/include/ndpi_protocol_ids.h
+php cli/applications.php --import --format=csv --file=names.csv
+php cli/applications.php --list [--namespace=juniper]
 ```
 
 The CSV format is `namespace,key,name[,description,category,sub_category,app_group[,scope]]`.
@@ -559,7 +571,7 @@ exporter.
 
 ### Command line
 
-`cli/flowview_applications.php` manages application data:
+`cli/applications.php` manages application data:
 
 * `--profile=EXPORTER=PROFILE --listener-id=N` sets the decoder profile of a
   stream.
@@ -603,7 +615,7 @@ the older raw flows their applications as well, so FlowView Filters can report
 on them, run the backfill before the legacy tables expire:
 
 ```shell
-php cli/flowview_applications.php --backfill-from-nbar --add-column
+php cli/applications.php --backfill-from-nbar --add-column
 ```
 
 The backfill matches each legacy per-minute record to the raw flows of the
@@ -623,7 +635,7 @@ To remove the legacy tables at once regardless of what was copied, for
 instance to reclaim their space, run:
 
 ```shell
-php cli/flowview_applications.php --drop-legacy
+php cli/applications.php --drop-legacy
 ```
 
 It drops the slices, the single table of #295, `plugin_flowview_nbar_names`

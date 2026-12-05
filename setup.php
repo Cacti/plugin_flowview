@@ -184,7 +184,7 @@ function plugin_flowview_check_upgrade(bool $force = false): void {
 }
 
 /**
- * Launches the background upgrade CLI (flowview_upgrade.php) once and raises a
+ * Launches the background upgrade CLI (cli/upgrade.php) once and raises a
  * single operator notice while it runs, rather than relaunching it and
  * re-raising the notice on every page load. The CLI's register_process_start()
  * is the authoritative double-run guard; this only avoids a needless relaunch
@@ -216,7 +216,7 @@ function flowview_launch_background_upgrade(bool $force = false): void {
 		$php_binary = read_config_option('path_php_binary');
 
 		if ($php_binary != '' && ($force || register_process_start('flowview', 'upgrade_launch', 0, 14400))) {
-			exec_background($php_binary, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/flowview_upgrade.php'));
+			exec_background($php_binary, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/upgrade.php'));
 		}
 	}
 }
@@ -227,7 +227,7 @@ function flowview_launch_background_upgrade(bool $force = false): void {
  * second copy and re-raising the operator notice on every page load. A run
  * that outlived its timeout, or whose recorded PID has exited, is treated as
  * not running so the upgrade is relaunched rather than blocked for the rest of
- * the 24-hour timeout. Matches the registration flowview_upgrade.php makes with
+ * the 24-hour timeout. Matches the registration cli/upgrade.php makes with
  * register_process_start('flowview', 'upgrade', 1, 86400).
  *
  * @return bool True when a non-stale, live upgrade process is registered.
@@ -1240,7 +1240,9 @@ function flowview_setup_table(): void {
 		ROW_FORMAT=DYNAMIC
 		COMMENT='Holds ARIN Records Downloaded for Caching'");
 
-	include($config['base_path'] . '/plugins/flowview/irr_tables.php');
+	require_once($config['base_path'] . '/plugins/flowview/includes/irr_tables.php');
+
+	flowview_create_irr_tables();
 
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_devices` (
 		id int(11) unsigned NOT NULL AUTO_INCREMENT,

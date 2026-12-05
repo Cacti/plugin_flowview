@@ -582,7 +582,7 @@ function materialize_prepare_partitions(array $cold, array $modes, bool $dry_run
 	$no_nat = in_array('on', $modes, true) ? flowview_get_partitions_without_nat_columns($cold) : [];
 
 	if (cacti_sizeof($no_nat)) {
-		materialize_say(sprintf('NOTE: %d partition(s) have no NAT columns, so they have no NAT data.  Run flowview_upgrade_nat_columns.php before materializing if they should.', cacti_sizeof($no_nat)));
+		materialize_say(sprintf('NOTE: %d partition(s) have no NAT columns, so they have no NAT data.  Run cli/upgrade_nat_columns.php before materializing if they should.', cacti_sizeof($no_nat)));
 	}
 }
 

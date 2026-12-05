@@ -3,7 +3,7 @@
 
 /*
  * The upgrade from the first NBAR reports (#295/#297) to applications in the
- * raw flow partitions, and the operator tools of flowview_applications.php.
+ * raw flow partitions, and the operator tools of cli/applications.php.
  */
 
 beforeAll(function () {

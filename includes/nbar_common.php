@@ -158,7 +158,7 @@ function fv_nbar_launch_maintenance(): bool {
 
 		return false;
 	}
-	exec_background($php, '-q ' . escapeshellarg($config['base_path'] . '/plugins/flowview/cli/flowview_upgrade.php') . ' --nbar-worker=supervise');
+	exec_background($php, '-q ' . escapeshellarg($config['base_path'] . '/plugins/flowview/cli/upgrade.php') . ' --nbar-worker=supervise');
 
 	return true;
 }
@@ -173,7 +173,7 @@ function fv_nbar_supervise_maintenance(): void {
 
 	try {
 		// Invoke PHP directly; older Cacti timeout helpers accept strings only.
-		$command = [(string) read_config_option('path_php_binary'), '-q', $config['base_path'] . '/plugins/flowview/cli/flowview_upgrade.php', '--nbar-worker=build'];
+		$command = [(string) read_config_option('path_php_binary'), '-q', $config['base_path'] . '/plugins/flowview/cli/upgrade.php', '--nbar-worker=build'];
 		$status  = fv_nbar_run_child($command, 90);
 
 		if ($status !== 0) {

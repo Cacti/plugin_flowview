@@ -37,7 +37,7 @@
  * Before this, the NBAR records were kept in their own UTC named time slices,
  * plugin_flowview_nbar_data_<year><day>[<hour>].  Those legacy slices are no longer written; the
  * upgrade converts their summaries and can copy their applications onto the raw flows
- * (flowview_applications.php --backfill-from-nbar), and they are dropped once they are older
+ * (cli/applications.php --backfill-from-nbar), and they are dropped once they are older
  * than the NBAR retention.
  */
 

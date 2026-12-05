@@ -19,7 +19,7 @@ it('supervises a direct PHP child and releases registration after success or fai
 	$oldBase = $config['base_path'];
 	$root    = sys_get_temp_dir() . "/flowview supervisor '" . bin2hex(random_bytes(8));
 	mkdir($root . '/plugins/flowview/cli', 0700, true);
-	$script = $root . '/plugins/flowview/cli/flowview_upgrade.php';
+	$script = $root . '/plugins/flowview/cli/upgrade.php';
 	$marker = $root . '/args.json';
 	file_put_contents($script, '<?php file_put_contents(' . var_export($marker, true) . ', json_encode($argv)); exit(' . $status . ');');
 

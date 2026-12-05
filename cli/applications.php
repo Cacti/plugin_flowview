@@ -265,7 +265,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: flowview_applications.php [options]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: applications.php [options]' . PHP_EOL . PHP_EOL;
 	print 'Manage the applications (Cisco NBAR2 and the vendor equivalents) FlowView stores' . PHP_EOL . PHP_EOL;
 	print '--list [--namespace=NS]            List the known applications' . PHP_EOL;
 	print '--import --format=FMT --file=PATH  Name applications from a catalog you produced:' . PHP_EOL;

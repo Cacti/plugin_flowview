@@ -9,7 +9,7 @@
  * Unit coverage for the background-upgrade launcher in setup.php:
  * flowview_launch_background_upgrade() and flowview_background_upgrade_running().
  *
- * The launcher must start flowview_upgrade.php and raise the "upgrading in the
+ * The launcher must start cli/upgrade.php and raise the "upgrading in the
  * background" notice only once, rather than relaunching the CLI and repeating
  * the notice on every page load while the recorded version still lags the code
  * (issue #308). A run that crashed past its process-table timeout is treated as
@@ -41,7 +41,7 @@ it('launches the CLI and raises the notice once when no upgrade is running', fun
 	flowview_launch_background_upgrade();
 
 	expect($GLOBALS['__test_exec'])->toBe(array(
-		array('/usr/bin/php', "-q '/var/www/cacti/plugins/flowview/cli/flowview_upgrade.php'"),
+		array('/usr/bin/php', "-q '/var/www/cacti/plugins/flowview/cli/upgrade.php'"),
 	));
 
 	expect($GLOBALS['__test_messages'])->toHaveCount(1)
@@ -79,7 +79,7 @@ it('relaunches when the registered run has outlived its timeout', function () {
 	flowview_launch_background_upgrade();
 
 	expect($GLOBALS['__test_exec'])->toHaveCount(1)
-		->and($GLOBALS['__test_exec'][0][1])->toContain('flowview_upgrade.php')
+		->and($GLOBALS['__test_exec'][0][1])->toContain('cli/upgrade.php')
 		->and($GLOBALS['__test_messages'])->toHaveCount(1);
 });
 

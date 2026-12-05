@@ -1634,7 +1634,7 @@ function get_sql_prefix($flowtime): string {
 	// flow_collector.php is a long-lived daemon, not a short web request, so
 	// a plain "recheck only when $table changes" gate can stay stuck on a
 	// stale "not upgraded" result for as long as the daemon keeps writing to
-	// the same partition: if the standalone flowview_upgrade_nat_columns.php
+	// the same partition: if the standalone cli/upgrade_nat_columns.php
 	// utility backfills that partition's NAT columns while the collector is
 	// still on it, NAT data would otherwise be silently dropped until the
 	// daemon restarts. Recheck at most once every 5 minutes even when the
@@ -1651,14 +1651,14 @@ function get_sql_prefix($flowtime): string {
 			   raw partition, can stall inserts long enough to lose incoming
 			   flows. Only check whether the columns are already present;
 			   the actual backfill is intentionally left to the standalone
-			   flowview_upgrade_nat_columns.php utility. A direct, uncached
+			   cli/upgrade_nat_columns.php utility. A direct, uncached
 			   check is used here (rather than flowview_nat_columns_supported()'s
 			   per-table cache) so the periodic recheck above actually picks
 			   up a backfill that happened after the first check. */
 			$flowview_nat_columns_active = flowview_db_column_exists($table, 'post_nat_src_addr', false);
 
 			/* The application id is the last column, which the upgrade adds
-			   to the live partition and flowview_applications.php to older
+			   to the live partition and cli/applications.php to older
 			   ones.  Until a partition has it, its rows are stored without
 			   their application, as with the NAT columns. */
 			$flowview_app_column_active = flowview_db_column_exists($table, 'app_id', false);

@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* dev: Move the operator command line scripts into cli/ without the flowview_ prefix: flowview_upgrade_nat_columns.php, flowview_bulkarin.php, flowview_cleanup.php and flowview_drop_raw_tables.php are now cli/upgrade_nat_columns.php, cli/bulkarin.php, cli/cleanup.php and cli/drop_raw_tables.php, and cli/flowview_upgrade.php and cli/flowview_applications.php are cli/upgrade.php and cli/applications.php.  They now run from any directory.  The upgrade removes the old files, so update any cron entries that called them.  irr_tables.php became includes/irr_tables.php with flowview_create_irr_tables()
 * compat: Replace constructs deprecated in PHP 8.5 (the no-op `curl_close()` call in `setup.php`); the replacements also run on PHP 8.2
 * dev: Pass the timeout details and severity in their Cacti message argument positions.
 

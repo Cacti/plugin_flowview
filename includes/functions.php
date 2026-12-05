@@ -2855,7 +2855,7 @@ function flowview_nat_columns_supported($table) {
 	// store that would outlive this request/CLI invocation. Each new
 	// request/script starts with an empty cache, so it always re-checks
 	// the real schema and can never go stale after
-	// flowview_upgrade_nat_columns.php upgrades a partition -- there is
+	// cli/upgrade_nat_columns.php upgrades a partition -- there is
 	// nothing to explicitly invalidate.
 	static $cache = [];
 
@@ -2869,7 +2869,7 @@ function flowview_nat_columns_supported($table) {
 /**
  * flowview_app_column_supported - checks (and caches for this request)
  * whether a raw partition table has the app_id column.  Partitions created
- * before application support have it only once flowview_applications.php
+ * before application support have it only once cli/applications.php
  * --add-column has been run against them.
  *
  * @param mixed $table
@@ -9431,7 +9431,7 @@ function create_raw_partition($table): void {
 /*
  * flowview_ensure_nat_columns - lazily backfills the post-NAT columns
  * (issue#110) onto a single raw partition table that pre-dates the NAT
- * feature. Mirrors flowview_upgrade_nat_columns.php's bulk logic, but is
+ * feature. Mirrors cli/upgrade_nat_columns.php's bulk logic, but is
  * scoped to one table so the collector can call it on demand for whichever
  * partition it is about to insert into, instead of requiring the manual
  * bulk utility to be run first. Safe to call repeatedly; already-upgraded
