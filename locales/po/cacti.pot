@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-26 03:27-0800\n"
+"POT-Creation-Date: 2026-12-05 09:01-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1227,6 +1227,14 @@ msgstr ""
 
 #: flowview_schedules.php
 msgid "You must specify Emails, a Notification List or both!"
+msgstr ""
+
+#: flowview_schedules.php
+msgid "You must select a valid Send Interval!"
+msgstr ""
+
+#: flowview_schedules.php
+msgid "You must specify a valid Scheduled Base Time!"
 msgstr ""
 
 #: flowview_schedules.php

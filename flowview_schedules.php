@@ -49,9 +49,9 @@ $sendinterval_arr = array(
 	21600   => __('Every %d Hours', 6, 'flowview'),
 	43200   => __('Every %d Hours', 12, 'flowview'),
 	86400   => __('Every Day', 'flowview'),
-	432000  => __('Every Week', 'flowview'),
-	864000  => __('Every %d Weeks', 2, 'flowview'),
-	1728000 => __('Every Month', 'flowview'),
+	604800  => __('Every Week', 'flowview'),
+	1209600 => __('Every %d Weeks', 2, 'flowview'),
+	2592000 => __('Every Month', 'flowview'),
 );
 
 $formats = reports_get_format_files();
@@ -415,6 +415,8 @@ function download_log_data(): void {
  * @return void
  */
 function save_schedules(): void {
+	global $sendinterval_arr;
+
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
 	get_filter_request_var('query_id');
@@ -438,27 +440,38 @@ function save_schedules(): void {
 	}
 
 	$t = time();
-	$d = strtotime(get_nfilter_request_var('start'));
-	$i = $save['sendinterval'];
+	$i = (int) $save['sendinterval'];
+
+	if (!array_key_exists($i, $sendinterval_arr)) {
+		$_SESSION['sess_error_fields']['sendinterval'] = 'sendinterval';
+
+		raise_message('sched_interval', __('You must select a valid Send Interval!', 'flowview'), MESSAGE_LEVEL_ERROR);
+	}
+
+	$lastsent = flowview_schedule_initial_lastsent((string) $save['start'], $i, $t);
+
+	if ($lastsent === false) {
+		$_SESSION['sess_error_fields']['start'] = 'start';
+
+		raise_message('sched_start', __('You must specify a valid Scheduled Base Time!', 'flowview'), MESSAGE_LEVEL_ERROR);
+	}
+
+	if (is_error_message()) {
+		header('Location: flowview_schedules.php?tab=general&header=false&action=edit&id=' . get_filter_request_var('id'));
+		exit;
+	}
+
 	if (isset_request_var('id')) {
 		$save['id'] = get_request_var('id');
 
 		$q = flowview_db_fetch_row('SELECT * FROM plugin_flowview_schedules WHERE id = ' . $save['id']);
 		if (!isset($q['lastsent']) || $save['start'] != $q['start'] || $save['sendinterval'] != $q['sendinterval']) {
-			while ($d < $t) {
-				$d += $i;
-			}
-
-			$save['lastsent'] = $d - $i;
+			$save['lastsent'] = $lastsent;
 		}
 	} else {
 		$save['id'] = '';
 
-		while ($d < $t) {
-			$d += $i;
-		}
-
-		$save['lastsent'] = $d - $i;
+		$save['lastsent'] = $lastsent;
 	}
 
 	if (isset_request_var('enabled')) {
@@ -813,6 +826,9 @@ function edit_general($header_label, $report): void {
 			numberOfMonths: 1,
 			timeFormat: 'HH:mm',
 			dateFormat: 'yy-mm-dd',
+			// use the server offset so the picker's current time matches the server
+			// wall time; start is submitted and stored as a wall-time string
+			timezone: <?php print intval(date('Z') / 60); ?>,
 			showButtonPanel: false
 		});
 	});
@@ -1027,7 +1043,7 @@ function show_schedules(): void {
 
 			form_selectable_cell('<a class="linkEditMain" href="' . html_escape('flowview_schedules.php?tab=general&action=edit&id=' . $row['id']) . '">' . html_escape($row['title']) . '</a>', $row['id']);
 			form_selectable_cell($row['name'], $row['id']);
-			form_selectable_cell($sendinterval_arr[$row['sendinterval']], $row['id']);
+			form_selectable_cell($sendinterval_arr[$row['sendinterval']] ?? __('%s Seconds', number_format_i18n($row['sendinterval'], 0), 'flowview'), $row['id']);
 			form_selectable_cell($row['start'], $row['id']);
 			form_selectable_cell(date('Y-m-d H:i:00', $row['lastsent']+$row['sendinterval']), $row['id']);
 			form_selectable_cell($row['email'], $row['id']);
