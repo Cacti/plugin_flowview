@@ -1,78 +1,95 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
-namespace FlowviewSupervisorTests {
-	class LoopComplete extends \RuntimeException {}
+/*
+ * The capture service launches a collector per enabled listener at startup,
+ * and its supervision pass relaunches enabled listeners whose collector is gone.
+ */
 
-	class State {
-		public static array $devices = [];
-		public static array $launched = [];
-		public static array $running = [];
-	}
+beforeAll(function () {
+	flowview_test_load(dirname(__DIR__, 2) . '/includes/capture.php');
+});
 
-	function flowview_connect() {}
-	function register_process_start(...$args) { return true; }
-	function read_config_option($name) { return '/usr/bin/php'; }
-	function cacti_log(...$args) {}
-	function sleep($seconds) { throw new LoopComplete(); }
-	function flowview_db_fetch_assoc($sql) {
-		return array_values(array_filter(State::$devices, static function ($device) use ($sql) {
-			return !preg_match('/WHERE\s+enabled\s*=\s*[\'"]on[\'"]/i', $sql) || $device['enabled'] === 'on';
+beforeEach(function () {
+	plugin_test_reset();
+
+	$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
+
+	$GLOBALS['capture_test_devices'] = [
+		['id' => 1, 'name' => 'Disabled WAN',   'enabled' => ''],
+		['id' => 2, 'name' => 'Enabled LAN',    'enabled' => 'on'],
+		['id' => 3, 'name' => 'Disabled WAN 2', 'enabled' => ''],
+		['id' => 4, 'name' => 'Enabled LAN 2',  'enabled' => 'on'],
+	];
+
+	// Answer the listener query from these rows, honoring an enabled filter only when the SQL asks for one.
+	plugin_test_queue_db_result('db_fetch_assoc', function () {
+		$sql = end($GLOBALS['__test_db_calls'])['sql'];
+
+		return array_values(array_filter($GLOBALS['capture_test_devices'], function ($device) use ($sql) {
+			return !preg_match("/WHERE\s+enabled\s*=\s*'on'/i", $sql) || $device['enabled'] === 'on';
 		}));
-	}
-	function exec_background($binary, $args) {
-		preg_match('/--listener-id=(\d+)/', $args, $match);
-		State::$launched[] = (int) $match[1];
-	}
-	function db_fetch_cell_prepared($sql, $params) {
-		return State::$running[$params[0]] ?? 0;
-	}
-	function posix_kill($pid, $signal) { return in_array($pid, State::$running, true); }
+	});
+});
+
+/**
+ * The listener ids exec_background() launched a collector for.
+ */
+function capture_test_launched(): array {
+	return array_map(function ($exec) {
+		preg_match('/--listener-id=(\d+)/', $exec[1], $match);
+
+		return (int) $match[1];
+	}, $GLOBALS['__test_exec']);
 }
 
-namespace {
-	beforeAll(function () {
-		// Exercise the service functions without running its CLI dispatch or real processes.
-		$source = file_get_contents(dirname(__DIR__, 2) . '/service/flow-capture');
-		$start  = strpos($source, 'function start(');
-		$end    = strpos($source, 'function stop(', $start);
-		eval('namespace FlowviewSupervisorTests; ' . substr($source, $start, $end - $start));
-	});
+/**
+ * Answer each enabled listener's process table lookup with its registered collector pid, or none.
+ */
+function capture_test_registered(array $pids): void {
+	foreach ($GLOBALS['capture_test_devices'] as $ignored) {
+		plugin_test_queue_db_result('db_fetch_cell_prepared', function () use ($pids) {
+			$taskname = end($GLOBALS['__test_db_calls'])['params'][0];
 
-	beforeEach(function () {
-		\FlowviewSupervisorTests\State::$devices = [
-			['id' => 1, 'name' => 'Disabled WAN', 'enabled' => ''],
-			['id' => 2, 'name' => 'Enabled LAN', 'enabled' => 'on'],
-			['id' => 3, 'name' => 'Disabled WAN 2', 'enabled' => ''],
-			['id' => 4, 'name' => 'Enabled LAN 2', 'enabled' => 'on'],
-		];
-		\FlowviewSupervisorTests\State::$launched = [];
-		\FlowviewSupervisorTests\State::$running = [];
-		$GLOBALS['config']['poller_id'] = 1;
-		$GLOBALS['cacti_base'] = '/cacti';
-	});
-
-	it('starts only enabled listeners at service startup', function () {
-		try {
-			\FlowviewSupervisorTests\start(true);
-		} catch (\FlowviewSupervisorTests\LoopComplete $e) {
-			// Stop at the first supervision sleep.
-		}
-		expect(\FlowviewSupervisorTests\State::$launched)->toBe([2, 4]);
-	});
-
-	it('respawns missing enabled listeners without starting disabled listeners', function () {
-		\FlowviewSupervisorTests\State::$running = ['child_2' => 123];
-		\FlowviewSupervisorTests\check_processes();
-		expect(\FlowviewSupervisorTests\State::$launched)->toBe([4]);
-	});
-
-	it('launches nothing when all listeners are disabled', function () {
-		foreach (\FlowviewSupervisorTests\State::$devices as &$device) {
-			$device['enabled'] = '';
-		}
-		unset($device);
-		\FlowviewSupervisorTests\check_processes();
-		expect(\FlowviewSupervisorTests\State::$launched)->toBe([]);
-	});
+			return $pids[(int) substr($taskname, strlen('child_'))] ?? 0;
+		});
+	}
 }
+
+it('starts only enabled listeners at service startup', function () {
+	ob_start();
+	$launched = flowview_capture_launch_listeners('/cacti', false);
+	ob_end_clean();
+
+	expect($launched)->toBe(2)
+		->and(capture_test_launched())->toBe([2, 4])
+		->and($GLOBALS['__test_exec'][0])->toBe(['/usr/bin/php', ' -q /cacti/plugins/flowview/flow_collector.php --listener-id=2']);
+});
+
+it('relaunches missing or crashed enabled listeners without starting disabled listeners', function ($pids, $expected) {
+	capture_test_registered($pids);
+
+	ob_start();
+	flowview_capture_launch_listeners('/cacti', true);
+	ob_end_clean();
+
+	expect(capture_test_launched())->toBe($expected);
+})->with([
+	'one running, one never started' => [[2 => getmypid()], [4]],
+	'one running, one crashed'       => [[2 => getmypid(), 4 => 999999999], [4]],
+	'both running'                   => [[2 => getmypid(), 4 => getmypid()], []],
+]);
+
+it('launches nothing when every listener is disabled', function () {
+	foreach ($GLOBALS['capture_test_devices'] as &$device) {
+		$device['enabled'] = '';
+	}
+	unset($device);
+
+	ob_start();
+	$launched = flowview_capture_launch_listeners('/cacti', false);
+	ob_end_clean();
+
+	expect($launched)->toBe(0)
+		->and($GLOBALS['__test_exec'])->toBe([]);
+});
