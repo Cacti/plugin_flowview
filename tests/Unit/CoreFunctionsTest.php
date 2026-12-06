@@ -2658,6 +2658,20 @@ it('hands back a MaxScale connection without replacing the default one', functio
 	}
 });
 
+it('compares database times as they are written, whatever daylight saving does to them here', function () {
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/New_York');
+
+	try {
+		// 02:15 does not exist in New York that night; read here it moved to 03:15, past a 03:05 flow the database puts after the range
+		expect(flowview_partition_within_range(array('min_date' => '2026-03-08 01:00:00', 'max_date' => '2026-03-08 03:05:00'), array('2026-03-08 00:00:00', '2026-03-08 02:15:00')))->toBeFalse()
+			->and(flowview_sql_wall_time('2026-03-08 02:15:00.500000'))->toBe(gmmktime(2, 15, 0, 3, 8, 2026))
+			->and(flowview_sql_wall_time('soon'))->toBeNull();
+	} finally {
+		date_default_timezone_set($zone);
+	}
+});
+
 describe('reading the time bounds of a partition', function () {
 	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => '');
 

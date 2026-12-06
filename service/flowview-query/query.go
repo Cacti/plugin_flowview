@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -248,33 +249,55 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 		return partitionSignature{}
 	}
 
-	var b strings.Builder
-	b.WriteString("SELECT MIN(start_time), MAX(end_time), MAX(sequence), COUNT(*) FROM ")
-	b.WriteString(quoteTable(table))
-
-	var mn, mx sql.NullString
-	var seq, count sql.NullInt64
-
-	err := e.flow.QueryRowContext(ctx, b.String()).Scan(&mn, &mx, &seq, &count)
-	if err != nil || !mn.Valid || !mx.Valid {
+	// run as the map queries are, so the name, checked above, is the only part not fixed
+	rows, err := e.queryDB(ctx, e.flow,
+		"SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence, COUNT(*) AS row_count FROM "+quoteTable(table), nil)
+	if err != nil || len(rows) != 1 {
 		return partitionSignature{}
 	}
 
-	return partitionSignature{minDate: mn.String, maxDate: mx.String, maxSequence: seq.Int64, rowCount: count.Int64, ok: true}
+	minDate, ok1 := rows[0].Vals["min_date"].(string)
+	maxDate, ok2 := rows[0].Vals["max_date"].(string)
+	if !ok1 || !ok2 {
+		return partitionSignature{}
+	}
+
+	return partitionSignature{
+		minDate:     minDate,
+		maxDate:     maxDate,
+		maxSequence: sqlInt(rows[0].Vals["max_sequence"]),
+		rowCount:    sqlInt(rows[0].Vals["row_count"]),
+		ok:          true,
+	}
+}
+
+// sqlInt reads an integer column as the driver returns it, a string over the
+// text protocol or an int64.
+func sqlInt(v any) int64 {
+	switch t := v.(type) {
+	case int64:
+		return t
+	case string:
+		n, _ := strconv.ParseInt(t, 10, 64)
+		return n
+	}
+	return 0
 }
 
 // within reports whether every flow of the partition lies inside the query's
-// range, as flowview_partition_within_range() does.
+// range, as flowview_partition_within_range() does.  The times have no zone,
+// and the database compares them as they are written, so they are read as UTC,
+// where no daylight saving change moves one.
 func (p partitionSignature) within(rangeParams []byte) bool {
 	var bounds []string
 	if err := json.Unmarshal(rangeParams, &bounds); err != nil || len(bounds) < 2 {
 		return false
 	}
 
-	first, err1 := time.ParseInLocation(sqlTimeLayout, p.minDate, time.Local)
-	last, err2 := time.ParseInLocation(sqlTimeLayout, p.maxDate, time.Local)
-	start, err3 := time.ParseInLocation(sqlTimeLayout, bounds[0], time.Local)
-	end, err4 := time.ParseInLocation(sqlTimeLayout, bounds[1], time.Local)
+	first, err1 := time.ParseInLocation(sqlTimeLayout, p.minDate, time.UTC)
+	last, err2 := time.ParseInLocation(sqlTimeLayout, p.maxDate, time.UTC)
+	start, err3 := time.ParseInLocation(sqlTimeLayout, bounds[0], time.UTC)
+	end, err4 := time.ParseInLocation(sqlTimeLayout, bounds[1], time.UTC)
 	if err1 != nil || err2 != nil || err3 != nil || err4 != nil {
 		return false
 	}
@@ -285,8 +308,8 @@ func (p partitionSignature) within(rangeParams []byte) bool {
 // sameTime compares two database times to the second, as the cache keeps whole
 // seconds and the partitions microseconds.
 func sameTime(a, b string) bool {
-	ta, err1 := time.ParseInLocation(sqlTimeLayout, a, time.Local)
-	tb, err2 := time.ParseInLocation(sqlTimeLayout, b, time.Local)
+	ta, err1 := time.ParseInLocation(sqlTimeLayout, a, time.UTC)
+	tb, err2 := time.ParseInLocation(sqlTimeLayout, b, time.UTC)
 	if err1 != nil || err2 != nil {
 		return false
 	}

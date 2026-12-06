@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
@@ -115,8 +117,8 @@ func TestRunQueriesWrapsStats(t *testing.T) {
 const testRange = `["2024-01-01 00:00:00","2024-01-05 00:00:00"]`
 
 func expectSignature(mock sqlmock.Sqlmock, maxDate string, seq int64) {
-	mock.ExpectQuery("SELECT MIN\\(start_time\\), MAX\\(end_time\\), MAX\\(sequence\\), COUNT\\(\\*\\) FROM `plugin_flowview_raw_2024001`").
-		WillReturnRows(sqlmock.NewRows([]string{"mn", "mx", "seq", "n"}).AddRow("2024-01-02 00:00:00.000000", maxDate, seq, int64(5)))
+	mock.ExpectQuery("SELECT MIN\\(start_time\\) AS min_date, MAX\\(end_time\\) AS max_date, MAX\\(sequence\\) AS max_sequence, COUNT\\(\\*\\) AS row_count FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence", "row_count"}).AddRow([]byte("2024-01-02 00:00:00.000000"), []byte(maxDate), []byte(strconv.FormatInt(seq, 10)), int64(5)))
 }
 
 func expectSequenceKept(mock sqlmock.Sqlmock) {
@@ -303,6 +305,41 @@ func TestSignatureReadsOnlyARawPartition(t *testing.T) {
 	// no query is run for anything but a raw flow partition
 	if sig := eng.signature(context.Background(), "map_3; DROP TABLE x"); sig.ok {
 		t.Fatalf("expected no signature for a table that is not a raw partition")
+	}
+}
+
+func TestPartitionWithinRangeIgnoresTheHostsDaylightSaving(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no time zone data")
+	}
+	saved := time.Local
+	time.Local = ny
+	defer func() { time.Local = saved }()
+
+	// 02:15 does not exist in New York that night; read in the host's zone it became 01:15 and let a 01:45 flow in
+	sig := partitionSignature{minDate: "2026-03-08 01:45:00", maxDate: "2026-03-08 03:00:00", ok: true}
+	if sig.within([]byte(`["2026-03-08 02:15:00","2026-03-08 04:00:00"]`)) {
+		t.Fatalf("a flow before the start of the range must keep the partition out of the cache")
+	}
+}
+
+func TestSignatureReadsTheDriversValues(t *testing.T) {
+	flow, mock, cleanup := newMock(t)
+	defer cleanup()
+	eng := NewEngine(flow, nil, nil, defaultSettings())
+
+	// over the binary protocol the counts arrive as int64, and an empty partition has no bounds
+	mock.ExpectQuery("FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence", "row_count"}).AddRow("2024-01-02 00:00:00", "2024-01-02 23:00:00", int64(7), int64(3)))
+	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); !sig.ok || sig.maxSequence != 7 || sig.rowCount != 3 {
+		t.Fatalf("unexpected signature %#v", sig)
+	}
+
+	mock.ExpectQuery("FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence", "row_count"}).AddRow(nil, nil, nil, int64(0)))
+	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); sig.ok {
+		t.Fatalf("an empty partition has no signature")
 	}
 }
 

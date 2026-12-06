@@ -4614,12 +4614,32 @@ function flowview_partition_signature(string $table): array {
  * @return bool
  */
 function flowview_partition_within_range(array $signature, ?array $range): bool {
-	$first = strtotime((string) ($signature['min_date'] ?? ''));
-	$last  = strtotime((string) ($signature['max_date'] ?? ''));
-	$start = strtotime((string) ($range[0] ?? ''));
-	$end   = strtotime((string) ($range[1] ?? ''));
+	$first = flowview_sql_wall_time((string) ($signature['min_date'] ?? ''));
+	$last  = flowview_sql_wall_time((string) ($signature['max_date'] ?? ''));
+	$start = flowview_sql_wall_time((string) ($range[0] ?? ''));
+	$end   = flowview_sql_wall_time((string) ($range[1] ?? ''));
 
-	return $first !== false && $last !== false && $start !== false && $end !== false && $start < $first && $end > $last;
+	return $first !== null && $last !== null && $start !== null && $end !== null && $start < $first && $end > $last;
+}
+
+/**
+ * flowview_sql_wall_time - A database time, which has no zone, as seconds
+ * read in UTC.  The database compares such times as they are written, and
+ * reading them in a zone with daylight saving would move one that does not
+ * exist there, such as 02:15 on the night the clocks go forward.
+ *
+ * @param string $value The time, with or without fractions of a second
+ *
+ * @return int|null null when it is not a time
+ */
+function flowview_sql_wall_time(string $value): ?int {
+	if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/', $value)) {
+		return null;
+	}
+
+	$time = date_create_immutable($value, new DateTimeZone('UTC'));
+
+	return $time === false ? null : $time->getTimestamp();
 }
 
 /**
