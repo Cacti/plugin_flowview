@@ -195,6 +195,16 @@ it('groups chart rows by the complete fallback label for missing names', functio
 	ob_end_clean();
 	$queries = array_column($GLOBALS['__test_db_calls'], 'sql');
 	$sql     = implode(' ', $queries);
-	expect($sql)->toContain("GROUP BY COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id))) c ORDER BY bytes DESC,name LIMIT 5", 'SUM(bytes) OVER () total');
+	expect($sql)->toContain("GROUP BY COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id))) c ORDER BY bytes DESC,k LIMIT 5", 'SUM(bytes) OVER () total');
 	expect($sql)->not->toContain('GROUP BY name ORDER BY');
 });
+
+it('labels an application without a name in the reader\'s language', function () {
+	$GLOBALS['__test_translations']['flowview']['Application %s'] = 'Anwendung %s';
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => null, 'app_id' => 42, 'bytes' => 5000000, 'total' => 5000000]]);
+	ob_start();
+	fv_nbar_chart('d.listener_id=?', [1, 1800000000, 1800001800], 'all');
+	$html = ob_get_clean();
+	expect($html)->toContain('Anwendung 42')->not->toContain('Application 42');
+});
+

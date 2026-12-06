@@ -2769,6 +2769,10 @@ msgid "Decimal units: 1 GB = 1,000 MB."
 msgstr ""
 
 #: includes/nbar_preferences.php
+msgid "{bytes} bytes"
+msgstr ""
+
+#: includes/nbar_preferences.php
 msgid "{count} of 3 selected"
 msgstr ""
 
@@ -2962,7 +2966,7 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: nbar_report.php
+#: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
 msgstr ""

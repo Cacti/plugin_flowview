@@ -88,7 +88,7 @@ $(function () {
 								maximumFractionDigits: precision,
 							});
 				cell.text(text + (choice === 'Auto' ? ' ' + unit : ''));
-				cell.attr('title', data ? (value * 1e9).toLocaleString() + ' bytes' : value.toLocaleString() + ' Mbps');
+				cell.attr('title', data ? prefs.labels.bytes.replace('{bytes}', (value * 1e9).toLocaleString()) : value.toLocaleString() + ' Mbps');
 			});
 		});
 		if (prefs.dns === '0') table.find('tbody td small').hide();
