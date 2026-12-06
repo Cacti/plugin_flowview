@@ -166,12 +166,8 @@ it('does not use create_function() (removed in PHP 8.0)', function () use ($file
 });
 
 it('does not call curl_close() (no effect since PHP 8.0, deprecated in PHP 8.5)', function () use ($files) {
-        foreach ($files as $relativeFile) {
-                $contents = plugin_test_read_source_file($relativeFile);
+        $callers = array_values(array_filter($files, fn ($file) => preg_match('/(?<![.>$])\bcurl_close\s*\(/', plugin_test_read_source_file($file)) === 1));
 
-                expect(preg_match('/(?<![.>$])\bcurl_close\s*\(/', $contents))->toBe(0,
-                        "{$relativeFile} calls curl_close() which is deprecated in PHP 8.5"
-                );
-        }
+        expect($callers)->toBe(array(), 'curl_close() is deprecated in PHP 8.5');
 });
 
