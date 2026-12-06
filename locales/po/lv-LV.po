@@ -48,15 +48,15 @@ msgstr "Dzēst"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS kešatmiņa ir iztīrīta. Tā tiks piepildīta no jauna, saņemot ierakstus."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Interneta maršrutu reģistra informācija"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Autorizētā aģenta informācija"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Informācija nav atrasta"
 
