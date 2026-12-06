@@ -48,15 +48,15 @@ msgstr "Futa"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Hifadhi Muda ya DNS imefutwa. Itajaa tena kadri rekodi zinavyoingia."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Maelezo ya Usajili wa Njia za Intaneti"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Maelezo ya Wakala Aliyeidhinishwa"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Hakuna Maelezo Yaliyopatikana"
 
