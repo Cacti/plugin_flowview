@@ -49,15 +49,15 @@ msgstr "Ta bort"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS-cachen har rensats. Den fylls på när nya poster kommer in."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Information om Internet Route-registret"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Uppgifter om auktoriserat ombud"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Inga detaljer hittades"
 
