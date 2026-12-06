@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Japanese <https://translate.cacti.net/projects/cacti/flowview/ja/>\n"
@@ -48,18 +48,6 @@ msgstr "削除"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS キャッシュはパージされました。 レコードが入ってくると補充されます。"
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "インターネットルートレジストリの詳細"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "認定エージェントの詳細"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "詳細が見つかりません"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -724,7 +712,7 @@ msgstr "このリスナーで使用する IP プロトコル。"
 msgid "UDP Protocol"
 msgstr "UDP プロトコル"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "有効"
 
@@ -949,6 +937,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "フィルターに一致しない %s 個のキャッシュされたシャードを整理しました。"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "このフィルターへの変更はキャッシュ結果に影響するため、バックグラウンドでマテリアライゼーションが開始されました。進行状況はフィルターページに表示され、結果は Cacti ログに報告されます。"
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "%d 個のフィルターのマテリアライズをバックグラウンドで開始しました。%d 個のフィルターはすでにマテリアライズ中です。結果は Cacti ログに報告されます。"
@@ -961,6 +955,11 @@ msgstr "%d 個のフィルターのマテリアライズをバックグラウン
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "選択されたフィルターはすでにマテリアライズ中です。完了後に再試行してください。"
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1011,6 +1010,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "実体化"
 
@@ -1057,6 +1060,14 @@ msgstr "ソートフィールド："
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "解像度"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "はい"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "いいえ"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1358,14 +1369,6 @@ msgstr "メール/リスト"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "記録済み送信"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "いいえ"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "はい"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2024,6 +2027,23 @@ msgstr "権限"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "人数"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0（無効）"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "インターネットルートレジストリの詳細"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "認定エージェントの詳細"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "詳細が見つかりません"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4166,10 +4186,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "タグ付き1行"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0（無効）"
 
 #~ msgid "(view)"
 #~ msgstr "(表示)"
