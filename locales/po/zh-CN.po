@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flowview on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/flowview/zh_Hans/>\n"
@@ -48,18 +48,6 @@ msgstr "删除"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS 缓存已被清除。 当记录传入时，它将重新填充。"
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Internet Route Registry 详细信息"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "授权代理详细信息"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "未找到详细信息"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -724,7 +712,7 @@ msgstr "用于此侦听器的 IP 协议。"
 msgid "UDP Protocol"
 msgstr "UDP 协议"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "已启用"
 
@@ -949,6 +937,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "已清理 %s 个不匹配任何过滤器的缓存分片。"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "对此过滤器的更改会影响其缓存结果，因此已在后台启动物化处理。其进度显示在“过滤器”页面上，结果将记录在 Cacti 日志中。"
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "已在后台启动 %d 个过滤器的物化。另有 %d 个过滤器正在物化中。其结果将记录在 Cacti 日志中。"
@@ -961,6 +955,11 @@ msgstr "已在后台启动 %d 个过滤器的物化。其结果将记录在 Cact
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "所选过滤器正在物化处理中，请在其完成后重试。"
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1011,6 +1010,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "物化"
 
@@ -1057,6 +1060,14 @@ msgstr "排序字段："
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "分辨率"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "是"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "否"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1358,14 +1369,6 @@ msgstr "电子邮件/列表"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "已记录发送"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "否"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "是"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2024,6 +2027,24 @@ msgstr "角色"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "人数"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "0 (Disabled)"
+msgid "%s (Disabled)"
+msgstr "0（禁用）"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Internet Route Registry 详细信息"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "授权代理详细信息"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "未找到详细信息"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4034,9 +4055,6 @@ msgstr "NetFlow"
 
 #~ msgid "1 Line with Tags"
 #~ msgstr "1行标签"
-
-#~ msgid "0 (Disabled)"
-#~ msgstr "0（禁用）"
 
 #~ msgid "(view)"
 #~ msgstr "（视图）"
