@@ -48,15 +48,15 @@ msgstr "Hichapụ"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Ekpochapụla Cache DNS.  Ọ ga-ejupụta ọzọ ka ndekọ na-abata."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Nkọwa Ndebanye Aha Ụzọ Ịntanetị"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Nkọwa Onye Nnọchi Enyere Ikike"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Ahụghị Nkọwa Ọ bụla"
 
