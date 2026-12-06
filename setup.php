@@ -23,6 +23,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once(__DIR__ . '/includes/nbar_common.php');
+
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
  * Cacti versions. Newer Cacti releases enforce a Content-Security-Policy that
@@ -52,6 +54,21 @@ if (!function_exists('flowview_exit')) {
 	function flowview_exit(int $status = 0): void {
 		exit($status);
 	}
+}
+
+/**
+ * Escape an HTML attribute on supported Cacti 1.2 and newer installations.
+ *
+ * @param mixed $value Attribute value.
+ *
+ * @return string Escaped attribute value.
+ */
+function plugin_flowview_escape_attr(mixed $value): string {
+	if (function_exists('html_escape_attr')) {
+		return html_escape_attr($value);
+	}
+
+	return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 /**
@@ -161,19 +178,24 @@ function plugin_flowview_check_upgrade(bool $force = false): void {
 		FROM plugin_config
 		WHERE directory = ?', array('flowview'));
 
-	if ($current != $old || $force) {
+	if ($current != $old || $force || (int) read_config_option('flowview_nbar_schema_version') < FLOWVIEW_NBAR_SCHEMA_VERSION) {
 		flowview_launch_background_upgrade($force);
 	}
 }
 
 /**
- * Launches the background upgrade CLI (flowview_upgrade.php) once and raises a
+ * Launches the background upgrade CLI (cli/upgrade.php) once and raises a
  * single operator notice while it runs, rather than relaunching it and
  * re-raising the notice on every page load. The CLI's register_process_start()
  * is the authoritative double-run guard; this only avoids a needless relaunch
  * and keeps the notice from repeating. The CLI records the new plugin version
  * and clears the notice flag when it finishes, which stops this hook from
  * relaunching it.
+ *
+ * A launch is reserved for five minutes in a setting rather than registered as
+ * a process: the registry signals a registered process that outlives its
+ * timeout, and the process here is a web worker that lives on to serve other
+ * requests.  A CLI that never starts only delays the next launch.
  *
  * @param bool $force Launch even when an upgrade run is already registered.
  *
@@ -198,8 +220,10 @@ function flowview_launch_background_upgrade(bool $force = false): void {
 	if ($force || !flowview_background_upgrade_running()) {
 		$php_binary = read_config_option('path_php_binary');
 
-		if ($php_binary != '') {
-			exec_background($php_binary, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/flowview_upgrade.php'));
+		if ($php_binary != '' && ($force || (int) read_config_option('flowview_upgrade_launched', true) < time() - 300)) {
+			set_config_option('flowview_upgrade_launched', (string) time());
+
+			exec_background($php_binary, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/upgrade.php'));
 		}
 	}
 }
@@ -210,8 +234,8 @@ function flowview_launch_background_upgrade(bool $force = false): void {
  * second copy and re-raising the operator notice on every page load. A run
  * that outlived its timeout, or whose recorded PID has exited, is treated as
  * not running so the upgrade is relaunched rather than blocked for the rest of
- * the 24-hour timeout. Matches the registration flowview_upgrade.php makes with
- * register_process_start('flowview', 'upgrade', 1, 86400).
+ * the 4-hour timeout. Matches the registration cli/upgrade.php makes with
+ * register_process_start('flowview', 'upgrade', 1, 14400).
  *
  * @return bool True when a non-stale, live upgrade process is registered.
  */
@@ -331,6 +355,8 @@ function flowview_draw_navigation_text($nav) {
 		'url' => 'flowview.php',
 		'level' => '0'
 	);
+
+	$nav['flowview.php:applications'] = $nav['flowview.php:'];
 
 	$nav['flowview.php:view'] = array(
 		'title' => __('Dashboard', 'flowview'),
@@ -723,6 +749,12 @@ function flowview_config_settings(): void {
 			),
 			'default' => 30
 		),
+	'flowview_nbar_retention_days' => array(
+        'friendly_name' => __('Cisco Apps (NBAR) History Retention', 'flowview'),
+        'description' => __('Days of application history to retain. Reducing this removes older history during scheduled cleanup; increasing it cannot restore expired data.', 'flowview'),
+        'method' => 'drop_array', 'default' => '7',
+        'array' => array(1 => __('1 Day', 'flowview'), 3 => __('3 Days', 'flowview'), 7 => __('7 Days', 'flowview'), 14 => __('14 Days', 'flowview'), 30 => __('30 Days', 'flowview'))
+    ),
 		'flowview_partition' => array(
 			'friendly_name' => __('Database Partitioning Scheme', 'flowview'),
 			'description' => __('Depending on the number of flows per minute, you may require more tables per day.', 'flowview'),
@@ -875,6 +907,10 @@ function flowview_poller_bottom(): void {
 
 	flowview_connect();
 
+	if ((int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
+		fv_nbar_launch_maintenance();
+	}
+
 	$retention_days = read_config_option('flowview_retention');
 
 	if (empty($retention_days)) {
@@ -953,7 +989,7 @@ function flowview_query_service_run($request_ids): bool {
 		$timeout = 300;
 	}
 
-	$payload = json_encode(array('query_ids' => array_map('intval', $request_ids)));
+	$payload = (string) json_encode(['query_ids' => array_map('intval', $request_ids)]);
 
 	$headers = array('Content-Type: application/json');
 
@@ -1171,6 +1207,12 @@ function flowview_setup_table(): void {
 
 	flowview_connect();
 
+	if (!flowview_db_create_nbar_tables()) {
+		throw new RuntimeException('Unable to install NBAR history schema');
+	}
+
+	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
+
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_dnscache` (
 		`id` int(11) unsigned NOT NULL AUTO_INCREMENT,
 		`ip` varchar(45) NOT NULL DEFAULT '',
@@ -1205,7 +1247,9 @@ function flowview_setup_table(): void {
 		ROW_FORMAT=DYNAMIC
 		COMMENT='Holds ARIN Records Downloaded for Caching'");
 
-	include($config['base_path'] . '/plugins/flowview/irr_tables.php');
+	require_once($config['base_path'] . '/plugins/flowview/includes/irr_tables.php');
+
+	flowview_create_irr_tables();
 
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_devices` (
 		id int(11) unsigned NOT NULL AUTO_INCREMENT,
@@ -1227,6 +1271,8 @@ function flowview_setup_table(): void {
 		ex_addr varchar(46) NOT NULL default '',
 		name varchar(64) NOT NULL default '',
 		version varchar(5) NOT NULL default '',
+		app_profile varchar(12) NOT NULL default 'auto',
+		app_profile_detected varchar(12) NOT NULL default '',
 		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 		PRIMARY KEY (device_id, ex_addr))
 		ENGINE=InnoDB,
@@ -1238,6 +1284,7 @@ function flowview_setup_table(): void {
 		ex_addr varchar(46) NOT NULL default '',
 		template_id int(11) NOT NULL default '0',
 		supported tinyint unsigned NOT NULL default '0',
+		has_app tinyint unsigned NOT NULL default '0',
 		column_spec blob default '',
 		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 		PRIMARY KEY (device_id, ex_addr, template_id))
@@ -1269,6 +1316,7 @@ function flowview_setup_table(): void {
 		postnatsourceport varchar(255) NOT NULL DEFAULT '',
 		postnatdestip varchar(255) NOT NULL DEFAULT '',
 		postnatdestport varchar(255) NOT NULL DEFAULT '',
+		applications varchar(255) NOT NULL DEFAULT '',
 		statistics int(3) unsigned NOT NULL,
 		printed int(3) unsigned NOT NULL,
 		includeif int(2) unsigned NOT NULL,

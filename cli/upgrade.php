@@ -23,11 +23,14 @@
  +-------------------------------------------------------------------------+
 */
 
-chdir(__DIR__ . '/../../');
+chdir(__DIR__ . '/../../../');
 require('./include/cli_check.php');
+require_once('./lib/poller.php');
 require_once('./plugins/flowview/includes/functions.php');
 require_once('./plugins/flowview/setup.php');
 require_once('./plugins/flowview/includes/database.php');
+require_once('./plugins/flowview/includes/nbar_common.php');
+require_once('./plugins/flowview/includes/nbar_upgrade.php');
 
 flowview_connect();
 
@@ -38,6 +41,7 @@ $parms = $_SERVER['argv'];
 array_shift($parms);
 
 $forcever    = '';
+$nbar_worker = '';
 
 if (cacti_sizeof($parms)) {
 	foreach($parms as $parameter) {
@@ -49,6 +53,13 @@ if (cacti_sizeof($parms)) {
 		}
 
 		switch ($arg) {
+			case '--nbar-worker':
+				if (!in_array($value, ['supervise', 'build'], true)) {
+					exit(1);
+				}
+				$nbar_worker = $value;
+
+				break;
 			case '--forcever':
 				$forcever = $value;
 				break;
@@ -71,6 +82,17 @@ if (cacti_sizeof($parms)) {
 }
 
 
+// Internal maintenance modes never enter the schema-upgrade path.
+if ($nbar_worker !== '') {
+	if ($nbar_worker === 'supervise') {
+		fv_nbar_supervise_maintenance();
+	} elseif ((int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
+		fv_nbar_cleanup();
+		fv_nbar_summary_refresh(20, true);
+	}
+	exit(0);
+}
+
 /* we need to rerun the upgrade, force the current version */
 if ($forcever == '') {
 	$old_version = db_fetch_cell('SELECT version FROM plugin_config WHERE directory = "flowview"');
@@ -82,17 +104,26 @@ $info            = plugin_flowview_version();
 $current_version = $info['version'];
 
 /* do a version check */
-if ($forcever == '' && $old_version == $current_version) {
+if ($forcever == '' && $old_version == $current_version && (int) read_config_option('flowview_nbar_schema_version') >= FLOWVIEW_NBAR_SCHEMA_VERSION) {
 	cacti_log('Your Flowview is already up to date (v' . $current_version . ' vs v' . $old_version . ') not upgrading.  Use --forcever to override', true, 'FLOWVIEW');
+
 	exit(0);
 }
 
-if (!register_process_start('flowview', 'upgrade', 1, 86400)) {
+if (!register_process_start('flowview', 'upgrade', 1, 14400)) {
 	if (empty($forcever)) {
 		print 'WARNING: Running process detected.  To override use --forcever' . PHP_EOL;
 		exit(1);
 	}
 }
+
+// a launch registration an earlier build left for a web worker is not needed any more, and must not be signalled
+unregister_process('flowview', 'upgrade_launch', 0);
+
+// release this run however the script ends, including a fatal error
+register_shutdown_function(static function (): void {
+	unregister_process('flowview', 'upgrade', 1);
+});
 
 cacti_log('Upgrading from v' . $old_version . ' to ' . $current_version, true, 'FLOWVIEW');
 
@@ -106,8 +137,6 @@ flowview_prune_files();
 // once flowview_upgrade() records the new version in plugin_config.
 set_config_option('flowview_db_upgrade_notified', 'off');
 
-unregister_process('flowview', 'upgrade', 1);
-
 exit(0);
 
 /**
@@ -116,7 +145,7 @@ exit(0);
  * differs from the current one. Called from this script's main flow
  * after determining the old/current versions.
  * @global array $config Cacti global configuration array; used to
- * locate and include irr_tables.php during the
+ * locate and include includes/irr_tables.php during the
  * schema upgrade steps.
  * @global array $info   The plugin's INFO metadata, used to update the
  * plugin_config record.
@@ -127,6 +156,11 @@ exit(0);
  * @return void
  */
 function flowview_upgrade($current, $old): void {
+	// applications in the raw flow partitions, converting the history of the first NBAR reports
+	if (!flowview_nbar_upgrade()) {
+		throw new RuntimeException('Unable to upgrade NBAR history schema');
+	}
+
 	global $config, $info;
 
 	if ($current != $old) {
@@ -275,7 +309,8 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC
 			COMMENT='Holds ARIN Records Downloaded for Caching'");
 
-		if (!db_column_exists('sent_by', 'reports_log', false)) {
+		// the table, then the column: swapped, this dropped the report log on every upgrade
+		if (!db_column_exists('reports_log', 'sent_by')) {
 			db_execute('DROP TABLE IF EXISTS reports_log');
 		}
 
@@ -322,7 +357,7 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC
 			COMMENT='Holds Scheduled Reports'");
 
-		if (db_column_exists('reports_queued', 'requeste_type', false)) {
+		if (db_column_exists('reports_queued', 'requeste_type')) {
 			db_execute('ALTER TABLE reports_queued
 				CHANGE COLUMN requeste_type request_type int(10) unsigned NOT NULL DEFAULT 0');
 		}
@@ -524,7 +559,9 @@ function flowview_upgrade($current, $old): void {
 			flowview_db_execute('DROP TABLE IF EXISTS plugin_flowview_irr_route');
 		}
 
-		require($config['base_path'] . '/plugins/flowview/irr_tables.php');
+		require_once($config['base_path'] . '/plugins/flowview/includes/irr_tables.php');
+
+		flowview_create_irr_tables();
 
 		if (flowview_db_column_exists('plugin_flowview_arin_information', 'origin_as', false)) {
 			flowview_db_execute("ALTER TABLE plugin_flowview_arin_information CHANGE COLUMN origin_as origin varchar(20) NOT NULL DEFAULT ''");
@@ -544,7 +581,10 @@ function flowview_upgrade($current, $old): void {
 
 		foreach($raw_tables as $t) {
 			/* the same locked plan the materializer and poller use, worked out from the table as it is now */
-			flowview_alter_partition($t['TABLE_NAME'], $raw_engine);
+			if (flowview_alter_partition($t['TABLE_NAME'], $raw_engine) === 'busy') {
+				// the materializer or the poller is altering it, and brings it up to date itself
+				cacti_log('WARNING: Partition ' . $t['TABLE_NAME'] . ' was left as it is, as another process held it for ' . FLOWVIEW_ALTER_LOCK_WAIT . ' seconds', false, 'FLOWVIEW');
+			}
 
 			flowview_db_execute('ALTER TABLE plugin_flowview_arin_information
 				MODIFY COLUMN comments VARCHAR(512) NOT NULL default ""');
@@ -587,15 +627,26 @@ function flowview_upgrade($current, $old): void {
 		 * partition tables are intentionally NOT altered here -- a busy
 		 * install can have hundreds of large partitions, and this
 		 * background upgrade needs to stay fast.  Run
-		 * flowview_upgrade_nat_columns.php manually to backfill existing
+		 * cli/upgrade_nat_columns.php manually to backfill existing
 		 * partitions; new partitions already include the columns.  See
 		 * flowview_nat_safe_sql() in functions.php for how queries degrade
 		 * gracefully against partitions that haven't been backfilled yet.
+		 *
+		 * The same holds for the app_id column: flowview_nbar_upgrade()
+		 * adds it to the live partition only, and cli/applications.php
+		 * --add-column adds it to older partitions on request.
 		 */
 
 		cacti_log('Flowview Database Upgrade Complete', true, 'FLOWVIEW');
 	}
 
+	// the tables the steps above may just have created get their application columns too, and the upgrade
+	// only counts as done once every one of them has them, so a failed step makes the next page load run it again
+	if (!flowview_app_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the application columns, the upgrade will run again');
+	}
+
+	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
 }
 
 /**
@@ -621,7 +672,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: flowview_database.php [--forcever=VERSION]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: upgrade.php [--forcever=VERSION]' . PHP_EOL . PHP_EOL;
 	print 'A command line version of the Cacti Flowview database upgrade tool.  You must execute' . PHP_EOL;
 	print 'this command as a super user, or someone who can write a PHP session file.' . PHP_EOL;
 	print 'Typically, this user account will be apache, www-run, or root.' . PHP_EOL . PHP_EOL;

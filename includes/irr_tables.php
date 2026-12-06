@@ -1,0 +1,272 @@
+<?php
+
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/**
+ * The column definitions of the Internet Routing Registry tables.  A column
+ * has the same definition in every table, except where a table overrides it.
+ *
+ * @return array<string, string>
+ */
+function flowview_irr_columns(): array {
+	return [
+		'abuse_c'          => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'abuse_mailbox'    => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'address'          => 'varchar(255) NOT NULL DEFAULT \'\'',
+		'admin_c'          => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'aggr_bndry'       => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'aggr_mtd'         => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'alias'            => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'as_block'         => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'as_name'          => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'as_set'           => 'varchar(40) NOT NULL DEFAULT \'\'',
+		'assignment_size'  => 'int unsigned NOT NULL DEFAULT \'0\'',
+		'aut_num'          => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'auth'             => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'author'           => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'changed'          => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'components'       => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'country'          => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'created'          => 'timestamp NOT NULL DEFAULT \'0000-00-00 00:00:00\'',
+		'default'          => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'descr'            => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'dom_net'          => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'domain'           => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'ds_rdata'         => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'e_mail'           => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'encryption'       => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'export'           => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'export_comps'     => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'export_via'       => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'fax_no'           => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'filter'           => 'text NOT NULL DEFAULT \'\'',
+		'filter_set'       => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'form'             => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'geofeed'          => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'geoidx'           => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'geoloc'           => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'holes'            => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'ifaddr'           => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'import'           => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'import_via'       => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'inet_rtr'         => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'inetnum'          => 'varchar(40) NOT NULL DEFAULT \'\'',
+		'inject'           => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'interface'        => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'irt'              => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'irt_nfy'          => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'language'         => 'varchar(5) NOT NULL DEFAULT \'\'',
+		'last_modified'    => 'timestamp NOT NULL DEFAULT \'0000-00-00 00:00:00\'',
+		'local_as'         => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'mbrs_by_ref'      => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'member_of'        => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'members'          => 'longtext NOT NULL DEFAULT \'\'',
+		'mnt_by'           => 'varchar(40) NOT NULL DEFAULT \'\'',
+		'mnt_domains'      => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'mnt_irt'          => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'mnt_lower'        => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'mnt_nfy'          => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'mnt_ref'          => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'mnt_routes'       => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'mntner'           => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'mp_default'       => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'mp_export'        => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'mp_filter'        => 'text NOT NULL DEFAULT \'\'',
+		'mp_import'        => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'mp_members'       => 'longtext NOT NULL DEFAULT \'\'',
+		'mp_peer'          => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'mp_peering'       => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'netname'          => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'nic_hdl'          => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'notify'           => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'nserver'          => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'org'              => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'org_name'         => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'org_type'         => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'organisation'     => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'origin'           => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'peer'             => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'peering'          => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'peering_set'      => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'person'           => 'varchar(96) NOT NULL DEFAULT \'\'',
+		'phone'            => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'ping_hdl'         => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'pingable'         => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'poem'             => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'poetic_form'      => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'present'          => 'tinyint(3) unsigned not null default \'1\'',
+		'refer'            => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'referral_by'      => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'remarks'          => 'text NOT NULL DEFAULT \'\'',
+		'roa_uri'          => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'role'             => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'route'            => 'varchar(40) NOT NULL DEFAULT \'\'',
+		'route_set'        => 'varchar(40) NOT NULL DEFAULT \'\'',
+		'rs_in'            => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'rs_out'           => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'rtr_set'          => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'signature'        => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'source'           => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'sponsoring_org'   => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'status'           => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'sub_dom'          => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'tech_c'           => 'varchar(30) NOT NULL DEFAULT \'\'',
+		'text'             => 'text NOT NULL DEFAULT \'\'',
+		'trouble'          => 'text NOT NULL DEFAULT \'\'',
+		'type'             => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'upd_to'           => 'varchar(32) NOT NULL DEFAULT \'\'',
+		'zone_c'           => 'varchar(20) NOT NULL DEFAULT \'\'',
+	];
+}
+
+/**
+ * The Internet Routing Registry tables: their columns in order, their keys,
+ * any column whose definition differs from flowview_irr_columns(), and their
+ * comment.
+ *
+ * @return array<string, array{columns: string, keys: list<string>, override?: array<string, string>, comment: string}>
+ */
+function flowview_irr_tables(): array {
+	return [
+		'route' => [
+			'columns'  => 'route source descr remarks origin mnt_by mnt_lower mnt_routes aggr_bndry aggr_mtd holes status org country admin_c tech_c member_of notify geoidx roa_uri export_comps components pingable ping_hdl inject changed created present last_modified',
+			'keys'     => ['PRIMARY KEY (`route`,`source`,`origin`)', 'KEY `route` (`route`)', 'KEY `source` (`source`)', 'KEY `origin` (`origin`)'],
+			'override' => ['member_of' => 'varchar(30) NOT NULL DEFAULT \'\''],
+			'comment'  => 'Holds the basic whois database from RADB',
+		],
+		'as_block' => [
+			'columns' => 'as_block source type descr remarks org country admin_c tech_c mnt_by mnt_lower changed created present last_modified',
+			'keys'    => ['PRIMARY KEY (`as_block`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'aut_num' => [
+			'columns' => 'aut_num source as_name descr status admin_c tech_c org mnt_by remarks notify changed mnt_lower mnt_routes export import mnt_irt mp_export mp_import member_of default mp_default upd_to mnt_nfy country auth import_via export_via sponsoring_org abuse_c created present last_modified',
+			'keys'    => ['PRIMARY KEY (`aut_num`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'inetnum' => [
+			'columns' => 'inetnum source netname descr country org admin_c tech_c mnt_by mnt_lower status remarks changed mnt_routes notify mnt_domains mnt_irt abuse_c sponsoring_org geoloc geofeed language assignment_size created present last_modified',
+			'keys'    => ['PRIMARY KEY (`inetnum`,`source`)', 'KEY `inetnum` (`inetnum`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'mntner' => [
+			'columns' => 'mntner source descr admin_c upd_to auth mnt_by changed tech_c mnt_nfy notify remarks abuse_mailbox org referral_by country created present last_modified',
+			'keys'    => ['PRIMARY KEY (`mntner`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'organisation' => [
+			'columns' => 'organisation source org_name org_type country address remarks e_mail admin_c tech_c mnt_ref mnt_by changed phone notify fax_no descr abuse_mailbox org abuse_c created present last_modified',
+			'keys'    => ['PRIMARY KEY (`organisation`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'person' => [
+			'columns' => 'person source address phone e_mail nic_hdl mnt_by changed remarks fax_no notify org abuse_mailbox created present last_modified',
+			'keys'    => ['PRIMARY KEY (`person`,`source`,`nic_hdl`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'role' => [
+			'columns' => 'role source address country phone fax_no e_mail admin_c tech_c nic_hdl mnt_by changed remarks notify org abuse_mailbox trouble mnt_ref created present last_modified',
+			'keys'    => ['PRIMARY KEY (`role`,`source`,`address`,`nic_hdl`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'domain' => [
+			'columns' => 'domain source sub_dom descr nserver org country admin_c tech_c zone_c mnt_by mnt_lower changed remarks notify ds_rdata dom_net refer created present last_modified',
+			'keys'    => ['PRIMARY KEY (`domain`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'as_set' => [
+			'columns' => 'as_set source descr members tech_c admin_c mnt_by changed notify org mnt_lower remarks mbrs_by_ref upd_to mnt_nfy country created present last_modified',
+			'keys'    => ['PRIMARY KEY (`as_set`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'irt' => [
+			'columns' => 'irt source address e_mail abuse_mailbox org admin_c tech_c auth mnt_by changed phone irt_nfy notify fax_no remarks signature encryption mnt_ref created present last_modified',
+			'keys'    => ['PRIMARY KEY (`irt`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'route_set' => [
+			'columns' => 'route_set source descr members mbrs_by_ref tech_c admin_c notify mnt_by changed mnt_lower remarks mp_members org created present last_modified',
+			'keys'    => ['PRIMARY KEY (`route_set`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'filter_set' => [
+			'columns' => 'filter_set source descr tech_c admin_c mnt_by changed filter remarks notify last_modified mp_filter created org present mnt_lower',
+			'keys'    => ['PRIMARY KEY (`filter_set`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'peering_set' => [
+			'columns' => 'peering_set source descr tech_c peering admin_c mnt_by changed notify mp_peering remarks mnt_lower org created present last_modified',
+			'keys'    => ['PRIMARY KEY (`peering_set`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'inet_rtr' => [
+			'columns' => 'inet_rtr source descr local_as ifaddr admin_c tech_c mnt_by changed org notify peer rs_in rs_out remarks alias member_of interface mp_peer last_modified present created',
+			'keys'    => ['PRIMARY KEY (`inet_rtr`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'rtr_set' => [
+			'columns' => 'rtr_set source descr tech_c admin_c mnt_by changed notify mbrs_by_ref mp_members members org mnt_lower remarks created present last_modified',
+			'keys'    => ['PRIMARY KEY (`rtr_set`,`source`)', 'KEY `source` (`source`)'],
+			'comment' => 'Contains information from variout internet registries',
+		],
+		'poetic_form' => [
+			'columns' => 'poetic_form source descr admin_c mnt_by remarks created present last_modified',
+			'keys'    => ['PRIMARY KEY (`poetic_form`,`source`)'],
+			'comment' => 'Contains information from ripe',
+		],
+		'poem' => [
+			'columns' => 'poem source descr text form admin_c author remarks mnt_by notify created present last_modified',
+			'keys'    => ['PRIMARY KEY (`poem`,`source`)'],
+			'comment' => 'Contains information from ripe',
+		],
+	];
+}
+
+/**
+ * Create the Internet Routing Registry tables, in the fast engine of the raw
+ * partitions.  Every table is created only when it does not exist yet.
+ *
+ * @return void
+ */
+function flowview_create_irr_tables(): void {
+	$raw_engine = get_set_default_fast_engine();
+	$row_format = $raw_engine == 'Aria' ? 'ROW_FORMAT=Page' : 'ROW_FORMAT=Dynamic';
+	$catalog    = flowview_irr_columns();
+
+	foreach (flowview_irr_tables() as $name => $table) {
+		$lines = [];
+
+		foreach (explode(' ', $table['columns']) as $column) {
+			$lines[] = '`' . $column . '` ' . ($table['override'][$column] ?? $catalog[$column]);
+		}
+
+		$lines = array_merge($lines, $table['keys']);
+
+		flowview_db_execute('CREATE TABLE IF NOT EXISTS `plugin_flowview_irr_' . $name . '` (
+			' . implode(",\n\t\t\t", $lines) . ')
+			ENGINE=' . $raw_engine . '
+			' . $row_format . '
+			COMMENT=\'' . $table['comment'] . '\'');
+	}
+}

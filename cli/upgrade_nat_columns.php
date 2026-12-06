@@ -24,12 +24,12 @@
 */
 
 /*
- * flowview_upgrade_nat_columns.php - Adds the post-NAT (Network Address
+ * upgrade_nat_columns.php - Adds the post-NAT (Network Address
  * Translation) columns introduced for issue#110 to existing
  * 'plugin_flowview_raw_*' partition tables.
  *
  * This is deliberately a standalone CLI rather than part of the automatic
- * background schema upgrade (flowview_upgrade.php): a busy install can have
+ * background schema upgrade (cli/upgrade.php): a busy install can have
  * hundreds of large raw partition tables, and altering all of them can take
  * a long time.  Run this manually (or on a schedule) after upgrading the
  * plugin to backfill existing partitions; new partitions created going
@@ -42,7 +42,7 @@
  * show no NAT data for those older partitions instead of erroring.
  */
 
-chdir('../../');
+chdir(__DIR__ . '/../../../');
 require('./include/cli_check.php');
 require_once('./plugins/flowview/includes/functions.php');
 require_once('./plugins/flowview/setup.php');
@@ -156,7 +156,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: flowview_upgrade_nat_columns.php [--dry-run]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: upgrade_nat_columns.php [--dry-run]' . PHP_EOL . PHP_EOL;
 	print 'Adds the post-NAT columns (issue#110) to existing plugin_flowview_raw_*' . PHP_EOL;
 	print 'partition tables that pre-date this feature.  Safe to re-run; tables that' . PHP_EOL;
 	print 'already have the columns are skipped.' . PHP_EOL . PHP_EOL;

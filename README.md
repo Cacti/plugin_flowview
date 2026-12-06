@@ -102,7 +102,7 @@ https://mariadb.com/resources/blog/mariadb-maxscale-2-1-and-ssl-certificates/
 ## Required:
 
 Before you start, with this version of Flowview, you have to ensure that you are
-at MariaDB 10.5 or above.  Cacti has been shown to support MariaDB upto 11.4.x. 
+running PHP 8.1 or above (CI tests PHP 8.2 through 8.6) and MariaDB 10.5 or above.  Cacti has been shown to support MariaDB upto 11.4.x. 
 MySQL 8.0+ is required. Unfortunately, MySQL does not support Aria Tables and will
 therefore have lower performance than MariaDB for scanning data.
 
@@ -258,7 +258,7 @@ upgrade, and then does the alters that are still due itself, one partition at a
 time.  The partition still receiving flows is left alone.  The post-NAT columns
 are not added, as that is a deliberate choice for large installs.  The script
 notes the partitions that do not have them, and they have no NAT data until
-`flowview_upgrade_nat_columns.php` is run.
+`cli/upgrade_nat_columns.php` is run.
 
 You can also start it from the Filters page by selecting one or more Filters
 and choosing the 'Materialize' action.  It runs in the background after
@@ -317,13 +317,515 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/fixprivate.php` - repairs the domain and remote domain of flows in the
   `plugin_flowview_raw` tables whose source or destination address starts with
   `192.` but is not in `192.168.`, by looking the address up again in DNS.
-* `flowview_bulkarin.php [--proceed] [--ips] [--origins]` - bulk resolves
+* `cli/bulkarin.php [--proceed] [--ips] [--origins]` - bulk resolves
   unverified ARIN details and locates the Origin AS via whois when ARIN does
   not provide it.  `--proceed` is required to run it.
-* `flowview_cleanup.php [--proceed]` - kills lingering parallel query
+* `cli/applications.php` - imports application names, sets the
+  application decoder profile of a stream, adds `app_id` to older partitions,
+  backfills the applications of the first NBAR reports and rebuilds the NBAR
+  summaries; see Application Visibility below.
+* `cli/cleanup.php [--proceed]` - kills lingering parallel query
   processes, drops leftover map tables and purges the parallel query cache and
   orphaned shards.  It is meant for developers who want to reset their
   database, must be run as a super user, and requires `--proceed`.
+* `cli/drop_raw_tables.php [--proceed]` - drops the raw flow partition tables.
+  Like `cli/cleanup.php`, it is meant for developers resetting their database,
+  must be run as a super user, and requires `--proceed`.
+* `cli/upgrade_nat_columns.php [--dry-run]` - adds the post-NAT columns to raw
+  partitions created before NAT support.  It is safe to run again, and
+  `--dry-run` lists the partitions it would alter.
+* `cli/upgrade.php [--forcever=VERSION]` - the background schema upgrade, which
+  FlowView starts by itself when the plugin is upgraded.  Run it by hand only to
+  repeat an upgrade from `VERSION`.
+
+All of these change to the Cacti directory themselves, so they can be run from
+anywhere, for example `php /var/www/html/cacti/plugins/flowview/cli/cleanup.php --proceed`.
+
+## Application Visibility (Cisco NBAR2 and vendor equivalents)
+
+Many exporters classify the application of each flow with deep packet
+inspection: Cisco calls this NBAR2, Palo Alto App-ID, Juniper AppID/AppSecure,
+Fortinet Application Control, SonicWall App Control, ntop nDPI and Citrix
+AppFlow.  FlowView stores that classification with every flow, so it can be
+reported, filtered and charted like any other flow attribute.
+
+### How it works
+
+* There is one template engine.  `flow_collector.php` follows the NetFlow v9
+  and IPFIX template stream of every exporter, including Options Templates,
+  and decodes the application of a flow from the same record as its
+  addresses, ports and counters.  Templates are kept per exporter and source
+  id (v9) or observation domain (IPFIX).
+* The application is stored in the `app_id` column of the raw flow
+  partitions (`plugin_flowview_raw_*`).  `app_id` is the id of the
+  application in `plugin_flowview_applications`, which holds one row per
+  application: the vendor namespace, the vendor's own key, and the name,
+  description and category the exporter or an import provided.  Names that
+  arrive after the flows never require the flows to be rewritten.
+* A template that carries an application is recognised as such and shown as
+  **Supported (Application)** in the Listener's template viewer.
+* FlowView Filters have an **Application** statistical report and an
+  **Applications** filter (application names, where `*` matches anything, or
+  application ids).  Like any other Filter change, changing them
+  re-materializes the Filter.
+* The Cisco Apps (NBAR) report reads the same raw partitions.  Its hourly and
+  daily summaries are materialized from them by the poller, and are built
+  again whenever late flows arrive for an hour.  Because the raw partitions
+  are the source, the summaries can be materialized again at any time while
+  the partitions are retained (see `--rebuild-summaries` below).
+
+### How each vendor is handled
+
+| Vendor | What the exporter sends | Key stored | Names come from |
+|---|---|---|---|
+| Cisco NBAR2 (IOS-XE Flexible NetFlow, ASR, ISR, Catalyst, SD-WAN) | `applicationId` (IE 95): an RFC 6759 classification engine byte and a selector | `cisco` `engine:selector` | The application Options Template (IE 95/96/94, categories IE 12232-12234 or 9.12232-12234), learned automatically; or an import of `show ip nbar protocol-id` |
+| Fortinet FortiGate | IE 95 in the flow templates, 9 bytes: engine 20 (PANA-L7-PEN), PEN 12356, FortiGuard application id | `fortinet` `id` | Options Template 257 (IE 95/96/94/372), learned automatically |
+| Juniper SRX (`export-extension app-id`) | IE 95, 4 bytes, holding the plain Juniper AppID rather than an RFC 6759 engine and selector | `juniper` `id`; custom applications (16777216 and up) are scoped to the exporter | Not exported.  Import `show services application-identification application summary` |
+| Palo Alto Networks PAN-OS | NetFlow v9 field 56701, the App-ID name (no numeric id), in its enterprise templates | `paloalto` `name:<app-id>` | The flow record itself |
+| SonicWall (IPFIX with Extensions) | Enterprise 8741 elements: the application id (8741.22), and the Applications static table, described by the Table Map and Column Map templates | `sonicwall` `id` | The Applications static table, learned automatically |
+| ntop nProbe (nDPI) | `L7_PROTO`/`L7_PROTO_NAME`: v9 fields 57590/57591, IPFIX 35632.118/119 | `ntop` `id` (or `name:` when only a name is sent) | The flow record, or an import of nDPI's `ndpi_protocol_ids.h` |
+| Citrix NetScaler AppFlow | 5951.151 (`appNameAppId`) and 5951.150 (incarnation); the AppName map 5951.152 | `citrix` `incarnation:id`, scoped to the appliance | The AppName records, learned automatically |
+| Citrix SD-WAN | IE 95 and IE 96 in the flow templates | `citrix` (set the stream profile) | The flow record |
+| Any RFC 6759 IANA engine (IANA-L3 protocols, IANA-L4 ports, EtherType, LLC) | IE 95 with engine 1, 3, 18 or 19 | `iana` `engine:selector`, shared by every vendor | Named from the operating system's protocol and service databases |
+
+Application ids are only meaningful within their vendor's registry, so the
+namespace is part of every identity: the same number from Cisco and from
+Fortinet is two different applications.
+
+### Vendor by vendor
+
+Every vendor follows the same path through FlowView:
+
+1. The exporter sends its templates.  FlowView parses them, notes which carry
+   an application, and works out the stream's vendor (or uses the profile
+   you set).
+2. Each flow record is decoded with its template.  The vendor's application
+   value becomes an identity: a namespace (the vendor), an optional scope
+   (the exporter, for device local ids) and the vendor's own key.
+3. The identity is looked up in, or added to, `plugin_flowview_applications`,
+   and its id is stored in the flow's `app_id`.
+4. Names arrive from the exporter's options or table records, from an import,
+   or from the IANA registries, and are written to the dictionary only.
+5. Filters, the Application report and the Cisco Apps (NBAR) summaries read
+   `app_id` from the raw partitions.
+
+What differs by vendor is where the application value and its name come from,
+and how much you have to do:
+
+| Vendor | Effort | What you do |
+|---|---|---|
+| Cisco NBAR2 | Easy | Export the application in the flow record and the application options |
+| ntop nProbe | Easy | Add the L7 fields to the nProbe template |
+| Palo Alto PAN-OS | Easy, with caveats | Enable PAN-OS field types; names only |
+| Citrix NetScaler | Moderate | Enable AppFlow with the AppName map; ids are per appliance |
+| Fortinet FortiGate | Moderate | Export application control data; set the Fortinet profile if needed |
+| Citrix SD-WAN | Moderate | Set the stream's profile to Citrix |
+| Juniper SRX | Challenging | Export the app-id extension, import the names, mind custom ids |
+| SonicWall | Challenging | IPFIX with extensions and the static tables; only some templates classify |
+
+**Cisco NBAR2** (IOS-XE Flexible NetFlow, ISR, ASR, Catalyst, SD-WAN).  Add
+`match application name` to the flow record, and `option application-table`
+(plus `option application-attributes` for categories) to the flow exporter.
+The flows carry IE 95, an RFC 6759 classification engine and selector, and
+the options records name every application each time the exporter sends
+them (the option timeout, ten minutes by default).  Auto Detect handles Cisco without a profile.  If the options are
+not exported, applications appear as `cisco engine:selector` until named;
+`show ip nbar protocol-id` can be imported instead.
+
+**ntop nProbe** (nDPI).  Add `%L7_PROTO` and `%L7_PROTO_NAME` to the nProbe
+template (`-T`).  Every flow carries both the nDPI id and its name, so the
+dictionary fills itself.  nDPI renumbers protocols between releases, so when
+importing `ndpi_protocol_ids.h` use the one matching the probe's version.
+
+**Palo Alto Networks PAN-OS**.  In the NetFlow server profile, enable
+**PAN-OS Field Types**.  PAN-OS exports NetFlow v9 only, and sends the App-ID
+name (field 56701) without a number, so each application is keyed by its
+name.  Names arrive with every flow, but there are no categories, and an
+application that App-ID renames after a content update is a new application.
+
+**Citrix NetScaler AppFlow**.  Enable AppFlow and an AppFlow collector, and
+keep the AppName map refresh (`appnameRefresh`) enabled.  Flows carry the
+application id (5951.151) and an incarnation (5951.150) that changes when the
+appliance rebuilds its id table, and the AppName records name them.  The ids
+only mean something on the appliance that issued them, so each application
+is scoped to its exporter: the same application on two appliances is two
+dictionary rows with the same name.
+
+**Fortinet FortiGate**.  Enable NetFlow or IPFIX export with application
+control on the policies whose traffic you want classified.  FortiOS sends IE 95
+as the PANA-L7-PEN engine (20), Fortinet's enterprise number (12356) and the
+FortiGuard application id, and names it in options template 257, so Auto
+Detect recognises it.  A FortiGate that sends IE 95 without that engine needs
+the **Fortinet FortiGate** profile on its stream.  This layout follows
+Fortinet's documentation and RFC 6759; it has not yet been checked against a
+packet capture from a FortiGate.
+
+**Citrix SD-WAN**.  The appliance sends IE 95 and IE 96 using RFC 6759
+proprietary engines, which are byte for byte the same as Cisco's.  Auto Detect
+therefore files them as Cisco: set the stream's profile to **Citrix NetScaler
+/ SD-WAN**.  Names arrive in IE 96 with the flows.
+
+**Juniper SRX** (AppSecure / AppID).  Enable `export-extension app-id` in the
+inline flow monitoring template (IPFIX or v9).  This is the hardest vendor:
+
+* IE 95 holds Juniper's 4 byte AppID, not an RFC 6759 engine and selector,
+  so its bytes have to be recognised as Juniper.  Auto Detect does this when
+  the first byte is zero, which covers every predefined application, or when
+  the first byte is one and the rest exceeds 255, which no IANA protocol
+  number does (custom applications start at 16777216).  It then remembers
+  that the stream is Juniper.  The first custom ids up to 16777471 look like
+  IANA protocols until then, so set the **Juniper SRX** profile to remove the
+  guesswork.
+* The SRX exports no names.  Import the output of `show services
+  application-identification application summary` (`--format=juniper`),
+  and again after signature package updates.
+* Custom applications (16777216 and up) are numbered by each device, so
+  import their names per exporter with `--scope=<exporter address>`.
+
+**SonicWall** (IPFIX with Extensions).  Select IPFIX with extensions as the
+external collector format, and enable sending the static AppFlow tables.  The
+application id is the enterprise element 8741.22, and the names are in the
+Applications static table, described by the Table Map and Column Map
+templates; FlowView reads both and learns the names.  The difficulty is that
+SonicWall's own flow template (257) uses SonicWall-only fields, both
+directions in one record and integer addresses, and FlowView does not turn it
+into flows.  Applications are recorded only for the templates that carry the
+IANA addresses together with 8741.22, see Known limitations.
+
+**Any RFC 6759 IANA engine** (IANA-L3 protocol numbers, IANA-L4 ports,
+EtherType, LLC).  These need nothing: they share the `iana` namespace across
+vendors and are named from the host's protocol and service databases.
+
+### Comparing applications across vendors
+
+Application ids are kept per vendor registry, because the same number means
+different applications to different vendors, and there is no common catalog
+to map them onto.  To see one application across a mixed estate, filter by
+name: the **Applications** filter matches names in every namespace, so
+`*webex*` selects Cisco's, Fortinet's and Palo Alto's Webex applications
+together.  The Application report lists each vendor's application on its own
+row, under its own name.
+
+### Which vendors are more challenging
+
+* **Juniper SRX**: no names on the wire, an applicationId that is not RFC 6759
+  encoded, device local custom ids, and catalogs that change with every
+  signature update.  Plan on the Juniper profile and on importing names.
+* **SonicWall**: only part of its traffic is classified, because its main flow
+  template is not translated, and names depend on the static tables being sent.
+* **Citrix SD-WAN** and some **Fortinet** setups: the bytes are valid RFC 6759,
+  so they are taken for Cisco unless the stream's profile is set.
+* **Palo Alto**: easy to set up, but name only keys break history when App-ID
+  renames an application, and there are no categories.
+* **Citrix NetScaler**: ids are per appliance, so the same application appears
+  once per appliance.
+
+Cisco NBAR2, ntop nProbe and the IANA engines work without any setup beyond
+the exporter.
+
+### Decoder profiles
+
+IE 95 can not always be decoded from its bytes alone: a Juniper AppID looks
+like an RFC 6759 value with an invalid (zero) or impossible engine, and
+Citrix SD-WAN and Cisco both use RFC 6759 proprietary engines.  Each inbound
+stream therefore has an **Application Profile**, shown in the Listener's
+**Inbound Streams** table:
+
+* **Auto Detect** (the default) works the vendor out from the templates
+  (Palo Alto, ntop, SonicWall and Citrix enterprise fields) and the values
+  (a zero engine byte only ever comes from Juniper), and shows what it
+  detected.  RFC 6759 proprietary engines are taken to be Cisco.
+* A vendor profile forces that vendor's decoding for the stream, for
+  instance **Citrix NetScaler / SD-WAN** for an SD-WAN appliance, or
+  **Juniper SRX** for an SRX whose first AppIDs happen to look like RFC 6759.
+* **Ignore Application Data** stores the stream's flows without an
+  application.
+
+The listener reads a changed profile within five minutes.  It can also be set
+from the command line, see below.
+
+### Application names and catalogs
+
+FlowView ships no vendor application catalogs: they are licensed by their
+vendors and change with every signature update.  Names are learned from the
+exporters wherever they send them, which covers Cisco, Fortinet, SonicWall,
+Citrix, Palo Alto and ntop, and the IANA engines are named from public
+registries.  Applications without a name yet are shown by vendor and key,
+for example `cisco 13:453`, until a name arrives.
+
+For Juniper, which exports no names, or to name applications before the
+exporter sends them, import a catalog you produce from your own devices:
+
+```shell
+php cli/applications.php --import --format=juniper --file=srx-apps.txt
+php cli/applications.php --import --format=juniper --file=custom.txt --scope=192.0.2.1
+php cli/applications.php --import --format=cisco --file=nbar-protocol-id.txt
+php cli/applications.php --import --format=ndpi --file=nDPI/src/include/ndpi_protocol_ids.h
+php cli/applications.php --import --format=csv --file=names.csv
+php cli/applications.php --list [--namespace=juniper]
+```
+
+The CSV format is `namespace,key,name[,description,category,sub_category,app_group[,scope]]`.
+`--scope` applies device local ids, such as Juniper custom applications, to one
+exporter.
+
+### Command line
+
+`cli/applications.php` manages application data:
+
+* `--profile=EXPORTER=PROFILE --listener-id=N` sets the decoder profile of a
+  stream.
+* `--add-column [--start=DATE] [--end=DATE]` adds `app_id` to raw partitions
+  created before application support.  New partitions always have it, and the
+  upgrade adds it to the live partition.  It goes after `protocol`, with the
+  other flow metadata ahead of the counters, where new partitions have it.  On
+  InnoDB with MariaDB 10.4+ or MySQL 8.0.29+ the column is added instantly; on
+  other engines, such as Aria
+  partitions that have rotated, the table is copied, so run it at a quiet
+  time.  Until a partition has the column, reports read its flows as having
+  no application.
+* `--backfill-from-nbar [--start] [--end] [--add-column] [--no-rematerialize] [--keep-legacy]`
+  copies the applications of the first NBAR reports onto the raw flows, then
+  drops the legacy tables it copied completely, see Upgrading below.
+* `--drop-legacy` drops every table of the first NBAR reports at once, whether
+  or not it was copied, see Upgrading below.
+* `--rebuild-summaries [--start] [--end]` summarises the retained hours again,
+  for instance after a backfill or a profile change.  Only hours whose raw
+  partitions are still retained are rebuilt, so history is never replaced by
+  nothing.
+
+### Upgrading from the first Cisco Apps (NBAR) reports
+
+Installations that ran the first NBAR reports (pull requests #295 and #297)
+kept a second copy of the application flows, in `plugin_flowview_nbar_data`
+(#295) or the time slices `plugin_flowview_nbar_data_<year><day>[<hour>]`
+(#297), with the names in `plugin_flowview_nbar_names`.  The upgrade, which
+runs in the background as usual:
+
+1. moves the names into `plugin_flowview_applications`,
+2. converts the hourly and daily summaries from hexadecimal application ids to
+   application ids, keeping the history that was already summarised,
+3. adds `app_id` to the live raw partition,
+4. copies the applications of the hours that had not been summarised yet from
+   the legacy tables onto the raw flows they came from, so they are
+   summarised from the raw partitions like every later hour,
+5. and stops writing the legacy tables.  They are dropped once they are older
+   than the NBAR History Retention.
+
+The NBAR settings, account preferences and report pages are kept.  To give
+the older raw flows their applications as well, so FlowView Filters can report
+on them, run the backfill before the legacy tables expire:
+
+```shell
+php cli/applications.php --backfill-from-nbar --add-column
+```
+
+The backfill matches each legacy per-minute record to the raw flows of the
+same capture, exporter, addresses, ports and protocol that ended within a
+minute of it, and only sets flows that have no application.  It then drops the
+cached results of the partitions it changed and starts a materialization of
+every Filter for them.
+
+When it finishes, the backfill drops each legacy table it copied completely:
+one whose records all fall inside `--start`/`--end` and whose raw partitions
+all have `app_id` (so use `--add-column`) and were updated.  The legacy tables
+it could not finish are kept and listed, for a later run or the retention.
+Add `--keep-legacy` to keep them all.  Once no legacy table is left, the map
+of their ids, `plugin_flowview_app_migrate`, is dropped too.
+
+To remove the legacy tables at once regardless of what was copied, for
+instance to reclaim their space, run:
+
+```shell
+php cli/applications.php --drop-legacy
+```
+
+It drops the slices, the single table of #295, `plugin_flowview_nbar_names`
+and `plugin_flowview_app_migrate`.  The applications of the raw flows not
+backfilled yet are lost, and so are the names the upgrade had not moved into
+the dictionary yet.  The NBAR summaries are kept, and an unfinished conversion
+of them still completes: the table that records its progress is never dropped.
+
+The upgrade, the backfill, the drops and the expiry of the legacy tables take
+turns through one task of the process registry, so `--backfill-from-nbar` and `--drop-legacy` say so
+and stop while the background upgrade is converting the history, and the
+upgrade tries again later while either runs.
+
+### Locks and high availability
+
+FlowView does not use `GET_LOCK()`, which lives on one database server and so
+is neither shared by the nodes of a Galera cluster or a proxy that spreads
+connections over them, nor kept across a failover.  The work that must not
+run twice at once (altering a raw partition, the NBAR summary and daily
+workers, the page count of a report, the shared scan of the live partition
+and the legacy NBAR tables) registers a task of the `flowview` type in
+Cacti's process registry instead, through `register_process_start()`.  The
+registry lives in the database, so it is shared by the nodes of a cluster.
+`register_process_start()` does not check its own INSERT, and on Cacti 1.2.x
+two processes that read the registry at the same moment can both register, as
+the registry's key includes the pid.  FlowView therefore reads the registry
+back after registering, and holds a task only when its own process is the one
+registered on it; otherwise it removes its registration and waits its turn.
+A task is unregistered when its
+work ends, or when its process does, even on a fatal error.  Its timeout is
+far beyond the work it guards (an hour for the NBAR workers, a day for an
+alter, as a copying `ALTER TABLE` of a large partition can run for hours), as
+the registry retires a holder that outlives it.
+
+#### The process registry must be InnoDB in an HA setup
+
+These locks are only as highly available as Cacti's `processes` table.  A
+`MEMORY` table is neither replicated to the other nodes of a Galera or
+replicated cluster nor kept across a failover or restart, so each node then
+keeps its own registry and two Cacti hosts can run the same FlowView task at
+once.  In an HA setup the table must be InnoDB, with a unique key on the task.
+
+| Cacti version | `processes` table | Action |
+| --- | --- | --- |
+| 1.2.32 and later 1.2.x, and develop | Converted to InnoDB with the unique `task` key by `register_process_start()` the first time it runs | None |
+| 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on FlowView's locks in an HA setup |
+
+On Cacti 1.2.29, 1.2.30 or 1.2.31 only, run the same change that 1.2.32 makes,
+once, against the Cacti database (on one node; the result replicates once the
+table is InnoDB).  The `DELETE` keeps the newest row of any task registered
+twice, as the unique key can not be added while duplicates exist:
+
+```sql
+DELETE older
+	FROM processes AS older
+	INNER JOIN processes AS newer
+	ON older.tasktype = newer.tasktype
+	AND older.taskname = newer.taskname
+	AND older.taskid = newer.taskid
+	AND older.id < newer.id;
+
+ALTER TABLE processes
+	ENGINE=InnoDB,
+	ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`);
+```
+
+Check the result with:
+
+```sql
+SELECT t.ENGINE,
+	(SELECT COUNT(*)
+		FROM information_schema.STATISTICS AS s
+		WHERE s.TABLE_SCHEMA = t.TABLE_SCHEMA
+		AND s.TABLE_NAME = t.TABLE_NAME
+		AND s.INDEX_NAME = 'task'
+		AND s.NON_UNIQUE = 0) AS task_key
+	FROM information_schema.TABLES AS t
+	WHERE t.TABLE_SCHEMA = SCHEMA()
+	AND t.TABLE_NAME = 'processes';
+```
+
+which should report `InnoDB` and a `task_key` of 3.  Do not run it on other
+Cacti versions: earlier releases are not supported by this FlowView, and
+later ones convert the table themselves.  A single database server without
+failover does not need the change, as one `MEMORY` registry is then shared by
+every process.
+
+### Known limitations
+
+* SonicWall's own flow template ("Flow IPFIX extn", 257) describes
+  connections with SonicWall-only fields, both directions in one record and
+  addresses as plain integers, which FlowView does not translate into flows.
+  SonicWall flows are classified when a template carries the IANA addresses
+  together with the SonicWall application id.  A packet capture from a
+  SonicWall would allow the extension template to be mapped through its
+  Column Map.
+* The Fortinet layout above follows Fortinet's template documentation and
+  RFC 6759.  When a FortiGate sends IE 95 without the PANA-L7-PEN engine,
+  set the stream to the Fortinet profile.
+* The applications of flows in partitions that were never given the `app_id`
+  column, or that expired before a backfill, can not be recovered.
+
+## Cisco Apps (NBAR)
+
+Cisco Apps is the application report of FlowView.  It reports the
+applications the collector stores with every flow, from NetFlow v9 and IPFIX,
+IPv4 and IPv6, for Cisco NBAR2 and the other vendors in Application Visibility
+above.
+
+Configure a FlowView listener for each export stream and configure the router to
+export application-bearing records to it. The report's Setup guide contains a
+Cisco 1100 Series example with placeholders for the collector, UDP port and router
+interfaces. Check Cisco documentation for the exact platform and IOS XE release.
+Creating a listener alone does not enable NBAR on the router.
+
+The report offers Top applications, Conversations and Connections. Filter by IP
+matches either endpoint. Conversations requires the account's Internal Networks
+settings to identify hosts and upload/download direction. Combine Options accepts
+two or three captures; leave them all unselected to save networks without combining.
+Choose one observation point per traffic path: overlapping LAN/WAN captures add
+both copies and can overcount traffic.
+
+STATUS describes recent retained application records for each selected capture,
+independently of historical report filters. A quiet capture can show no recent
+NBAR despite a working exporter. It is not a connectivity test.
+
+First seen and Last seen are the earliest/latest retained observation minutes in
+the selected period. They do not prove continuous activity, or give exact connection
+start/end times. Missing dates are shown as Unavailable. Average bandwidth divides
+data volume by the full selected period. Column sorting applies to the displayed
+page; resizing is saved in that browser.
+
+NBAR History Retention is separate from the existing FlowView Data Retention Policy.
+It offers 1, 3, 7, 14 or 30 days, with a seven-day default. Timespan choices and custom
+ranges respect this setting. The existing Cacti poller maintains summaries and
+performs bounded cleanup; no extra scheduled task is required. A shorter retention
+setting cannot be undone to recover deleted history. If polling stops, maintenance
+and cleanup stop too. Shared maintenance locks are scoped to the FlowView database.
+
+## Cisco Apps (NBAR) historical Connections
+
+Connections reads the automatically maintained daily history for each selected capture.
+Opening a report or changing its IP filter does not queue a new complete connection build.
+The normal FlowView poller maintains this history; no additional cron job is required.
+
+Pages contain up to 100 connections, ordered by total data volume across the selected
+captures and period. Indexed candidates are checked against every selected daily segment
+so byte, packet and record totals remain exact. Partial days use hourly or raw data.
+Previous, Next and a numeric page field provide navigation without a large dropdown or
+an expensive full-result count. Very deep pages or broadly tied results can still require
+more work; a shorter period or IP filter reduces that work.
+
+A small account-scoped session cache holds nearby pages for 120 seconds for past periods
+and 30 seconds for periods including current data. This is separate from retained history.
+The existing authenticated FlowView realm controls access; capture selections and filters are included in cache keys.
+
+## Reusable NBAR daily summaries
+
+Top Applications, Conversations and Connections share daily summaries built automatically
+per capture, independently of report filters and Cacti accounts. Calendar days run from
+local midnight to the following midnight in the Cacti server timezone, including daylight
+saving changes. Completed hours are added to today's summary in bounded transactions.
+Completed days are reused; late exports invalidate affected summaries and trigger a rebuild.
+Partial days and unpublished or changed intervals fall back to hourly summaries or raw records.
+IP, application and IP-version filters are applied to the preserved summary fields.
+
+Daily history follows Cisco Apps (NBAR) History Retention, currently selectable up to
+30 days. Retention is a rolling data window, not a new retention period beginning each time
+a report is opened. Daily summaries are shared source data and are reused for different
+periods, filters and users; access to them is the FlowView realm, as there are no per-capture
+permissions. Connections reads pages from
+this history rather than preparing another full copy for every selection.
+
+### Database requirements and exporter identity
+
+NBAR daily summary materialization and observation-date backfill require MariaDB statement deadlines. On MySQL, these workers safely defer their DML rather than running without a bound, so daily summaries are never built there: reports of 7 to 30 days read the hourly summaries instead, which is slower but complete. Exact counts use the MySQL SELECT execution-time hint.
+
+New NBAR records retain the actual exporter address through hourly and daily summaries. Legacy rows keep their counters with an unknown exporter, and earlier multi-exporter rows cannot be attributed retrospectively.
+
+NBAR maintenance is launched independently of the poller. A registered supervisor runs the PHP maintenance child with a 90-second process deadline. MariaDB hourly mutations also set and restore a verified 20-second statement deadline. MySQL hourly builds remain available only inside the supervised child; raw records remain the fallback until a checkpoint is published.
+
+NBAR timespan requests keep their session state separate from Flow Reports. Conversation totals exclude IPv4 and IPv6 multicast endpoints, and feed lookup failures are shown separately from empty captures. Retention maintenance drains additional batches across the hourly and daily tables, and expires the legacy NBAR tables of the first reports, within a shared ten-second cleanup budget, under the supervised worker deadline.  The raw flow partitions follow the FlowView Data Retention Policy, so the NBAR summaries can only be materialized again for hours that policy still retains.
+
+Chart fallback labels are grouped by their complete expression, so applications without learned names keep separate slices.
+
+Applications are decoded by the collector's own template engine, so there is no separate NBAR template cache: templates are kept per listener, exporter and source id or observation domain, a template with no record length is ignored, a withdrawn IPFIX template is forgotten, and the collector keeps at most 20,000 application ids in memory, reading the rest from the dictionary.
+
+NBAR maintenance supervision uses PHP's direct argv-array process API rather than Cacti's version-dependent timeout command interface, so startup and hard child termination work on the minimum supported Cacti 1.2.29 and newer releases. Both output pipes are drained in bounded chunks.
 
 # Possible Bugs?
 

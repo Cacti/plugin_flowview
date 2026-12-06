@@ -22,8 +22,8 @@ beforeAll(function () {
 	if (!function_exists('number_format_i18n'))  { function number_format_i18n($number, $decimals = 0) { return number_format($number, $decimals); } }
 
 	if (!function_exists('raise_message_javascript')) {
-		function raise_message_javascript($title, $message, $level) {
-			$GLOBALS['__test_javascript_messages'][] = array($title, $message, $level);
+		function raise_message_javascript($title, $header, $message, $level = null) {
+			$GLOBALS['__test_javascript_messages'][] = array($title, $header, $message, $level);
 		}
 	}
 
@@ -207,6 +207,86 @@ describe('running a report', function () {
 			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard'))->toBeEmpty();
 	});
 
+	it('applies the filter and the date range to every partition without the parallel query', function ($statistics, $maps) {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024002'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => $statistics, 'protocols' => '6')));
+
+		run_flow_query(false, 4, strtotime('2024-01-03 00:00:00'), strtotime('2024-01-03 12:00:00'));
+
+		$query = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_raw_2024002');
+
+		expect($query)->toHaveCount(1);
+
+		preg_match_all('/FROM plugin_flowview_raw_2024002\s+(WHERE .*?)\s+GROUP BY/', $query[0]['sql'], $wheres);
+
+		expect($wheres[1])->toHaveCount($maps);
+
+		foreach ($wheres[1] as $where) {
+			expect($where)->toContain('protocol')->toContain('end_time')->not->toContain('WHERE  AND')->not->toContain('WHERE AND');
+		}
+
+		expect(cacti_sizeof($query[0]['params']))->toBe(substr_count($query[0]['sql'], '?'));
+	})->with(array(
+		'a report with one map query'  => array(10, 1),
+		'a report with two map queries' => array(11, 2),
+	));
+
+	it('applies the Applications filter to every partition, threaded or not', function ($threads) {
+		$GLOBALS['__test_config']['flowview_parallel_threads']           = $threads;
+		$GLOBALS['__test_config']['flowview_parallel_runlimit']          = 60;
+		$GLOBALS['__test_columns']['plugin_flowview_raw_2024002']['app_id'] = true;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024002'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 27, 'applications' => '*webex*')));
+
+		// the dictionary has one matching application
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 61)));
+
+		if ($threads > 1) {
+			foreach (array('Applications', '', '0', json_encode(array()), '') as $value) {
+				plugin_test_queue_db_result('db_fetch_cell_prepared', $value);
+			}
+
+			plugin_test_queue_db_result('db_fetch_cell', '0');
+		}
+
+		run_flow_query(false, 4, strtotime('2024-01-03 00:00:00'), strtotime('2024-01-03 12:00:00'));
+
+		$single = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_raw_2024002');
+		$shards = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard');
+		$sql    = $threads > 1 ? implode(' ', array_map(fn ($c) => json_encode($c['params']), $shards)) : $single[0]['sql'];
+		$params = $threads > 1 ? $sql : $single[0]['params'];
+
+		expect($sql)->toContain('`app_id` IN (?)');
+		expect($threads > 1 ? $params : json_encode($params))->toContain('61');
+	})->with(array('without the parallel query' => 1, 'with the parallel query' => 4));
+
+	it('starts the filter with the Stream when the Filter is for every Listener', function ($threads) {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = $threads;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024002'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('device_id' => 0, 'ex_addr' => '192.0.2.1')));
+
+		if ($threads > 1) {
+			$GLOBALS['__test_config']['flowview_parallel_runlimit'] = 60;
+
+			/* the title, no earlier request, nothing pending, the result, and the map table, then nothing still running */
+			foreach (array('Top Talkers', '', '0', json_encode(array()), '') as $value) {
+				plugin_test_queue_db_result('db_fetch_cell_prepared', $value);
+			}
+
+			plugin_test_queue_db_result('db_fetch_cell', '0');
+		}
+
+		run_flow_query(false, 4, strtotime('2024-01-03 00:00:00'), strtotime('2024-01-03 12:00:00'));
+
+		$sql = implode("\n", array_merge(array_column(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_raw_2024002'), 'sql'), array_column(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard'), 'params')[0] ?? array()));
+
+		expect($sql)->toContain('FROM plugin_flowview_raw_2024002 WHERE ex_addr = ?')->not->toMatch('/raw_2024002\s+ex_addr/');
+	})->with(array('without the parallel query' => 1, 'with the parallel query' => 4));
+
 	it('renders the Bytes/Packet column header for non-summary statistical reports', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 
@@ -220,6 +300,52 @@ describe('running a report', function () {
 
 		expect($output)->toBeArray()
 			->and($output['table'])->toContain('Bytes/Packet');
+	});
+
+	it('renders an Application report, filtered by application name, with the names of its applications', function () {
+		$GLOBALS['__test_config']['flowview_parallel_threads']              = 1;
+		$GLOBALS['__test_columns']['plugin_flowview_raw_2024001']['app_id'] = true;
+		$GLOBALS['__test_columns']['plugin_flowview_raw_2024002']['app_id'] = true;
+
+		plugin_test_queue_partitions(['plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002']);
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27, 'applications' => 'webex*']));
+
+		// the applications the Filter names, the report, then the names of its applications
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 501]]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['app_id' => 501, 'flows' => 2, 'bytes' => 200, 'packets' => 4]]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 501, 'namespace' => 'cisco', 'app_key' => '13:453', 'name' => 'webex-meeting']]);
+
+		$output = run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
+		$query  = plugin_test_db_calls('db_fetch_assoc_prepared', 'UNION ALL');
+		$lookup = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_applications');
+
+		expect($output)->toBeArray()
+			->and($output['table'])->toContain('<th class="left">Application</th>', 'webex-meeting')
+			->and($query)->toHaveCount(1)
+			->and($query[0]['sql'])->toContain('SELECT app_id AS app_id', 'GROUP BY app_id')
+			->and($lookup[0]['params'])->toBe(['webex%']);
+	});
+
+	it('plans its own cache for an Application report that names applications', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27]));
+		$all = flowview_plan_filter(4, false);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27, 'applications' => '7, 9']));
+		$some = flowview_plan_filter(4, false);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 27, 'applications' => 'no-such-app']));
+		$none = flowview_plan_filter(4, false);
+
+		// the report before it in the list still plans its own query
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['statistics' => 26]));
+		$prefixes = flowview_plan_filter(4, false);
+
+		expect($all)->toHaveCount(1)
+			->and($some)->toHaveCount(1)
+			->and($some)->not->toBe($all)
+			->and($none)->not->toBe($some)
+			->and($prefixes)->toHaveCount(1)
+			->and($prefixes)->not->toBe($all);
 	});
 
 	it('says a report it does not know is a bug, and has nothing to show', function () {
@@ -410,7 +536,8 @@ describe('a parallel query that does not finish in time', function () {
 		expect($printed)->toBe('')
 			->and($GLOBALS['__test_javascript_messages'])->toHaveCount(1)
 			->and($GLOBALS['__test_javascript_messages'][0][0])->toBe('parallel_query_timeout')
-			->and($GLOBALS['__test_javascript_messages'][0][2])->toBe(MESSAGE_LEVEL_ERROR)
+			->and($GLOBALS['__test_javascript_messages'][0][2])->toBe($GLOBALS['__test_cacti_log'][0])
+			->and($GLOBALS['__test_javascript_messages'][0][3])->toBe(MESSAGE_LEVEL_ERROR)
 			->and(isset($GLOBALS['flowview_error_reported']))->toBeFalse()
 			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Maximum Run Time of 30 seconds');
 	});
@@ -461,21 +588,21 @@ describe('a shard worker on the live partition', function () {
 	it('runs the scan once and keeps it for the other panels', function () use ($query, $shard) {
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', $shard);
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
 
 		parallel_database_child_runner(5, 2);
 
+		$task = flowview_lock_task(FLOWVIEW_LIVE_SHARD_LOCK . flowview_live_shard_key($query, $shard));
+
 		expect(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO parallel_database_query_shard_cache'))->toHaveCount(1)
-			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'RELEASE_LOCK'))->toHaveCount(1)
+			->and(plugin_test_lock_events())->toBe(array('register ' . $task, 'unregister ' . $task))
 			->and(plugin_test_db_calls('db_execute', 'INSERT INTO parallel_database_query_map_5'))->toHaveCount(1)
-			->and($GLOBALS['__test_unregistered'])->toBe(array(array('flowview', 'db_shard_5', 2)));
+			->and($GLOBALS['__test_unregistered'])->toBe(array(array('flowview', $task, 0), array('flowview', 'db_shard_5', 2)));
 	});
 
 	it('reuses the scan another worker just ran', function () use ($query, $shard) {
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', $shard);
-		plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
 		plugin_test_queue_db_result('db_fetch_row_prepared', array('results' => json_encode(array(array('src_addr' => '10.0.0.1', 'bytes' => 5)))));
 
 		parallel_database_child_runner(5, 2);
@@ -493,7 +620,7 @@ describe('a shard worker on the live partition', function () {
 		parallel_database_child_runner(5, 2);
 
 		expect(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toHaveCount(1)
-			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'GET_LOCK'))->toBeEmpty();
+			->and(plugin_test_lock_events())->toBeEmpty();
 	});
 
 	it('scans a whole cold partition and caches it for the next report', function () use ($query, $shard) {

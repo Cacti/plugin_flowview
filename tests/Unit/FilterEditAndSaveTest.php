@@ -526,6 +526,32 @@ describe('the chart data of a report', function () {
 		));
 	});
 
+	it('charts an Application report by the names of its applications', function () {
+		$start = strtotime('2026-10-22 00:00');
+		$end   = strtotime('2026-10-22 01:00');
+
+		$_SESSION['sess_flowdata'][get_flowview_session_key(4, $start, $end)]['data'] = [
+			'data' => [
+				['app_id' => 502, 'bytes' => 300],
+			],
+		];
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['statistics' => '27', 'printed' => '0']);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 502, 'namespace' => 'cisco', 'app_key' => '13:9', 'name' => 'zoom']]);
+
+		ob_start();
+
+		try {
+			flowview_get_chartdata();
+		} catch (FlowviewTestExit $e) {
+			// the chart data ends the request
+		}
+
+		expect(json_decode(ob_get_clean(), true))->toBe(array(
+			array('name' => 'zoom', 'value' => 300, 'index' => 0),
+		));
+	});
+
 	it('has no chart for a printed report', function () {
 		plugin_test_queue_db_result('db_fetch_row_prepared', array('statistics' => '0', 'printed' => '1'));
 

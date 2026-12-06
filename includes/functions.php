@@ -55,6 +55,9 @@ if (
 	require_once(__DIR__ . '/functions-pre13.php');
 }
 
+require_once(__DIR__ . '/applications.php');
+require_once(__DIR__ . '/locks.php');
+
 /**
  * @param mixed $id
  *
@@ -574,6 +577,7 @@ function flowview_filter_change_is_material(array $old, array $new): bool {
 		'sourceip', 'sourceport', 'sourceinterface', 'sourceas',
 		'destip', 'destport', 'destinterface', 'destas',
 		'postnatsourceip', 'postnatsourceport', 'postnatdestip', 'postnatdestport',
+		'applications',
 	];
 
 	/* these mean no restriction, however they were saved */
@@ -667,6 +671,8 @@ function flowview_filter_form_values(): array {
 	$save['postnatsourceport'] = get_nfilter_request_var('postnatsourceport');
 	$save['postnatdestip']     = get_nfilter_request_var('postnatdestip');
 	$save['postnatdestport']   = get_nfilter_request_var('postnatdestport');
+
+	$save['applications']    = flowview_app_filter_text(get_nfilter_request_var('applications'));
 
 	$save['statistics']      = get_nfilter_request_var('statistics');
 	$save['printed']         = get_nfilter_request_var('printed');
@@ -2418,7 +2424,7 @@ function plugin_flowview_run_schedule($id, $report_id): void {
 	}
 
 	/* process the format file */
-	$report_tag  = '';
+	$report_tag  = false;
 	$theme       = 'modern';
 	$body_html   = '';
 	$format      = $schedule['format_file'] != '' ? $schedule['format_file']:'default';
@@ -2849,7 +2855,7 @@ function flowview_nat_columns_supported($table) {
 	// store that would outlive this request/CLI invocation. Each new
 	// request/script starts with an empty cache, so it always re-checks
 	// the real schema and can never go stale after
-	// flowview_upgrade_nat_columns.php upgrades a partition -- there is
+	// cli/upgrade_nat_columns.php upgrades a partition -- there is
 	// nothing to explicitly invalidate.
 	static $cache = [];
 
@@ -2858,6 +2864,48 @@ function flowview_nat_columns_supported($table) {
 	}
 
 	return $cache[$table];
+}
+
+/**
+ * flowview_app_column_supported - checks (and caches for this request)
+ * whether a raw partition table has the app_id column.  Partitions created
+ * before application support have it only once cli/applications.php
+ * --add-column has been run against them.
+ *
+ * @param mixed $table
+ *
+ * @return bool
+ */
+function flowview_app_column_supported($table): bool {
+	static $cache = [];
+
+	if (!isset($cache[$table])) {
+		$cache[$table] = (bool) flowview_db_column_exists($table, 'app_id', false);
+	}
+
+	return $cache[$table];
+}
+
+/**
+ * flowview_app_safe_sql - make a per-table SQL fragment safe to run against a
+ * raw partition that has no app_id column, by reading its flows as having no
+ * application (0).  Called from flowview_nat_safe_sql(), so every place that
+ * already guards the NAT columns guards the application as well.
+ *
+ * @param mixed $sql
+ * @param mixed $table
+ *
+ * @return mixed
+ */
+function flowview_app_safe_sql($sql, $table) {
+	if ($sql == '' || stripos($sql, 'app_id') === false || flowview_app_column_supported($table)) {
+		return $sql;
+	}
+
+	// an alias keeps its name, so the column is still called app_id
+	return preg_replace_callback('/(\bAS\s+)?`?\bapp_id\b`?/i', function ($matches) {
+		return $matches[1] !== null ? $matches[0] : 'CAST(0 AS UNSIGNED)';
+	}, $sql, -1, $count, PREG_UNMATCHED_AS_NULL);
 }
 
 /**
@@ -2877,6 +2925,8 @@ function flowview_nat_safe_sql($sql, $table) {
 		'post_nat_src_addr', 'post_nat_src_domain', 'post_nat_src_rdomain', 'post_nat_src_port',
 		'post_nat_dst_addr', 'post_nat_dst_domain', 'post_nat_dst_rdomain', 'post_nat_dst_port'
 	];
+
+	$sql = flowview_app_safe_sql($sql, $table);
 
 	// Cheap string check first so ordinary fragments with no NAT reference
 	// never trigger a per-table schema lookup.
@@ -3037,7 +3087,9 @@ function flowview_get_chartdata(): void {
 							cacti_log("ERROR: Unable to process domain column:$c information for report:$report, type:$type.  Please open a ticket on GitHub", false, 'FLOWVIEW');
 						}
 					} else {
-						if (isset($row[$c])) {
+						if (isset($row[$c]) && $c == 'app_id') {
+							$catstring .= ($catstring != '' ? ' / ':'') . flowview_app_name($row[$c]);
+						} elseif (isset($row[$c])) {
 							$catstring .= ($catstring != '' ? ' / ':'') . $row[$c];
 						} else {
 							cacti_log("ERROR: Unable to process column:$c information for report:$report, type:$type.  Please open a ticket on GitHub", false, 'FLOWVIEW');
@@ -3163,6 +3215,9 @@ function get_category_columns($statistics, $domain) {
 				break;
 			case 26:
 				$category = ['src_prefix', 'dst_prefix'];
+				break;
+			case 27:
+				$category = ['app_id'];
 				break;
 		}
 	}
@@ -3292,7 +3347,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* the Stream is part of the Filter too, so it is also taken from the saved Filter */
 	if (isset($data['ex_addr']) && $data['ex_addr'] != '-1' && $data['ex_addr'] != '' && $data['ex_addr'] != '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'ex_addr = ?';
+		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . 'ex_addr = ?';
 		$sql_params[] = $data['ex_addr'];
 	}
 
@@ -3311,7 +3366,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 				$data['statistics'] = 0;
 			}
 		}
-	} elseif (!sizeof($data)) {
+	} elseif (!cacti_sizeof($data)) {
 		return false;
 	}
 
@@ -3388,6 +3443,12 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 	/* post-nat destination port filter */
 	if (isset($data['postnatdestport']) && $data['postnatdestport'] != '') {
 		$sql_where = get_numeric_filter($sql_where, $sql_params, $data['postnatdestport'], 'post_nat_dst_port');
+	}
+
+	/* application filter, by id or by name, which may use * as a wildcard */
+	if (isset($data['applications']) && is_string($data['applications']) && trim($data['applications']) != '') {
+		$app_ids   = flowview_app_filter_ids($data['applications']);
+		$sql_where = get_numeric_filter($sql_where, $sql_params, cacti_sizeof($app_ids) ? $app_ids : 'none', 'app_id');
 	}
 
 	/* protocols filter */
@@ -3715,6 +3776,18 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					$sql_inner_groupby = 'GROUP BY src_prefix, dst_prefix';
 
 					break;
+				case 27:
+					$sql_outer = 'SELECT app_id,
+						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
+
+					// aliased, so a partition without the column still yields app_id
+					$sql_inner = 'SELECT app_id AS app_id,
+						SUM(flows) AS flows, SUM(bytes) AS bytes, SUM(packets) AS packets';
+
+					$sql_groupby       = 'GROUP BY app_id';
+					$sql_inner_groupby = 'GROUP BY app_id';
+
+					break;
 			}
 
 			if ($data['statistics'] != 99) {
@@ -3991,15 +4064,15 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						$full_scan = false;
 					}
 
-					if ($sql_inner1 != '') {
-						if (!$full_scan) {
-							$fsql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
-							$fsql_params = array_merge($sql_params, $sql_range_params);
-						} else {
-							$fsql_where  = $sql_where;
-							$fsql_params = $sql_params;
-						}
+					if (!$full_scan) {
+						$fsql_where  = $sql_where . ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
+						$fsql_params = array_merge($sql_params, $sql_range_params);
+					} else {
+						$fsql_where  = $sql_where;
+						$fsql_params = $sql_params;
+					}
 
+					if ($sql_inner1 != '') {
 						$safe_fsql_where          = flowview_nat_safe_sql($fsql_where, $table_name);
 						$safe_sql_inner1          = flowview_nat_safe_sql($sql_inner1, $table_name);
 						$safe_sql_inner2          = flowview_nat_safe_sql($sql_inner2, $table_name);
@@ -4134,6 +4207,10 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Dest Prefix', 'flowview') . '</th>';
 						}
 
+						if (isset($r['app_id'])) {
+							$table .= '<th class="left">' . __('Application', 'flowview') . '</th>';
+						}
+
 						if (isset($r['protocol'])) {
 							$table .= '<th class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . __('Protocol', 'flowview') . '</th>';
 						}
@@ -4243,6 +4320,10 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 					if (isset($r['dst_prefix'])) {
 						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_prefix']) . '</td>';
+					}
+
+					if (isset($r['app_id'])) {
+						$table .= '<td class="left">' . html_escape(flowview_app_name($r['app_id'])) . '</td>';
 					}
 
 					if (isset($r['protocol'])) {
@@ -4976,8 +5057,10 @@ function flowview_live_shard_key(array $query, array $shard): string {
  * @return bool Whether the lock was taken within the wait time
  */
 function flowview_live_shard_lock(string $key): bool {
-	return (int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)',
-		[FLOWVIEW_LIVE_SHARD_LOCK . $key, FLOWVIEW_LIVE_SHARD_LOCK_WAIT]) === 1;
+	// a worker runs the map query under the lock for at most the parallel run limit
+	$ttl = max(600, 2 * (int) read_config_option('flowview_parallel_runlimit'));
+
+	return flowview_lock_acquire(FLOWVIEW_LIVE_SHARD_LOCK . $key, $ttl, FLOWVIEW_LIVE_SHARD_LOCK_WAIT);
 }
 
 /**
@@ -4988,7 +5071,7 @@ function flowview_live_shard_lock(string $key): bool {
  * @return void
  */
 function flowview_live_shard_unlock(string $key): void {
-	flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [FLOWVIEW_LIVE_SHARD_LOCK . $key]);
+	flowview_lock_release(FLOWVIEW_LIVE_SHARD_LOCK . $key);
 }
 
 /**
@@ -5332,7 +5415,7 @@ function flowview_get_pending_partition_alters(array $tables, string $raw_engine
 function flowview_alter_partition(string $table, string $raw_engine, bool $print = true, int $wait = FLOWVIEW_ALTER_LOCK_WAIT, ?callable $before = null): string {
 	$lock = FLOWVIEW_ALTER_LOCK . $table;
 
-	if ((int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', [$lock, $wait]) !== 1) {
+	if (!flowview_lock_acquire($lock, FLOWVIEW_LOCK_ALTER_TTL, $wait)) {
 		return 'busy';
 	}
 
@@ -5351,7 +5434,7 @@ function flowview_alter_partition(string $table, string $raw_engine, bool $print
 
 		return 'altered';
 	} finally {
-		flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [$lock]);
+		flowview_lock_release($lock);
 	}
 }
 
@@ -5654,7 +5737,7 @@ function flowview_convert_partition_engine(string $table, string $raw_engine): b
 	/* the poller does not wait for another process altering it, and checks it again under the lock */
 	$lock = FLOWVIEW_ALTER_LOCK . $table;
 
-	if ((int) flowview_db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', [$lock, 0]) !== 1) {
+	if (!flowview_lock_acquire($lock, FLOWVIEW_LOCK_ALTER_TTL)) {
 		return false;
 	}
 
@@ -5669,7 +5752,7 @@ function flowview_convert_partition_engine(string $table, string $raw_engine): b
 			flowview_db_execute("ALTER TABLE $table ENGINE=$raw_engine");
 		}
 	} finally {
-		flowview_db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', [$lock]);
+		flowview_lock_release($lock);
 	}
 
 	return true;
@@ -6379,7 +6462,7 @@ function flowview_report_parallel_timeout(int $seconds, bool $web): void {
 	cacti_log($timeout_message, false, 'FLOWVIEW');
 
 	if ($web) {
-		raise_message_javascript('parallel_query_timeout', __('The Parallel Query Timed Out.  Please contact your administrator', 'flowview'), MESSAGE_LEVEL_ERROR);
+		raise_message_javascript('parallel_query_timeout', __('The Parallel Query Timed Out.  Please contact your administrator', 'flowview'), $timeout_message, MESSAGE_LEVEL_ERROR);
 	} else {
 		print $timeout_message . PHP_EOL;
 
@@ -8221,11 +8304,13 @@ function flowview_get_color(bool $as_array = false) {
  * @return string
  */
 function get_colored_field_column($field_id): string {
-	global $flow_fieldids, $flow_fieldids_nat;
+	global $flow_fieldids, $flow_fieldids_nat, $flow_fieldids_app;
 
 	if (in_array($field_id, $flow_fieldids_nat, true)) {
 		return "<span class='deviceRecovering'>" . __('Supported (NAT)', 'flowview') . "</span>";
-	} elseif (isset($flow_fieldids[$field_id])) {
+	} elseif (in_array($field_id, $flow_fieldids_app ?? [], true)) {
+		return "<span class='deviceRecovering'>" . __('Supported (Application)', 'flowview') . "</span>";
+	} elseif (is_int($field_id) && isset($flow_fieldids[$field_id])) {
 		return "<span class='deviceUp'>" . __('Supported', 'flowview') . "</span>";
 	} else {
 		return "<span class='deviceDown'>" . __('Not Supported', 'flowview') . "</span>";
@@ -9305,6 +9390,9 @@ function create_raw_partition($table): void {
 	$data['columns'][] = array('name' => 'nexthop', 'type' => 'varchar(48)', 'NULL' => false, 'default' => '0');
 	$data['columns'][] = array('name' => 'protocol', 'type' => 'int(11)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
 
+	// Application (NBAR2 or the vendor equivalent), an id in plugin_flowview_applications, with the other metadata ahead of the counters
+	$data['columns'][] = array('name' => 'app_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0');
+
 	// Timing for flow reports
 	$data['columns'][] = array('name' => 'start_time', 'type' => 'timestamp(6)', 'NULL' => false, 'default' => '0000-00-00');
 	$data['columns'][] = array('name' => 'end_time', 'type' => 'timestamp(6)', 'NULL' => false, 'default' => '0000-00-00');
@@ -9343,7 +9431,7 @@ function create_raw_partition($table): void {
 /*
  * flowview_ensure_nat_columns - lazily backfills the post-NAT columns
  * (issue#110) onto a single raw partition table that pre-dates the NAT
- * feature. Mirrors flowview_upgrade_nat_columns.php's bulk logic, but is
+ * feature. Mirrors cli/upgrade_nat_columns.php's bulk logic, but is
  * scoped to one table so the collector can call it on demand for whichever
  * partition it is about to insert into, instead of requiring the manual
  * bulk utility to be run first. Safe to call repeatedly; already-upgraded
@@ -9660,4 +9748,60 @@ function get_set_default_fast_engine() {
 	}
 
 	return $myengine;
+}
+
+/**
+ * Read the arguments of a developer tool that only changes data when given
+ * --proceed.  --version and --help print and end the run, and anything else,
+ * or no --proceed, ends it with an error.
+ *
+ * @param array    $args    The arguments, without the script name
+ * @param string   $warning What the tool does, for the warning shown without --proceed
+ * @param callable $version Prints the version banner
+ * @param callable $help    Prints the usage
+ *
+ * @return void
+ */
+function flowview_cli_proceed(array $args, string $warning, callable $version, callable $help): void {
+	$proceed = false;
+	$status  = null;
+
+	foreach ($args as $parameter) {
+		switch (explode('=', (string) $parameter, 2)[0]) {
+			case '--proceed':
+				$proceed = true;
+
+				break;
+			case '--version':
+			case '-V':
+			case '-v':
+				$version();
+				$status = 0;
+
+				break 2;
+			case '--help':
+			case '-H':
+			case '-h':
+				$help();
+				$status = 0;
+
+				break 2;
+			default:
+				print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
+				$help();
+				$status = 1;
+
+				break 2;
+		}
+	}
+
+	if ($status === null && !$proceed) {
+		print 'WARNING: This utility is meant for development purposes only.  ' . $warning . PHP_EOL;
+		print 'Use the --proceed option if you wish to do so.' . PHP_EOL;
+		$status = 1;
+	}
+
+	if ($status !== null) {
+		flowview_exit($status);
+	}
 }

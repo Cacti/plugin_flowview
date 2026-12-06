@@ -5,7 +5,36 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Translate the chart label of an application without a name and the byte count in the NBAR data tooltips
+* docs: Explain that FlowView's locks need Cacti's processes table in InnoDB in an HA setup, which Cacti converts from 1.2.32, and give the conversion for Cacti 1.2.29 to 1.2.31
+* issue: Hold a FlowView lock only once the process registry shows this process alone on the task, as register_process_start() does not check its INSERT and on Cacti 1.2.x two processes could both register and run a summary build or partition ALTER at once
+* issue: The application chart reads only the five largest applications and the overall total from the database, and the report refreshes its timespan menu whether it is a Select2 or a jQuery UI menu
+* issue: A DNS server setting the resolver rejects no longer fails the NBAR report pages, and the report ignores timespan answers that arrive after a newer choice
+* feature: Keep the application dictionary bounded: learned applications record the day they were last seen, the NBAR maintenance removes the learned ones neither retention can still use, and at most 100,000 are learned
+* feature: Put app_id right after protocol in the raw partitions, with the flow metadata ahead of the counters, in fresh and upgraded partitions alike
+* issue: Read a column's presence from the server after altering a table, as Cacti caches it for the process, which made a backfill skip the partitions it had just given app_id and the second pass of an upgrade add a column twice
+* issue: Record the NBAR schema version only once every application column was added, so a failed upgrade step runs again
+* issue: The upgrade dropped the scheduled report log (reports_log) every time it ran, as it checked for its sent_by column with the table and column names swapped
+* issue: cli/drop_raw_tables.php listed the raw partitions in the FlowView database but dropped them through Cacti's connection, so it did nothing when the flow tables are in a separate database; cli/cleanup.php now only drops the map tables of its own database
+* dev: Move the operator command line scripts into cli/ without the flowview_ prefix: flowview_upgrade_nat_columns.php, flowview_bulkarin.php, flowview_cleanup.php and flowview_drop_raw_tables.php are now cli/upgrade_nat_columns.php, cli/bulkarin.php, cli/cleanup.php and cli/drop_raw_tables.php, and cli/flowview_upgrade.php and cli/flowview_applications.php are cli/upgrade.php and cli/applications.php.  They now run from any directory.  The upgrade removes the old files, so update any cron entries that called them.  irr_tables.php became includes/irr_tables.php with flowview_create_irr_tables()
+* issue: A Filter for every Listener with one Stream selected produced invalid SQL, as the Stream condition did not start the WHERE clause
+* issue: With Max Concurrent Threads set to 1, apply the Filter and the date range to every partition.  Reports with one map query read every flow of each partition the time span touched, ignoring the Filter, and reports with two map queries failed with an SQL error whenever the Filter set a field
 * compat: Replace constructs deprecated in PHP 8.5 (the no-op `curl_close()` call in `setup.php`); the replacements also run on PHP 8.2
+* dev: Pass the timeout details and severity in their Cacti message argument positions.
+
+* feature: Add Cisco Apps (NBAR) reports with IPv4/IPv6 application totals, conversations, paged connections, per-account capture/network options, recent-record status, first/last observation dates and a router setup guide
+* feature: Maintain reusable per-capture NBAR hourly/daily summaries through the existing Cacti poller, with raw partial-boundary fallback and a separate retention setting capped at 30 days
+* feature: Store the application of every NetFlow v9 and IPFIX flow in the new app_id column of the raw partitions, decoded by the collector's one template engine (including Options Templates), and name it in the new plugin_flowview_applications dictionary; the NBAR summaries are materialized from the raw partitions instead of a second copy of the flows
+* feature: Decode the application of Cisco NBAR2 (RFC 6759), Fortinet, Juniper SRX AppID, Palo Alto App-ID, SonicWall, ntop nProbe and Citrix NetScaler/SD-WAN exports, with a per-stream Application Profile that is detected automatically or set on the Listener's Inbound Streams
+* feature: Add an Application statistical report and an Applications filter to FlowView Filters, and mark application-bearing templates as Supported (Application) in the template viewer
+* feature: Add cli/flowview_applications.php to import application catalogs produced from your own devices, set stream profiles, add app_id to older partitions, backfill the applications of the first NBAR reports onto the raw flows and rebuild the NBAR summaries
+* feature: Upgrade installations of the first NBAR reports (#295/#297) by moving their names into the application dictionary, converting their summaries, backfilling the hours not yet summarised and expiring their legacy plugin_flowview_nbar_data tables
+* feature: Drop the legacy NBAR tables that flowview_applications.php --backfill-from-nbar copied completely (unless --keep-legacy), and add --drop-legacy to remove every legacy NBAR table at once whatever its migration status, keeping the NBAR summaries
+* issue: Replace GET_LOCK() with tasks in Cacti's process registry (register_process_start) for partition alters, the NBAR workers, the NBAR page count, the live partition scan and the legacy NBAR tables, so the locks hold across Galera nodes, connection proxies and failovers
+* issue: Read the enterprise number of IPFIX enterprise elements from after the field, key enterprise elements by enterprise and id, and stop treating NetFlow v9 field types above 32767 (Palo Alto, nProbe, Cisco ASA) as enterprise elements, which misaligned every later field of the template
+* issue: Decode numbers sent in fewer bytes than their type for any width, IPFIX variable length fields and template withdrawals, and keep templates per source id / observation domain
+* issue: Report every template that lacks a required field as unsupported, not only the first one
+
 * issue#308: Launch the background database upgrade only once and raise the "upgrading in the background" notice a single time, instead of relaunching the CLI and repeating the notice on every Plugins page visit while the recorded version still lags the code. A crashed upgrade past its process timeout is relaunched, and the CLI clears the notice and records the new version when it finishes. Whitelist the customer-created config.php in manifest.json so upgrade pruning never touches it, and run flowview_upgrade.php via __DIR__ so it works when invoked from outside the Cacti root
 * issue#306: Match flows that start before and end after the report time window; flows are still read only from the partitions inside that window
 * dev: Run the CI poller with the shared runner group so RRD files and structured directories pass permission verification

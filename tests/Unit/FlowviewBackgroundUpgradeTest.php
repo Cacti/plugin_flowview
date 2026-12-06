@@ -9,7 +9,7 @@
  * Unit coverage for the background-upgrade launcher in setup.php:
  * flowview_launch_background_upgrade() and flowview_background_upgrade_running().
  *
- * The launcher must start flowview_upgrade.php and raise the "upgrading in the
+ * The launcher must start cli/upgrade.php and raise the "upgrading in the
  * background" notice only once, rather than relaunching the CLI and repeating
  * the notice on every page load while the recorded version still lags the code
  * (issue #308). A run that crashed past its process-table timeout is treated as
@@ -41,7 +41,7 @@ it('launches the CLI and raises the notice once when no upgrade is running', fun
 	flowview_launch_background_upgrade();
 
 	expect($GLOBALS['__test_exec'])->toBe(array(
-		array('/usr/bin/php', "-q '/var/www/cacti/plugins/flowview/flowview_upgrade.php'"),
+		array('/usr/bin/php', "-q '/var/www/cacti/plugins/flowview/cli/upgrade.php'"),
 	));
 
 	expect($GLOBALS['__test_messages'])->toHaveCount(1)
@@ -79,7 +79,7 @@ it('relaunches when the registered run has outlived its timeout', function () {
 	flowview_launch_background_upgrade();
 
 	expect($GLOBALS['__test_exec'])->toHaveCount(1)
-		->and($GLOBALS['__test_exec'][0][1])->toContain('flowview_upgrade.php')
+		->and($GLOBALS['__test_exec'][0][1])->toContain('cli/upgrade.php')
 		->and($GLOBALS['__test_messages'])->toHaveCount(1);
 });
 
@@ -129,4 +129,26 @@ it('recovers a non-stale registration whose worker PID has exited', function () 
 	));
 
 	expect(flowview_background_upgrade_running())->toBeFalse();
+});
+
+it('reserves a launch for five minutes instead of registering the web worker as a process', function () {
+	plugin_test_queue_db_result('db_fetch_row_prepared', array());
+	plugin_test_queue_db_result('db_fetch_row_prepared', array());
+
+	flowview_launch_background_upgrade();
+	flowview_launch_background_upgrade();
+
+	// the second request finds the launch reserved, as the CLI has not registered yet
+	expect($GLOBALS['__test_exec'])->toHaveCount(1)
+		->and((int) $GLOBALS['__test_config']['flowview_upgrade_launched'])->toBeGreaterThanOrEqual(time() - 1)
+		->and(array_filter($GLOBALS['__test_db_calls'], fn ($c) => $c['fn'] === 'register_process_start'))->toBe(array());
+});
+
+it('launches again once a reservation lapsed, as when the CLI never started', function () {
+	$GLOBALS['__test_config']['flowview_upgrade_launched'] = (string) (time() - 301);
+	plugin_test_queue_db_result('db_fetch_row_prepared', array());
+
+	flowview_launch_background_upgrade();
+
+	expect($GLOBALS['__test_exec'])->toHaveCount(1);
 });
