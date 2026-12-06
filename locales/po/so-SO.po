@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-05 10:14-0500\n"
+"POT-Creation-Date: 2026-12-06 12:21-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Somali\n"
@@ -1246,6 +1246,16 @@ msgstr "Lama heli karo Xogta Qaydhiin ee Warbixinta ee Aqoonsiga Warbixinta %s"
 #: flowview_schedules.php
 msgid "You must specify Emails, a Notification List or both!"
 msgstr "Waa inaad cayimtaa Iimayllada, Liiska Ogeysiiska ama labadaba!"
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "You must select at least one Filter."
+msgid "You must select a valid Send Interval!"
+msgstr "Waa inaad doorataa ugu yaraan hal Shaandheeye."
+
+#: flowview_schedules.php
+msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
 
 #: flowview_schedules.php
 #, php-format
@@ -2655,6 +2665,11 @@ msgstr "InnoDB (Gaabis ah, Isku-mar-shaqayn Sare leh)"
 msgid "Unable to load application chart. Please try again."
 msgstr ""
 
+#: includes/nbar_chart.php nbar_report.php
+#, php-format
+msgid "Application %s"
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Other"
 msgstr ""
@@ -3014,11 +3029,6 @@ msgstr ""
 #| msgid "Next Send"
 msgid "Next"
 msgstr "Dirista Xigta"
-
-#: includes/nbar_chart.php nbar_report.php
-#, php-format
-msgid "Application %s"
-msgstr ""
 
 #: nbar_report.php
 #, fuzzy
