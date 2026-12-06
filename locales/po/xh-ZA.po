@@ -48,15 +48,15 @@ msgstr "Cima"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "I-Cache ye-DNS icinyiwe.  Iza kuphinda izale njengoko iirekhodi zingena."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Iinkcukacha zobhaliso lwendlela ye-Intanethi"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Iinkcukacha ze-Ejenti eGunyazisiweyo"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Akukho Nkcukacha Zifunyenweyo"
 
