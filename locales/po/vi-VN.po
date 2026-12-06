@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Vietnamese <https://translate.cacti.net/projects/cacti/flowview/vi/>\n"
@@ -48,18 +48,6 @@ msgstr "Xóa"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS Cache đã bị xóa.  Nó sẽ nạp lại khi hồ sơ đến."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Chi tiết đăng ký tuyến Internet"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Chi tiết đại lý ủy quyền"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Không tìm thấy chi tiết nào"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -724,7 +712,7 @@ msgstr "Giao thức IP để sử dụng cho trình lắng nghe này."
 msgid "UDP Protocol"
 msgstr "Giao thức UDP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Bật"
 
@@ -949,6 +937,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Đã dọn bớt %s phân đoạn đã lưu đệm không khớp với bất kỳ Bộ lọc nào."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Các thay đổi đối với Bộ lọc này ảnh hưởng đến kết quả đã lưu trong bộ nhớ đệm, vì vậy quá trình tạo dữ liệu cụ thể cho nó đã được bắt đầu chạy ngầm.  Tiến trình được hiển thị trên trang Bộ lọc và kết quả được ghi trong nhật ký Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "Đã bắt đầu tạo dữ liệu sẵn cho %d bộ lọc ở chế độ nền.  %d bộ lọc hiện đang được tạo dữ liệu sẵn.  Kết quả được báo cáo trong nhật ký Cacti."
@@ -961,6 +955,11 @@ msgstr "Đã bắt đầu tạo dữ liệu sẵn cho %d bộ lọc ở chế đ
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Các Bộ lọc đã chọn hiện đang được tạo dữ liệu lưu sẵn. Vui lòng thử lại sau khi quá trình đó hoàn tất."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1011,6 +1010,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Hiện thực hóa"
 
@@ -1057,6 +1060,14 @@ msgstr "Trường sắp xếp"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Resolution - Độ phân giải"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Có"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Không"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1358,14 +1369,6 @@ msgstr "Email/Danh sách"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Các lần gửi đã ghi nhật ký"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Không"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Có"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2024,6 +2027,23 @@ msgstr "Vai trò"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Người"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0 (Vô hiệu hóa)"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Chi tiết đăng ký tuyến Internet"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Chi tiết đại lý ủy quyền"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Không tìm thấy chi tiết nào"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4168,10 +4188,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "1 dòng có thẻ"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0 (Vô hiệu hóa)"
 
 #~ msgid "(view)"
 #~ msgstr "(xem)"
