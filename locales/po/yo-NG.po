@@ -48,15 +48,15 @@ msgstr "Pa rẹ́"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "A ti nu Ìpamọ́ Ìgbàdíẹ̀ DNS rẹ́.  Yóò tún kún bí àwọn àkọsílẹ̀ ṣe ń wọlé."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Àlàyé Ìforúkọsílẹ̀ Ọ̀nà Íńtánẹ́ẹ̀tì"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Àwọn Àlàyé Aṣojú Tí A Fọwọ́sí"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Kò sí Àwọn Àlàyé kankan tí a rí"
 
