@@ -152,7 +152,7 @@ function start($systemd = true) {
 
 	flowview_connect();
 
-	$devices = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices');
+	$devices = flowview_db_fetch_assoc("SELECT * FROM plugin_flowview_devices WHERE enabled = 'on'");
 
 	if (!empty($devices)) {
 		foreach ($devices as $device) {
@@ -186,7 +186,7 @@ function check_processes() {
 
 	flowview_connect();
 
-	$devices    = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices');
+	$devices    = flowview_db_fetch_assoc("SELECT * FROM plugin_flowview_devices WHERE enabled = 'on'");
 	$php_binary = read_config_option('path_php_binary');
 
 	if (!empty($devices)) {
