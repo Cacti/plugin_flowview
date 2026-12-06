@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Polish <https://translate.cacti.net/projects/cacti/flowview/pl/>\n"
@@ -48,18 +48,6 @@ msgstr "Usuń"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Pamięć podręczna DNS została wyczyszczona.  Będzie się napełniać w miarę napływania płyt."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Szczegóły rejestru tras internetowych"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Dane upoważnionego agenta"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Nie znaleziono szczegółów"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -728,7 +716,7 @@ msgstr "Protokół IP używany dla tego nasłuchiwacza."
 msgid "UDP Protocol"
 msgstr "Protokół UDP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Włączone"
 
@@ -953,6 +941,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Oczyszczono %s buforowanych fragmentów, które nie pasowały do żadnego filtra."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Zmiany w tym filtrze wpływają na jego wyniki w pamięci podręcznej, dlatego w tle rozpoczęto jego materializację. Postęp jest widoczny na stronie Filtrów, a wyniki są zapisywane w dzienniku Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "Materializacja filtrów (%d) została uruchomiona w tle. Inne filtry (%d) są już w trakcie materializacji. Wyniki są zapisywane w logu Cacti."
@@ -965,6 +959,11 @@ msgstr "Materializacja filtrów (%d) została uruchomiona w tle. Wyniki są zapi
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Wybrane filtry są już materializowane. Spróbuj ponownie po zakończeniu tego procesu."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1015,6 +1014,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Materializacja"
 
@@ -1061,6 +1064,14 @@ msgstr "Sortuj pole"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Rozdzielczość"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Tak"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Nie"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1362,14 +1373,6 @@ msgstr "E-mail/Lista"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Zarejestrowane wysyłki"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Nie"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Tak"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2028,6 +2031,23 @@ msgstr "Role"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Osoby"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0 (niepełnosprawni)"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Szczegóły rejestru tras internetowych"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Dane upoważnionego agenta"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Nie znaleziono szczegółów"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4169,10 +4189,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "1 Linia z tagami"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0 (niepełnosprawni)"
 
 #~ msgid "(view)"
 #~ msgstr "(pokaż)"
