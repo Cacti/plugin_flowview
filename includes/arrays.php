@@ -184,25 +184,15 @@ $required_fields_v4 = [
 	'destinationIPv4Address'      => 12,
 ];
 
+// Require the same flow identity and counters as IPv4. Exporter metadata is optional.
 $required_fields_v6 = [
 	'octetDeltaCount'             => 1,
 	'packetDeltaCount'            => 2,
 	'protocolIdentifier'          => 4,
-	'ipClassOfService'            => 5,
-	'tcpControlBits'              => 6,
 	'sourceTransportPort'         => 7,
-	'ingressInterface'            => 10,
 	'destinationTransportPort'    => 11,
-	'egressInterface'             => 14,
-	'flowEndSysUpTime'            => 21,
-	'flowStartSysUpTime'          => 22,
 	'sourceIPv6Address'           => 27,
 	'destinationIPv6Address'      => 28,
-	'sourceIPv6PrefixLength'      => 29,
-	'destinationIPv6PrefixLength' => 30,
-	'samplingInterval'            => 34,
-	'ipVersion'                   => 60,
-	'ipNextHopIPv6Address'        => 62,
 ];
 
 $flow_fields = [
