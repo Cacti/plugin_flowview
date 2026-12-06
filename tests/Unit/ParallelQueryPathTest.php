@@ -327,6 +327,45 @@ describe('running a report', function () {
 		expect($sql)->toContain('FROM plugin_flowview_raw_2024002 WHERE ex_addr = ?')->not->toMatch('/raw_2024002\s+ex_addr/');
 	})->with(array('without the parallel query' => 1, 'with the parallel query' => 4));
 
+	it('shows the packet size summary as a table without the parallel query', function () {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024001'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 99)));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_fill_keys(array(
+			'p0To32', 'p32To64', 'p64To96', 'p96To128', 'p128To160', 'p160To192', 'p192To224', 'p224To256', 'p256To288',
+			'p288To320', 'p320To352', 'p352To384', 'p384To416', 'p416To448', 'p448To480', 'p480To512', 'p512To544',
+			'p544To576', 'p576To1024', 'p1024To1536', 'p1536To2048', 'p2048To2560', 'p2560To3072', 'p3072To3568',
+			'p3568To4096', 'p4096To4608', 'p4608ToInfin',
+		), 4));
+
+		$output = run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
+
+		expect($output)->toBeArray()
+			->and(substr_count($output['table'], '3.70 %'))->toBe(27)
+			->and($output['table'])->not->toContain('N/A');
+	});
+
+	it('heads the merged address column of the Source or Destination IP report', function ($statistics) {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024001'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => $statistics)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('src_addr' => '192.0.2.1', 'flows' => 2, 'bytes' => 200, 'packets' => 4),
+		));
+
+		$output = run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
+
+		expect($output)->toBeArray();
+
+		if ($statistics == 11) {
+			expect($output['table'])->toContain('Source/Destination IP');
+		} else {
+			expect($output['table'])->toContain('>Source IP<')->not->toContain('Source/Destination IP');
+		}
+	})->with(array('the Source or Destination IP report' => 11, 'the Source IP report' => 9));
+
 	it('renders the Bytes/Packet column header for non-summary statistical reports', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 

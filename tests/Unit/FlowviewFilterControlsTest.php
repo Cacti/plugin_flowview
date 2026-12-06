@@ -154,3 +154,28 @@ it('shows the Report only for a filter that has none, as it needs one', function
 
 	expect($output)->toContain("<select id='report' name='report'>");
 });
+
+it('ends the Save, Cancel and Continue dialog buttons with their label and writes the graph type as a JavaScript string', function () {
+	plugin_test_reset();
+
+	$_REQUEST['query']      = 4;
+	$_REQUEST['graph_type'] = "bar';alert(1);'";
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('name' => 'Top Talkers', 'statistics' => 10, 'printed' => 0));
+
+	ob_start();
+
+	try {
+		flowview_display_filter();
+	} catch (\Throwable $e) {
+		// as above, the part of the form that is checked is emitted first
+	}
+
+	$output = ob_get_clean();
+
+	expect($output)->toContain("id='dcancel'")
+		->and($output)->toContain('var graphType = ')
+		->and($output)->not->toContain("'></button>")
+		->and($output)->not->toContain("alert(1);'")
+		->and($output)->toContain('var graphType = "bar\u0027;alert(1);\u0027";');
+});

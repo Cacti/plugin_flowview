@@ -1494,8 +1494,8 @@ function flowview_display_filter(): void {
 					<label for='snewname' style='margin:5px;'><?php print __esc('New Name', 'flowview');?></label>
 					<input id='snewname' type='text' style='margin:5px;' size='35'>
 					<br>
-					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview');?>'></button>
-					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview');?>'></button>
+					<button id='ssave' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' style='float:right;margin:5px;'><?php print __esc('Save', 'flowview');?></button>
+					<button id='scancel' type='button' class='ui-button ui-corner-all ui-widget' style='float:right;margin:5px;'><?php print __esc('Cancel', 'flowview');?></button>
 					<input id='snew' type='hidden' value='0'>
 					<input id='srename' type='hidden' value='0'>
 				</form>
@@ -1504,8 +1504,8 @@ function flowview_display_filter(): void {
 				<form id='delete_form' style='padding:3px;margin:3px;' method='post' action='#'>
 					<p><?php print __('To Delete this Flow Filter, press Continue.  If the Flow Filter is in use in a Scheduled Report, the operation will be blocked.', 'flowview');?></p>
 					<br>
-					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview');?>'></button>
-					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview');?>'></button>
+					<button id='dsave' type='submit' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __esc('Continue', 'flowview');?></button>
+					<button id='dcancel' type='button' style='float:right;margin:5px;' class='ui-button ui-corner-all ui-widget'><?php print __esc('Cancel', 'flowview');?></button>
 				</form>
 			</div>
 		</td>
@@ -1516,7 +1516,7 @@ function flowview_display_filter(): void {
 	var height    = $(window).height() - 200;
 	var date1Open = false;
 	var date2Open = false;
-	var graphType = '<?php print get_request_var('graph_type');?>';
+	var graphType = <?php print json_encode((string) get_request_var('graph_type'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);?>;
 
 	/* the Filter the page was drawn for, should the Filter select have lost it */
 	var flowviewQueryId = <?php print (int) get_request_var('query');?>;
@@ -4208,7 +4208,9 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 				$shards  = cacti_sizeof($tables);
 
 				if ($data['statistics'] == 99) {
-					$results = flowview_db_fetch_row_prepared($sql, $all_params);
+					// the summary is one row; return it in a list, as the parallel query does
+					$row     = flowview_db_fetch_row_prepared($sql, $all_params);
+					$results = cacti_sizeof($row) ? [$row] : [];
 				} else {
 					$results = flowview_db_fetch_assoc_prepared($sql, $all_params);
 				}
@@ -4271,7 +4273,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						}
 
 						if (isset($r['src_addr'])) {
-							if ($report == '11') {
+							if ($data['statistics'] == 11) {
 								$table .= '<th class="left">' . __('Source/Destination IP', 'flowview') . '</th>';
 							} else {
 								$table .= '<th class="left">' . __('Source IP', 'flowview') . '</th>';
@@ -9237,7 +9239,7 @@ function flowview_check_databases($import_only = false, bool $force = false): bo
 			}
 		}
 	}
-	curl_close($ch);
+
 	return true;
 }
 
@@ -9669,8 +9671,6 @@ function flowview_get_owner_from_arin($host) {
 
 	$curl_errno = curl_errno($ch);
 	$curl_error = curl_error($ch);
-
-	curl_close($ch);
 
 	if ($curl_errno > 0) {
 		$curlgood = false;

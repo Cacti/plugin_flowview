@@ -5,6 +5,12 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Show the Summary report as a table, instead of warnings and N/A cells, when the Parallel Query is off
+* issue: Head the merged address column of the Source or Destination IP report as Source/Destination IP, as it was always headed Source IP
+* issue: Remove the stray `'>` after the Save, Cancel and Continue button labels of the Filter save and delete dialogs
+* issue: Write the graph type into the Filter page script as an escaped JavaScript string
+* issue: Drop the curl_close() calls, which have had no effect since PHP 8.0 and are deprecated in PHP 8.5
+
 * issue: Treat a flow partition as cold, and cache or convert it, only once it is not the newest and its hour or day ended 15 minutes ago by the Cacti server's clock, as an exporter whose clock is ahead creates the next partition early (#353)
 * issue: The Query Service checks cached shards the same way as the PHP shard worker: it caches, or reuses, a whole partition only while its flows all lie inside the query's range and its signature still matches, and scans what it caches on the primary (#353)
 * issue: The Query Service sets the main poller's timezone on its database sessions, as Cacti does, so the time range the PHP planner writes means the same in both
