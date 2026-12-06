@@ -37,7 +37,18 @@ func TestPollerTimeZone(t *testing.T) {
 
 	mock.ExpectQuery("SELECT timezone FROM poller WHERE id = 1").
 		WillReturnRows(sqlmock.NewRows([]string{"timezone"}).AddRow("America/New_York"))
+	mock.ExpectQuery("CONVERT_TZ").WithArgs("America/New_York").
+		WillReturnRows(sqlmock.NewRows([]string{"t"}).AddRow("2000-01-01 05:00:00"))
 	if tz := pollerTimeZone(db); tz != "America/New_York" {
+		t.Fatalf("got %q", tz)
+	}
+
+	// without the server's time zone tables a named zone is unknown, and setting it would refuse every connection
+	mock.ExpectQuery("SELECT timezone FROM poller WHERE id = 1").
+		WillReturnRows(sqlmock.NewRows([]string{"timezone"}).AddRow("Europe/Paris"))
+	mock.ExpectQuery("CONVERT_TZ").WithArgs("Europe/Paris").
+		WillReturnRows(sqlmock.NewRows([]string{"t"}).AddRow(nil))
+	if tz := pollerTimeZone(db); tz != "" {
 		t.Fatalf("got %q", tz)
 	}
 

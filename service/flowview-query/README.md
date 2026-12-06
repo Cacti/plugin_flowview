@@ -91,7 +91,9 @@ spawning processes and polling tables can be seconds.
 - **Same SQL time zone.** The PHP planner writes the query's time range in the
   SQL time zone Cacti gives its sessions, the main poller's timezone when it
   has one.  The service reads that at startup and sets it on every database
-  session, so a range means the same here as in PHP.
+  session, so a range means the same here as in PHP.  A zone the database
+  server does not know, as when its time zone tables are not loaded, is logged
+  and left out, as Cacti carries on without it.
 - **Same reduce, same output.** The reduce runs in SQL over a temporary table
   built from the shard output (mirroring the PHP intermediary map table), so the
   returned rows match the PHP `results` exactly, in column order.

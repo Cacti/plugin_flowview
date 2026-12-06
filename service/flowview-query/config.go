@@ -185,13 +185,23 @@ func (db DBConfig) dsn() string {
 }
 
 // pollerTimeZone is the time zone Cacti gives its database sessions, the
-// timezone of the main poller, or empty when it has none and the server's is
-// used, as lib/database.php does.
+// timezone of the main poller, where this service runs, or empty when it has
+// none and the server's is used, as lib/database.php does.  A zone the server
+// does not know, as when its time zone tables are not loaded, is left out:
+// Cacti carries on when setting it fails, while the driver would refuse every
+// connection.
 func pollerTimeZone(cacti *sql.DB) string {
 	var tz sql.NullString
-	if err := cacti.QueryRow("SELECT timezone FROM poller WHERE id = 1").Scan(&tz); err != nil || !tz.Valid {
+	if err := cacti.QueryRow("SELECT timezone FROM poller WHERE id = 1").Scan(&tz); err != nil || !tz.Valid || tz.String == "" {
 		return ""
 	}
+
+	var known sql.NullString
+	if err := cacti.QueryRow("SELECT CONVERT_TZ('2000-01-01 00:00:00', ?, '+00:00')", tz.String).Scan(&known); err != nil || !known.Valid {
+		logf("the poller time zone %s is not known to the database server, so its sessions keep the server's", tz.String)
+		return ""
+	}
+
 	return tz.String
 }
 
