@@ -48,15 +48,15 @@ msgstr "Siba"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Ububiko bw'agateganyo bwa DNS bwasibwe. Buzongera bwuzure uko inyandiko ziza."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Ibisobanuro by'ububiko bw'inzira za interineti"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Ibisobanuro by'umukozi wahawe uburenganzira"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Nta bisobanuro birambuye byabonetse"
 
