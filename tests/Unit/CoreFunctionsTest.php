@@ -2627,6 +2627,58 @@ describe('checking a cached shard against the flows of its partition', function 
 	});
 });
 
+describe('the enabled state of a Filter', function () {
+	it('adds the enabled column to the Filters once, and reports a failure', function () {
+		$alter = "ALTER TABLE plugin_flowview_queries ADD COLUMN enabled char(2) NOT NULL default 'on' AFTER name";
+
+		// the Filters table exists
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+
+		expect(flowview_filter_state_schema_upgrade())->toBeTrue()
+			->and(array_column(plugin_test_db_calls('db_execute', 'ALTER TABLE'), 'sql'))->toBe(array($alter));
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_fail_sql'] = array($alter);
+
+		expect(flowview_filter_state_schema_upgrade())->toBeFalse();
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		expect(flowview_filter_state_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+
+		// a Filters table that is not there yet is created with it
+		plugin_test_reset();
+
+		expect(flowview_filter_state_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+	});
+
+	it('offers every Filter until the upgrade has added the enabled column', function () {
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
+
+		expect(flowview_get_filter_choices(3))->toBe(array(3 => 'Top Talkers'))
+			->and(flowview_filter_enabled_sql())->toBe('')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'FROM plugin_flowview_queries')[0]['sql'])->not->toContain('WHERE');
+	});
+
+	it('offers the enabled Filters, and the one in use labelled when it is disabled', function () {
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(
+			array('id' => 3, 'name' => 'Top Talkers', 'enabled' => 'on'),
+			array('id' => 7, 'name' => 'Old Ports', 'enabled' => ''),
+		));
+
+		expect(flowview_get_filter_choices(7))->toBe(array(3 => 'Top Talkers', 7 => 'Old Ports (Disabled)'))
+			->and(plugin_test_db_calls('db_fetch_assoc', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("WHERE (enabled = 'on' OR id = 7)")
+			->and(flowview_filter_enabled_sql('fq'))->toBe("fq.enabled = 'on'");
+	});
+});
+
 it('caches a whole partition only while all of its flows lie inside the range of the query', function ($signature, $expected) {
 	expect(flowview_partition_within_range($signature, array('2024-01-01 00:00:00', '2024-01-05 00:00:00')))->toBe($expected);
 })->with(array(

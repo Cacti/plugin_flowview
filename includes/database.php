@@ -715,3 +715,58 @@ function flowview_db_create_nbar_tables(): bool {
 
 	return true;
 }
+
+/**
+ * flowview_filter_enabled_sql - The condition that keeps the enabled Filters
+ * and, when given, the Filter a page already uses, so it can still be shown.
+ * Empty until the background upgrade has added the enabled column, when every
+ * Filter counts as enabled.
+ *
+ * @param string $alias   The table alias of plugin_flowview_queries, if any
+ * @param int    $keep_id A Filter to keep even when it is disabled
+ *
+ * @return string
+ */
+function flowview_filter_enabled_sql(string $alias = '', int $keep_id = 0): string {
+	if (!flowview_db_column_exists('plugin_flowview_queries', 'enabled', false)) {
+		return '';
+	}
+
+	$prefix = $alias != '' ? $alias . '.' : '';
+	$sql    = $prefix . "enabled = 'on'";
+
+	if ($keep_id > 0) {
+		$sql = '(' . $sql . ' OR ' . $prefix . 'id = ' . $keep_id . ')';
+	}
+
+	return $sql;
+}
+
+/**
+ * flowview_get_filter_choices - The Filters to offer in a Filter select: the
+ * enabled ones, by name, and the one given, labelled as disabled when it is.
+ *
+ * @param int $keep_id The Filter the page already uses
+ *
+ * @return array<int, string> Filter names keyed by id
+ */
+function flowview_get_filter_choices(int $keep_id = 0): array {
+	$where = flowview_filter_enabled_sql('', $keep_id);
+
+	$filters = flowview_db_fetch_assoc('SELECT id, name' . ($where != '' ? ', enabled' : '') . '
+		FROM plugin_flowview_queries' .
+		($where != '' ? ' WHERE ' . $where : '') . '
+		ORDER BY name');
+
+	$choices = [];
+
+	foreach ($filters as $filter) {
+		if (isset($filter['enabled']) && $filter['enabled'] != 'on') {
+			$choices[$filter['id']] = __('%s (Disabled)', $filter['name'], 'flowview');
+		} else {
+			$choices[$filter['id']] = $filter['name'];
+		}
+	}
+
+	return $choices;
+}

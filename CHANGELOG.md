@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Give the Filters the enabled column their Enable and Disable actions set, also on an install already at this version, show whether each Filter is enabled on the Filters page, offer only enabled Filters for reports, new Scheduled Reports and the default Filter, and skip the Scheduled Reports of a disabled Filter (#296)
+
 * issue: Show the Summary report as a table, instead of warnings and N/A cells, when the Parallel Query is off
 * issue: Head the merged address column of the Source or Destination IP report as Source/Destination IP, as it was always headed Source IP
 * issue: Remove the stray `'>` after the Save, Cancel and Continue button labels of the Filter save and delete dialogs

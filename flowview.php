@@ -181,6 +181,11 @@ function save_filter_as(): void {
 		if (is_array($save) && cacti_sizeof($save)) {
 			$save['name'] = get_request_var('sname');
 
+			// a new Filter starts enabled, even when it is copied from a disabled one
+			if (isset($save['enabled'])) {
+				$save['enabled'] = 'on';
+			}
+
 			if (isset_request_var('report')) {
 				$report = get_request_var('report');
 

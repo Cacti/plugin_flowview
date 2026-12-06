@@ -56,12 +56,7 @@ $sendinterval_arr = array(
 
 $formats = reports_get_format_files();
 
-$query_array = array_rekey(
-	flowview_db_fetch_assoc('SELECT id, name
-		FROM plugin_flowview_queries
-		ORDER BY name'),
-	'id', 'name'
-);
+$query_array = flowview_get_filter_choices();
 
 if (db_table_exists('plugin_notification_lists')) {
 	$notification_lists = array_rekey(
@@ -789,6 +784,11 @@ function edit_log($header_label, $report): void {
  */
 function edit_general($header_label, $report): void {
 	global $config, $schedule_edit;
+
+	// a schedule keeps its Filter in the choices after the Filter is disabled
+	if (is_array($report) && !empty($report['query_id'])) {
+		$schedule_edit['query_id']['array'] = flowview_get_filter_choices((int) $report['query_id']);
+	}
 
 	form_start('flowview_schedules.php?tab=general', 'chk');
 

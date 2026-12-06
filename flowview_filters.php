@@ -403,6 +403,9 @@ function show_filters(): void {
 
 	$filters = flowview_db_fetch_assoc($sql);
 
+	// until the background upgrade adds the column, every Filter is enabled
+	$state_known = flowview_filter_enabled_sql() != '';
+
 	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*)
 		FROM plugin_flowview_queries AS fq
 		LEFT JOIN plugin_flowview_devices AS fd
@@ -419,6 +422,12 @@ function show_filters(): void {
 			'display' => __('ID', 'flowview'),
 			'align' => 'right',
 			'sort' => 'ASC'
+		),
+		$state_known ? 'enabled' : 'nosort6' => array(
+			'display' => __('Enabled', 'flowview'),
+			'align' => 'right',
+			'sort' => 'ASC',
+			'tip' => __('A disabled Filter is not offered for reports or new Scheduled Reports, and its Scheduled Reports are not sent.', 'flowview')
 		),
 		'nosort5' => array(
 			'display' => __('Materialization', 'flowview'),
@@ -499,6 +508,12 @@ function show_filters(): void {
 			form_alternate_row('line' . $filter['id'], true);
 			form_selectable_cell('<a class="linkEditMain" href="' . html_escape('flowview_filters.php?action=edit&id=' . $filter['id']) . '">' . html_escape($filter['name']) . '</a>', $filter['id']);
 			form_selectable_cell($filter['id'], $filter['id'], '', 'right');
+
+			if (($filter['enabled'] ?? 'on') == 'on') {
+				form_selectable_cell("<span class='deviceUp'><b>" . __('Yes', 'flowview') . '</b></span>', $filter['id'], '', 'right');
+			} else {
+				form_selectable_cell("<span class='deviceDisabled'><b>" . __('No', 'flowview') . '</b></span>', $filter['id'], '', 'right');
+			}
 			form_selectable_cell(trim(flowview_get_colored_materialization_status($status, $missing) . ' ' . flowview_get_colored_running_queries($queries, flowview_count_running_queries_by_mode($md5sums, $requests))), $filter['id'], '', 'center');
 
 			if (empty($filter['device'])) {

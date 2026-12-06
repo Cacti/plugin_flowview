@@ -1185,14 +1185,10 @@ function flowview_display_filter(): void {
 						<select id='query' name='query'>
 							<option value='-1'><?php print __('Select a Filter', 'flowview');?></option>
 							<?php
-							$queries = flowview_db_fetch_assoc('SELECT id, name
-								FROM plugin_flowview_queries
-								ORDER BY name');
+							$queries = flowview_get_filter_choices((int) get_request_var('query'));
 
-							if (cacti_sizeof($queries)) {
-								foreach($queries as $q) {
-									print "<option value='" . $q['id'] . "'" . (get_request_var('query') == $q['id'] ? ' selected':'') . '>' . html_escape($q['name']) . '</option>';
-								}
+							foreach($queries as $id => $name) {
+								print "<option value='" . $id . "'" . (get_request_var('query') == $id ? ' selected':'') . '>' . html_escape($name) . '</option>';
 							}
 							?>
 						</select>
@@ -2472,6 +2468,11 @@ function plugin_flowview_run_schedule($id, $report_id): void {
 
 	if (!cacti_sizeof($query)) {
 		cacti_log(sprintf('WARNING: Flowview Schedule %s references Query %s which no longer exists.  Skipping report generation.', $id, $schedule['query_id']), false, 'FLOWVIEW');
+		return;
+	}
+
+	if (isset($query['enabled']) && $query['enabled'] != 'on') {
+		cacti_log(sprintf('NOTE: Flowview Schedule %s uses Filter %s which is disabled.  Skipping report generation.', $id, $schedule['query_id']), false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 		return;
 	}
 
@@ -4762,6 +4763,28 @@ function flowview_shard_cache_schema_upgrade(): bool {
 	cacti_log('Adding the partition signature to the parallel_database_query_shard_cache table, so a cached shard is checked against the flows added since.', true, 'FLOWVIEW');
 
 	return flowview_db_execute('ALTER TABLE parallel_database_query_shard_cache ' . implode(', ', $changes)) !== false;
+}
+
+/**
+ * flowview_filter_state_schema_upgrade - Give the Filters the enabled column
+ * that the Enable and Disable actions of the Filters page set.  The Filters
+ * saved before it are enabled.  The table is left as it is when it does not
+ * exist yet, as it is then created with the column.
+ *
+ * @return bool false when the column could not be added
+ */
+function flowview_filter_state_schema_upgrade(): bool {
+	if (!flowview_db_table_exists('plugin_flowview_queries', false)) {
+		return true;
+	}
+
+	if (flowview_db_column_exists_now('plugin_flowview_queries', 'enabled')) {
+		return true;
+	}
+
+	cacti_log('Adding the enabled column to the plugin_flowview_queries table, so Filters can be disabled.', true, 'FLOWVIEW');
+
+	return flowview_db_execute("ALTER TABLE plugin_flowview_queries ADD COLUMN enabled char(2) NOT NULL default 'on' AFTER name") !== false;
 }
 
 /**

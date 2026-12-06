@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:03-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -47,18 +47,6 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
-msgstr ""
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr ""
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr ""
-
-#: includes/database_details.php
-msgid "No Details Found"
 msgstr ""
 
 #: flowview_databases.php
@@ -726,7 +714,7 @@ msgstr ""
 msgid "UDP Protocol"
 msgstr ""
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr ""
 
@@ -1013,6 +1001,10 @@ msgid "ID"
 msgstr ""
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, and its Scheduled Reports are not sent."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr ""
 
@@ -1058,6 +1050,14 @@ msgstr ""
 
 #: flowview_filters.php
 msgid "Resolution"
+msgstr ""
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr ""
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
 msgstr ""
 
 #: flowview_filters.php
@@ -1356,14 +1356,6 @@ msgstr ""
 
 #: flowview_schedules.php
 msgid "Logged Sends"
-msgstr ""
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr ""
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
 msgstr ""
 
 #: flowview_sections.php
@@ -2016,6 +2008,23 @@ msgstr ""
 
 #: includes/arrays.php
 msgid "Persons"
+msgstr ""
+
+#: includes/database.php
+#, php-format
+msgid "%s (Disabled)"
+msgstr ""
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr ""
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr ""
+
+#: includes/database_details.php
+msgid "No Details Found"
 msgstr ""
 
 #: includes/functions-pre13.php
