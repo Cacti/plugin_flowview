@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -46,18 +46,6 @@ msgstr "Обриши"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS кеш је испражњен. Поново ће се пунити како записи буду пристизали."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Детаљи регистра интернет рута"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Детаљи овлашћеног агента"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Детаљи нису пронађени"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -726,7 +714,7 @@ msgstr "IP протокол који ће се користити за овај 
 msgid "UDP Protocol"
 msgstr "UDP протокол"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Омогућено"
 
@@ -951,6 +939,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Уклоњено %s кешираних сегмената који се нису поклапали ни са једним филтером."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Измене овог филтера утичу на његове кеширане резултате, тако да је материјализација покренута у позадини. Њен напредак је приказан на страници Филтери, а резултати се бележе у Cacti дневнику."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "Материјализација %d филтера је покренута у позадини. %d филтера се већ материјализује. Резултати се бележе у Cacti дневнику."
@@ -963,6 +957,11 @@ msgstr "Материјализација %d филтера је покренут
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Изабрани филтери се већ материјализују. Покушајте поново када се то заврши."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1013,6 +1012,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Материјализација"
 
@@ -1059,6 +1062,14 @@ msgstr "Поље за сортирање"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Резолуција"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Да"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Не"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1360,14 +1371,6 @@ msgstr "Е-пошта/Листа"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Забележена слања"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Не"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Да"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2026,6 +2029,24 @@ msgstr "Улоге"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Особе"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "Онемогућено"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Детаљи регистра интернет рута"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Детаљи овлашћеног агента"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Детаљи нису пронађени"
 
 #: includes/functions-pre13.php
 #, php-format
