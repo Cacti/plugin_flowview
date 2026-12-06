@@ -48,15 +48,15 @@ msgstr "حذف"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "تم مسح ذاكرة التخزين المؤقت لنظام أسماء النطاقات.  سيتم إعادة ملئها مع ورود السجلات."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "تفاصيل سجل مسار الإنترنت"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "تفاصيل الوكيل المعتمد"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "لم يتم العثور على تفاصيل"
 
