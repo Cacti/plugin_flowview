@@ -2563,10 +2563,12 @@ describe('checking a cached shard against the flows of its partition', function 
 		'a flow added inside the bounds'    => array(array('max_sequence' => '10'), array('max_sequence' => 12), false),
 		'cached before it was kept'         => array(array('max_sequence' => '0'), array('max_sequence' => 12), false),
 		'a cache that does not keep it yet' => array(array(), array('max_sequence' => 12), true),
+		'a flow committed out of order'     => array(array('max_sequence' => '10', 'row_count' => '4'), array('max_sequence' => 10, 'row_count' => 5), false),
+		'every flow counted'                => array(array('max_sequence' => '10', 'row_count' => '5'), array('max_sequence' => 10, 'row_count' => 5), true),
 	));
 
 	it('removes a shard cached before MAX(sequence) was kept, and one flows were added to', function () use ($bounds) {
-		$GLOBALS['__test_columns']['parallel_database_query_shard_cache']['max_sequence'] = true;
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
 
 		plugin_test_queue_db_result('db_fetch_assoc', array(
 			array_merge($bounds, array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'max_sequence' => 0)),
@@ -2586,8 +2588,8 @@ describe('checking a cached shard against the flows of its partition', function 
 			));
 	});
 
-	it('adds MAX(sequence) to the shard cache once, and reports a failure', function () {
-		$alter = "ALTER TABLE parallel_database_query_shard_cache\n\t\tADD COLUMN max_sequence bigint(20) unsigned NOT NULL default '0' AFTER max_date";
+	it('adds the signature to the shard cache once, and reports a failure', function () {
+		$alter = "ALTER TABLE parallel_database_query_shard_cache ADD COLUMN max_sequence bigint(20) unsigned NOT NULL default '0' AFTER max_date, ADD COLUMN row_count bigint(20) unsigned NOT NULL default '0' AFTER max_sequence";
 
 		// the cache table exists
 		plugin_test_queue_db_result('db_fetch_cell', 1);
@@ -2601,12 +2603,27 @@ describe('checking a cached shard against the flows of its partition', function 
 
 		expect(flowview_shard_cache_schema_upgrade())->toBeFalse();
 
+		// a cache that has max_sequence alone is given row_count
 		plugin_test_reset();
 		plugin_test_queue_db_result('db_fetch_cell', 1);
 		$GLOBALS['__test_columns']['parallel_database_query_shard_cache']['max_sequence'] = true;
 
 		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
-			->and(plugin_test_db_calls('db_execute', 'ADD COLUMN max_sequence'))->toBeEmpty();
+			->and(plugin_test_db_calls('db_execute', 'ADD COLUMN max_sequence'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute', 'ADD COLUMN row_count'))->toHaveCount(1);
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+
+		// a cache table that is not there yet is created with them
+		plugin_test_reset();
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
 	});
 });
 

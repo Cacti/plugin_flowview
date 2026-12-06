@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,7 +23,7 @@ type Engine struct {
 	settings *Settings
 	sem      chan struct{} // shared, engine-wide worker limiter (global concurrency cap)
 
-	sequenceKept atomic.Bool // the shard cache has max_sequence, once seen it stays
+	signatureKept atomic.Bool // the shard cache has max_sequence and row_count, once seen it stays
 }
 
 // NewEngine builds an engine with a shared worker limiter sized to the current
@@ -223,30 +224,43 @@ func (e *Engine) mapShard(ctx context.Context, q *queryRow, s shardRow) ([]*Orde
 }
 
 // partitionSignature is what a cached full-scan shard is checked against: the
-// partition's MIN(start_time), MAX(end_time) and MAX(sequence).  The raw
-// partitions are only added to, and sequence is their auto increment key.
+// partition's MIN(start_time), MAX(end_time), MAX(sequence) and COUNT(*), as
+// flowview_partition_signature() reads it.  The raw partitions are only added
+// to, and sequence is their auto increment key; the count shows a flow that
+// InnoDB committed after one with a higher sequence.
 type partitionSignature struct {
 	minDate     string
 	maxDate     string
 	maxSequence int64
+	rowCount    int64
 	ok          bool
 }
 
 const sqlTimeLayout = "2006-01-02 15:04:05"
 
-// signature reads a partition's signature from the primary pool.  All three
-// are read from an index.
-func (e *Engine) signature(ctx context.Context, table string) partitionSignature {
-	var mn, mx sql.NullString
-	var seq sql.NullInt64
+// rawPartition is the name of a raw flow partition, the only tables a
+// full-scan shard reads.
+var rawPartition = regexp.MustCompile(`^plugin_flowview_raw_[0-9]+$`)
 
-	err := e.flow.QueryRowContext(ctx,
-		fmt.Sprintf("SELECT MIN(start_time), MAX(end_time), MAX(sequence) FROM %s", quoteTable(table))).Scan(&mn, &mx, &seq)
+// signature reads a partition's signature from the primary pool.
+func (e *Engine) signature(ctx context.Context, table string) partitionSignature {
+	if !rawPartition.MatchString(table) {
+		return partitionSignature{}
+	}
+
+	var b strings.Builder
+	b.WriteString("SELECT MIN(start_time), MAX(end_time), MAX(sequence), COUNT(*) FROM ")
+	b.WriteString(quoteTable(table))
+
+	var mn, mx sql.NullString
+	var seq, count sql.NullInt64
+
+	err := e.flow.QueryRowContext(ctx, b.String()).Scan(&mn, &mx, &seq, &count)
 	if err != nil || !mn.Valid || !mx.Valid {
 		return partitionSignature{}
 	}
 
-	return partitionSignature{minDate: mn.String, maxDate: mx.String, maxSequence: seq.Int64, ok: true}
+	return partitionSignature{minDate: mn.String, maxDate: mx.String, maxSequence: seq.Int64, rowCount: count.Int64, ok: true}
 }
 
 // within reports whether every flow of the partition lies inside the query's
@@ -279,19 +293,19 @@ func sameTime(a, b string) bool {
 	return math.Abs(ta.Sub(tb).Seconds()) <= 1
 }
 
-// keepsSequence reports whether the shard cache has the max_sequence column,
-// which the plugin's upgrade adds.
-func (e *Engine) keepsSequence(ctx context.Context) bool {
-	if e.sequenceKept.Load() {
+// keepsSignature reports whether the shard cache has the max_sequence and
+// row_count columns, which the plugin's upgrade adds.
+func (e *Engine) keepsSignature(ctx context.Context) bool {
+	if e.signatureKept.Load() {
 		return true
 	}
 
 	var n int
 	err := e.flow.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM information_schema.COLUMNS
-		 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parallel_database_query_shard_cache' AND COLUMN_NAME = 'max_sequence'`).Scan(&n)
-	if err == nil && n > 0 {
-		e.sequenceKept.Store(true)
+		 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parallel_database_query_shard_cache' AND COLUMN_NAME IN ('max_sequence', 'row_count')`).Scan(&n)
+	if err == nil && n == 2 {
+		e.signatureKept.Store(true)
 		return true
 	}
 	return false
@@ -377,16 +391,16 @@ func (e *Engine) fetchShards(ctx context.Context, id int64) ([]shardRow, error) 
 func (e *Engine) cacheGet(ctx context.Context, md5sum string, s shardRow, sig partitionSignature) ([]*OrderedRow, bool, error) {
 	var blob []byte
 	var minDate, maxDate string
-	var seq int64
+	var seq, count int64
 
-	kept := e.keepsSequence(ctx)
+	kept := e.keepsSignature(ctx)
 
 	var err error
 	if kept {
 		err = e.flow.QueryRowContext(ctx,
-			`SELECT results, min_date, max_date, max_sequence FROM parallel_database_query_shard_cache
+			`SELECT results, min_date, max_date, max_sequence, row_count FROM parallel_database_query_shard_cache
 			 WHERE md5sum = ? AND map_table = ? AND map_partition = ?`,
-			md5sum, s.MapTable, s.MapPartition).Scan(&blob, &minDate, &maxDate, &seq)
+			md5sum, s.MapTable, s.MapPartition).Scan(&blob, &minDate, &maxDate, &seq, &count)
 	} else {
 		err = e.flow.QueryRowContext(ctx,
 			`SELECT results, min_date, max_date FROM parallel_database_query_shard_cache
@@ -401,7 +415,7 @@ func (e *Engine) cacheGet(ctx context.Context, md5sum string, s shardRow, sig pa
 		return nil, false, err
 	}
 
-	if !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (seq == 0 || seq != sig.maxSequence)) {
+	if !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (seq == 0 || seq != sig.maxSequence || count != sig.rowCount)) {
 		logf("cached shard of %s is out of date, scanning it again", s.MapTable)
 
 		if _, derr := e.flow.ExecContext(ctx,
@@ -428,13 +442,13 @@ func (e *Engine) cachePut(ctx context.Context, md5sum string, s shardRow, rows [
 		return err
 	}
 
-	if e.keepsSequence(ctx) {
+	if e.keepsSignature(ctx) {
 		_, err = e.flow.ExecContext(ctx,
 			`INSERT INTO parallel_database_query_shard_cache
-				(md5sum, map_table, map_partition, min_date, max_date, max_sequence, results)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)
-			 ON DUPLICATE KEY UPDATE min_date = VALUES(min_date), max_date = VALUES(max_date), max_sequence = VALUES(max_sequence), results = VALUES(results), date_created = CURRENT_TIMESTAMP`,
-			md5sum, s.MapTable, s.MapPartition, sig.minDate, sig.maxDate, sig.maxSequence, blob)
+				(md5sum, map_table, map_partition, min_date, max_date, max_sequence, row_count, results)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			 ON DUPLICATE KEY UPDATE min_date = VALUES(min_date), max_date = VALUES(max_date), max_sequence = VALUES(max_sequence), row_count = VALUES(row_count), results = VALUES(results), date_created = CURRENT_TIMESTAMP`,
+			md5sum, s.MapTable, s.MapPartition, sig.minDate, sig.maxDate, sig.maxSequence, sig.rowCount, blob)
 		return err
 	}
 

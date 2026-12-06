@@ -715,12 +715,12 @@ describe('a shard worker on the live partition', function () {
 	});
 
 	it('caches a shard with the newest flow read before the scan', function () use ($query, $shard) {
-		$GLOBALS['__test_columns']['parallel_database_query_shard_cache']['max_sequence'] = true;
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
 
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
 		plugin_test_queue_db_result('db_fetch_row_prepared', array());
-		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 42));
+		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 42, 'row_count' => 40));
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
 
 		parallel_database_child_runner(5, 2);
@@ -729,7 +729,9 @@ describe('a shard worker on the live partition', function () {
 		$signature = array_key_first(array_filter($calls, fn ($sql) => str_contains($sql, 'MAX(sequence)')));
 		$scan      = array_key_first(array_filter($calls, fn ($sql) => $sql === 'SELECT 1'));
 
-		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache')[0]['params'][5])->toBe(42)
+		$params = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache')[0]['params'];
+
+		expect(array_slice($params, 5, 2))->toBe(array(42, 40))
 			->and($signature)->toBeLessThan($scan);
 	});
 });

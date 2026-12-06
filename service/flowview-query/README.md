@@ -88,6 +88,10 @@ spawning processes and polling tables can be seconds.
   was kept) is rebuilt.  A scan whose result is cached runs on the primary
   pool its signature was read from, not on MaxScale.  So it interoperates with
   the PHP path and a cold partition is still read only once.
+- **Same SQL time zone.** The PHP planner writes the query's time range in the
+  SQL time zone Cacti gives its sessions, the main poller's timezone when it
+  has one.  The service reads that at startup and sets it on every database
+  session, so a range means the same here as in PHP.
 - **Same reduce, same output.** The reduce runs in SQL over a temporary table
   built from the shard output (mirroring the PHP intermediary map table), so the
   returned rows match the PHP `results` exactly, in column order.

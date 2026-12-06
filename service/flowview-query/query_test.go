@@ -115,13 +115,13 @@ func TestRunQueriesWrapsStats(t *testing.T) {
 const testRange = `["2024-01-01 00:00:00","2024-01-05 00:00:00"]`
 
 func expectSignature(mock sqlmock.Sqlmock, maxDate string, seq int64) {
-	mock.ExpectQuery("SELECT MIN\\(start_time\\), MAX\\(end_time\\), MAX\\(sequence\\)").
-		WillReturnRows(sqlmock.NewRows([]string{"mn", "mx", "seq"}).AddRow("2024-01-02 00:00:00.000000", maxDate, seq))
+	mock.ExpectQuery("SELECT MIN\\(start_time\\), MAX\\(end_time\\), MAX\\(sequence\\), COUNT\\(\\*\\) FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"mn", "mx", "seq", "n"}).AddRow("2024-01-02 00:00:00.000000", maxDate, seq, int64(5)))
 }
 
 func expectSequenceKept(mock sqlmock.Sqlmock) {
 	mock.ExpectQuery("information_schema.COLUMNS").
-		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(1))
+		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(2))
 }
 
 func TestMapShardCacheHit(t *testing.T) {
@@ -130,16 +130,16 @@ func TestMapShardCacheHit(t *testing.T) {
 	eng := NewEngine(flow, nil, nil, defaultSettings())
 
 	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
-	s := shardRow{ShardID: 1, FullScan: true, MapTable: "map_3", MapPartition: "p0", MapQuery: "SELECT 1"}
+	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT 1"}
 
 	expectSignature(mock, "2024-01-02 23:00:00.000000", 10)
 	expectSequenceKept(mock)
 
 	cached := `[{"x":7}]`
-	mock.ExpectQuery("SELECT results, min_date, max_date, max_sequence FROM parallel_database_query_shard_cache").
-		WithArgs("sig", "map_3", "p0").
-		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence"}).
-			AddRow([]byte(cached), "2024-01-02 00:00:00", "2024-01-02 23:00:00", int64(10)))
+	mock.ExpectQuery("SELECT results, min_date, max_date, max_sequence, row_count FROM parallel_database_query_shard_cache").
+		WithArgs("sig", "plugin_flowview_raw_2024001", "p0").
+		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}).
+			AddRow([]byte(cached), "2024-01-02 00:00:00", "2024-01-02 23:00:00", int64(10), int64(5)))
 	mock.ExpectExec("cached_shards = cached_shards").
 		WithArgs(int64(3)).
 		WillReturnResult(sqlmock.NewResult(0, 1))
@@ -162,18 +162,18 @@ func TestMapShardCacheMissPopulates(t *testing.T) {
 	eng := NewEngine(flow, nil, nil, defaultSettings())
 
 	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
-	s := shardRow{ShardID: 1, FullScan: true, MapTable: "map_3", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
+	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
 
 	expectSignature(mock, "2024-01-02 23:00:00.000000", 42)
 	expectSequenceKept(mock)
 	mock.ExpectQuery("FROM parallel_database_query_shard_cache").
-		WithArgs("sig", "map_3", "p0").
-		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence"}))
+		WithArgs("sig", "plugin_flowview_raw_2024001", "p0").
+		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}))
 	mock.ExpectQuery("SELECT col FROM raw").
 		WillReturnRows(sqlmock.NewRows([]string{"col"}).AddRow(int64(42)))
 	// the signature read before the scan is what is cached
-	mock.ExpectExec("INSERT INTO parallel_database_query_shard_cache\\s+\\(md5sum, map_table, map_partition, min_date, max_date, max_sequence, results\\)").
-		WithArgs("sig", "map_3", "p0", "2024-01-02 00:00:00.000000", "2024-01-02 23:00:00.000000", int64(42), sqlmock.AnyArg()).
+	mock.ExpectExec("INSERT INTO parallel_database_query_shard_cache\\s+\\(md5sum, map_table, map_partition, min_date, max_date, max_sequence, row_count, results\\)").
+		WithArgs("sig", "plugin_flowview_raw_2024001", "p0", "2024-01-02 00:00:00.000000", "2024-01-02 23:00:00.000000", int64(42), int64(5), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	rows, wasCached, err := eng.mapShard(context.Background(), q, s)
@@ -189,22 +189,27 @@ func TestMapShardCacheMissPopulates(t *testing.T) {
 }
 
 func TestMapShardRebuildsAStaleCachedShard(t *testing.T) {
-	for name, seq := range map[string]int64{"flows added since": 8, "cached before max_sequence was kept": 0} {
+	type cachedSignature struct{ seq, count int64 }
+	for name, c := range map[string]cachedSignature{
+		"flows added since":                      {8, 5},
+		"cached before max_sequence was kept":    {0, 0},
+		"a flow committed out of sequence order": {10, 4},
+	} {
 		t.Run(name, func(t *testing.T) {
 			flow, mock, cleanup := newMock(t)
 			defer cleanup()
 			eng := NewEngine(flow, nil, nil, defaultSettings())
 
 			q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
-			s := shardRow{ShardID: 1, FullScan: true, MapTable: "map_3", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
+			s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
 
 			expectSignature(mock, "2024-01-02 23:00:00.000000", 10)
 			expectSequenceKept(mock)
-			mock.ExpectQuery("SELECT results, min_date, max_date, max_sequence").
-				WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence"}).
-					AddRow([]byte(`[{"x":7}]`), "2024-01-02 00:00:00", "2024-01-02 23:00:00", seq))
+			mock.ExpectQuery("SELECT results, min_date, max_date, max_sequence, row_count").
+				WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}).
+					AddRow([]byte(`[{"x":7}]`), "2024-01-02 00:00:00", "2024-01-02 23:00:00", c.seq, c.count))
 			mock.ExpectExec("DELETE FROM parallel_database_query_shard_cache WHERE md5sum").
-				WithArgs("sig", "map_3", "p0").
+				WithArgs("sig", "plugin_flowview_raw_2024001", "p0").
 				WillReturnResult(sqlmock.NewResult(0, 1))
 			mock.ExpectQuery("SELECT col FROM raw").
 				WillReturnRows(sqlmock.NewRows([]string{"col"}).AddRow(int64(1)))
@@ -224,7 +229,7 @@ func TestMapShardNeitherUsesNorFillsTheCacheOutsideTheRange(t *testing.T) {
 	eng := NewEngine(flow, nil, nil, defaultSettings())
 
 	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
-	s := shardRow{ShardID: 1, FullScan: true, MapTable: "map_3", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
+	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
 
 	// a flow past the end of the range arrived after the planning
 	expectSignature(mock, "2024-01-06 00:00:00.000000", 12)
@@ -247,13 +252,13 @@ func TestMapShardScansWhatItCachesOnThePrimary(t *testing.T) {
 	eng := NewEngine(flow, ms, nil, settings)
 
 	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
-	s := shardRow{ShardID: 1, FullScan: true, MapTable: "map_3", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
+	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
 
 	// the signature and the scan both on the primary; MaxScale is not used
 	expectSignature(mock, "2024-01-02 23:00:00.000000", 10)
 	expectSequenceKept(mock)
 	mock.ExpectQuery("FROM parallel_database_query_shard_cache").
-		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence"}))
+		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}))
 	mock.ExpectQuery("SELECT col FROM raw").
 		WillReturnRows(sqlmock.NewRows([]string{"col"}).AddRow(int64(1)))
 	mock.ExpectExec("INSERT INTO parallel_database_query_shard_cache").
@@ -270,14 +275,14 @@ func TestMapShardBeforeTheCacheKeepsMaxSequence(t *testing.T) {
 	eng := NewEngine(flow, nil, nil, defaultSettings())
 
 	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
-	s := shardRow{ShardID: 1, FullScan: true, MapTable: "map_3", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
+	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
 
 	// until the upgrade adds max_sequence, a cached shard is checked by its time range alone
 	expectSignature(mock, "2024-01-02 23:00:00.000000", 10)
 	mock.ExpectQuery("information_schema.COLUMNS").
-		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(0))
+		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(1))
 	mock.ExpectQuery("information_schema.COLUMNS").
-		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(0))
+		WillReturnRows(sqlmock.NewRows([]string{"n"}).AddRow(1))
 	mock.ExpectQuery("SELECT results, min_date, max_date FROM parallel_database_query_shard_cache").
 		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date"}))
 	mock.ExpectQuery("SELECT col FROM raw").
@@ -287,6 +292,17 @@ func TestMapShardBeforeTheCacheKeepsMaxSequence(t *testing.T) {
 
 	if _, _, err := eng.mapShard(context.Background(), q, s); err != nil {
 		t.Fatalf("mapShard: %v", err)
+	}
+}
+
+func TestSignatureReadsOnlyARawPartition(t *testing.T) {
+	flow, _, cleanup := newMock(t)
+	defer cleanup()
+	eng := NewEngine(flow, nil, nil, defaultSettings())
+
+	// no query is run for anything but a raw flow partition
+	if sig := eng.signature(context.Background(), "map_3; DROP TABLE x"); sig.ok {
+		t.Fatalf("expected no signature for a table that is not a raw partition")
 	}
 }
 

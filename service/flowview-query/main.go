@@ -67,6 +67,17 @@ func runService(cfg *Config) error {
 	if err != nil {
 		return fmt.Errorf("connect cacti db: %w", err)
 	}
+
+	// the planner writes its times in the SQL time zone Cacti sets, so every pool uses it too
+	if tz := pollerTimeZone(cacti); tz != "" {
+		cacti.Close()
+		cfg.Cacti.TimeZone = tz
+		cfg.FlowView.TimeZone = tz
+		if cacti, err = cfg.Cacti.open(8); err != nil {
+			return fmt.Errorf("connect cacti db: %w", err)
+		}
+		logf("database sessions use the poller time zone %s", tz)
+	}
 	defer cacti.Close()
 
 	settings.refresh(cacti)

@@ -247,13 +247,16 @@ therefore cold only once it is not the newest and its hour, or day, ended at
 least 15 minutes ago by the Cacti server's clock.  Until then it is treated
 like the newest one.
 
-Each cached partition also keeps the partition's highest `sequence`, which is
-read before the partition is scanned.  The partitions are only ever added to,
-so a flow that still arrives later, even one inside the cached time range,
-raises it.  Whenever a report reads a cached partition, it compares the
-highest `sequence` and the time range with the partition's own, and scans the
-partition again when they differ.  This is read from the partition's indexes,
-so it is quick.  What was cached before the upgrade that added this check may
+Each cached partition also keeps the partition's highest `sequence` and its
+number of flows, both read before the partition is scanned.  The partitions
+are only ever added to, so a flow that still arrives later, even one inside
+the cached time range, raises them.  The count also catches a flow that
+InnoDB committed after one with a higher `sequence`, which two collectors
+writing at once can do.  Whenever a report reads a cached partition, it
+compares them and the time range with the partition's own, and scans the
+partition again when they differ.  On Aria and MyISAM all of this is read
+from the table's indexes and row count, so it is quick; on InnoDB counting
+the flows reads the partition's smallest index.  What was cached before the upgrade that added this check may
 already be missing such a flow, so it is built again: by the next report that
 reads it, or by `cli/materialize_queries.php`, so run that once after
 upgrading.

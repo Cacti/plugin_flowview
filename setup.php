@@ -1417,6 +1417,7 @@ function flowview_setup_table(): void {
 		`min_date` timestamp NOT NULL default '0000-00-00',
 		`max_date` timestamp NOT NULL default '0000-00-00',
 		`max_sequence` bigint(20) unsigned NOT NULL default '0',
+		`row_count` bigint(20) unsigned NOT NULL default '0',
 		`results` longblob NOT NULL DEFAULT '',
 		`date_created` timestamp DEFAULT current_timestamp(),
 		PRIMARY KEY (`md5sum`,`map_table`,`map_partition`))

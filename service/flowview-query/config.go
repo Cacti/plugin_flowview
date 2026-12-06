@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +22,10 @@ type DBConfig struct {
 	Password string `json:"password"`
 	Database string `json:"database"`
 	TLS      string `json:"tls"` // "", "true", "skip-verify", or a registered name
+
+	// TimeZone is the SQL session time zone, Cacti's poller timezone, set at
+	// startup so the planner's times mean the same here as in PHP.
+	TimeZone string `json:"-"`
 }
 
 // Config is the service configuration, loaded from a JSON file and overridable
@@ -169,10 +174,25 @@ func (db DBConfig) dsn() string {
 	cfg.DBName = db.Database
 	cfg.ParseTime = false
 	cfg.Params = map[string]string{"charset": "utf8mb4"}
+	if db.TimeZone != "" {
+		// the driver sets it on every pooled connection
+		cfg.Params["time_zone"] = "'" + strings.ReplaceAll(db.TimeZone, "'", "''") + "'"
+	}
 	if db.TLS != "" {
 		cfg.TLSConfig = db.TLS
 	}
 	return cfg.FormatDSN()
+}
+
+// pollerTimeZone is the time zone Cacti gives its database sessions, the
+// timezone of the main poller, or empty when it has none and the server's is
+// used, as lib/database.php does.
+func pollerTimeZone(cacti *sql.DB) string {
+	var tz sql.NullString
+	if err := cacti.QueryRow("SELECT timezone FROM poller WHERE id = 1").Scan(&tz); err != nil || !tz.Valid {
+		return ""
+	}
+	return tz.String
 }
 
 // open opens and verifies a pooled connection.

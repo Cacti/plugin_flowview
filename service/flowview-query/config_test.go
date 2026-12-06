@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
 )
 
 func TestDSNDisablesParseTime(t *testing.T) {
@@ -15,6 +18,33 @@ func TestDSNDisablesParseTime(t *testing.T) {
 	}
 	if !strings.Contains(dsn, "charset=utf8mb4") {
 		t.Fatalf("charset missing from dsn: %s", dsn)
+	}
+}
+
+func TestDSNSetsThePollerTimeZone(t *testing.T) {
+	db := DBConfig{Host: "db", User: "u", TimeZone: "Europe/Paris"}
+	if !strings.Contains(db.dsn(), "time_zone=%27Europe%2FParis%27") {
+		t.Fatalf("expected the session time zone in the dsn: %s", db.dsn())
+	}
+	if strings.Contains(DBConfig{Host: "db", User: "u"}.dsn(), "time_zone") {
+		t.Fatalf("no time zone is set without one")
+	}
+}
+
+func TestPollerTimeZone(t *testing.T) {
+	db, mock, cleanup := newMock(t)
+	defer cleanup()
+
+	mock.ExpectQuery("SELECT timezone FROM poller WHERE id = 1").
+		WillReturnRows(sqlmock.NewRows([]string{"timezone"}).AddRow("America/New_York"))
+	if tz := pollerTimeZone(db); tz != "America/New_York" {
+		t.Fatalf("got %q", tz)
+	}
+
+	// an older Cacti has no timezone column, and the server's is used
+	mock.ExpectQuery("SELECT timezone FROM poller WHERE id = 1").WillReturnError(errUnknownColumn)
+	if tz := pollerTimeZone(db); tz != "" {
+		t.Fatalf("got %q", tz)
 	}
 }
 
@@ -118,3 +148,5 @@ func TestSettingsThreadsFloor(t *testing.T) {
 		t.Fatalf("Threads() should floor at 1, got %d", s.Threads())
 	}
 }
+
+var errUnknownColumn = errors.New("Error 1054: Unknown column 'timezone'")

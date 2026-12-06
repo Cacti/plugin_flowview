@@ -4583,17 +4583,21 @@ function flowview_get_materialize_range(array $tables): array|false {
 
 /**
  * flowview_partition_signature - What a cached shard is checked against: the
- * partition's MIN(start_time), MAX(end_time) and MAX(sequence).  The raw
- * partitions are only ever added to, and sequence is their auto increment
- * key, so any flow added since moves MAX(sequence), even one inside the time
- * bounds.  All three are read from an index.
+ * partition's MIN(start_time), MAX(end_time), MAX(sequence) and COUNT(*).  The
+ * raw partitions are only ever added to, and sequence is their auto increment
+ * key, so a flow added since moves MAX(sequence), even one inside the time
+ * bounds.  On InnoDB two collectors can commit their flows out of sequence
+ * order, so a flow that commits after a higher one leaves MAX(sequence)
+ * alone, and only the count of committed flows shows it.  The bounds and
+ * MAX(sequence) are read from an index, and so is COUNT(*) on Aria and MyISAM;
+ * on InnoDB COUNT(*) reads the smallest index.
  *
  * @param string $table The raw partition table
  *
- * @return array min_date, max_date and max_sequence, or empty when unknown
+ * @return array min_date, max_date, max_sequence and row_count, or empty when unknown
  */
 function flowview_partition_signature(string $table): array {
-	$row = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence
+	$row = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence, COUNT(*) AS row_count
 		FROM $table");
 
 	return cacti_sizeof($row) ? $row : [];
@@ -4620,30 +4624,47 @@ function flowview_partition_within_range(array $signature, ?array $range): bool 
 
 /**
  * flowview_shard_cache_has_signature - Whether the shard cache keeps the
- * partition's MAX(sequence), which the upgrade adds.
+ * partition's MAX(sequence) and COUNT(*), which the upgrade adds.
  *
  * @return bool
  */
 function flowview_shard_cache_has_signature(): bool {
-	return (bool) flowview_db_column_exists('parallel_database_query_shard_cache', 'max_sequence', false);
+	return (bool) flowview_db_column_exists('parallel_database_query_shard_cache', 'max_sequence', false)
+		&& (bool) flowview_db_column_exists('parallel_database_query_shard_cache', 'row_count', false);
 }
 
 /**
- * flowview_shard_cache_schema_upgrade - Give the shard cache the column that
- * keeps each partition's MAX(sequence).  The cache is left as it is when it
- * does not exist yet, as it is then created with the column.
+ * flowview_shard_cache_schema_upgrade - Give the shard cache the columns that
+ * keep each partition's MAX(sequence) and COUNT(*).  The cache is left as it
+ * is when it does not exist yet, as it is then created with them.
  *
- * @return bool false when the column could not be added
+ * @return bool false when a column could not be added
  */
 function flowview_shard_cache_schema_upgrade(): bool {
-	if (!flowview_db_table_exists('parallel_database_query_shard_cache', false) || flowview_db_column_exists_now('parallel_database_query_shard_cache', 'max_sequence')) {
+	if (!flowview_db_table_exists('parallel_database_query_shard_cache', false)) {
 		return true;
 	}
 
-	cacti_log('Adding max_sequence to the parallel_database_query_shard_cache table, so a cached shard is checked against the flows added since.', true, 'FLOWVIEW');
+	$columns = [
+		'max_sequence' => "ADD COLUMN max_sequence bigint(20) unsigned NOT NULL default '0' AFTER max_date",
+		'row_count'    => "ADD COLUMN row_count bigint(20) unsigned NOT NULL default '0' AFTER max_sequence",
+	];
 
-	return flowview_db_execute("ALTER TABLE parallel_database_query_shard_cache
-		ADD COLUMN max_sequence bigint(20) unsigned NOT NULL default '0' AFTER max_date") !== false;
+	$changes = [];
+
+	foreach ($columns as $column => $change) {
+		if (!flowview_db_column_exists_now('parallel_database_query_shard_cache', $column)) {
+			$changes[] = $change;
+		}
+	}
+
+	if (!cacti_sizeof($changes)) {
+		return true;
+	}
+
+	cacti_log('Adding the partition signature to the parallel_database_query_shard_cache table, so a cached shard is checked against the flows added since.', true, 'FLOWVIEW');
+
+	return flowview_db_execute('ALTER TABLE parallel_database_query_shard_cache ' . implode(', ', $changes)) !== false;
 }
 
 /**
@@ -4681,6 +4702,11 @@ function flowview_shard_cache_is_current(array $cached, array $current): bool {
 		return false;
 	}
 
+	// a flow committed out of sequence order moves the count alone
+	if (array_key_exists('row_count', $cached) && (string) $cached['row_count'] !== (string) ($current['row_count'] ?? '')) {
+		return false;
+	}
+
 	return true;
 }
 
@@ -4703,7 +4729,7 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 	$removed   = 0;
 	$current   = [];
 	$signature = flowview_shard_cache_has_signature();
-	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence' : '');
+	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '');
 
 	if (cacti_sizeof($only)) {
 		$cache = flowview_db_fetch_assoc_prepared('SELECT ' . $columns . '
@@ -7576,12 +7602,12 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 			if ($cacheable && !cacti_sizeof($exists)) {
 				$details = $signature;
 
-				// the shard cache has max_sequence once the upgrade has run
-				$sequence = flowview_shard_cache_has_signature() ? [(int) ($details['max_sequence'] ?? 0)] : [];
+				// the shard cache has max_sequence and row_count once the upgrade has run
+				$sequence = flowview_shard_cache_has_signature() ? [(int) ($details['max_sequence'] ?? 0), (int) ($details['row_count'] ?? 0)] : [];
 
 				flowview_db_execute_prepared('INSERT INTO parallel_database_query_shard_cache
-					(md5sum, map_table, map_partition, min_date, max_date' . (cacti_sizeof($sequence) ? ', max_sequence' : '') . ', results)
-					VALUES (?, ?, ?, ?, ?' . (cacti_sizeof($sequence) ? ', ?' : '') . ', ?)',
+					(md5sum, map_table, map_partition, min_date, max_date' . (cacti_sizeof($sequence) ? ', max_sequence, row_count' : '') . ', results)
+					VALUES (?, ?, ?, ?, ?' . (cacti_sizeof($sequence) ? ', ?, ?' : '') . ', ?)',
 					array_merge(
 						[
 							$query['md5sum_tables'],
