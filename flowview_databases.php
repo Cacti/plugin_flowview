@@ -30,6 +30,7 @@ global $config;
 require('./lib/utility.php');
 require_once('./plugins/flowview/includes/functions.php');
 require_once('./plugins/flowview/includes/database.php');
+require_once(__DIR__ . '/includes/database_details.php');
 
 flowview_connect();
 
@@ -70,126 +71,7 @@ function flowview_get_item_details(): bool {
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
-	$cols  = get_all_columns();
-	$tab   = get_nfilter_request_var('tab');
-	$ids   = json_decode(base64_decode(str_replace('line_', '', get_request_var('id'))), true);
-	$table = "plugin_flowview_irr_$tab";
-
-	$sql_where  = '';
-	$sql_params = [];
-
-	if (cacti_sizeof($ids) && flowview_db_table_exists($table)) {
-		foreach($ids as $col => $value) {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . "$col = ?";
-			$sql_params[] = $value;
-		}
-	} else {
-		return false;
-	}
-
-	$details = flowview_db_fetch_row_prepared("SELECT *
-		FROM $table
-		$sql_where
-		LIMIT 1", $sql_params);
-
-	ob_start();
-
-	$mnt_by_present = false;
-
-	print "<div style='height:350px;overflow-y:scroll'>";
-
-	html_start_box(__('Internet Route Registry Details', 'flowview'), '100%', false, 3, 'center', '');
-
-	$response = flowview_print_details($cols, $details);
-
-	html_end_box();
-
-	if ($response['mnt_by_present'] == true) {
-		$maintainers = preg_split('/[\s]+/', trim($response['mnt_by'])) ?: [];
-
-		foreach($maintainers as $m) {
-			$sql_params   = [];
-			$sql_params[] = $m;
-			$sql_params[] = $response['mnt_by_source'];
-
-			$details = flowview_db_fetch_row_prepared("SELECT *
-				FROM plugin_flowview_irr_mntner
-				WHERE mntner = ?
-				AND source = ?
-				LIMIT 1", $sql_params);
-
-			if (cacti_sizeof($details)) {
-				html_start_box(__('Authorized Agent Details', 'flowview'), '100%', false, 3, 'center', '');
-
-				flowview_print_details($cols, $details);
-
-				html_end_box();
-			}
-		}
-	}
-
-	print "</div>";
-
-	ob_get_flush();
-	return true;
-}
-
-/**
- * @param mixed $cols
- * @param mixed $details
- *
- * @return array
- */
-function flowview_print_details(&$cols, &$details): array {
-	$mnt_by_present = false;
-	$mnt_by         = '';
-	$mnt_by_source  = '';
-
-	if (cacti_sizeof($details)) {
-		foreach($details as $column => $value) {
-			if ($column == 'mnt_by' && $value != '') {
-				$mnt_by_present = true;
-				$mnt_by = $value;
-			}
-
-			if ($column == 'source') {
-				$mnt_by_source = $value;
-			}
-
-			/* get rid of some nagging hyphens */
-			$value = str_replace("------------------------------------------\n", '', $value);
-
-			if ($value != '' && $value != '0000-00-00 00:00:00' && $column != 'present') {
-				print '<tr>';
-
-				if ($column == 'as_set') {
-					$value = strtoupper($value);
-				}
-
-				if (isset($cols[$column])) {
-					print '<td style="width:18%;font-weight:bold;vertical-align:text-top">' . html_escape($cols[$column]['display']) . ':</td>';
-				} else {
-					print '<td style="width:18%;font-weight:bold;vertical-align:text-top">' . html_escape(ucfirst(str_replace('_', ' ', $column))) . ':</td>';
-				}
-
-				if ($column == 'remarks' ||
-					$column == 'import' ||
-					$column == 'export' ||
-					$column == 'mp_import' ||
-					$column == 'mp_export') {
-					print '<td style="width:82%">' . str_replace("\n", '<br>', html_escape($value)) . '</td>';
-				} else {
-					print '<td style="width:82%;white-space:pre-wrap">' . str_replace("\n", ', ', html_escape($value)) . '</td>';
-				}
-
-				print '</tr>';
-			}
-		}
-	} else {
-		print '<tr><td><em>' . __('No Details Found', 'flowview') . '</em></td></tr>';
-	}
-
-	return ['mnt_by_present' => $mnt_by_present, 'mnt_by' => $mnt_by, 'mnt_by_source' => $mnt_by_source];
+	return flowview_render_item_details(get_all_columns());
 }
 
 /**
@@ -958,7 +840,7 @@ function view_db_table($tab, &$tabs): void {
 
 							if (cacti_sizeof($sources) > 0) {
 								foreach ($sources as $key => $value) {
-									print "<option value='" . $key . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
+									print "<option value='" . html_escape($key) . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
 								}
 							}
 							?>
@@ -1140,9 +1022,9 @@ function view_db_table($tab, &$tabs): void {
 							$value = $result[$c];
 						}
 
-						form_selectable_cell($value, $i, '', $align);
+						form_selectable_cell(html_escape($value), $i, '', $align);
 					} else {
-						form_selectable_cell($result[$c], $i, '', $align);
+						form_selectable_cell(html_escape($result[$c]), $i, '', $align);
 					}
 				}
 			}
@@ -1339,7 +1221,7 @@ function view_dns_cache(): void {
 
 							if (cacti_sizeof($sources) > 0) {
 								foreach ($sources as $key => $value) {
-									print "<option value='" . $key . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
+									print "<option value='" . html_escape($key) . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
 								}
 							}
 							?>
@@ -1526,10 +1408,10 @@ function view_dns_cache(): void {
 			form_alternate_row('line' . $l['id'], false);
 			form_selectable_cell(filter_value($l['ip'], get_request_var('filter')), $l['id']);
 			form_selectable_cell(filter_value($l['host'], get_request_var('filter')), $l['id']);
-			form_selectable_cell($l['source'], $l['id']);
+			form_selectable_cell(html_escape($l['source']), $l['id']);
 			form_selectable_cell($l['arin_verified'] == 1 ? __('Verified', 'flowview'):__('Unverified', 'flowview'), $l['id']);
-			form_selectable_cell($l['arin_id'], $l['id'], '', 'right');
-			form_selectable_cell($l['origin'], $l['id'], '', 'right');
+			form_selectable_cell(html_escape($l['arin_id']), $l['id'], '', 'right');
+			form_selectable_cell(html_escape($l['origin']), $l['id'], '', 'right');
 			form_selectable_cell(date('Y-m-d H:i:s', $l['time']), $l['id'], '', 'right');
 			form_checkbox_cell($l['host'], $l['id']);
 			form_end_row();
@@ -1644,7 +1526,7 @@ function view_routes($tab): void {
 
 							if (cacti_sizeof($sources)) {
 								foreach ($sources as $key => $value) {
-									print "<option value='" . $key . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
+									print "<option value='" . html_escape($key) . "'" . (get_request_var('source') == $key ? ' selected':'') . '>' . html_escape($value) . '</option>';
 								}
 							}
 							?>
@@ -1901,7 +1783,7 @@ function view_routes($tab): void {
 			form_selectable_cell(filter_value($l['descr'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['source'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['mnt_by'], get_request_var('filter')), $rid);
-			form_selectable_cell($l['last_modified'], $rid, '', 'right');
+			form_selectable_cell(html_escape($l['last_modified']), $rid, '', 'right');
 			form_end_row();
 		}
 	} else {
