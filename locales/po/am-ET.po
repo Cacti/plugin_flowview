@@ -48,15 +48,15 @@ msgstr "ሰርዝ"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "የDNS መሸጎጫ ጸድቷል። መዝገቦች ሲገቡ እንደገና ይሞላል።"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "የኢንተርኔት መስመር መዝገብ ዝርዝሮች"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "የተፈቀደለት ወኪል ዝርዝሮች"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "ምንም ዝርዝሮች አልተገኙም"
 
