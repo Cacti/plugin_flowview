@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-05 10:14-0500\n"
+"POT-Creation-Date: 2026-12-06 12:21-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -1244,6 +1244,16 @@ msgstr "Enweghị ike ịchọta Data Mbụ Mkpesa maka NJ Mkpesa %s"
 #: flowview_schedules.php
 msgid "You must specify Emails, a Notification List or both!"
 msgstr "Ị ga-akọwapụta Ozi-e, Ndepụta Ọkwa ma ọ bụ ha abụọ!"
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "You must select at least one Filter."
+msgid "You must select a valid Send Interval!"
+msgstr "Ị ga-ahọrọ opekata mpe otu Nzacha."
+
+#: flowview_schedules.php
+msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
 
 #: flowview_schedules.php
 #, php-format
@@ -2653,6 +2663,11 @@ msgstr "InnoDB (Na-eji nwayọọ, Njikọta dị elu)"
 msgid "Unable to load application chart. Please try again."
 msgstr ""
 
+#: includes/nbar_chart.php nbar_report.php
+#, php-format
+msgid "Application %s"
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Other"
 msgstr ""
@@ -3012,11 +3027,6 @@ msgstr ""
 #| msgid "Next Send"
 msgid "Next"
 msgstr "Nzipu Na-esote"
-
-#: includes/nbar_chart.php nbar_report.php
-#, php-format
-msgid "Application %s"
-msgstr ""
 
 #: nbar_report.php
 #, fuzzy
