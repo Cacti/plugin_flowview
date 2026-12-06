@@ -2838,6 +2838,7 @@ function get_tables_for_query($start, $end = null) {
 				$inc_tables[$t['table']]['table_partition'] = $details['table_partition'];
 				$inc_tables[$t['table']]['min_date']        = $details['min_date'];
 				$inc_tables[$t['table']]['max_date']        = $details['max_date'];
+				$inc_tables[$t['table']]['fresh']           = $details['fresh'];
 			}
 		}
 	}
@@ -2853,19 +2854,24 @@ function get_tables_for_query($start, $end = null) {
  * not read them all again, and a flow that still arrives late is seen within
  * that time.
  *
- * @param string $table The raw partition table
- * @param bool   $cold  Whether the partition is cold
+ * Bounds kept in the session are returned with fresh false, as a flow that
+ * arrived since may have moved them; the planner reads them again before it
+ * relies on them to leave out the time range of a query.
  *
- * @return array min_date, max_date and table_partition
+ * @param string $table   The raw partition table
+ * @param bool   $cold    Whether the partition is cold
+ * @param bool   $refresh Read them from the partition even when kept
+ *
+ * @return array min_date, max_date, table_partition and fresh
  */
-function flowview_partition_bounds(string $table, bool $cold): array {
+function flowview_partition_bounds(string $table, bool $cold, bool $refresh = false): array {
 	// earlier releases kept the bounds of every partition for the whole session, live ones included
 	unset($_SESSION['sess_flowview_table_details']);
 
 	$kept = $_SESSION['sess_flowview_partition_bounds'][$table] ?? null;
 
-	if ($cold && is_array($kept) && time() - (int) $kept['time'] < FLOWVIEW_PARTITION_BOUNDS_TTL) {
-		return $kept['bounds'];
+	if (!$refresh && $cold && is_array($kept) && time() - (int) $kept['time'] < FLOWVIEW_PARTITION_BOUNDS_TTL) {
+		return array_merge($kept['bounds'], ['fresh' => false]);
 	}
 
 	$details = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, '' AS table_partition FROM $table");
@@ -2873,7 +2879,7 @@ function flowview_partition_bounds(string $table, bool $cold): array {
 	if (!cacti_sizeof($details)) {
 		cacti_log("WARNING: No Details for $table returned");
 
-		return ['min_date' => '', 'max_date' => '', 'table_partition' => ''];
+		return ['min_date' => '', 'max_date' => '', 'table_partition' => '', 'fresh' => true];
 	}
 
 	if ($cold) {
@@ -2882,7 +2888,7 @@ function flowview_partition_bounds(string $table, bool $cold): array {
 		unset($_SESSION['sess_flowview_partition_bounds'][$table]);
 	}
 
-	return $details;
+	return array_merge($details, ['fresh' => true]);
 }
 
 /**
@@ -4669,7 +4675,8 @@ function flowview_shard_cache_is_current(array $cached, array $current): bool {
 		}
 	}
 
-	if (!empty($cached['max_sequence']) && (string) $cached['max_sequence'] !== (string) ($current['max_sequence'] ?? '')) {
+	// once the cache keeps it, a shard without it was cached before it was kept and may already miss flows
+	if (array_key_exists('max_sequence', $cached) && (empty($cached['max_sequence']) || (string) $cached['max_sequence'] !== (string) ($current['max_sequence'] ?? ''))) {
 		return false;
 	}
 
@@ -4696,7 +4703,6 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 	$current   = [];
 	$signature = flowview_shard_cache_has_signature();
 	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence' : '');
-	$cold      = null;
 
 	if (cacti_sizeof($only)) {
 		$cache = flowview_db_fetch_assoc_prepared('SELECT ' . $columns . '
@@ -4725,20 +4731,6 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 			}
 
 			if (cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
-				// a shard from before MAX(sequence) was kept takes it on once its partition is cold, which is checked from then on
-				if ($signature && empty($entry['max_sequence']) && !empty($current[$table]['max_sequence'])) {
-					$cold ??= array_flip(flowview_get_cold_partitions(flowview_get_partition_tables()));
-				}
-
-				if ($signature && empty($entry['max_sequence']) && isset($cold[$table]) && !empty($current[$table]['max_sequence'])) {
-					flowview_db_execute_prepared('UPDATE parallel_database_query_shard_cache
-						SET max_sequence = ?
-						WHERE md5sum = ?
-						AND map_table = ?
-						AND map_partition = ?',
-						[$current[$table]['max_sequence'], $entry['md5sum'], $entry['map_table'], $entry['map_partition']]);
-				}
-
 				$kept++;
 
 				continue;
@@ -5649,12 +5641,16 @@ function flowview_get_registered_partition_alters(array $tables): array {
 	$running = [];
 
 	foreach (is_array($rows) ? $rows : [] as $row) {
-		// a lock this process holds is its own alter, which it does not wait for
-		if ((int) $row['pid'] === (int) getmypid() || !isset($tasks[$row['taskname']])) {
+		// the query asked for these tasks alone
+		$table = $tasks[$row['taskname']];
+
+		// its own alter, which it does not wait for, only when it holds that lock; another host can have the same pid
+		$held = $GLOBALS['flowview_locks_held'][FLOWVIEW_ALTER_LOCK . $table] ?? null;
+
+		if ((int) $row['pid'] === (int) getmypid() && is_array($held) && $held['pid'] === getmypid()) {
 			continue;
 		}
 
-		$table           = $tasks[$row['taskname']];
 		$running[$table] = max($running[$table] ?? 0, (int) $row['age']);
 	}
 
@@ -6667,6 +6663,14 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 			$fsql_params = [];
 
 			$full_scan = flowview_is_full_scan($start, $end, $start_time, $end_time, $live);
+
+			// bounds from the session may predate a late flow, so they are read again before the time range is left out
+			if ($full_scan && isset($details['fresh']) && !$details['fresh']) {
+				$details    = array_merge($details, flowview_partition_bounds($table, true, true));
+				$start_time = strtotime($details['min_date']) ?: $start_time;
+				$end_time   = strtotime($details['max_date']) ?: $end_time;
+				$full_scan  = flowview_is_full_scan($start, $end, $start_time, $end_time, $live);
+			}
 
 			if (!$full_scan) {
 				$fsql_where  = $stru_inner['sql_where'] . ($stru_inner['sql_where'] != '' ? ' AND ':'WHERE ') . $stru_inner['sql_range'];

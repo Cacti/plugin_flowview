@@ -6,12 +6,12 @@ installation guidance and source-checked behavior.
 --- develop ---
 
 * issue: Treat a flow partition as cold, and cache or convert it, only once it is not the newest and its hour or day ended 15 minutes ago by the Cacti server's clock, as an exporter whose clock is ahead creates the next partition early (#353)
-* issue: Keep each partition's highest sequence with its cached shards, read before the scan, and check a cached shard against it whenever a report reads it, so flows that arrive after a partition was cached are no longer left out of the cached totals (#353)
+* issue: Keep each partition's highest sequence with its cached shards, read before the scan, and check a cached shard against it whenever a report reads it, so flows that arrive after a partition was cached are no longer left out of the cached totals.  Shards cached before the upgrade are built again (#353)
 * issue: List the flow partitions, and the tables the retention drop, the uninstall and the cache sizes look at, only from FlowView's own database, so a restored copy on the same server is not mixed in (#354)
-* issue: Read the time range of a partition that is not cold on every report, and keep a cold one in the session for an hour at most, so a partition first seen while it was still receiving flows no longer keeps a stale range (#355)
+* issue: Read the time range of a partition that is not cold on every report, and keep a cold one in the session for an hour at most, reading it again before a report scans the whole partition without its time range, so a partition first seen while it was still receiving flows no longer keeps a stale range (#355)
 * issue: Work out the cache keys of each Filter once per page, and read the cached partitions of every Filter on the Filters page in a single query (#356)
 * issue: Show a Filter as Running from the moment its materialization is launched instead of holding the web request for two seconds (#356)
-* issue: Also find FlowView's own ALTER TABLE on a partition from the process registry, so it is seen without the PROCESS privilege and from another Cacti host, and warn once a day when the database user does not have PROCESS (#357)
+* issue: Also find FlowView's own ALTER TABLE on a partition from the process registry, so it is seen without the PROCESS privilege and from another Cacti host (a registration with this process's pid is its own only when this process holds that lock), and warn once a day when the database user does not have PROCESS (#357)
 * issue: Translate the chart label of an application without a name and the byte count in the NBAR data tooltips
 * docs: Explain that FlowView's locks need Cacti's processes table in InnoDB in an HA setup, which Cacti converts from 1.2.32, and give the conversion for Cacti 1.2.29 to 1.2.31
 * issue: Hold a FlowView lock only once the process registry shows this process alone on the task, as register_process_start() does not check its INSERT and on Cacti 1.2.x two processes could both register and run a summary build or partition ALTER at once

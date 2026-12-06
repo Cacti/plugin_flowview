@@ -184,6 +184,26 @@ describe('running a report', function () {
 		expect(substr_count($output['table'], 'N/A'))->toBe(27);
 	});
 
+	it('reads the bounds of a cold partition again before it leaves out the time range', function () {
+		$kept = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => '');
+
+		// the newest is read as it is hot, then the two cold ones the session bounds made full scans
+		plugin_test_queue_db_result('db_fetch_row', $kept);
+		plugin_test_queue_db_result('db_fetch_row', array_merge($kept, array('max_date' => '2024-01-06 00:00:00')));
+		plugin_test_queue_db_result('db_fetch_row', $kept);
+
+		list(, $shards) = plugin_test_run_packet_summary(3);
+
+		$full = array_column(array_map(fn ($call) => array('table' => $call['params'][3], 'full' => $call['params'][2]), $shards), 'full', 'table');
+
+		// a flow arrived in 2024001 after its bounds were kept, past the end of the range
+		expect($full)->toBe(array(
+			'plugin_flowview_raw_2024001' => '0',
+			'plugin_flowview_raw_2024002' => '1',
+			'plugin_flowview_raw_2024003' => '0',
+		));
+	});
+
 	it('runs a report as one query over the partitions without the parallel query', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 

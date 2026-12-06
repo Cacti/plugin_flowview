@@ -253,9 +253,15 @@ so a flow that still arrives later, even one inside the cached time range,
 raises it.  Whenever a report reads a cached partition, it compares the
 highest `sequence` and the time range with the partition's own, and scans the
 partition again when they differ.  This is read from the partition's indexes,
-so it is quick.  A partition cached before an upgrade is checked by its time
-range alone, and takes on its highest `sequence` the next time
-`cli/materialize_queries.php` checks the cache.  Instead, the table and charts of one report share a single scan of it,
+so it is quick.  What was cached before the upgrade that added this check may
+already be missing such a flow, so it is built again: by the next report that
+reads it, or by `cli/materialize_queries.php`, so run that once after
+upgrading.
+
+A report keeps the time range of a cold partition in the session for up to an
+hour.  Before it relies on that range to scan the whole partition without the
+report's time range, it reads the partition's range again, so a flow that
+arrived since never brings in flows from outside the report's time range.  Instead, the table and charts of one report share a single scan of it,
 whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,ID...]` or
 `--nat=on|off` to narrow the run, and `--dry-run` to see what would be run.
 Partitions that are already cached and still match their data are skipped,

@@ -2559,12 +2559,13 @@ describe('checking a cached shard against the flows of its partition', function 
 	it('is current only while the partition has the same newest flow', function ($cached, $current, $expected) use ($bounds) {
 		expect(flowview_shard_cache_is_current(array_merge($bounds, $cached), array_merge($bounds, $current)))->toBe($expected);
 	})->with(array(
-		'nothing added'                 => array(array('max_sequence' => '10'), array('max_sequence' => 10), true),
-		'a flow added inside the bounds' => array(array('max_sequence' => '10'), array('max_sequence' => 12), false),
-		'cached before it was kept'     => array(array('max_sequence' => '0'), array('max_sequence' => 12), true),
+		'nothing added'                     => array(array('max_sequence' => '10'), array('max_sequence' => 10), true),
+		'a flow added inside the bounds'    => array(array('max_sequence' => '10'), array('max_sequence' => 12), false),
+		'cached before it was kept'         => array(array('max_sequence' => '0'), array('max_sequence' => 12), false),
+		'a cache that does not keep it yet' => array(array(), array('max_sequence' => 12), true),
 	));
 
-	it('gives a shard cached before MAX(sequence) was kept the one of its cold partition, and removes one flows were added to', function () use ($bounds) {
+	it('removes a shard cached before MAX(sequence) was kept, and one flows were added to', function () use ($bounds) {
 		$GLOBALS['__test_columns']['parallel_database_query_shard_cache']['max_sequence'] = true;
 
 		plugin_test_queue_db_result('db_fetch_assoc', array(
@@ -2573,17 +2574,16 @@ describe('checking a cached shard against the flows of its partition', function 
 		));
 		plugin_test_queue_db_result('db_fetch_cell', 1);
 		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_sequence' => 7)));
-		plugin_test_queue_db_result('db_fetch_assoc', array(
-			array('table' => 'plugin_flowview_raw_2024001'),
-			array('table' => 'plugin_flowview_raw_2024002'),
-			array('table' => 'plugin_flowview_raw_2024003'),
-		));
 		plugin_test_queue_db_result('db_fetch_cell', 1);
 		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_sequence' => 12)));
 
-		expect(flowview_invalidate_stale_shard_cache())->toBe(array('kept' => 1, 'removed' => 1))
-			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard_cache')[0]['params'])->toBe(array(7, 'aaa', 'plugin_flowview_raw_2024001', ''))
-			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache')[0]['params'])->toBe(array('bbb', 'plugin_flowview_raw_2024002', ''));
+		// what was cached before may already miss a flow that left the bounds alone, so it is built again
+		expect(flowview_invalidate_stale_shard_cache())->toBe(array('kept' => 0, 'removed' => 2))
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache'), 'params'))->toBe(array(
+				array('aaa', 'plugin_flowview_raw_2024001', ''),
+				array('bbb', 'plugin_flowview_raw_2024002', ''),
+			));
 	});
 
 	it('adds MAX(sequence) to the shard cache once, and reports a failure', function () {
@@ -2636,9 +2636,12 @@ describe('reading the time bounds of a partition', function () {
 
 		$_SESSION['sess_flowview_partition_bounds']['plugin_flowview_raw_2024001']['time'] = time() - FLOWVIEW_PARTITION_BOUNDS_TTL;
 
+		plugin_test_queue_db_result('db_fetch_row', $bounds);
 		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
 
-		expect(plugin_test_db_calls('db_fetch_row', 'FROM plugin_flowview_raw_2024001'))->toHaveCount(2);
+		expect(plugin_test_db_calls('db_fetch_row', 'FROM plugin_flowview_raw_2024001'))->toHaveCount(2)
+			->and(flowview_partition_bounds('plugin_flowview_raw_2024001', true)['fresh'])->toBeFalse()
+			->and(flowview_partition_bounds('plugin_flowview_raw_2024001', true, true)['fresh'])->toBeTrue();
 	});
 });
 
@@ -2764,13 +2767,20 @@ it('sizes the partitions of a parallel query from its own database alone', funct
 });
 
 describe('finding an alter running on a partition', function () {
-	it('finds the alters other FlowView processes hold the lock for, not its own', function () {
+	it('finds the alters other FlowView processes hold the lock for, not one it holds itself', function () {
+		$GLOBALS['flowview_locks_held'][FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024002'] = array('task' => 'x', 'depth' => 1, 'pid' => getmypid());
+
+		// a process on another Cacti host can have the same pid, and holds 2024003 here
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
 			array('taskname' => flowview_lock_task(FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024001'), 'pid' => getmypid() + 1, 'age' => 40),
 			array('taskname' => flowview_lock_task(FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024002'), 'pid' => getmypid(), 'age' => 5),
+			array('taskname' => flowview_lock_task(FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024003'), 'pid' => getmypid(), 'age' => 7),
 		));
 
-		expect(flowview_get_running_partition_alters(array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002')))->toBe(array('plugin_flowview_raw_2024001' => 40));
+		expect(flowview_get_running_partition_alters(array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002', 'plugin_flowview_raw_2024003')))->toBe(array(
+			'plugin_flowview_raw_2024001' => 40,
+			'plugin_flowview_raw_2024003' => 7,
+		));
 	});
 
 	it('finds no FlowView alter without a process registry', function () {
