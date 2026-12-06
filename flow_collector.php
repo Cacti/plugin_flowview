@@ -1699,56 +1699,6 @@ function process_fv10($p, $ex_addr): void {
 }
 
 /**
- * @param mixed $template
- * @param mixed $tid
- *
- * @return bool
- */
-function flowview_template_supported($template, $tid): bool {
-	global $required_fields_v4, $required_fields_v6;
-
-	static $logged_ipv4_errors = false;
-	static $logged_ipv6_errors = false;
-
-	$columns = [];
-
-	/* keyed by field key, so an enterprise element never counts as the IANA element with its number */
-	foreach($template as $index => $field) {
-		$columns[$field['key'] ?? $field['field_id']] = true;
-	}
-
-	if (isset($columns[12])) {
-		foreach($required_fields_v4 as $columnName => $field_id) {
-			if (!isset($columns[$field_id])) {
-				if (!$logged_ipv4_errors) {
-					cacti_log('Column with field id ' . $field_id . ' does not exist for ipv4 flow template.');
-
-					$logged_ipv4_errors = true;
-				}
-
-				return false;
-			}
-		}
-	} elseif (isset($columns[28])) {
-		foreach($required_fields_v6 as $columnName => $field_id) {
-			if (!isset($columns[$field_id])) {
-				if (!$logged_ipv6_errors) {
-					cacti_log('Column with field id ' . $field_id . ' does not exist for ipv6 flow template.');
-
-					$logged_ipv6_errors = true;
-				}
-
-				return false;
-			}
-		}
-	} else {
-		return false;
-	}
-
-	return true;
-}
-
-/**
  * @param mixed $data
  * @param mixed $ex_addr
  * @param mixed $flowtime
