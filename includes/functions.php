@@ -2849,14 +2849,14 @@ function get_tables_for_query($start, $end = null) {
 /**
  * flowview_partition_bounds - The time of the earliest and the latest flow in
  * a raw partition.  A partition still receiving flows is read every time, as
- * its bounds keep moving.  A cold one is kept in the session for
- * FLOWVIEW_PARTITION_BOUNDS_TTL seconds, so a report over many partitions does
- * not read them all again, and a flow that still arrives late is seen within
- * that time.
+ * its bounds keep moving.  A cold one is kept by the process for
+ * FLOWVIEW_PARTITION_BOUNDS_TTL seconds, so planning many filters, or a long
+ * running script, does not read them all again.  A report closes the session
+ * before it gets here, so they are not kept in the session.
  *
- * Bounds kept in the session are returned with fresh false, as a flow that
- * arrived since may have moved them; the planner reads them again before it
- * relies on them to leave out the time range of a query.
+ * Kept bounds are returned with fresh false, as a flow that arrived since may
+ * have moved them; they are read again before they are relied on to scan a
+ * whole partition.
  *
  * @param string $table   The raw partition table
  * @param bool   $cold    Whether the partition is cold
@@ -2865,10 +2865,7 @@ function get_tables_for_query($start, $end = null) {
  * @return array min_date, max_date, table_partition and fresh
  */
 function flowview_partition_bounds(string $table, bool $cold, bool $refresh = false): array {
-	// earlier releases kept the bounds of every partition for the whole session, live ones included
-	unset($_SESSION['sess_flowview_table_details']);
-
-	$kept = $_SESSION['sess_flowview_partition_bounds'][$table] ?? null;
+	$kept = $GLOBALS['flowview_partition_bounds'][$table] ?? null;
 
 	if (!$refresh && $cold && is_array($kept) && time() - (int) $kept['time'] < FLOWVIEW_PARTITION_BOUNDS_TTL) {
 		return array_merge($kept['bounds'], ['fresh' => false]);
@@ -2883,9 +2880,9 @@ function flowview_partition_bounds(string $table, bool $cold, bool $refresh = fa
 	}
 
 	if ($cold) {
-		$_SESSION['sess_flowview_partition_bounds'][$table] = ['bounds' => $details, 'time' => time()];
+		$GLOBALS['flowview_partition_bounds'][$table] = ['bounds' => $details, 'time' => time()];
 	} else {
-		unset($_SESSION['sess_flowview_partition_bounds'][$table]);
+		unset($GLOBALS['flowview_partition_bounds'][$table]);
 	}
 
 	return array_merge($details, ['fresh' => true]);
@@ -4108,6 +4105,13 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					$fsql_where  = '';
 					$fsql_params = [];
 
+					// kept bounds may predate a late flow, so they are read again before the time range is left out
+					if ($start < $start_time && $end > $end_time && isset($details['fresh']) && !$details['fresh']) {
+						$details    = array_merge($details, flowview_partition_bounds($table_name, true, true));
+						$start_time = strtotime($details['min_date']);
+						$end_time   = strtotime($details['max_date']);
+					}
+
 					if ($start < $start_time && $end > $end_time) {
 						$full_scan = true;
 					} else {
@@ -4615,6 +4619,25 @@ function flowview_partition_signature(string $table): array {
 		FROM $table");
 
 	return cacti_sizeof($row) ? $row : [];
+}
+
+/**
+ * flowview_partition_within_range - Whether every flow of a partition lies
+ * inside the time range of a query, so the scan of the whole partition can be
+ * cached and reused by any query that covers it, see flowview_is_full_scan().
+ *
+ * @param array      $signature The partition's signature
+ * @param array|null $range     The start and end of the range, from map_range_params
+ *
+ * @return bool
+ */
+function flowview_partition_within_range(array $signature, ?array $range): bool {
+	$first = strtotime((string) ($signature['min_date'] ?? ''));
+	$last  = strtotime((string) ($signature['max_date'] ?? ''));
+	$start = strtotime((string) ($range[0] ?? ''));
+	$end   = strtotime((string) ($range[1] ?? ''));
+
+	return $first !== false && $last !== false && $start !== false && $end !== false && $start < $first && $end > $last;
 }
 
 /**
@@ -5632,10 +5655,12 @@ function flowview_get_registered_partition_alters(array $tables): array {
 		$tasks[flowview_lock_task(FLOWVIEW_ALTER_LOCK . $table)] = $table;
 	}
 
+	// a registration past its timeout is one the registry takes over, from a holder that is gone
 	$rows = db_fetch_assoc_prepared('SELECT taskname, pid, GREATEST(0, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) AS age
 		FROM processes
 		WHERE tasktype = ?
-		AND taskname IN (' . implode(', ', array_fill(0, cacti_sizeof($tasks), '?')) . ')',
+		AND taskname IN (' . implode(', ', array_fill(0, cacti_sizeof($tasks), '?')) . ')
+		AND UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()',
 		array_merge(['flowview'], array_keys($tasks)));
 
 	$running = [];
@@ -6664,7 +6689,7 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 
 			$full_scan = flowview_is_full_scan($start, $end, $start_time, $end_time, $live);
 
-			// bounds from the session may predate a late flow, so they are read again before the time range is left out
+			// kept bounds may predate a late flow, so they are read again before the shard is cached as the whole partition
 			if ($full_scan && isset($details['fresh']) && !$details['fresh']) {
 				$details    = array_merge($details, flowview_partition_bounds($table, true, true));
 				$start_time = strtotime($details['min_date']) ?: $start_time;
@@ -6672,13 +6697,14 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 				$full_scan  = flowview_is_full_scan($start, $end, $start_time, $end_time, $live);
 			}
 
-			if (!$full_scan) {
-				$fsql_where  = $stru_inner['sql_where'] . ($stru_inner['sql_where'] != '' ? ' AND ':'WHERE ') . $stru_inner['sql_range'];
-				$fsql_params = array_merge($stru_inner['sql_params'], $stru_inner['sql_range_params']);
-			} else {
-				$fsql_where  = $stru_inner['sql_where'];
-				$fsql_params = $stru_inner['sql_params'];
-			}
+			/**
+			 * A whole partition keeps the time range as well.  It selects every
+			 * flow of the partition, so the result is the same, but a flow that
+			 * arrives past the range before a worker runs is still left out.
+			 * The cache key does not include the range.
+			 */
+			$fsql_where  = $stru_inner['sql_where'] . ($stru_inner['sql_where'] != '' ? ' AND ':'WHERE ') . $stru_inner['sql_range'];
+			$fsql_params = array_merge($stru_inner['sql_params'], $stru_inner['sql_range_params']);
 
 			// Apply the same per-table NAT-column rewrite as the serial
 			// path (issue#110) so a shard against a pre-upgrade partition
@@ -7498,8 +7524,17 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				['running', $query_id, $shard_id]);
 
 			$signature = [];
+			$cacheable = false;
 
 			if ($shard['full_scan']) {
+				// read before the map query runs, so a flow added while it runs leaves the cached shard out of date rather than current
+				$signature = flowview_partition_signature($shard['map_table']);
+
+				// a flow that arrived since the planning can lie past the range, and the partition is then not cached for it
+				$cacheable = flowview_partition_within_range($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
+			}
+
+			if ($cacheable) {
 				$exists = flowview_db_fetch_row_prepared('SELECT *
 					FROM parallel_database_query_shard_cache
 					WHERE md5sum = ?
@@ -7512,10 +7547,7 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 					]
 				);
 
-				// read before the map query runs, so a flow added while it runs leaves the cached shard out of date rather than current
-				$signature = flowview_partition_signature($shard['map_table']);
-
-				if (cacti_sizeof($exists) && cacti_sizeof($signature) && !flowview_shard_cache_is_current($exists, $signature)) {
+				if (cacti_sizeof($exists) && !flowview_shard_cache_is_current($exists, $signature)) {
 					cacti_log("FLOWVIEW: Cached shard of {$shard['map_table']} is out of date, as flows were added since, scanning it again", false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
 					flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
@@ -7542,7 +7574,8 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 			}
 
 			if (!cacti_sizeof($exists) && !$live_reused) {
-				$results = flowview_db_fetch_assoc_prepared("{$shard['map_query']}", json_decode($shard['map_params']), false, $max_cnn);
+				// what is cached is scanned where its signature was read, as a replica behind MaxScale may lag
+				$results = flowview_db_fetch_assoc_prepared("{$shard['map_query']}", json_decode($shard['map_params']), false, $cacheable ? false : $max_cnn);
 
 				if ($live_key != '') {
 					if (is_array($results)) {
@@ -7562,12 +7595,8 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				flowview_live_shard_unlock($live_key);
 			}
 
-			if ($shard['full_scan'] == 1 && !cacti_sizeof($exists)) {
+			if ($cacheable && !cacti_sizeof($exists)) {
 				$details = $signature;
-
-				if (!cacti_sizeof($details)) {
-					$details = array('min_date' => date('Y-m-d 00:00:00'), 'max_date' => date('Y-m-d 00:00:00'), 'max_sequence' => 0);
-				}
 
 				// the shard cache has max_sequence once the upgrade has run
 				$sequence = flowview_shard_cache_has_signature() ? [(int) ($details['max_sequence'] ?? 0)] : [];

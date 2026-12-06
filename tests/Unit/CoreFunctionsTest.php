@@ -2610,6 +2610,16 @@ describe('checking a cached shard against the flows of its partition', function 
 	});
 });
 
+it('caches a whole partition only while all of its flows lie inside the range of the query', function ($signature, $expected) {
+	expect(flowview_partition_within_range($signature, array('2024-01-01 00:00:00', '2024-01-05 00:00:00')))->toBe($expected);
+})->with(array(
+	'inside'            => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'), true),
+	'a flow past it'    => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-06 00:00:00'), false),
+	'a flow before it'  => array(array('min_date' => '2023-12-31 00:00:00', 'max_date' => '2024-01-02 23:00:00'), false),
+	'an empty partition' => array(array('min_date' => null, 'max_date' => null), false),
+	'unknown'           => array(array(), false),
+));
+
 describe('reading the time bounds of a partition', function () {
 	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => '');
 
@@ -2620,21 +2630,18 @@ describe('reading the time bounds of a partition', function () {
 		flowview_partition_bounds('plugin_flowview_raw_2024002', false);
 
 		expect(flowview_partition_bounds('plugin_flowview_raw_2024002', false)['max_date'])->toBe('2024-01-02 23:30:00')
-			->and($_SESSION['sess_flowview_partition_bounds'] ?? array())->toBe(array());
+			->and($GLOBALS['flowview_partition_bounds'] ?? array())->toBe(array());
 	});
 
 	it('keeps a cold partition for a while, then reads it again', function () use ($bounds) {
-		$_SESSION['sess_flowview_table_details'] = array('plugin_flowview_raw_2024001' => $bounds);
-
 		plugin_test_queue_db_result('db_fetch_row', $bounds);
 
 		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
 		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
 
-		expect(plugin_test_db_calls('db_fetch_row', 'FROM plugin_flowview_raw_2024001'))->toHaveCount(1)
-			->and($_SESSION)->not->toHaveKey('sess_flowview_table_details');
+		expect(plugin_test_db_calls('db_fetch_row', 'FROM plugin_flowview_raw_2024001'))->toHaveCount(1);
 
-		$_SESSION['sess_flowview_partition_bounds']['plugin_flowview_raw_2024001']['time'] = time() - FLOWVIEW_PARTITION_BOUNDS_TTL;
+		$GLOBALS['flowview_partition_bounds']['plugin_flowview_raw_2024001']['time'] = time() - FLOWVIEW_PARTITION_BOUNDS_TTL;
 
 		plugin_test_queue_db_result('db_fetch_row', $bounds);
 		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
@@ -2781,6 +2788,14 @@ describe('finding an alter running on a partition', function () {
 			'plugin_flowview_raw_2024001' => 40,
 			'plugin_flowview_raw_2024003' => 7,
 		));
+	});
+
+	it('does not count an alter lock its holder left past its timeout', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+
+		flowview_get_registered_partition_alters(array('plugin_flowview_raw_2024001'));
+
+		expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['sql'])->toContain('UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()');
 	});
 
 	it('finds no FlowView alter without a process registry', function () {

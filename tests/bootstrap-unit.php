@@ -113,7 +113,7 @@ if (!function_exists('plugin_test_reset')) {
 		$_POST    = array();
 		$_REQUEST = array();
 		$_SESSION = array();
-		unset($GLOBALS['flowview_filter_md5sums']);
+		unset($GLOBALS['flowview_filter_md5sums'], $GLOBALS['flowview_partition_bounds']);
 	}
 }
 

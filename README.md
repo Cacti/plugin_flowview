@@ -258,10 +258,14 @@ already be missing such a flow, so it is built again: by the next report that
 reads it, or by `cli/materialize_queries.php`, so run that once after
 upgrading.
 
-A report keeps the time range of a cold partition in the session for up to an
-hour.  Before it relies on that range to scan the whole partition without the
-report's time range, it reads the partition's range again, so a flow that
-arrived since never brings in flows from outside the report's time range.  Instead, the table and charts of one report share a single scan of it,
+The time range of a cold partition is kept by the process, a web request or
+a script, for up to an hour.  Before a report relies on it to scan the whole
+partition, it reads the partition's range again, and the query of a whole
+partition keeps the report's time range anyway.  A flow that arrives in a
+cold partition later therefore never brings flows from outside the report's
+time range into it, and a partition with such a flow is not cached for that
+report.  With MaxScale, a scan whose result is cached runs on the same server
+its highest `sequence` was read from, not on a replica that may lag.  Instead, the table and charts of one report share a single scan of it,
 whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,ID...]` or
 `--nat=on|off` to narrow the run, and `--dry-run` to see what would be run.
 Partitions that are already cached and still match their data are skipped,

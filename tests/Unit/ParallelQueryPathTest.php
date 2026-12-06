@@ -65,7 +65,7 @@ function plugin_test_query_filter(array $override = array()): array {
 /* the partitions of a report, read after includes/arrays.php by run_flow_query() and get_tables_for_query() */
 function plugin_test_queue_partitions(array $tables): void {
 	foreach ($tables as $table) {
-		$_SESSION['sess_flowview_partition_bounds'][$table] = array('bounds' => array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => ''), 'time' => time());
+		$GLOBALS['flowview_partition_bounds'][$table] = array('bounds' => array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => ''), 'time' => time());
 	}
 
 	$list = array_map(fn ($table) => array('table' => $table), $tables);
@@ -182,6 +182,35 @@ describe('running a report', function () {
 		list($output) = plugin_test_run_packet_summary(0);
 
 		expect(substr_count($output['table'], 'N/A'))->toBe(27);
+	});
+
+	it('keeps the time range in the query of a whole partition, which its cache key leaves out', function () {
+		list(, $shards) = plugin_test_run_packet_summary(3);
+
+		$whole = array_values(array_filter($shards, fn ($call) => $call['params'][2] === '1'));
+
+		expect($whole)->not->toBeEmpty()
+			->and($whole[0]['params'][5])->toContain('start_time')
+			->and(json_decode($whole[0]['params'][6], true))->toContain('2024-01-05 00:00:00');
+	});
+
+	it('reads the bounds of a cold partition again before the query without the parallel query leaves out the time range', function () {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter());
+
+		// the newest is read as it is hot; then a flow arrived in 2024001 past the end of the range
+		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => ''));
+		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-06 00:00:00', 'table_partition' => ''));
+
+		run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
+
+		$query = plugin_test_db_calls('db_fetch_assoc_prepared', 'UNION ALL');
+		$parts = preg_split('/UNION ALL/', $query[0]['sql']);
+		$first = array_values(array_filter($parts, fn ($part) => str_contains($part, 'FROM plugin_flowview_raw_2024001')));
+
+		expect($first[0])->toContain('start_time');
 	});
 
 	it('reads the bounds of a cold partition again before it leaves out the time range', function () {
@@ -596,8 +625,11 @@ describe('cancelling a parallel query', function () {
 });
 
 describe('a shard worker on the live partition', function () {
-	$query = array('id' => 5, 'map_table' => 'parallel_database_query_map_5', 'md5sum_tables' => 'abc');
+	$query = array('id' => 5, 'map_table' => 'parallel_database_query_map_5', 'md5sum_tables' => 'abc', 'map_range_params' => json_encode(array('2024-01-01 00:00:00', '2024-01-05 00:00:00')));
 	$shard = array('shard_id' => 2, 'full_scan' => 0, 'map_table' => 'plugin_flowview_raw_2024002', 'map_partition' => 'live', 'map_query' => 'SELECT 1', 'map_params' => '[]');
+
+	/* the partition's signature, with its flows inside the range of the query */
+	$inside = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 10);
 
 	it('runs the scan once and keeps it for the other panels', function () use ($query, $shard) {
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
@@ -626,10 +658,11 @@ describe('a shard worker on the live partition', function () {
 			->and(plugin_test_db_calls('db_execute', 'INSERT INTO parallel_database_query_map_5'))->toHaveCount(1);
 	});
 
-	it('serves a cold partition from its cached shard', function () use ($query, $shard) {
+	it('serves a cold partition from its cached shard', function () use ($query, $shard, $inside) {
+		plugin_test_queue_db_result('db_fetch_row', $inside);
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
-		plugin_test_queue_db_result('db_fetch_row_prepared', array('results' => json_encode(array(array('src_addr' => '10.0.0.1', 'bytes' => 5)))));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('min_date' => $inside['min_date'], 'max_date' => $inside['max_date'], 'results' => json_encode(array(array('src_addr' => '10.0.0.1', 'bytes' => 5)))));
 
 		parallel_database_child_runner(5, 2);
 
@@ -637,7 +670,8 @@ describe('a shard worker on the live partition', function () {
 			->and(plugin_test_lock_events())->toBeEmpty();
 	});
 
-	it('scans a whole cold partition and caches it for the next report', function () use ($query, $shard) {
+	it('scans a whole cold partition and caches it for the next report', function () use ($query, $shard, $inside) {
+		plugin_test_queue_db_result('db_fetch_row', $inside);
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
 		plugin_test_queue_db_result('db_fetch_row_prepared', array());
@@ -648,17 +682,31 @@ describe('a shard worker on the live partition', function () {
 		$cached = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache');
 
 		expect($cached)->toHaveCount(1)
-			->and($cached[0]['params'][3])->toBe(date('Y-m-d 00:00:00'))
+			->and($cached[0]['params'][3])->toBe('2024-01-02 00:00:00')
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toHaveCount(1);
+	});
+
+	it('neither uses nor fills the cache once a flow past the range of the query has arrived', function () use ($query, $shard, $inside) {
+		plugin_test_queue_db_result('db_fetch_row', array_merge($inside, array('max_date' => '2024-01-06 00:00:00')));
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
+
+		parallel_database_child_runner(5, 2);
+
+		// the map query keeps the range of the query, so the late flow is left out of this report
+		expect(plugin_test_db_calls('db_fetch_row_prepared', 'FROM parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toBeEmpty()
 			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toHaveCount(1);
 	});
 
 	it('scans a cold partition again when flows were added since its shard was cached', function () use ($query, $shard) {
+		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 12));
 		$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00');
 
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
 		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($bounds, array('max_sequence' => 10, 'results' => '[]')));
-		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_sequence' => 12)));
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
 
 		parallel_database_child_runner(5, 2);
