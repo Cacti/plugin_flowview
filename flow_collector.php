@@ -1787,53 +1787,7 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		$nexthop = '';
 	}
 
-	if (isset($data[$flow_fields['sysuptime']]) && abs($data[$flow_fields['end_time']] - $data[$flow_fields['sysuptime']]) < 3) {
-		$delta_start = $delta_end = 0;
-		$sysuptime   = $data[$flow_fields['sysuptime']];
-		$time = time();
-
-		if (isset($data[$flow_fields['start_time']])) {
-			$delta_start = ($data[$flow_fields['start_time']] - $sysuptime) / 1000000;
-			//cacti_log("Time:$time, FlowTime:{$flowtime}, Start Time:{$data[$flow_fields['start_time']]}, SysUptime:{$sysuptime}, DeltaTime:$delta_start");
-		}
-
-		if (isset($data[$flow_fields['end_time']])) {
-			$delta_end   = ($data[$flow_fields['end_time']] - $sysuptime) / 1000000;
-			//cacti_log("Time:$time, FlowTime:{$flowtime}, End Time:{$data[$flow_fields['end_time']]}, SysUptime:{$sysuptime}, DeltaTime:$delta_end");
-		}
-
-		$start_date = date('Y-m-d H:i:s', intval($flowtime + $delta_start)) . '.' . abs(intval($delta_start*1000000));
-		$end_date   = date('Y-m-d H:i:s', intval($flowtime + $delta_end))   . '.' . abs(intval($delta_end*1000000));
-
-		//cacti_log(sprintf("CurDate:%s, StartDate:%s, EndDate:%s", date('Y-m-d H:i:s'), $start_date, $end_date));
-	} elseif ($sysuptime > 0) {
-		$delta_start = $delta_end = 0;
-		$time   = time();
-
-		if (isset($data[$flow_fields['start_time']])) {
-			$delta_start = ($data[$flow_fields['start_time']] - $sysuptime) / 1000000;
-			//cacti_log("Time:$time, FlowTime:{$flowtime}, Start Time:{$data[$flow_fields['start_time']]}, SysUptime:{$sysuptime}, DeltaTime:$delta_start");
-		}
-
-		if (isset($data[$flow_fields['end_time']])) {
-			$delta_end   = ($data[$flow_fields['end_time']] - $sysuptime) / 1000000;
-			//cacti_log("Time:$time, FlowTime:{$flowtime}, End Time:{$data[$flow_fields['end_time']]}, SysUptime:{$sysuptime}, DeltaTime:$delta_end");
-		}
-
-		$start_date = date('Y-m-d H:i:s', intval($flowtime + $delta_start)) . '.' . abs(intval($delta_start*1000000));
-		$end_date   = date('Y-m-d H:i:s', intval($flowtime + $delta_end))   . '.' . abs(intval($delta_end*1000000));
-		//cacti_log(sprintf("CurDate:%s, StartDate:%s, EndDate:%s", date('Y-m-d H:i:s'), $start_date, $end_date));
-	} else {
-		if (isset($data[$flow_fields['start_time']]) && isset($data[$flow_fields['end_time']])) {
-			$delta_micro = intval(($data[$flow_fields['end_time']] - $data[$flow_fields['start_time']]) / 1000000);
-			$delta_sec   = floor($data[$flow_fields['end_time']] - $data[$flow_fields['start_time']]);
-		} else {
-			$delta_micro = $delta_sec = 0;
-		}
-
-		$start_date = date('Y-m-d H:i:s', intval($flowtime - $delta_sec)) . '.' . abs((int) substr("{$delta_micro}000000", 0, 6));
-		$end_date   = date('Y-m-d H:i:s', intval($flowtime)) . '.' . '000000';
-	}
+	[$start_date, $end_date, $sysuptime] = flowview_flow_dates($data, $flow_fields, $flowtime, $sysuptime);
 
 	$src_domain  = flowview_get_dns_from_ip($src_addr, 100);
 	$src_rdomain = flowview_get_rdomain_from_domain($src_domain);

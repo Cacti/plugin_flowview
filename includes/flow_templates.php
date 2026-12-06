@@ -479,3 +479,44 @@ function flowview_template_supported($template, $tid): bool {
 
 	return true;
 }
+
+/**
+ * The start and end date of a flow record, from its flow uptimes relative to
+ * the exporter uptime, or from its start and end times when there is none.
+ *
+ * @param array     $data        - the decoded record, keyed by field key
+ * @param array     $flow_fields - the field key of each flow column
+ * @param int|float $flowtime    - the export time of the packet
+ * @param int|float $sysuptime   - the exporter uptime from the packet header
+ *
+ * @return array - the start date, the end date and the exporter uptime used
+ */
+function flowview_flow_dates(array $data, array $flow_fields, int|float $flowtime, int|float $sysuptime): array {
+	$start_time = $data[$flow_fields['start_time']] ?? null;
+	$end_time   = $data[$flow_fields['end_time']] ?? null;
+
+	/* a record uptime only applies when the record also carries its end uptime */
+	if (isset($data[$flow_fields['sysuptime']]) && isset($end_time) && abs($end_time - $data[$flow_fields['sysuptime']]) < 3) {
+		$sysuptime = $data[$flow_fields['sysuptime']];
+	} elseif ($sysuptime <= 0) {
+		if (isset($start_time) && isset($end_time)) {
+			$delta_micro = intval(($end_time - $start_time) / 1000000);
+			$delta_sec   = floor($end_time - $start_time);
+		} else {
+			$delta_micro = $delta_sec = 0;
+		}
+
+		$start_date = date('Y-m-d H:i:s', intval($flowtime - $delta_sec)) . '.' . abs((int) substr("{$delta_micro}000000", 0, 6));
+		$end_date   = date('Y-m-d H:i:s', intval($flowtime)) . '.' . '000000';
+
+		return [$start_date, $end_date, $sysuptime];
+	}
+
+	$delta_start = isset($start_time) ? ($start_time - $sysuptime) / 1000000 : 0;
+	$delta_end   = isset($end_time) ? ($end_time - $sysuptime) / 1000000 : 0;
+
+	$start_date = date('Y-m-d H:i:s', intval($flowtime + $delta_start)) . '.' . abs(intval($delta_start*1000000));
+	$end_date   = date('Y-m-d H:i:s', intval($flowtime + $delta_end))   . '.' . abs(intval($delta_end*1000000));
+
+	return [$start_date, $end_date, $sysuptime];
+}
