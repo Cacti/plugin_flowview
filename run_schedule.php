@@ -42,12 +42,12 @@ $debug     = false;
 $maint     = false;
 $force     = false;
 $scheduled = false;
-$report_id = false;
 
 $shortopts = 'VvHh';
 $longopts = [
 	'scheduled::',
 	'report-id::',
+	'queue-id::',
 	'debug',
 	'force',
 	'version',
@@ -71,8 +71,7 @@ foreach($options as $arg => $value) {
 
 			break;
 		case 'report-id':
-			$report_id = is_array($value) ? end($value) : $value;
-
+		case 'queue-id':
 			break;
 		case 'version':
 			display_version();
@@ -86,12 +85,16 @@ foreach($options as $arg => $value) {
 	}
 }
 
+$report_id = flowview_schedule_queue_id($options);
+
 if ($scheduled == true) {
 	/* silently end if the registered process is still running, or process table missing */
 	if (!$force) {
 		if (!register_process_start('flowsched', 'master', 0, 1200)) {
 			exit(0);
 		}
+
+		flowview_schedule_clear_stale_runs();
 	}
 
 	$start = microtime(true);
@@ -144,7 +147,7 @@ if ($scheduled == true) {
 		unregister_process('flowsched', 'master', 0);
 	}
 } else {
-	if ($report_id === false) {
+	if ($report_id == 0) {
 		cacti_log('FATAL: Flowview Schedule Report ID not provided', true, 'FLOWVIEW');
 		exit(1);
 	}
@@ -219,12 +222,14 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: schedule_run.php --schedule=ID [--debug]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: run_schedule.php --scheduled | --queue-id=ID [--report-id=ID] [--force] [--debug]' . PHP_EOL . PHP_EOL;
 
-	print 'Runs the Selected Report and Sends to Receivers.' . PHP_EOL . PHP_EOL;
+	print 'Runs the queued FlowView Scheduled Reports and Sends them to their Receivers.' . PHP_EOL . PHP_EOL;
 
-	print 'Required:' . PHP_EOL;
-	print '    --schedule=ID The Schedule to Run.' . PHP_EOL . PHP_EOL;
+	print 'Required, one of:' . PHP_EOL;
+	print '    --scheduled   Run every pending FlowView Scheduled Report.' . PHP_EOL;
+	print '    --queue-id=ID Run the queued report ID, as Cacti 1.3 starts it.' . PHP_EOL;
+	print '    --report-id=ID Run the queued report ID, as Cacti 1.2 starts it.  With --queue-id it is the Schedule and is ignored.' . PHP_EOL . PHP_EOL;
 	print 'Options:' . PHP_EOL;
 	print '    --force Force running even if another is running.' . PHP_EOL . PHP_EOL;
 	print '    --debug Provide some debug output during collection.' . PHP_EOL . PHP_EOL;

@@ -2442,6 +2442,58 @@ function flowview_schedule_rebase_lastsent(int $lastsent, int $old_interval, int
 }
 
 /**
+ * flowview_schedule_queue_id - The reports_queued entry a scheduled report
+ * child is run for.  Cacti 1.3's reports_run() passes the schedule as
+ * --report-id and the queue entry as --queue-id, while FlowView's own
+ * reports_run() for older Cacti passes the queue entry as --report-id.
+ *
+ * @param array<string, mixed> $options The options getopt() read
+ *
+ * @return int The queue entry, or 0 when none was given
+ */
+function flowview_schedule_queue_id(array $options): int {
+	foreach (['queue-id', 'report-id'] as $option) {
+		if (isset($options[$option])) {
+			$value = is_array($options[$option]) ? end($options[$option]) : $options[$option];
+
+			return max(0, (int) $value);
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * flowview_schedule_clear_stale_runs - Remove the FlowView queue entries a
+ * scheduler that ended early left running.  The scheduler runs its reports
+ * one at a time and removes each entry when its report ends, so once a new
+ * scheduler holds the registration, an entry that is still running belongs
+ * to one that is gone.  flowview_process.php does not queue a schedule again
+ * while it has an entry, so without this its reports would stop.  The entry
+ * is removed rather than run again, as its report may already have been sent.
+ *
+ * @return int The entries removed
+ */
+function flowview_schedule_clear_stale_runs(): int {
+	$stale = db_fetch_assoc_prepared('SELECT id, name, source_id
+		FROM reports_queued
+		WHERE source = ?
+		AND status = ?',
+		['flowview', 'running']);
+
+	foreach ($stale as $entry) {
+		cacti_log(sprintf("WARNING: Removing the FlowView Scheduled Report '%s' (Schedule %s) that a scheduler which ended left running, so the Schedule is queued again", $entry['name'], $entry['source_id']), false, 'FLOWVIEW');
+
+		db_execute_prepared('DELETE FROM reports_queued
+			WHERE id = ?
+			AND status = ?',
+			[$entry['id'], 'running']);
+	}
+
+	return cacti_sizeof($stale);
+}
+
+/**
  * @param mixed $id
  * @param mixed $report_id
  *
@@ -2504,7 +2556,7 @@ function plugin_flowview_run_schedule($id, $report_id): void {
 	$body_text .= 'From ' . date('Y-m-d H:i:s', $start) . ' to ' . date('Y-m-d H:i:s', $end) . PHP_EOL;
 	$body_text .= 'Using Query \'' . html_escape($query['name']) . '\'' . PHP_EOL . PHP_EOL;
 
-	if ($data !== false) {
+	if ($data !== false && cacti_sizeof($data['data'])) {
 		$body_text .= implode(', ', array_keys($data['data'][0])) . PHP_EOL;
 
 		foreach($data['data'] as $row) {
@@ -2537,7 +2589,7 @@ function plugin_flowview_run_schedule($id, $report_id): void {
     $headers['User-Agent'] = 'Cacti-FlowView-v' . $version;
 	$headers['X-Priority'] = '1';
 
-	if (cacti_sizeof($data['data'])) {
+	if ($data !== false && cacti_sizeof($data['data'])) {
 		reports_log_and_notify($report_id, $start_time, 'html', 'flowview', $id, $subject, $data['data'], $body, $body_html, $body_text, [], $headers);
 	} else {
 		cacti_log(sprintf('WARNING: Running of Flowview Schedule %s Returned not Data.  Please Check your Flowview Schedule', $report_id), false, 'FLOWVIEW');

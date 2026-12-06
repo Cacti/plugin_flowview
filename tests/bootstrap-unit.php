@@ -102,6 +102,7 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_columns']    = array();
 		$GLOBALS['__test_exec']       = array();
 		$GLOBALS['__test_get_timespan'] = null;
+		$GLOBALS['__test_report_format_loader'] = null;
 		$GLOBALS['__test_tables']     = array();
 		$GLOBALS['__test_processes']  = array();
 		$GLOBALS['__test_process_rivals']        = array();
@@ -453,6 +454,21 @@ if (!defined('FLOWVIEW_TEST_REAL_TIMESPAN') && !function_exists('get_timespan'))
 		$span['current_value_date2'] = '2026-10-22 01:00';
 		$span['begin_now']           = strtotime('2026-10-22 00:00');
 		$span['end_now']             = strtotime('2026-10-22 01:00');
+	}
+}
+
+/*
+ * Stand-in for core's reports_load_format_file(), which a scheduled report
+ * reaches.  It finds no format file unless a test sets
+ * $GLOBALS['__test_report_format_loader'] to a callable to answer instead.
+ */
+if (!function_exists('reports_load_format_file')) {
+	function reports_load_format_file($format_file, &$output, &$report_tag_included, &$theme): bool {
+		if (isset($GLOBALS['__test_report_format_loader']) && is_callable($GLOBALS['__test_report_format_loader'])) {
+			return ($GLOBALS['__test_report_format_loader'])($format_file, $output, $report_tag_included, $theme);
+		}
+
+		return false;
 	}
 }
 

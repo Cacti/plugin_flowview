@@ -6,6 +6,9 @@ installation guidance and source-checked behavior.
 --- develop ---
 
 * issue: Give the Filters the enabled column their Enable and Disable actions set, also on an install already at this version, show whether each Filter is enabled on the Filters page, offer only enabled Filters for reports, new Scheduled Reports and the default Filter, skip the Scheduled Reports of a disabled Filter, and stop materializing a disabled Filter until it is enabled again, when a materialization starts to catch it up (#296)
+* issue: Run the queued FlowView Scheduled Report that Cacti 1.3's reports_run() passes as --queue-id, so Scheduled Reports are sent again on Cacti 1.3, while Cacti 1.2 keeps passing it as --report-id (#296)
+* issue: Remove a FlowView Scheduled Report that a scheduler which ended left running in the queue, as its Schedule was never queued again (#296)
+* issue: A Scheduled Report that returns no rows logs that it had no data without a PHP warning (#296)
 
 * issue: Show the Summary report as a table, instead of warnings and N/A cells, when the Parallel Query is off
 * issue: Head the merged address column of the Source or Destination IP report as Source/Destination IP, as it was always headed Source IP
