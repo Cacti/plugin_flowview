@@ -49,15 +49,15 @@ msgstr "Usuń"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Pamięć podręczna DNS została wyczyszczona.  Będzie się napełniać w miarę napływania płyt."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Szczegóły rejestru tras internetowych"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Dane upoważnionego agenta"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Nie znaleziono szczegółów"
 
