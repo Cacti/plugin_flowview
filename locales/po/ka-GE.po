@@ -49,15 +49,15 @@ msgstr "წაშლა"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS ქეში გასუფთავდა. იგი ხელახლა შეივსება ჩანაწერების შემოსვლისთანავე."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "ინტერნეტ-მარშრუტების რეესტრის დეტალები"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "ავტორიზებული აგენტის დეტალები"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "დეტალები ვერ მოიძებნა"
 
