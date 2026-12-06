@@ -48,15 +48,15 @@ msgstr "Share"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "An share Adanar DNS.  Zai sake cika yayin da bayanai ke shigowa."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Bayanin Rajistar Hanyoyin Intanet"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Bayanin Wakilin da Aka Ba wa Izini"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Ba a Samu Cikakkun Bayanai ba"
 
