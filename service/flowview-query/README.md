@@ -91,9 +91,12 @@ spawning processes and polling tables can be seconds.
 - **Same SQL time zone.** The PHP planner writes the query's time range in the
   SQL time zone Cacti gives its sessions, the main poller's timezone when it
   has one.  The service reads that at startup and sets it on every database
-  session, so a range means the same here as in PHP.  A zone the database
-  server does not know, as when its time zone tables are not loaded, is logged
-  and left out, as Cacti carries on without it.
+  session, so a range means the same here as in PHP.  Each pool, Cacti,
+  FlowView and MaxScale, uses it only once its own server shows it knows the
+  zone; otherwise a warning is logged and that pool keeps the server's, as
+  Cacti carries on without it.  Load the time zone tables on every server,
+  each MaxScale backend included.  A missing grant on `cacti.poller` is
+  logged as well.
 - **Same reduce, same output.** The reduce runs in SQL over a temporary table
   built from the shard output (mirroring the PHP intermediary map table), so the
   returned rows match the PHP `results` exactly, in column order.
@@ -168,8 +171,11 @@ partitions, read/write the three `parallel_*` tables, create/drop its own
 -- Dedicated service account (adjust host/password/schemas to your deployment)
 CREATE USER 'flowview_svc'@'127.0.0.1' IDENTIFIED BY 'STRONG_PASSWORD';
 
--- Live tuning values from Cacti
+-- Live tuning values from Cacti, and the poller time zone Cacti gives its
+-- database sessions, which the service sets on its own so the reports' time
+-- ranges mean the same as in PHP
 GRANT SELECT ON cacti.settings TO 'flowview_svc'@'127.0.0.1';
+GRANT SELECT ON cacti.poller TO 'flowview_svc'@'127.0.0.1';
 
 -- Flow data + the parallel query tables (read flows, read/write parallel_*,
 -- create/drop the intermediary + temporary reduce tables).
