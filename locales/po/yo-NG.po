@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Yoruba\n"
@@ -47,18 +47,6 @@ msgstr "Pa rẹ́"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "A ti nu Ìpamọ́ Ìgbàdíẹ̀ DNS rẹ́.  Yóò tún kún bí àwọn àkọsílẹ̀ ṣe ń wọlé."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Àlàyé Ìforúkọsílẹ̀ Ọ̀nà Íńtánẹ́ẹ̀tì"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Àwọn Àlàyé Aṣojú Tí A Fọwọ́sí"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Kò sí Àwọn Àlàyé kankan tí a rí"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -723,7 +711,7 @@ msgstr "Ìlànà IP láti lò fún olùfetísílẹ̀ yìí."
 msgid "UDP Protocol"
 msgstr "Ìlànà UDP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Ṣiṣẹ́"
 
@@ -948,6 +936,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Ti rẹ́ %s shard tí a fipamọ́ tí kò bá Àlẹ̀mọ́ kankan mu kúrò."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Àwọn àyípadà sí Àlẹ̀mọ́ yìí ní ipa lórí àwọn èsì rẹ̀ tí a fi pamọ́ sí ìpamọ́ ìgbà díẹ̀, nítorí náà a ti bẹ̀rẹ̀ ìṣe rẹ̀ ní ẹ̀yìn. Ìlọsíwájú rẹ̀ hàn lórí ojú-ewé Àwọn Àlẹ̀mọ́, a sì ròyìn àwọn èsì rẹ̀ nínú àkọọ́lẹ̀ Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "Ìmúṣẹ Àlẹ̀mọ́ %d ti bẹ̀rẹ̀ ní abẹ́lẹ̀.  Àlẹ̀mọ́ %d ti wà lọ́wọ́ ìṣiṣẹ́ ìmúṣẹ tẹ́lẹ̀.  Àwọn èsì rẹ̀ wà nínú àkọsílẹ̀ Cacti."
@@ -960,6 +954,11 @@ msgstr "Ìmúṣẹ Àlẹ̀mọ́ %d ti bẹ̀rẹ̀ ní abẹ́lẹ̀.  Àwọ
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Àwọn Àlẹ̀mọ́ tí a yàn ti ń wáyé ní ìṣẹ̀lẹ̀ lọ́wọ́lọ́wọ́.  Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i nígbà tí ìyẹn bá parí."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1010,6 +1009,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Ìmúṣẹ"
 
@@ -1056,6 +1059,14 @@ msgstr "Pápá Ìtò"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Ìpinnu"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Bẹ́ẹ̀ Ni"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Rárá"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1357,14 +1368,6 @@ msgstr "Ímeèlì/Àkójọ"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Àwọn Ìfìránṣẹ́ Tí A Kọ Sílẹ̀"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Rárá"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Bẹ́ẹ̀ Ni"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2023,6 +2026,24 @@ msgstr "Àwọn Ipa"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Àwọn Ènìyàn"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "Àìṣiṣẹ́"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Àlàyé Ìforúkọsílẹ̀ Ọ̀nà Íńtánẹ́ẹ̀tì"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Àwọn Àlàyé Aṣojú Tí A Fọwọ́sí"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Kò sí Àwọn Àlàyé kankan tí a rí"
 
 #: includes/functions-pre13.php
 #, php-format
