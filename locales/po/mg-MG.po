@@ -48,15 +48,15 @@ msgstr "Fafao"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Nodiovina ny tahiry vonjimaika DNS. Hofenoina indray izany rehefa tonga ny firaketana."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Antsipirian'ny Internet Route Registry"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Antsipirian'ny mpandraharaha nahazo alalana"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Tsy misy antsipiriany hita"
 
