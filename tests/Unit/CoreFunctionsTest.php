@@ -2620,6 +2620,27 @@ it('caches a whole partition only while all of its flows lie inside the range of
 	'unknown'           => array(array(), false),
 ));
 
+it('hands back a MaxScale connection without replacing the default one', function () {
+	if (!function_exists('db_connect_real')) {
+		function db_connect_real(...$args) {
+			return $GLOBALS['__test_connection'];
+		}
+	}
+
+	require_once dirname(__DIR__, 2) . '/setup.php';
+
+	$default                       = new stdClass();
+	$GLOBALS['flowview_cnn']       = $default;
+	$GLOBALS['__test_connection']  = new stdClass();
+
+	try {
+		expect(flowview_connect(true))->toBe($GLOBALS['__test_connection'])
+			->and($GLOBALS['flowview_cnn'])->toBe($default);
+	} finally {
+		unset($GLOBALS['flowview_cnn'], $GLOBALS['__test_connection']);
+	}
+});
+
 describe('reading the time bounds of a partition', function () {
 	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => '');
 

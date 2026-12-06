@@ -4100,31 +4100,9 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		if (cacti_sizeof($tables)) {
 			if (empty($threads) || $threads == 1) {
 				foreach($tables as $table_name => $details) {
-					$start_time  = strtotime($details['min_date']);
-					$end_time    = strtotime($details['max_date']);
-					$fsql_where  = '';
-					$fsql_params = [];
-
-					// kept bounds may predate a late flow, so they are read again before the time range is left out
-					if ($start < $start_time && $end > $end_time && isset($details['fresh']) && !$details['fresh']) {
-						$details    = array_merge($details, flowview_partition_bounds($table_name, true, true));
-						$start_time = strtotime($details['min_date']);
-						$end_time   = strtotime($details['max_date']);
-					}
-
-					if ($start < $start_time && $end > $end_time) {
-						$full_scan = true;
-					} else {
-						$full_scan = false;
-					}
-
-					if (!$full_scan) {
-						$fsql_where  = $sql_where . ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
-						$fsql_params = array_merge($sql_params, $sql_range_params);
-					} else {
-						$fsql_where  = $sql_where;
-						$fsql_params = $sql_params;
-					}
+					// nothing is cached here, so the time range is always kept, and a flow arriving past it is left out
+					$fsql_where  = $sql_where . ($sql_where != '' ? ' AND ':'WHERE ') . $sql_range;
+					$fsql_params = array_merge($sql_params, $sql_range_params);
 
 					if ($sql_inner1 != '') {
 						$safe_fsql_where          = flowview_nat_safe_sql($fsql_where, $table_name);

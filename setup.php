@@ -1172,7 +1172,7 @@ function flowview_connect(bool $maxscale = false) {
 		    $flowviewdb_ssl_ca = '';
 		}
 
-		$flowview_cnn = flowview_db_connect_real(
+		$cnn_id = flowview_db_connect_real(
 			$flowviewdb_hostname,
 			$flowviewdb_username,
 			$flowviewdb_password,
@@ -1186,11 +1186,15 @@ function flowview_connect(bool $maxscale = false) {
 			$flowviewdb_ssl_ca
 		);
 
-		$cnn_id = $flowview_cnn;
-
-		if ($flowview_cnn === false) {
+		if ($cnn_id === false) {
 			cacti_log("FATAL Can not connect to the flowview database", false, 'FLOWVIEW');
 			exit;
+		}
+
+		// a MaxScale connection is only handed back, so the default one still reaches the FlowView database directly
+		// @phpstan-ignore booleanNot.alwaysFalse (FLOWVIEW_CONFIG, included above, can send the default connection to a remote database)
+		if (!$maxscale) {
+			$flowview_cnn = $cnn_id;
 		}
 	} else {
 		$cnn_id = $flowview_cnn;

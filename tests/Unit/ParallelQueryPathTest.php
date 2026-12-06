@@ -194,23 +194,20 @@ describe('running a report', function () {
 			->and(json_decode($whole[0]['params'][6], true))->toContain('2024-01-05 00:00:00');
 	});
 
-	it('reads the bounds of a cold partition again before the query without the parallel query leaves out the time range', function () {
+	it('keeps the time range of every partition in the query without the parallel query', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 
 		plugin_test_queue_partitions(array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002'));
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter());
 
-		// the newest is read as it is hot; then a flow arrived in 2024001 past the end of the range
-		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => ''));
-		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-06 00:00:00', 'table_partition' => ''));
-
 		run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
 
-		$query = plugin_test_db_calls('db_fetch_assoc_prepared', 'UNION ALL');
-		$parts = preg_split('/UNION ALL/', $query[0]['sql']);
-		$first = array_values(array_filter($parts, fn ($part) => str_contains($part, 'FROM plugin_flowview_raw_2024001')));
+		$parts = explode('UNION ALL', plugin_test_db_calls('db_fetch_assoc_prepared', 'UNION ALL')[0]['sql']);
 
-		expect($first[0])->toContain('start_time');
+		// both partitions lie inside the range, and a flow arriving past it before the query runs is still left out
+		expect($parts)->toHaveCount(2)
+			->and($parts[0])->toContain('start_time')
+			->and($parts[1])->toContain('start_time');
 	});
 
 	it('reads the bounds of a cold partition again before it leaves out the time range', function () {

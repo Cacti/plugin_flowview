@@ -265,7 +265,10 @@ partition keeps the report's time range anyway.  A flow that arrives in a
 cold partition later therefore never brings flows from outside the report's
 time range into it, and a partition with such a flow is not cached for that
 report.  With MaxScale, a scan whose result is cached runs on the same server
-its highest `sequence` was read from, not on a replica that may lag.  Instead, the table and charts of one report share a single scan of it,
+its highest `sequence` was read from, not on a replica that may lag.  The
+query of a report run without the Parallel Query (Max Concurrent Threads of 1)
+always keeps the report's time range, as it caches nothing.  The Query Service
+(`service/flowview-query`) makes the same checks when it runs the shards.  Instead, the table and charts of one report share a single scan of it,
 whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,ID...]` or
 `--nat=on|off` to narrow the run, and `--dry-run` to see what would be run.
 Partitions that are already cached and still match their data are skipped,

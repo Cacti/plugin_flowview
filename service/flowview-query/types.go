@@ -57,10 +57,11 @@ type reduceStruct struct {
 
 // queryRow is one parallel_database_query row.
 type queryRow struct {
-	ID           int64
-	MD5SumTables string
-	MapTable     string
-	ReduceQuery  []byte
+	ID             int64
+	MD5SumTables   string
+	MapTable       string
+	ReduceQuery    []byte
+	MapRangeParams []byte // the start and end of the query's range, as a JSON array
 }
 
 // shardRow is one parallel_database_query_shard row.

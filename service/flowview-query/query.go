@@ -9,6 +9,7 @@ import (
 	"math"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -20,6 +21,8 @@ type Engine struct {
 	cacti    *sql.DB // Cacti control DB (settings)
 	settings *Settings
 	sem      chan struct{} // shared, engine-wide worker limiter (global concurrency cap)
+
+	sequenceKept atomic.Bool // the shard cache has max_sequence, once seen it stays
 }
 
 // NewEngine builds an engine with a shared worker limiter sized to the current
@@ -173,10 +176,23 @@ func (e *Engine) runShard(ctx context.Context, q *queryRow, s shardRow) (bool, e
 }
 
 // mapShard returns the shard's map output, serving a full-scan shard from the
-// shared cache when present (and populating it on a miss).
+// shared cache when present (and populating it on a miss).  It follows the
+// contract of the PHP shard worker: the partition's signature is read first,
+// the cache is used or written only while every flow of the partition lies
+// inside the query's range, a cached result whose signature no longer matches
+// is rebuilt, and a scan whose result is cached runs on the primary pool its
+// signature was read from rather than on a MaxScale replica that may lag.
 func (e *Engine) mapShard(ctx context.Context, q *queryRow, s shardRow) ([]*OrderedRow, bool, error) {
+	var sig partitionSignature
+	cacheable := false
+
 	if s.FullScan {
-		if rows, ok, err := e.cacheGet(ctx, q.MD5SumTables, s.MapTable, s.MapPartition); err != nil {
+		sig = e.signature(ctx, s.MapTable)
+		cacheable = sig.ok && sig.within(q.MapRangeParams)
+	}
+
+	if cacheable {
+		if rows, ok, err := e.cacheGet(ctx, q.MD5SumTables, s, sig); err != nil {
 			return nil, false, err
 		} else if ok {
 			if _, uerr := e.flow.ExecContext(ctx,
@@ -187,18 +203,98 @@ func (e *Engine) mapShard(ctx context.Context, q *queryRow, s shardRow) ([]*Orde
 		}
 	}
 
-	rows, err := e.queryDB(ctx, e.readPool(), s.MapQuery, decodeParams(s.MapParams))
+	pool := e.readPool()
+	if cacheable {
+		pool = e.flow
+	}
+
+	rows, err := e.queryDB(ctx, pool, s.MapQuery, decodeParams(s.MapParams))
 	if err != nil {
 		return nil, false, err
 	}
 
-	if s.FullScan {
-		if err := e.cachePut(ctx, q.MD5SumTables, s, rows); err != nil {
+	if cacheable {
+		if err := e.cachePut(ctx, q.MD5SumTables, s, rows, sig); err != nil {
 			logf("cache write %s/%s failed: %v", s.MapTable, s.MapPartition, err)
 		}
 	}
 
 	return rows, false, nil
+}
+
+// partitionSignature is what a cached full-scan shard is checked against: the
+// partition's MIN(start_time), MAX(end_time) and MAX(sequence).  The raw
+// partitions are only added to, and sequence is their auto increment key.
+type partitionSignature struct {
+	minDate     string
+	maxDate     string
+	maxSequence int64
+	ok          bool
+}
+
+const sqlTimeLayout = "2006-01-02 15:04:05"
+
+// signature reads a partition's signature from the primary pool.  All three
+// are read from an index.
+func (e *Engine) signature(ctx context.Context, table string) partitionSignature {
+	var mn, mx sql.NullString
+	var seq sql.NullInt64
+
+	err := e.flow.QueryRowContext(ctx,
+		fmt.Sprintf("SELECT MIN(start_time), MAX(end_time), MAX(sequence) FROM %s", quoteTable(table))).Scan(&mn, &mx, &seq)
+	if err != nil || !mn.Valid || !mx.Valid {
+		return partitionSignature{}
+	}
+
+	return partitionSignature{minDate: mn.String, maxDate: mx.String, maxSequence: seq.Int64, ok: true}
+}
+
+// within reports whether every flow of the partition lies inside the query's
+// range, as flowview_partition_within_range() does.
+func (p partitionSignature) within(rangeParams []byte) bool {
+	var bounds []string
+	if err := json.Unmarshal(rangeParams, &bounds); err != nil || len(bounds) < 2 {
+		return false
+	}
+
+	first, err1 := time.ParseInLocation(sqlTimeLayout, p.minDate, time.Local)
+	last, err2 := time.ParseInLocation(sqlTimeLayout, p.maxDate, time.Local)
+	start, err3 := time.ParseInLocation(sqlTimeLayout, bounds[0], time.Local)
+	end, err4 := time.ParseInLocation(sqlTimeLayout, bounds[1], time.Local)
+	if err1 != nil || err2 != nil || err3 != nil || err4 != nil {
+		return false
+	}
+
+	return start.Before(first) && end.After(last)
+}
+
+// sameTime compares two database times to the second, as the cache keeps whole
+// seconds and the partitions microseconds.
+func sameTime(a, b string) bool {
+	ta, err1 := time.ParseInLocation(sqlTimeLayout, a, time.Local)
+	tb, err2 := time.ParseInLocation(sqlTimeLayout, b, time.Local)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return math.Abs(ta.Sub(tb).Seconds()) <= 1
+}
+
+// keepsSequence reports whether the shard cache has the max_sequence column,
+// which the plugin's upgrade adds.
+func (e *Engine) keepsSequence(ctx context.Context) bool {
+	if e.sequenceKept.Load() {
+		return true
+	}
+
+	var n int
+	err := e.flow.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM information_schema.COLUMNS
+		 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parallel_database_query_shard_cache' AND COLUMN_NAME = 'max_sequence'`).Scan(&n)
+	if err == nil && n > 0 {
+		e.sequenceKept.Store(true)
+		return true
+	}
+	return false
 }
 
 // reduce runs the reduce query over the intermediary map table, stores the
@@ -245,8 +341,8 @@ func (e *Engine) reduce(ctx context.Context, q *queryRow) error {
 func (e *Engine) fetchQuery(ctx context.Context, id int64) (*queryRow, error) {
 	q := &queryRow{}
 	err := e.flow.QueryRowContext(ctx,
-		`SELECT id, md5sum_tables, map_table, reduce_query FROM parallel_database_query WHERE id = ?`, id).
-		Scan(&q.ID, &q.MD5SumTables, &q.MapTable, &q.ReduceQuery)
+		`SELECT id, md5sum_tables, map_table, reduce_query, map_range_params FROM parallel_database_query WHERE id = ?`, id).
+		Scan(&q.ID, &q.MD5SumTables, &q.MapTable, &q.ReduceQuery, &q.MapRangeParams)
 	if err != nil {
 		return nil, err
 	}
@@ -275,19 +371,45 @@ func (e *Engine) fetchShards(ctx context.Context, id int64) ([]shardRow, error) 
 	return out, rows.Err()
 }
 
-// cacheGet looks up a cached full-scan shard result.
-func (e *Engine) cacheGet(ctx context.Context, md5sum, table, partition string) ([]*OrderedRow, bool, error) {
+// cacheGet looks up a cached full-scan shard result, and removes it when it no
+// longer matches the partition's signature: flows were added since, or it was
+// cached before max_sequence was kept and may already miss some.
+func (e *Engine) cacheGet(ctx context.Context, md5sum string, s shardRow, sig partitionSignature) ([]*OrderedRow, bool, error) {
 	var blob []byte
-	err := e.flow.QueryRowContext(ctx,
-		`SELECT results FROM parallel_database_query_shard_cache
-		 WHERE md5sum = ? AND map_table = ? AND map_partition = ?`,
-		md5sum, table, partition).Scan(&blob)
+	var minDate, maxDate string
+	var seq int64
+
+	kept := e.keepsSequence(ctx)
+
+	var err error
+	if kept {
+		err = e.flow.QueryRowContext(ctx,
+			`SELECT results, min_date, max_date, max_sequence FROM parallel_database_query_shard_cache
+			 WHERE md5sum = ? AND map_table = ? AND map_partition = ?`,
+			md5sum, s.MapTable, s.MapPartition).Scan(&blob, &minDate, &maxDate, &seq)
+	} else {
+		err = e.flow.QueryRowContext(ctx,
+			`SELECT results, min_date, max_date FROM parallel_database_query_shard_cache
+			 WHERE md5sum = ? AND map_table = ? AND map_partition = ?`,
+			md5sum, s.MapTable, s.MapPartition).Scan(&blob, &minDate, &maxDate)
+	}
 
 	if err == sql.ErrNoRows {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
+	}
+
+	if !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (seq == 0 || seq != sig.maxSequence)) {
+		logf("cached shard of %s is out of date, scanning it again", s.MapTable)
+
+		if _, derr := e.flow.ExecContext(ctx,
+			`DELETE FROM parallel_database_query_shard_cache WHERE md5sum = ? AND map_table = ? AND map_partition = ?`,
+			md5sum, s.MapTable, s.MapPartition); derr != nil {
+			return nil, false, derr
+		}
+		return nil, false, nil
 	}
 
 	rows, derr := decodeRows(blob)
@@ -297,23 +419,22 @@ func (e *Engine) cacheGet(ctx context.Context, md5sum, table, partition string) 
 	return rows, true, nil
 }
 
-// cachePut stores a full-scan shard result keyed exactly like the PHP cache.
-func (e *Engine) cachePut(ctx context.Context, md5sum string, s shardRow, rows []*OrderedRow) error {
-	var mn, mx sql.NullString
-	_ = e.flow.QueryRowContext(ctx,
-		fmt.Sprintf("SELECT MIN(start_time), MAX(end_time) FROM %s", quoteTable(s.MapTable))).Scan(&mn, &mx)
-
-	minDate := mn.String
-	maxDate := mx.String
-	if minDate == "" {
-		minDate = "0000-00-00 00:00:00"
-	}
-	if maxDate == "" {
-		maxDate = minDate
-	}
-
+// cachePut stores a full-scan shard result keyed exactly like the PHP cache,
+// with the signature read before the scan, so a flow added while it ran leaves
+// the cached result out of date rather than current.
+func (e *Engine) cachePut(ctx context.Context, md5sum string, s shardRow, rows []*OrderedRow, sig partitionSignature) error {
 	blob, err := json.Marshal(rows)
 	if err != nil {
+		return err
+	}
+
+	if e.keepsSequence(ctx) {
+		_, err = e.flow.ExecContext(ctx,
+			`INSERT INTO parallel_database_query_shard_cache
+				(md5sum, map_table, map_partition, min_date, max_date, max_sequence, results)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)
+			 ON DUPLICATE KEY UPDATE min_date = VALUES(min_date), max_date = VALUES(max_date), max_sequence = VALUES(max_sequence), results = VALUES(results), date_created = CURRENT_TIMESTAMP`,
+			md5sum, s.MapTable, s.MapPartition, sig.minDate, sig.maxDate, sig.maxSequence, blob)
 		return err
 	}
 
@@ -321,8 +442,8 @@ func (e *Engine) cachePut(ctx context.Context, md5sum string, s shardRow, rows [
 		`INSERT INTO parallel_database_query_shard_cache
 			(md5sum, map_table, map_partition, min_date, max_date, results)
 		 VALUES (?, ?, ?, ?, ?, ?)
-		 ON DUPLICATE KEY UPDATE results = VALUES(results), date_created = CURRENT_TIMESTAMP`,
-		md5sum, s.MapTable, s.MapPartition, minDate, maxDate, blob)
+		 ON DUPLICATE KEY UPDATE min_date = VALUES(min_date), max_date = VALUES(max_date), results = VALUES(results), date_created = CURRENT_TIMESTAMP`,
+		md5sum, s.MapTable, s.MapPartition, sig.minDate, sig.maxDate, blob)
 
 	return err
 }
