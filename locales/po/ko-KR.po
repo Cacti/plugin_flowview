@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-05 10:14-0500\n"
+"POT-Creation-Date: 2026-12-06 12:21-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/flowview/ko/>\n"
@@ -1245,6 +1245,16 @@ msgstr "보고서 ID %s에 대한 보고서 원시 데이터를 찾을 수 없�
 #: flowview_schedules.php
 msgid "You must specify Emails, a Notification List or both!"
 msgstr "이메일, 알림 목록 또는 둘 다 지정해야 합니다!"
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "You must select at least one Filter."
+msgid "You must select a valid Send Interval!"
+msgstr "하나 이상의 장치를 선택해야합니다."
+
+#: flowview_schedules.php
+msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
 
 #: flowview_schedules.php
 #, php-format
@@ -2654,6 +2664,11 @@ msgstr "InnoDB(느림, 높은 동시성)"
 msgid "Unable to load application chart. Please try again."
 msgstr ""
 
+#: includes/nbar_chart.php nbar_report.php
+#, php-format
+msgid "Application %s"
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Other"
 msgstr ""
@@ -3015,11 +3030,6 @@ msgstr ""
 #| msgid "Next Send"
 msgid "Next"
 msgstr "다음 보내기"
-
-#: includes/nbar_chart.php nbar_report.php
-#, php-format
-msgid "Application %s"
-msgstr ""
 
 #: nbar_report.php
 #, fuzzy
