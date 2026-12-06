@@ -2980,3 +2980,32 @@ describe('finding an alter running on a partition', function () {
 			->and($GLOBALS['__test_config']['flowview_process_privilege_warned'])->toBe(date('Y-m-d'));
 	});
 });
+
+it('only passes a well formed CIDR from an ARIN response to the shell', function () {
+	expect(flowview_is_cidr('192.0.2.0/24'))->toBeTrue()
+		->and(flowview_is_cidr('2001:db8::/32'))->toBeTrue()
+		->and(flowview_is_cidr('192.0.2.0/33'))->toBeFalse()
+		->and(flowview_is_cidr('192.0.2.0/24;id'))->toBeFalse()
+		->and(flowview_is_cidr('$(id)/24'))->toBeFalse()
+		->and(flowview_is_cidr(''))->toBeFalse();
+});
+
+it('neutralizes CSV cells a spreadsheet would run as formulas', function () {
+	expect(flowview_csv_safe('=HYPERLINK("x")'))->toBe("'=HYPERLINK(\"x\")")
+		->and(flowview_csv_safe('@SUM(A1)'))->toBe("'@SUM(A1)")
+		->and(flowview_csv_safe('-5'))->toBe('-5')
+		->and(flowview_csv_safe('host.example.net'))->toBe('host.example.net')
+		->and(flowview_csv_safe(42))->toBe(42);
+});
+
+it('returns a saved Filter only to a FlowView page', function () {
+	expect(flowview_return_page('flowview.php'))->toBe('flowview.php')
+		->and(flowview_return_page('https://evil.example/'))->toBe('flowview.php')
+		->and(flowview_return_page(null))->toBe('flowview.php');
+});
+
+it('cancels only the processes of the query it is given', function () {
+	parallel_database_query_cancel(7);
+
+	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['sql'])->toContain('AND (taskname LIKE ? OR taskname LIKE ?)');
+});

@@ -759,7 +759,8 @@ describe('a shard worker on the live partition', function () {
 		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
 		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
 		plugin_test_queue_db_result('db_fetch_row_prepared', array());
-		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 42, 'row_count' => 40));
+		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 42));
+		plugin_test_queue_db_result('db_fetch_cell', 40);
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
 
 		parallel_database_child_runner(5, 2);
@@ -770,8 +771,11 @@ describe('a shard worker on the live partition', function () {
 
 		$params = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache')[0]['params'];
 
+		// the count is its own statement, so InnoDB still answers the bounds from the index ends
 		expect(array_slice($params, 5, 2))->toBe(array(42, 40))
-			->and($signature)->toBeLessThan($scan);
+			->and($signature)->toBeLessThan($scan)
+			->and($calls[$signature])->not->toContain('COUNT(*)')
+			->and(plugin_test_db_calls('db_fetch_cell', 'COUNT(*)'))->toHaveCount(1);
 	});
 });
 

@@ -764,27 +764,35 @@ if ($socket !== false) {
 			exit(1);
 		}
 
+		$tcp = ['conns' => [], 'queue' => []];
+
 		while (true) {
 			$p = '';
 
 			if ($protocol == 'tcp') {
-				$connection = socket_accept($socket);
+				/* read from the accepted connection, a message at a time, not from the listening socket */
+				$p = flowview_tcp_next_message($socket, $tcp, $peer);
 
-				if (!$connection) {
-					usleep(100);
+				if ($p === null) {
+					continue;
+				}
+			} else {
+				$status = socket_recvfrom($socket, $p, 8192, 0, $peer, $listener['port']);
+
+				if ($peer === null || $status === false) {
+					sleep(1);
 					continue;
 				}
 			}
 
-			$status = socket_recvfrom($socket, $p, 8192, 0, $peer, $listener['port']);
-
-			if ($peer === null || $status === false) {
-				sleep(1);
-				continue;
-			}
-
 			debug('-----------------------------------------------');
 			debug("The buffer is " . strlen($p) . ", The peer is " . $peer);
+
+			/* every flow header starts with a two byte version */
+			if (strlen($p) < 2) {
+				debug('Flow: Packet too short to hold a version, ignoring it');
+				continue;
+			}
 
 			$ex_addr = get_peer_address($peer);
 
@@ -837,6 +845,8 @@ if ($socket !== false) {
 
 				$start = microtime(true);
 			} else {
+				flowview_tcp_close($tcp);
+
 				socket_close($socket);
 
 				break;
@@ -874,6 +884,114 @@ if ($socket !== false) {
 exit(0);
 
 /**
+ * The next export message from a TCP listener.  Every exporter's connection
+ * is kept and read from when it has data, and its stream is split into
+ * messages, so one exporter that keeps its session open does not shut out
+ * the others.
+ *
+ * @param Socket $socket The listening socket
+ * @param array  $tcp    The open connections, as conns, and the messages read but not yet returned, as queue
+ * @param mixed  $peer   Set to the address of the exporter the message came from
+ *
+ * @return string|null A message, or null when there is none yet
+ */
+function flowview_tcp_next_message($socket, array &$tcp, &$peer): ?string {
+	$tcp += ['conns' => [], 'queue' => []];
+
+	if (cacti_sizeof($tcp['queue'])) {
+		[$message, $peer] = array_shift($tcp['queue']);
+
+		return $message;
+	}
+
+	$read = [$socket];
+
+	foreach ($tcp['conns'] as $conn) {
+		$read[] = $conn['socket'];
+	}
+
+	$write  = null;
+	$except = null;
+
+	// waits up to a second, so signals are still handled while every exporter is idle
+	if (!@socket_select($read, $write, $except, 1)) {
+		return null;
+	}
+
+	foreach ($read as $ready) {
+		if ($ready === $socket) {
+			$accepted = @socket_accept($socket);
+
+			if ($accepted === false) {
+				continue;
+			}
+
+			if (cacti_sizeof($tcp['conns']) >= 256) {
+				socket_close($accepted);
+
+				continue;
+			}
+
+			$address = '';
+			$port    = 0;
+
+			socket_getpeername($accepted, $address, $port);
+
+			$tcp['conns'][spl_object_id($accepted)] = ['socket' => $accepted, 'buffer' => '', 'peer' => $address];
+
+			continue;
+		}
+
+		$id    = spl_object_id($ready);
+		$chunk = '';
+		$bytes = @socket_recv($ready, $chunk, 65535, 0);
+
+		if ($bytes === false && in_array(socket_last_error($ready), [SOCKET_EAGAIN, SOCKET_EWOULDBLOCK, SOCKET_EINTR], true)) {
+			socket_clear_error($ready);
+
+			continue;
+		}
+
+		$tcp['conns'][$id]['buffer'] .= (string) $chunk;
+
+		// closed, failed, or more than a whole IPFIX message that never completes
+		if (!$bytes || strlen($tcp['conns'][$id]['buffer']) > 262144) {
+			socket_close($ready);
+			unset($tcp['conns'][$id]);
+
+			continue;
+		}
+
+		foreach (flowview_tcp_split_messages($tcp['conns'][$id]['buffer']) as $message) {
+			$tcp['queue'][] = [$message, $tcp['conns'][$id]['peer']];
+		}
+	}
+
+	if (cacti_sizeof($tcp['queue'])) {
+		[$message, $peer] = array_shift($tcp['queue']);
+
+		return $message;
+	}
+
+	return null;
+}
+
+/**
+ * Closes every exporter connection of a TCP listener.
+ *
+ * @param array $tcp The state flowview_tcp_next_message() keeps
+ *
+ * @return void
+ */
+function flowview_tcp_close(array &$tcp): void {
+	foreach ($tcp['conns'] ?? [] as $conn) {
+		socket_close($conn['socket']);
+	}
+
+	$tcp = ['conns' => [], 'queue' => []];
+}
+
+/**
  * @param mixed $listener_id
  * @param mixed $ex_addr
  * @param mixed $version
@@ -884,7 +1002,7 @@ exit(0);
  * @return void
  */
 function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed, &$templates, $refresh_seconds): void {
-	global $config;
+	global $config, $tlengths, $tmeta;
 
 	static $stream_refreshed; // We update the heartbeat every $refresh_seconds per peer
 	static $sstart;           // Array of ex_addr start times
@@ -902,7 +1020,13 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 	if (!isset($lversion[$ex_addr]) || (isset($lversion[$ex_addr]) && $version != $lversion[$ex_addr])) {
 		debug('Flow: Detecting version initialization/change to v' . $version);
 
-		$templates                  = [];
+		/* only this exporter's templates, every other exporter keeps its own */
+		foreach (array_keys((array) $templates) as $tkey) {
+			if (strpos((string) $tkey, $ex_addr . '/') === 0) {
+				unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey]);
+			}
+		}
+
 		$stream_refreshed[$ex_addr] = false;
 		$tmpl_refreshed[$ex_addr]   = false;
 	}
@@ -931,6 +1055,11 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 		$update_time = date('Y-m-d H:i:s');
 
 		$name = gethostbyaddr($ex_addr);
+
+		/* the PTR record is the exporter's to choose, only keep a real hostname */
+		if (!is_string($name) || !preg_match('/^[A-Za-z0-9._:-]{1,253}$/', $name)) {
+			$name = $ex_addr;
+		}
 
 		if ($name == $ex_addr) {
 			$name = sprintf('Stream [%s]', $ex_addr);

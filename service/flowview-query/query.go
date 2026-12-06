@@ -249,9 +249,10 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 		return partitionSignature{}
 	}
 
-	// run as the map queries are, so the name, checked above, is the only part not fixed
+	// run as the map queries are, so the name, checked above, is the only part not fixed;
+	// the count is read apart, as with it the bounds are no longer answered from the index ends on InnoDB
 	rows, err := e.queryDB(ctx, e.flow,
-		"SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence, COUNT(*) AS row_count FROM "+quoteTable(table), nil)
+		"SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence FROM "+quoteTable(table), nil)
 	if err != nil || len(rows) != 1 {
 		return partitionSignature{}
 	}
@@ -262,11 +263,16 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 		return partitionSignature{}
 	}
 
+	counts, err := e.queryDB(ctx, e.flow, "SELECT COUNT(*) AS row_count FROM "+quoteTable(table), nil)
+	if err != nil || len(counts) != 1 {
+		return partitionSignature{}
+	}
+
 	return partitionSignature{
 		minDate:     minDate,
 		maxDate:     maxDate,
 		maxSequence: sqlInt(rows[0].Vals["max_sequence"]),
-		rowCount:    sqlInt(rows[0].Vals["row_count"]),
+		rowCount:    sqlInt(counts[0].Vals["row_count"]),
 		ok:          true,
 	}
 }

@@ -107,11 +107,17 @@ if (cacti_sizeof($queued_reports)) {
 
 $sql_params[] = $t;
 
+/* a Schedule whose Filter is disabled is not queued, it would only be skipped; until the upgrade adds the column every Filter is enabled */
+$filter_enabled = flowview_filter_enabled_sql('fq');
+
 $schedules = flowview_db_fetch_assoc_prepared("SELECT fs.*
 	FROM plugin_flowview_schedules AS fs
-	WHERE enabled = 'on'
+	LEFT JOIN plugin_flowview_queries AS fq
+	ON fq.id = fs.query_id
+	WHERE fs.enabled = 'on'
+	" . ($filter_enabled != '' ? "AND (fq.id IS NULL OR $filter_enabled)" : '') . "
 	$sql_where
-	AND (? - sendinterval > lastsent)",
+	AND (? - fs.sendinterval > fs.lastsent)",
 	$sql_params);
 
 $php = read_config_option('path_php_binary');
@@ -212,33 +218,21 @@ if ($maint) {
 	// 0 - Daily, 1 - Hourly
 	$partition_mode = read_config_option('flowview_partition');
 
-	$retention_days = read_config_option('flowview_retention');
-	$today_day      = date('z');
-	$today_year     = date('Y');
+	$retention_days = (int) read_config_option('flowview_retention');
 
-	if ($today_day - $retention_days < 0) {
-		$retention_year = $today_year - 1;
-		$min_day        = 365 + $today_day - $retention_days;
+	if ($retention_days > 0) {
+		/* dated from the calendar, so leap years and year boundaries are right */
+		$cutoff  = strtotime('-' . $retention_days . ' days');
+		$min_day = substr('000' . date('z', $cutoff), -3) . ($partition_mode == 0 ? '' : '00');
 
-		if ($partition_mode == 0) {
-			$min_day = substr('000' . $min_day, -3);
-		} else {
-			$min_day = substr('000' . $min_day . '00', -5);
-		}
+		$remove_lessthan = date('Y', $cutoff) . $min_day;
+
+		flowview_debug('Removing partitioned tables with suffix less than ' . $remove_lessthan);
 	} else {
-		$retention_year = $today_year;
-		$min_day        = $today_day - $retention_days;
+		$remove_lessthan = '';
 
-		if ($partition_mode == 0) {
-			$min_day = substr('000' . $min_day, -3);
-		} else {
-			$min_day = substr('000' . $min_day . '00', -5);
-		}
+		cacti_log('WARNING: FlowView Data Retention Policy is not set, no partitioned tables are removed', false, 'FLOWVIEW');
 	}
-
-	$remove_lessthan = $retention_year . $min_day;
-
-	flowview_debug('Removing partitioned tables with suffix less than ' . $remove_lessthan);
 
 	// only this database's partitions, so a copy of it on the same server is never read for what to drop
 	$tables = flowview_db_fetch_assoc("SELECT TABLE_NAME
@@ -249,7 +243,7 @@ if ($maint) {
 
 	$dropped = 0;
 
-	if (cacti_sizeof($tables)) {
+	if ($remove_lessthan != '' && cacti_sizeof($tables)) {
 		foreach($tables as $t) {
 			$date_part = str_replace('plugin_flowview_raw_', '', $t['TABLE_NAME']);
 
@@ -285,10 +279,12 @@ if ($maint) {
 
 	flowview_debug('Total number of cached shards dropped is ' . $dropped);
 
-	db_execute_prepared('DELETE FROM reports_log
-		WHERE send_time < FROM_UNIXTIME(UNIX_TIMESTAMP() - (? * 86400))
-		AND source = "flowview"',
-		[$retention_days]);
+	if ($retention_days > 0) {
+		db_execute_prepared('DELETE FROM reports_log
+			WHERE send_time < FROM_UNIXTIME(UNIX_TIMESTAMP() - (? * 86400))
+			AND source = "flowview"',
+			[$retention_days]);
+	}
 
 	/* download a fresh copy of the radb.db.gz and load it */
 	if (read_config_option('flowview_download_irr') == 'on') {

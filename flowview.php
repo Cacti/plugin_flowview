@@ -146,16 +146,20 @@ function flowview_export_data(): void {
 	$data  = load_data_for_filter();
 
 	if (cacti_sizeof($data['data'])) {
-        $columns = array_keys($data['data'][0]);
+		$columns = array_keys(reset($data['data']));
 
 		header('Content-type: application/csv');
 		header('Content-Disposition: attachment; filename=flowview_data.csv');
 
-		print implode(', ', $columns) . PHP_EOL;
+		$out = fopen('php://output', 'w');
+
+		fputcsv($out, $columns, ',', '"', '');
 
 		foreach($data['data'] as $row) {
-			print implode(', ', array_values($row)) . PHP_EOL;
+			fputcsv($out, array_map('flowview_csv_safe', array_values($row)), ',', '"', '');
 		}
+
+		fclose($out);
 	} else {
 		raise_message('no_export_data', __('Unable to find Raw Data for to Export', 'flowview'), MESSAGE_LEVEL_ERROR);
 	}
@@ -173,7 +177,7 @@ function flowview_export_data(): void {
  */
 function save_filter_as(): void {
 	if (isset_request_var('query') && get_filter_request_var('query') > 0) {
-		$save = db_fetch_row_prepared('SELECT *
+		$save = flowview_db_fetch_row_prepared('SELECT *
 			FROM plugin_flowview_queries
 			WHERE id = ?',
 			array(get_request_var('query')));
@@ -195,7 +199,7 @@ function save_filter_as(): void {
 					$save['printed']    = 0;
 					$save['statistics'] = $report;
 				} else {
-					$report = trim($report, "r \n\t\r");
+					$report = trim($report, "p \n\t\r");
 
 					$save['printed']    = $report;
 					$save['statistics'] = 0;
@@ -204,7 +208,6 @@ function save_filter_as(): void {
 
 			/* the Listener and Stream stay as the source Filter has them, they are not on the page */
 			$overrides = [
-				'excluded',
 				'sortfield',
 				'cutofflines',
 				'cutoffoctets',
@@ -271,7 +274,7 @@ function save_filter_as(): void {
  */
 function rename_filter(): void {
 	$name  = get_nfilter_request_var('sname');
-	$query = get_nfilter_request_var('query');
+	$query = get_filter_request_var('query');
 
 	flowview_db_execute_prepared('UPDATE plugin_flowview_queries
 		SET name = ?
@@ -549,10 +552,12 @@ function flowview_request_vars(): void {
 		),
 		'cutofflines' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '20'
 		],
 		'cutoffoctets' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 0]],
 			'default' => '1000000'
 		],
 		'predefined_timespan' => array(

@@ -145,8 +145,17 @@ function start($systemd = true) {
 	}
 
 	if (!$systemd) {
-		posix_seteuid(posix_getpwnam($webuser)['uid']);
-		posix_setegid(posix_getpwnam($webuser)['gid']);
+		$account = posix_getpwnam($webuser);
+
+		// the web user differs by platform, www-data on Debian and Ubuntu
+		if ($account === false) {
+			print "FATAL: The web user '$webuser' does not exist, set \$webuser in this script to the user the web server runs as" . PHP_EOL;
+			exit(1);
+		}
+
+		// the group first, as it can not be changed once the user is dropped
+		posix_setegid($account['gid']);
+		posix_seteuid($account['uid']);
 	}
 
 	print 'NOTE: Starting Flow Collection' . PHP_EOL;
@@ -188,11 +197,21 @@ function stop() {
 
 	flowview_connect();
 
-	$devices    = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices');
-	$php_binary = read_config_option('path_php_binary');
+	/* only the collectors this service registered, not every flow_collector.php on the host */
+	$children = db_fetch_assoc_prepared('SELECT *
+		FROM processes
+		WHERE tasktype = "flowview"
+		AND taskname LIKE "child_%"
+		AND taskid = ?
+		AND pid != ?',
+		array($config['poller_id'], getmypid()));
 
-	if (cacti_sizeof($devices)) {
-		shell_exec('ps ax | grep \'flow_collector.php\' | grep -v \'grep\' | awk \'{ print $1 }\' | xargs kill');
+	foreach ($children as $p) {
+		if ($p['pid'] > 0) {
+			posix_kill((int) $p['pid'], SIGTERM);
+		}
+
+		unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
 	}
 
 	unregister_process('flowview', 'master', $config['poller_id']);

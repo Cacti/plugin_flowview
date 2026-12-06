@@ -507,7 +507,7 @@ function flowview_global_settings_update(): void {
 	foreach($flowview_sighup_settings as $setting) {
 		$$setting = read_config_option($setting, true);
 
-		if ($$setting != $_SESSION['sess_flowview_settings'][$setting]) {
+		if (!isset($_SESSION['sess_flowview_settings'][$setting]) || $$setting != $_SESSION['sess_flowview_settings'][$setting]) {
 			$hup_process = true;
 		}
 	}
@@ -518,12 +518,12 @@ function flowview_global_settings_update(): void {
 			WHERE tasktype = ?
 			AND taskname = ?', array('flowview', 'master'));
 
-		if ($pid > 0) {
+		if ($pid > 0 && function_exists('posix_kill')) {
 			if (!defined('SIGHUP')) {
 				define('SIGHUP', 1);
 			}
 
-			posix_kill($pid, SIGHUP);
+			posix_kill((int) $pid, SIGHUP);
 		}
 	}
 }
@@ -927,7 +927,7 @@ function flowview_poller_bottom(): void {
 		$php = 'php';
 	}
 
-	exec_background($php, $config['base_path'] . '/plugins/flowview/flowview_process.php');
+	exec_background($php, cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/flowview_process.php'));
 }
 
 /**

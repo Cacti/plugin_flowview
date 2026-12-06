@@ -24,28 +24,69 @@ it('dates a record without an end uptime from the header uptime, without a warni
 	});
 
 	try {
-		$dates = flowview_flow_dates([160 => 5000000, 22 => 4000000], $GLOBALS['flow_dates_fields'], 1700000000, 3000000);
+		$dates = flowview_flow_dates([22 => 4000], $GLOBALS['flow_dates_fields'], 1700000000, 10000);
 	} finally {
 		restore_error_handler();
 	}
 
+	// a missing end is the export time, and the start is never after it
 	expect($warnings)->toBe([])
-		->and($dates)->toBe(['2023-11-14 22:13:21.1000000', '2023-11-14 22:13:20.0', 3000000]);
+		->and($dates)->toBe(['2023-11-14 22:13:14.000000', '2023-11-14 22:13:20.000000', 10000]);
 });
 
-it('uses the record uptime when the end uptime matches it', function () {
-	expect(flowview_flow_dates([160 => 5000000, 22 => 3000000, 21 => 5000001], $GLOBALS['flow_dates_fields'], 1700000000, 1))
-		->toBe(['2023-11-14 22:13:18.2000000', '2023-11-14 22:13:20.1', 5000000]);
+it('dates a record from the header uptime in milliseconds', function () {
+	expect(flowview_flow_dates([22 => 4000, 21 => 9000], $GLOBALS['flow_dates_fields'], 1700000000, 10000))
+		->toBe(['2023-11-14 22:13:14.000000', '2023-11-14 22:13:19.000000', 10000]);
 });
 
-it('does not treat a missing end uptime as matching a record uptime near zero', function () {
-	expect(flowview_flow_dates([160 => 2, 22 => 4000000], $GLOBALS['flow_dates_fields'], 1700000000, 3000000))
-		->toBe(['2023-11-14 22:13:21.1000000', '2023-11-14 22:13:20.0', 3000000]);
+it('dates a record across a 32 bit uptime wrap in the past', function () {
+	expect(flowview_flow_dates([22 => 4294967000, 21 => 500], $GLOBALS['flow_dates_fields'], 1700000000, 1000))
+		->toBe(['2023-11-14 22:13:18.704000', '2023-11-14 22:13:19.500000', 1000]);
 });
 
-it('dates a record from its own times when there is no uptime', function () {
-	expect(flowview_flow_dates([22 => 1699999990, 21 => 1699999995], $GLOBALS['flow_dates_fields'], 1700000000, 0))
-		->toBe(['2023-11-14 22:13:15.0', '2023-11-14 22:13:20.000000', 0])
+it('prefers the absolute times in the record', function (array $record, array $expected) {
+	expect(flowview_flow_dates($record + [22 => 1, 21 => 2], $GLOBALS['flow_dates_fields'], 1700000000, 10000))
+		->toBe([$expected[0], $expected[1], 10000]);
+})->with([
+	'milliseconds' => [[152 => 1699999990500, 153 => 1699999995250], ['2023-11-14 22:13:10.500000', '2023-11-14 22:13:15.250000']],
+	'microseconds' => [[154 => pack('NN', 1699999990 + 2208988800, 2147483648), 155 => pack('NN', 1699999995 + 2208988800, 0)], ['2023-11-14 22:13:10.500000', '2023-11-14 22:13:15.000000']],
+	'seconds'      => [[150 => 1699999990, 151 => 1699999995], ['2023-11-14 22:13:10.000000', '2023-11-14 22:13:15.000000']],
+]);
+
+it('dates a record from the exporter boot time in field 160', function () {
+	expect(flowview_flow_dates([160 => 1699990000000, 22 => 1000, 21 => 3500], $GLOBALS['flow_dates_fields'], 1700000000, 0))
+		->toBe(['2023-11-14 19:26:41.000000', '2023-11-14 19:26:43.500000', 1699990000000]);
+});
+
+it('does not take a small field 160 as a boot time', function () {
+	expect(flowview_flow_dates([160 => 5000000, 22 => 4000, 21 => 9000], $GLOBALS['flow_dates_fields'], 1700000000, 10000))
+		->toBe(['2023-11-14 22:13:14.000000', '2023-11-14 22:13:19.000000', 10000]);
+});
+
+it('starts a record at its end when the start is missing or later', function () {
+	expect(flowview_flow_dates([21 => 9000], $GLOBALS['flow_dates_fields'], 1700000000, 10000))
+		->toBe(['2023-11-14 22:13:19.000000', '2023-11-14 22:13:19.000000', 10000])
+		->and(flowview_flow_dates([152 => 1699999995000, 153 => 1699999990000], $GLOBALS['flow_dates_fields'], 1700000000, 0))
+		->toBe(['2023-11-14 22:13:10.000000', '2023-11-14 22:13:10.000000', 0]);
+});
+
+it('dates a record from its duration in milliseconds when there is no uptime', function () {
+	expect(flowview_flow_dates([22 => 1000, 21 => 3000], $GLOBALS['flow_dates_fields'], 1700000000, 0))
+		->toBe(['2023-11-14 22:13:18.000000', '2023-11-14 22:13:20.000000', 0])
 		->and(flowview_flow_dates([], $GLOBALS['flow_dates_fields'], 1700000000, 0))
-		->toBe(['2023-11-14 22:13:20.0', '2023-11-14 22:13:20.000000', 0]);
+		->toBe(['2023-11-14 22:13:20.000000', '2023-11-14 22:13:20.000000', 0]);
+});
+
+it('splits a TCP stream into IPFIX messages on their length', function () {
+	$first  = pack('nnNNN', 10, 20, 1, 2, 3) . 'abcd';
+	$second = pack('nnNNN', 10, 16, 4, 5, 6);
+	$buffer = $first . $second . substr($first, 0, 6);
+
+	expect(flowview_tcp_split_messages($buffer))->toBe([$first, $second])
+		->and($buffer)->toBe(substr($first, 0, 6));
+
+	$garbage = pack('nn', 10, 3) . 'xxxx';
+
+	expect(flowview_tcp_split_messages($garbage))->toBe([])
+		->and($garbage)->toBe('');
 });

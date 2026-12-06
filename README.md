@@ -254,9 +254,11 @@ the cached time range, raises them.  The count also catches a flow that
 InnoDB committed after one with a higher `sequence`, which two collectors
 writing at once can do.  Whenever a report reads a cached partition, it
 compares them and the time range with the partition's own, and scans the
-partition again when they differ.  On Aria and MyISAM all of this is read
-from the table's indexes and row count, so it is quick; on InnoDB counting
-the flows reads the partition's smallest index.  What was cached before the upgrade that added this check may
+partition again when they differ.  The time range and highest `sequence` are
+read on their own, so they come from the ends of the indexes on any engine.
+The flows are counted by a second statement: on Aria and MyISAM the count is
+kept with the table, so it is quick; on InnoDB it reads the partition's
+smallest index, which costs more on a large partition.  What was cached before the upgrade that added this check may
 already be missing such a flow, so it is built again: by the next report that
 reads it, or by `cli/materialize_queries.php`, so run that once after
 upgrading.

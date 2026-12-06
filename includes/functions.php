@@ -687,8 +687,8 @@ function flowview_filter_form_values(): array {
 	$save['printed']         = get_nfilter_request_var('printed');
 	$save['includeif']       = get_nfilter_request_var('includeif');
 	$save['sortfield']       = get_nfilter_request_var('sortfield');
-	$save['cutofflines']     = get_nfilter_request_var('cutofflines');
-	$save['cutoffoctets']    = get_nfilter_request_var('cutoffoctets');
+	$save['cutofflines']     = (int) get_nfilter_request_var('cutofflines');
+	$save['cutoffoctets']    = (int) get_nfilter_request_var('cutoffoctets');
 	$save['resolve']         = get_nfilter_request_var('resolve');
 
 	$save['graph_type']      = get_nfilter_request_var('graph_type');
@@ -872,7 +872,7 @@ function save_filter(): void {
 		if (!isset_request_var('return') || get_request_var('return') == '') {
 			header('Location: flowview_filters.php?tab=sched&header=false&action=edit&id=' . (empty($id) ? get_filter_request_var('id') : $id));
 		} else {
-			header('Location: ' . html_escape(get_nfilter_request_var('return') . '?query=' . (empty($id) ? get_filter_request_var('id') : $id)));
+			header('Location: ' . flowview_return_page(get_nfilter_request_var('return')) . '?query=' . (int) (empty($id) ? get_filter_request_var('id') : $id));
 		}
 
 		flowview_exit();
@@ -900,7 +900,7 @@ function save_filter(): void {
 	if (!isset_request_var('return') || get_request_var('return') == '') {
 		header('Location: flowview_filters.php?action=edit&id=' . $id . '&header=false');
 	} else {
-		header('Location: ' . html_escape(get_nfilter_request_var('return') . '?query=' . (empty($id) ? get_filter_request_var('id') : $id)));
+		header('Location: ' . flowview_return_page(get_nfilter_request_var('return')) . '?query=' . (int) (empty($id) ? get_filter_request_var('id') : $id));
 	}
 
 	flowview_exit();
@@ -2547,7 +2547,7 @@ function plugin_flowview_run_schedule($id, $report_id): void {
 	}
 
 	if (isset($query['enabled']) && $query['enabled'] != 'on') {
-		cacti_log(sprintf('NOTE: Flowview Schedule %s uses Filter %s which is disabled.  Skipping report generation.', $id, $schedule['query_id']), false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
+		cacti_log(sprintf('WARNING: Flowview Schedule %s uses Filter %s which is disabled.  Skipping report generation.', $id, $schedule['query_id']), false, 'FLOWVIEW');
 		return;
 	}
 
@@ -3454,7 +3454,7 @@ function get_category_columns($statistics, $domain) {
  * @return mixed
  */
 function run_flow_query($session, $query_id, $start, $end, bool $plan_only = false, ?bool $force_nat = null, ?array &$plan = null) {
-	global $stat_columns_array;
+	global $stat_columns_array, $print_columns_array;
 
 	global $config, $graph_timespans;
 
@@ -3514,13 +3514,15 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		$lines = get_request_var('cutofflines');
 	} elseif (isset_request_var('cutofflines') && get_request_var('cutofflines') == 999999) {
 		$lines = '9999999999';
-	} elseif ($data['cutofflines'] != 999999) {
+	} elseif (isset($data['cutofflines']) && $data['cutofflines'] != 999999) {
 		$lines = $data['cutofflines'];
-	} elseif ($data['cutofflines'] == 999999) {
+	} elseif (isset($data['cutofflines']) && $data['cutofflines'] == 999999) {
 		$lines = '9999999999';
 	} else {
 		$lines = 20;
 	}
+
+	$lines = max(1, (int) $lines);
 
 	/* limits override */
 	if (get_request_var('exclude') > 0) {
@@ -3529,11 +3531,11 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		$sql_limit = 'LIMIT ' . $lines;
 	}
 
-	/* octets override */
+	/* octets override, a total equal to the minimum is kept */
 	if (isset_request_var('cutoffoctets') && get_filter_request_var('cutoffoctets') > 0) {
-		$sql_having = 'HAVING bytes > ' . get_filter_request_var('cutoffoctets');
+		$sql_having = 'HAVING bytes >= ' . (int) get_filter_request_var('cutoffoctets');
 	} elseif (isset($data['cutoffoctets']) && $data['cutoffoctets'] > 0) {
-		$sql_having = 'HAVING bytes < ' . $data['cutoffoctets'];
+		$sql_having = 'HAVING bytes >= ' . (int) $data['cutoffoctets'];
 	} else {
 		$sql_having = '';
 	}
@@ -3721,17 +3723,23 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						array('name' => 'p2560To3072',  'min' => 2560, 'max' => 3072, 'title' => __('%d - %d Bytes', 2560, 3072, 'flowview')),
 						array('name' => 'p3072To3568',  'min' => 3072, 'max' => 3568, 'title' => __('%d - %d Bytes', 3072, 3568, 'flowview')),
 						array('name' => 'p3568To4096',  'min' => 3568, 'max' => 4096, 'title' => __('%d - %d Bytes', 3568, 4096, 'flowview')),
-						array('name' => 'p4096To4608',  'min' => 4096, 'max' => 4608, 'title' => __('%d - %d Bytes', 4096, 4680, 'flowview')),
-						array('name' => 'p4608ToInfin', 'min' => 4680, 'max' => -1,   'title' => __esc('> %d Bytes', 4680, 'flowview'))
+						array('name' => 'p4096To4608',  'min' => 4096, 'max' => 4608, 'title' => __('%d - %d Bytes', 4096, 4608, 'flowview')),
+						array('name' => 'p4608ToInfin', 'min' => 4608, 'max' => -1,   'title' => __esc('> %d Bytes', 4608, 'flowview'))
 					);
 
 					$sql_outer = $sql_inner = '';
 
 					foreach($sql_array as $el) {
+						/* a max of -1 is open ended */
+						if ($el['max'] < 0) {
+							$range = 'bytes_ppacket > ' . $el['min'];
+						} else {
+							$range = 'bytes_ppacket BETWEEN ' . $el['min'] . ' AND ' . $el['max'];
+						}
+
 						$sql_outer .= ($sql_outer != '' ? ', ':'SELECT ') . 'SUM(' . $el['name'] . ') AS ' . $el['name'];
 						$sql_inner .= ($sql_inner != '' ? ', ':'SELECT ') .
-							'SUM(CASE WHEN bytes_ppacket BETWEEN ' .
-							$el['min'] . ' AND ' . $el['max'] . ' THEN bytes_ppacket ELSE 0 END) AS ' . $el['name'];
+							'SUM(CASE WHEN ' . $range . ' THEN bytes_ppacket ELSE 0 END) AS ' . $el['name'];
 					}
 
 					$sql_groupby       = '';
@@ -4089,6 +4097,11 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					$sql_inner_groupby = 'GROUP BY src_addr, src_port, protocol, dst_addr, dst_port';
 
 					break;
+			}
+
+			/* the sort field goes into the SQL, so only a column of the report is used */
+			if (!isset($print_columns_array[$data['printed']][$data['sortfield']])) {
+				$data['sortfield'] = 'bytes';
 			}
 
 			if ($data['sortfield'] == 'src_addr' || $data['sortfield'] == 'dst_addr') {
@@ -4742,18 +4755,27 @@ function flowview_get_materialize_range(array $tables): array|false {
  * bounds.  On InnoDB two collectors can commit their flows out of sequence
  * order, so a flow that commits after a higher one leaves MAX(sequence)
  * alone, and only the count of committed flows shows it.  The bounds and
- * MAX(sequence) are read from an index, and so is COUNT(*) on Aria and MyISAM;
- * on InnoDB COUNT(*) reads the smallest index.
+ * MAX(sequence) are read alone, so the optimizer answers them from the index
+ * ends; the count is a separate statement, as with it in the same statement
+ * InnoDB scans the whole partition.  The count itself reads an index on
+ * InnoDB and is kept in the table on Aria and MyISAM.
  *
  * @param string $table The raw partition table
  *
  * @return array min_date, max_date, max_sequence and row_count, or empty when unknown
  */
 function flowview_partition_signature(string $table): array {
-	$row = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence, COUNT(*) AS row_count
+	$row = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence
 		FROM $table");
 
-	return cacti_sizeof($row) ? $row : [];
+	if (!cacti_sizeof($row)) {
+		return [];
+	}
+
+	$row['row_count'] = flowview_db_fetch_cell("SELECT COUNT(*)
+		FROM $table");
+
+	return $row;
 }
 
 /**
@@ -7498,8 +7520,7 @@ function parallel_database_query_cancel($query_id): void {
 	$processes = db_fetch_assoc_prepared('SELECT *
 		FROM processes
 		WHERE tasktype = ?
-		AND taskname LIKE ?
-		OR taskname LIKE ?',
+		AND (taskname LIKE ? OR taskname LIKE ?)',
 		['flowview', 'db_query_' . $query_id, 'db_shard_' . $query_id]);
 
 	if (cacti_sizeof($processes)) {
@@ -7517,6 +7538,34 @@ function parallel_database_query_cancel($query_id): void {
 	flowview_db_execute_prepared("DELETE FROM parallel_database_query_shard
 		WHERE query_id = ?",
 		[$query_id]);
+}
+
+/**
+ * Kills the shard workers of a query, leaving the parent runner, which
+ * calls this, alive to exit cleanly.
+ *
+ * @param mixed $query_id
+ *
+ * @return void
+ */
+function parallel_database_shard_cancel($query_id): void {
+	$processes = db_fetch_assoc_prepared('SELECT *
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?',
+		['flowview', 'db_shard_' . $query_id]);
+
+	if (!cacti_sizeof($processes)) {
+		return;
+	}
+
+	foreach($processes as $p) {
+		cacti_log("WARNING: Killing FlowView Shard Process with Task Name:{$p['taskname']} and PID:{$p['pid']}", false, 'FLOWVIEW');
+
+		flowview_signal_process((int) $p['pid'], 'SIGKILL');
+
+		db_execute_prepared('DELETE FROM processes WHERE id = ?', [$p['id']]);
+	}
 }
 
 /**
@@ -7576,7 +7625,22 @@ function parallel_database_parent_runner($query_id) {
 		'map_table', 'map_table'
 	);
 
-	$map_range     = json_decode($query['map_range_params'], true);
+	if (!is_array($query) || !cacti_sizeof($query)) {
+		return [
+			'threads'     => 0,
+			'shards'      => 0,
+			'cached'      => 0,
+			'total_size'  => 0,
+			'cached_size' => 0
+		];
+	}
+
+	$map_range = json_decode((string) $query['map_range_params'], true);
+
+	if (!is_array($map_range) || !isset($map_range[0], $map_range[1])) {
+		$map_range = [0, 0];
+	}
+
 	$cached_tables = array_rekey(
 		flowview_db_fetch_assoc_prepared('SELECT map_table
 			FROM parallel_database_query_shard_cache
@@ -7612,8 +7676,8 @@ function parallel_database_parent_runner($query_id) {
 		$cached_size = 0;
 	}
 
-	$total_size  /= 1000 * 1000 * 1000;
-	$cached_size /= 1000 * 1000 * 1000;
+	$total_size  = (float) $total_size / (1000 * 1000 * 1000);
+	$cached_size = (float) $cached_size / (1000 * 1000 * 1000);
 
 	$running = 0;
 	$start   = microtime(true);
@@ -7626,6 +7690,9 @@ function parallel_database_parent_runner($query_id) {
 		'cached_size' => 0
 	];
 
+	/* a shard worker that dies without finishing must not hang the parent forever */
+	$max_wait = max(60, (int) $max_runtime);
+
 	if (cacti_sizeof($query)) {
 		$finished = $query['finished_shards'];
 		$total    = $query['total_shards'];
@@ -7633,7 +7700,7 @@ function parallel_database_parent_runner($query_id) {
 
 		while (true) {
 			$running = flowview_db_fetch_cell_prepared('SELECT COUNT(*)
-                FROM parallel_database_query_shard
+				FROM parallel_database_query_shard
 				WHERE query_id = ?
 				AND status = "running"',
 				[$query_id]);
@@ -7650,6 +7717,14 @@ function parallel_database_parent_runner($query_id) {
 
 			if ($notfinished == 0) {
 				break;
+			}
+
+			if (microtime(true) - $start > $max_wait) {
+				cacti_log(sprintf('WARNING: FlowView Query %s did not finish its shards within %d seconds, stopping its shard workers', $query_id, $max_wait), false, 'FLOWVIEW');
+
+				parallel_database_shard_cancel($query_id);
+
+				return $stats;
 			}
 		}
 
@@ -8604,7 +8679,7 @@ function flowview_draw_chart($type, $title): void {
 	static $chartid = 0;
 
 	print "<div id='wrapper" . $type . "' style='display:none;'>";
-	html_start_box(__('FlowView Chart for %s Type is %s', $title, ucfirst($type), 'flowview'), '100%', true, 3, 'center', '');
+	html_start_box(__esc('FlowView Chart for %s Type is %s', $title, ucfirst($type), 'flowview'), '100%', true, 3, 'center', '');
 	print "<tr><td class='center'>";
 	print "<div id='chart$type' class='chart'></div>";
 	print "</td></tr>";
@@ -9294,15 +9369,31 @@ function flowview_check_databases($import_only = false, bool $force = false): bo
 				$output     = [];
 				$wget_proxy = '';
 				if (!file_exists($local_file)) {
-					if ($proxy != '') {
-						$wget_proxy = "-e use_proxy=on -e http_proxy=$proxy -e ftp_proxy=$proxy";
-				                if ($proxy_user != '') {
-							$wget_proxy .= " --proxy-user=$proxy_user --proxy-passwd=$proxy_password";
-						}
+					$wget_env = '';
 
+					if ($proxy != '') {
+						$wget_proxy = '-e use_proxy=on -e ' . cacti_escapeshellarg('http_proxy=' . $proxy) . ' -e ' . cacti_escapeshellarg('ftp_proxy=' . $proxy);
+
+						/* the proxy credentials go through a wgetrc, so they are not on the command line */
+						if ($proxy_user != '') {
+							$wgetrc = tempnam(sys_get_temp_dir(), 'fvwget');
+
+							if ($wgetrc !== false) {
+								chmod($wgetrc, 0600);
+								file_put_contents($wgetrc, 'proxy_user = ' . $proxy_user . "\n" . 'proxy_password = ' . $proxy_password . "\n");
+
+								$wget_env = 'WGETRC=' . cacti_escapeshellarg($wgetrc) . ' ';
+							}
+						}
 					}
 
-					$last_line  = exec("wget $wget_proxy --timeout=5 --output-document='$local_file' --output-file=/dev/null $remote_file", $output, $return_var);
+					$last_line  = exec($wget_env . 'wget ' . $wget_proxy . ' --timeout=5 --output-document=' . cacti_escapeshellarg($local_file) . ' --output-file=/dev/null ' . cacti_escapeshellarg($remote_file), $output, $return_var);
+
+					if (isset($wgetrc) && $wgetrc !== false && file_exists($wgetrc)) {
+						unlink($wgetrc);
+					}
+
+					unset($wgetrc);
 				}
 
 
@@ -9730,6 +9821,76 @@ function flowview_check_for_private_network($host) {
 }
 
 /**
+ * Whether a value is an IPv4 or IPv6 address with a prefix length.
+ *
+ * @param mixed $cidr
+ *
+ * @return bool
+ */
+function flowview_is_cidr($cidr): bool {
+	if (!is_string($cidr) || substr_count($cidr, '/') != 1) {
+		return false;
+	}
+
+	[$address, $length] = explode('/', $cidr);
+
+	if (!ctype_digit($length)) {
+		return false;
+	}
+
+	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+		return (int) $length <= 32;
+	}
+
+	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+		return (int) $length <= 128;
+	}
+
+	return false;
+}
+
+/**
+ * The page a saved Filter returns to, only ever a FlowView page.
+ *
+ * @param mixed $return
+ *
+ * @return string
+ */
+function flowview_return_page($return): string {
+	return in_array($return, ['flowview.php', 'flowview_filters.php'], true) ? $return : 'flowview.php';
+}
+
+/**
+ * Prints a box saying the record being edited does not exist.
+ *
+ * @param string $message
+ *
+ * @return void
+ */
+function flowview_missing_record_box(string $message): void {
+	html_start_box(__('FlowView', 'flowview'), '100%', false, 3, 'center', '');
+
+	print '<tr class="even"><td><em>' . html_escape($message) . '</em></td></tr>';
+
+	html_end_box();
+}
+
+/**
+ * Neutralizes a CSV cell that a spreadsheet would read as a formula.
+ *
+ * @param mixed $value
+ *
+ * @return mixed
+ */
+function flowview_csv_safe($value) {
+	if (is_string($value) && $value !== '' && strpbrk($value[0], "=+-@\t\r") !== false && !is_numeric($value)) {
+		return "'" . $value;
+	}
+
+	return $value;
+}
+
+/**
  * @param mixed $host
  *
  * @return mixed
@@ -9782,50 +9943,39 @@ function flowview_get_owner_from_arin($host) {
 
 		return false;
 	} elseif ($response != '') {
-$json = json_decode((string) $response, true);
+		$json = json_decode((string) $response, true);
 
-		if (isset($json['net'])) {
+		if (isset($json['net']) && is_array($json['net'])) {
+			$net       = $json['net'];
 			$cidr      = '';
 			$net_range = '';
 			$net_type  = '';
 
-			if (isset($json['net']['netBlocks']['netBlock']['startAddress'])) {
-				$cidr = $json['net']['netBlocks']['netBlock']['startAddress']['$'] . '/' .
-					$json['net']['netBlocks']['netBlock']['cidrLength']['$'];
+			$block = $net['netBlocks']['netBlock'] ?? [];
 
-				$net_range = $json['net']['netBlocks']['netBlock']['startAddress']['$'] . '/' .
-					$json['net']['netBlocks']['netBlock']['cidrLength']['$'] . ' - ' .
-					$json['net']['netBlocks']['netBlock']['endAddress']['$'];
-
-				$net_type = $json['net']['netBlocks']['netBlock']['description']['$'];
-			} elseif (isset($json['net']['netBlocks']['netBlock'][0]['startAddress'])) {
-				/* only get the first net block */
-				$cidr = $json['net']['netBlocks']['netBlock'][0]['startAddress']['$'] . '/' .
-					$json['net']['netBlocks']['netBlock'][0]['cidrLength']['$'];
-
-				$net_range = $json['net']['netBlocks']['netBlock'][0]['startAddress']['$'] . '/' .
-					$json['net']['netBlocks']['netBlock'][0]['cidrLength']['$'] . ' - ' .
-					$json['net']['netBlocks']['netBlock'][0]['endAddress']['$'];
-
-				$net_type = $json['net']['netBlocks']['netBlock'][0]['description']['$'];
+			/* only get the first net block */
+			if (isset($block[0]) && is_array($block[0])) {
+				$block = $block[0];
 			}
 
-			$name = $json['net']['name']['$'];
+			if (is_array($block) && isset($block['startAddress']['$'], $block['cidrLength']['$'])) {
+				$cidr      = $block['startAddress']['$'] . '/' . $block['cidrLength']['$'];
+				$net_range = $cidr . ' - ' . ($block['endAddress']['$'] ?? '');
+				$net_type  = $block['description']['$'] ?? '';
+			}
 
-			if (isset($json['net']['registrationDate']['$'])) {
-				$registration = strtotime($json['net']['registrationDate']['$']);
+			$name = (string) ($net['name']['$'] ?? '');
+
+			if (isset($net['registrationDate']['$'])) {
+				$registration = (int) strtotime((string) $net['registrationDate']['$']);
 			} else {
 				$registration = 0;
 			}
 
-			if (isset($json['net']['parentNetRef']['@name'])) {
-				$parent = $json['net']['parentNetRef']['@name'];
-			} else {
-				$parent = '';
-			}
+			$parent = (string) ($net['parentNetRef']['@name'] ?? '');
 
-			if (isset($json['net']['originASes']['originAS']['$'])) {
-				$origin = $json['net']['originASes']['originAS']['$'];
+			if (isset($net['originASes']['originAS']['$'])) {
+				$origin = $net['originASes']['originAS']['$'];
 			} else {
 				$origin = flowview_db_fetch_cell_prepared('SELECT origin
 					FROM plugin_flowview_irr_route
@@ -9837,8 +9987,9 @@ $json = json_decode((string) $response, true);
 					$output = [];
 					$origin = '';
 
-					if (file_exists($whois_path) && is_executable($whois_path) && $whois_provider != '') {
-						$last_line = exec("$whois_path -h $whois_provider $cidr | grep 'origin:' | head -1 | awk -F':' '{print \$2}'", $output, $return_var);
+					/* the cidr comes from the ARIN response, only pass a well formed one to the shell */
+					if (file_exists($whois_path) && is_executable($whois_path) && $whois_provider != '' && flowview_is_cidr($cidr)) {
+						$last_line = exec(cacti_escapeshellcmd($whois_path) . ' -h ' . cacti_escapeshellarg($whois_provider) . ' ' . cacti_escapeshellarg($cidr) . " | grep 'origin:' | head -1 | awk -F':' '{print \$2}'", $output, $return_var);
 
 						if (cacti_sizeof($output)) {
 							$origin = trim($output[0]);
@@ -9847,10 +9998,14 @@ $json = json_decode((string) $response, true);
 				}
 			}
 
-			$last_changed = strtotime($json['net']['updateDate']['$']);
+			if (isset($net['updateDate']['$'])) {
+				$last_changed = (int) strtotime((string) $net['updateDate']['$']);
+			} else {
+				$last_changed = 0;
+			}
 
-			if (isset($json['net']['comment']['line']['$'])) {
-				$comments = $json['net']['comment']['line']['$'];
+			if (isset($net['comment']['line']['$'])) {
+				$comments = (string) $net['comment']['line']['$'];
 
 				if (strpos($comments, 'BEGIN CERTIFICATE') !== false) {
 					$comments = '';
@@ -9859,8 +10014,8 @@ $json = json_decode((string) $response, true);
 				$comments = '';
 			}
 
-			$self         = $json['net']['rdapRef']['$'];
-			$alternate    = $json['net']['ref']['$'];
+			$self         = (string) ($net['rdapRef']['$'] ?? '');
+			$alternate    = (string) ($net['ref']['$'] ?? '');
 
 			flowview_db_execute_prepared('INSERT INTO plugin_flowview_arin_information
 				(cidr, net_range, name, parent, net_type, origin, registration, last_changed, comments, self, alternate, json_data)

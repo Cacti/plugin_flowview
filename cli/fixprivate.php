@@ -49,8 +49,8 @@ if (cacti_sizeof($tables)) {
 
 			foreach($src_ips as $ip) {
 				$dns = flowview_get_dns_from_ip($ip['src_addr']);
-				$parts = array_reverse(explode('.', $dns));
-				$rdns = $parts[1] . '.' . $parts[0];
+				$parts = array_reverse(explode('.', (string) $dns));
+				$rdns = isset($parts[1]) ? $parts[1] . '.' . $parts[0] : $parts[0];
 
 				print "Repair: " . $ip['src_addr'] . ", To: " . $dns . ", RDNS: " . $rdns . PHP_EOL;
 
@@ -66,12 +66,12 @@ if (cacti_sizeof($tables)) {
 			AND INET6_NTOA(dst_addr) NOT LIKE "192.168.%"');
 
 		if (cacti_sizeof($dst_ips)) {
-			print "There are " . cacti_sizeof($src_ips) . " Destination DNS records to fix" . PHP_EOL;
+			print "There are " . cacti_sizeof($dst_ips) . " Destination DNS records to fix" . PHP_EOL;
 
 			foreach($dst_ips as $ip) {
 				$dns = flowview_get_dns_from_ip($ip['dst_addr']);
-				$parts = array_reverse(explode('.', $dns));
-				$rdns = $parts[1] . '.' . $parts[0];
+				$parts = array_reverse(explode('.', (string) $dns));
+				$rdns = isset($parts[1]) ? $parts[1] . '.' . $parts[0] : $parts[0];
 
 				print "Repair: " . $ip['dst_addr'] . ", To: " . $dns . ", RDNS: " . $rdns . PHP_EOL;
 

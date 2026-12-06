@@ -119,6 +119,12 @@ function flowview_template_unpack(string $pack, int $length): string {
 			return 'C6';
 		case 'dateTimeMilliseconds':
 			return $length == 8 ? 'J' : 'uint';
+		case 'dateTimeSeconds':
+			return $length == 4 ? 'N' : 'uint';
+		case 'dateTimeMicroseconds':
+		case 'dateTimeNanoseconds':
+			// an NTP timestamp, which does not fit a signed 64 bit integer, so flowview_ntp_seconds() reads it
+			return '';
 		case 'string':
 		case 'octetArray':
 			return '';
@@ -481,42 +487,161 @@ function flowview_template_supported($template, $tid): bool {
 }
 
 /**
- * The start and end date of a flow record, from its flow uptimes relative to
- * the exporter uptime, or from its start and end times when there is none.
+ * An NTP timestamp (RFC 7011 dateTimeMicroseconds and dateTimeNanoseconds)
+ * as Unix seconds.
+ *
+ * @param mixed $value The 8 bytes of the timestamp
+ *
+ * @return float|null
+ */
+function flowview_ntp_seconds($value): ?float {
+	if (!is_string($value) || strlen($value) != 8) {
+		return null;
+	}
+
+	$parts = unpack('Nseconds/Nfraction', $value);
+
+	if ($parts === false || $parts['seconds'] == 0) {
+		return null;
+	}
+
+	return $parts['seconds'] - 2208988800 + $parts['fraction'] / 4294967296;
+}
+
+/**
+ * A Unix time with microseconds, as stored in the flow tables.
+ *
+ * @param float $time
+ *
+ * @return string
+ */
+function flowview_flow_date(float $time): string {
+	$seconds = (int) floor($time);
+	$micro   = (int) round(($time - $seconds) * 1000000);
+
+	if ($micro >= 1000000) {
+		$seconds++;
+		$micro -= 1000000;
+	}
+
+	return date('Y-m-d H:i:s', $seconds) . '.' . sprintf('%06d', $micro);
+}
+
+/**
+ * The start and end date of a flow record.  In order of preference they come
+ * from the absolute times in the record (fields 152/153 in milliseconds,
+ * 154/155 in microseconds, 150/151 in seconds), from the exporter boot time in
+ * the record (field 160) plus the flow uptimes (fields 22/21), from the header
+ * uptime less the flow uptimes, and lastly from the export time.  Uptimes are
+ * in milliseconds and wrap at 2^32.
  *
  * @param array     $data        - the decoded record, keyed by field key
  * @param array     $flow_fields - the field key of each flow column
  * @param int|float $flowtime    - the export time of the packet
- * @param int|float $sysuptime   - the exporter uptime from the packet header
+ * @param int|float $sysuptime   - the exporter uptime from the packet header, in milliseconds
  *
  * @return array - the start date, the end date and the exporter uptime used
  */
 function flowview_flow_dates(array $data, array $flow_fields, int|float $flowtime, int|float $sysuptime): array {
-	$start_time = $data[$flow_fields['start_time']] ?? null;
-	$end_time   = $data[$flow_fields['end_time']] ?? null;
+	$start_up = isset($data[$flow_fields['start_time']]) && is_numeric($data[$flow_fields['start_time']]) ? (int) $data[$flow_fields['start_time']] : null;
+	$end_up   = isset($data[$flow_fields['end_time']]) && is_numeric($data[$flow_fields['end_time']]) ? (int) $data[$flow_fields['end_time']] : null;
+	$boot     = isset($data[$flow_fields['sysuptime']]) && is_numeric($data[$flow_fields['sysuptime']]) ? (int) $data[$flow_fields['sysuptime']] : 0;
 
-	/* a record uptime only applies when the record also carries its end uptime */
-	if (isset($data[$flow_fields['sysuptime']]) && isset($end_time) && abs($end_time - $data[$flow_fields['sysuptime']]) < 3) {
-		$sysuptime = $data[$flow_fields['sysuptime']];
-	} elseif ($sysuptime <= 0) {
-		if (isset($start_time) && isset($end_time)) {
-			$delta_micro = intval(($end_time - $start_time) / 1000000);
-			$delta_sec   = floor($end_time - $start_time);
-		} else {
-			$delta_micro = $delta_sec = 0;
+	$absolute = function (array $ms, array $us, array $s) use ($data): ?float {
+		foreach ($ms as $id) {
+			if (isset($data[$id]) && is_numeric($data[$id]) && $data[$id] > 0) {
+				return $data[$id] / 1000;
+			}
 		}
 
-		$start_date = date('Y-m-d H:i:s', intval($flowtime - $delta_sec)) . '.' . abs((int) substr("{$delta_micro}000000", 0, 6));
-		$end_date   = date('Y-m-d H:i:s', intval($flowtime)) . '.' . '000000';
+		foreach ($us as $id) {
+			if (isset($data[$id]) && ($value = flowview_ntp_seconds($data[$id])) !== null) {
+				return $value;
+			}
+		}
 
-		return [$start_date, $end_date, $sysuptime];
+		foreach ($s as $id) {
+			if (isset($data[$id]) && is_numeric($data[$id]) && $data[$id] > 0) {
+				return (float) $data[$id];
+			}
+		}
+
+		return null;
+	};
+
+	$start = $absolute([152], [154], [150]);
+	$end   = $absolute([153], [155], [151]);
+
+	/* an uptime difference, modulo 2^32 so a wrapped uptime is still in the past */
+	$since = function (int $later, int $earlier): float {
+		return (($later - $earlier) & 0xFFFFFFFF) / 1000;
+	};
+
+	if ($start === null && $end === null) {
+		// field 160 is the exporter boot time in epoch milliseconds, anything earlier than 2000 is not one
+		if ($boot >= 946684800000 && ($start_up !== null || $end_up !== null)) {
+			$start     = $start_up !== null ? ($boot + $start_up) / 1000 : null;
+			$end       = $end_up !== null ? ($boot + $end_up) / 1000 : null;
+			$sysuptime = $boot;
+		} elseif ($sysuptime > 0) {
+			$start = $start_up !== null ? $flowtime - $since((int) $sysuptime, $start_up) : null;
+			$end   = $end_up !== null ? $flowtime - $since((int) $sysuptime, $end_up) : null;
+		} elseif ($start_up !== null && $end_up !== null) {
+			/* without an uptime, the flow ends at the export time and lasts as long as its uptimes say */
+			$end   = (float) $flowtime;
+			$start = $end - $since($end_up, $start_up);
+		}
 	}
 
-	$delta_start = isset($start_time) ? ($start_time - $sysuptime) / 1000000 : 0;
-	$delta_end   = isset($end_time) ? ($end_time - $sysuptime) / 1000000 : 0;
+	if ($end === null) {
+		$end = $start !== null && $start > $flowtime ? $start : (float) $flowtime;
+	}
 
-	$start_date = date('Y-m-d H:i:s', intval($flowtime + $delta_start)) . '.' . abs(intval($delta_start*1000000));
-	$end_date   = date('Y-m-d H:i:s', intval($flowtime + $delta_end))   . '.' . abs(intval($delta_end*1000000));
+	if ($start === null || $start > $end) {
+		$start = $end;
+	}
 
-	return [$start_date, $end_date, $sysuptime];
+	return [flowview_flow_date($start), flowview_flow_date($end), $sysuptime];
+}
+
+/**
+ * Take the complete export messages off the front of a TCP stream buffer.
+ * IPFIX carries its message length in the header (RFC 7011 section 10.4),
+ * so a stream is split on it.  NetFlow v5 and v9 carry no length, so what
+ * has arrived is taken as one export.
+ *
+ * @param string $buffer The bytes read so far, left with any partial message
+ *
+ * @return array The complete messages
+ */
+function flowview_tcp_split_messages(string &$buffer): array {
+	$messages = [];
+
+	while (strlen($buffer) >= 4) {
+		$version = (ord($buffer[0]) << 8) | ord($buffer[1]);
+		$length  = (ord($buffer[2]) << 8) | ord($buffer[3]);
+
+		if ($version != 10) {
+			$messages[] = $buffer;
+			$buffer     = '';
+
+			break;
+		}
+
+		// shorter than an IPFIX header, the stream is out of step and can not be resynchronized
+		if ($length < 16) {
+			$buffer = '';
+
+			break;
+		}
+
+		if (strlen($buffer) < $length) {
+			break;
+		}
+
+		$messages[] = substr($buffer, 0, $length);
+		$buffer     = (string) substr($buffer, $length);
+	}
+
+	return $messages;
 }

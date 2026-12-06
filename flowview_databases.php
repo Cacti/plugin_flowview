@@ -665,6 +665,11 @@ function view_db_table($tab, &$tabs): void {
 
 	$display_text = get_all_columns();
 
+	if (!isset($tabs[$tab])) {
+		print __esc("FATAL: Unknown Database Table %s", $tab, 'flowview') . PHP_EOL;
+		exit;
+	}
+
 	$table_det     = $tabs[$tab];
 	$columns       = array_map('trim', explode(',', $table_det['columns']));
 	$search        = array_map('trim', explode(',', $table_det['search']));
@@ -712,11 +717,13 @@ function view_db_table($tab, &$tabs): void {
 	$filters = array(
 		'rows' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
 			'pageset' => true,
 			'default' => '-1'
 		],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 		],
 		'filter' => [
@@ -785,7 +792,7 @@ function view_db_table($tab, &$tabs): void {
 				$column = '`' . trim($column) . '`';
 
 				if ($index == 0) {
-					$sql_where .= ($sql_where != '' ? ' OR (':'WHERE (') . "$column LIKE ?";
+					$sql_where .= ($sql_where != '' ? ' AND (':'WHERE (') . "$column LIKE ?";
 				} else {
 					$sql_where .= ' OR ' . "$column LIKE ?";
 				}
@@ -815,7 +822,7 @@ function view_db_table($tab, &$tabs): void {
 	?>
 	<tr class='even'>
 		<td>
-			<form id='form' action='flowview_databases.php&tab=dns_cache'>
+			<form id='form' action='flowview_databases.php?tab=<?php print html_escape($tab);?>'>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1138,11 +1145,13 @@ function view_dns_cache(): void {
 	$filters = array(
 		'rows' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
 			'pageset' => true,
 			'default' => '-1'
 		],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 		],
 		'filter' => [
@@ -1186,7 +1195,7 @@ function view_dns_cache(): void {
 	?>
 	<tr class='even'>
 		<td>
-			<form id='form' action='flowview_databases.php&tab=dns_cache'>
+			<form id='form' action='flowview_databases.php?tab=dns_cache'>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1332,9 +1341,9 @@ function view_dns_cache(): void {
 	/* sort naturally if the IP is in the sort */
 	$sort_type = get_database_sort_type();
 
-	if (strpos($sql_order, 'ip ') !== false) {
+	if (strpos($sql_order, '`ip` ') !== false) {
 		if ($sort_type == 'natural') {
-			$sql_order = str_replace('ip ', 'NATURAL_SORT_KEY(ip) ', $sql_order);
+			$sql_order = str_replace('`ip` ', 'NATURAL_SORT_KEY(`ip`) ', $sql_order);
 		}
 	}
 
@@ -1444,11 +1453,13 @@ function view_routes($tab): void {
 	$filters = array(
 		'rows' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
 			'pageset' => true,
 			'default' => '-1'
 		],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 		],
 		'filter' => [
@@ -1504,7 +1515,7 @@ function view_routes($tab): void {
 						<?php print __('IP Version', 'flowview');?>
 					</td>
 					<td>
-						<select id='version' name='verified'>
+						<select id='version' name='version'>
 							<option value='-1'<?php print (get_request_var('version') == '-1' ? ' selected>':'>') . __('Any', 'flowview');?></option>
 							<option value='0'<?php print (get_request_var('version') == '0' ? ' selected>':'>') . __('IPv4', 'flowview');?></option>
 							<option value='1'<?php print (get_request_var('version') == '1' ? ' selected>':'>') . __('IPv6', 'flowview');?></option>
@@ -1706,7 +1717,7 @@ function view_routes($tab): void {
 	/* sort naturally if the route is in the sort */
 	if (strpos($sql_order, '`route` ') !== false) {
 		if ($sort_type == 'natural') {
-			$sql_order = str_replace('route ', 'NATURAL_SORT_KEY(`route`) ', $sql_order);
+			$sql_order = str_replace('`route` ', 'NATURAL_SORT_KEY(`route`) ', $sql_order);
 		}
 	}
 
