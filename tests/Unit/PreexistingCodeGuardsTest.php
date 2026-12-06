@@ -41,13 +41,11 @@ it('passes the report format loader a boolean report tag', function () {
 		define('DEFAULT_TIMESPAN', 1800);
 	}
 
-	if (!function_exists('reports_load_format_file')) {
-		function reports_load_format_file($format_file, &$output, &$report_tag_included, &$theme): bool {
-			$GLOBALS['__test_report_tag_argument'] = $report_tag_included;
+	$GLOBALS['__test_report_format_loader'] = function ($format_file, &$output, &$report_tag_included, &$theme): bool {
+		$GLOBALS['__test_report_tag_argument'] = $report_tag_included;
 
-			throw new RuntimeException('format loader reached');
-		}
-	}
+		throw new RuntimeException('format loader reached');
+	};
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 1, 'title' => 'Nightly', 'query_id' => 0, 'format_file' => '']);
 	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 1, 'name' => 'Top talkers', 'timespan' => GT_LAST_HOUR]);
 

@@ -53,6 +53,61 @@ it('skips a schedule whose Filter is disabled before running it', function () {
 		->and(plugin_test_db_calls('db_fetch_cell', 'FROM plugin_config'))->toBeEmpty();
 });
 
+it('logs a schedule whose report has no rows, without reading a result it does not have', function () {
+	if (!function_exists('cacti_session_close')) {
+		function cacti_session_close(): void {
+		}
+	}
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 5, 'title' => 'Nightly', 'query_id' => 42, 'format_file' => ''));
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 42, 'name' => 'Top Talkers', 'timespan' => 0));
+
+	// the report finds no Filter row, so it has no result
+	plugin_flowview_run_schedule(5, 11);
+
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Returned not Data');
+});
+
+it('runs the queue entry Cacti passes, whichever Cacti starts it', function ($options, $expected) {
+	expect(flowview_schedule_queue_id($options))->toBe($expected);
+})->with(array(
+	'Cacti 1.3, with the schedule and the queue entry' => array(array('report-id' => '7', 'queue-id' => '42'), 42),
+	'Cacti 1.2, with the queue entry alone'            => array(array('report-id' => '42'), 42),
+	'a repeated option'                                => array(array('report-id' => array('1', '42')), 42),
+	'neither'                                          => array(array('scheduled' => false), 0),
+));
+
+it('removes the entries a scheduler that ended left running, so their schedules are queued again', function () {
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('id' => 31, 'name' => 'Nightly', 'source_id' => 5),
+	));
+
+	// no report child holds a registration for the schedule
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+
+	expect(flowview_schedule_clear_stale_runs())->toBe(1)
+		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM reports_queued')[0]['params'])->toBe(array('flowview', 'running'))
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['params'])->toBe(array('flowsched', 'child_5'))
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM reports_queued'), 'params'))->toBe(array(array(31, 'running')))
+		->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain("'Nightly' (Schedule 5)");
+});
+
+it('keeps the entry of a report still running after its scheduler was killed', function () {
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('id' => 31, 'name' => 'Nightly', 'source_id' => 5),
+		array('id' => 32, 'name' => 'Weekly', 'source_id' => 6),
+	));
+
+	// the Nightly child is still registered and within its timeout, the Weekly one is gone
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+
+	expect(flowview_schedule_clear_stale_runs())->toBe(1)
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['sql'])->toContain('UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()')
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM reports_queued'), 'params'))->toBe(array(array(32, 'running')))
+		->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain("Keeping the FlowView Scheduled Report 'Nightly'");
+});
+
 /*
  * Schedule anchoring, kept in step with Cacti core's api_scheduler fixes: a
  * zero interval or unparsable base time is refused instead of looping or
