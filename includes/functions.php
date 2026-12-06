@@ -2472,6 +2472,11 @@ function flowview_schedule_queue_id(array $options): int {
  * while it has an entry, so without this its reports would stop.  The entry
  * is removed rather than run again, as its report may already have been sent.
  *
+ * The report child of a scheduler that was killed can still be running, and
+ * it reads its recipients from the entry, so an entry is kept while its child
+ * holds a registration that has not timed out.  Once that has timed out, or
+ * there is none, the entry is removed.
+ *
  * @return int The entries removed
  */
 function flowview_schedule_clear_stale_runs(): int {
@@ -2481,16 +2486,33 @@ function flowview_schedule_clear_stale_runs(): int {
 		AND status = ?',
 		['flowview', 'running']);
 
+	$removed = 0;
+
 	foreach ($stale as $entry) {
+		$child = (int) db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM processes
+			WHERE tasktype = ?
+			AND taskname = ?
+			AND UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()',
+			['flowsched', 'child_' . $entry['source_id']]);
+
+		if ($child > 0) {
+			cacti_log(sprintf("NOTE: Keeping the FlowView Scheduled Report '%s' (Schedule %s) left running by a scheduler that ended, as its report is still running", $entry['name'], $entry['source_id']), false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
+
+			continue;
+		}
+
 		cacti_log(sprintf("WARNING: Removing the FlowView Scheduled Report '%s' (Schedule %s) that a scheduler which ended left running, so the Schedule is queued again", $entry['name'], $entry['source_id']), false, 'FLOWVIEW');
 
 		db_execute_prepared('DELETE FROM reports_queued
 			WHERE id = ?
 			AND status = ?',
 			[$entry['id'], 'running']);
+
+		$removed++;
 	}
 
-	return cacti_sizeof($stale);
+	return $removed;
 }
 
 /**

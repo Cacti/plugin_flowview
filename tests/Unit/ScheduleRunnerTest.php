@@ -82,10 +82,30 @@ it('removes the entries a scheduler that ended left running, so their schedules 
 		array('id' => 31, 'name' => 'Nightly', 'source_id' => 5),
 	));
 
+	// no report child holds a registration for the schedule
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+
 	expect(flowview_schedule_clear_stale_runs())->toBe(1)
 		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM reports_queued')[0]['params'])->toBe(array('flowview', 'running'))
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['params'])->toBe(array('flowsched', 'child_5'))
 		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM reports_queued'), 'params'))->toBe(array(array(31, 'running')))
 		->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain("'Nightly' (Schedule 5)");
+});
+
+it('keeps the entry of a report still running after its scheduler was killed', function () {
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('id' => 31, 'name' => 'Nightly', 'source_id' => 5),
+		array('id' => 32, 'name' => 'Weekly', 'source_id' => 6),
+	));
+
+	// the Nightly child is still registered and within its timeout, the Weekly one is gone
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+
+	expect(flowview_schedule_clear_stale_runs())->toBe(1)
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['sql'])->toContain('UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()')
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM reports_queued'), 'params'))->toBe(array(array(32, 'running')))
+		->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain("Keeping the FlowView Scheduled Report 'Nightly'");
 });
 
 /*
