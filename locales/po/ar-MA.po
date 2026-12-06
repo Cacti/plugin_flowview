@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Arabic (Morocco)\n"
@@ -47,18 +47,6 @@ msgstr "حذف"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "تم مسح ذاكرة التخزين المؤقت لنظام أسماء النطاقات.  سيتم إعادة ملئها مع ورود السجلات."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "تفاصيل سجل مسار الإنترنت"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "تفاصيل الوكيل المعتمد"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "لم يتم العثور على تفاصيل"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -733,7 +721,7 @@ msgstr "المستمع المراد استخدامه للتصفية."
 msgid "UDP Protocol"
 msgstr "بروتوكول IP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "مفعل"
 
@@ -958,6 +946,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "تم تنظيف %s من الأجزاء المخزنة مؤقتاً التي لم تطابق أي فلتر."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "تؤثر التغييرات على هذا الفلتر في نتائجه المخزنة مؤقتًا، لذا بدأ تجسيدها في الخلفية. يظهر تقدمه في صفحة الفلاتر ويتم الإبلاغ عن نتائجه في سجل Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "بدأ التجسيد المادي لعدد %d فلتر (فلاتر) في الخلفية. يوجد بالفعل %d فلتر (فلاتر) قيد التجسيد المادي. يتم الإبلاغ عن نتائجه في سجل Cacti."
@@ -970,6 +964,11 @@ msgstr "بدأ التجسيد المادي لعدد %d فلتر (فلاتر) ف�
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "تتم بالفعل تهيئة الفلتر (الفلاتر) المحدد. يرجى المحاولة مرة أخرى بعد انتهاء العملية."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1020,6 +1019,10 @@ msgid "ID"
 msgstr "الهویة الشخصیة"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "التجسيد"
 
@@ -1066,6 +1069,14 @@ msgstr "خطأ: حقل فرز جديد غير مناسب. حقل الفرز لن
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "اسم المضيف القرار"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "نعم"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "لا"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1367,14 +1378,6 @@ msgstr "البريد الإلكتروني/القائمة"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "عمليات الإرسال المسجلة"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "لا"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "نعم"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2033,6 +2036,24 @@ msgstr "الأدوار"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "الاشخاص"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "معطل"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "تفاصيل سجل مسار الإنترنت"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "تفاصيل الوكيل المعتمد"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "لم يتم العثور على تفاصيل"
 
 #: includes/functions-pre13.php
 #, php-format
