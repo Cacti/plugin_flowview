@@ -64,7 +64,7 @@ function flowview_e2e_config(): ?array {
 		'dsn'   => 'mysql:host=' . (getenv('FLOWVIEW_E2E_DB_HOST') ?: '127.0.0.1') . ';dbname=' . $db,
 		'user'  => (string) getenv('FLOWVIEW_E2E_DB_USER'),
 		'pass'  => (string) getenv('FLOWVIEW_E2E_DB_PASS'),
-		'cacti' => getenv('FLOWVIEW_E2E_CACTI') ?: dirname(__DIR__, 3),
+		'cacti' => getenv('FLOWVIEW_E2E_CACTI') ?: dirname(__DIR__, 4),
 	];
 }
 
