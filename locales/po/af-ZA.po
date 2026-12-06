@@ -48,15 +48,15 @@ msgstr "Skrap"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS-kas is skoongemaak. Dit sal weer aangevul word namate rekords inkom."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Internetroeteregister-besonderhede"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Besonderhede van gemagtigde agent"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Geen besonderhede gevind nie"
 
