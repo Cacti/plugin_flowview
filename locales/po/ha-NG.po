@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -47,18 +47,6 @@ msgstr "Share"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "An share Adanar DNS.  Zai sake cika yayin da bayanai ke shigowa."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Bayanin Rajistar Hanyoyin Intanet"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Bayanin Wakilin da Aka Ba wa Izini"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Ba a Samu Cikakkun Bayanai ba"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -725,7 +713,7 @@ msgstr "Ka'idar IP da za a yi amfani da ita don wannan mai sauraro (listener)."
 msgid "UDP Protocol"
 msgstr "Ƙa'idar UDP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "An kunna"
 
@@ -950,6 +938,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "An yanke sashi/sassan cache %s waɗanda ba su dace da kowace Tacewa ba."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Canje-canjen da aka yi wa wannan Tacewa sun shafi sakamakonsa na cache, don haka an fara tabbatar da shi a baya.  Ana nuna ci gabansa a shafin Tacewa kuma ana ba da rahoton sakamakonsa a cikin rajistar Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "An fara shirya sakamakon Tacewa %d a ɓoye.  Ana cikin shirya sakamakon Tacewa %d tuni.  Ana bayar da rahoton sakamakonsu a cikin rajistar Cacti."
@@ -962,6 +956,11 @@ msgstr "An fara shirya sakamakon Tacewa %d a ɓoye.  Ana bayar da rahoton sakama
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Tacewar da aka zaɓa an riga ana aiwatar da su.  Da fatan za a sake gwadawa da zarar hakan ya ƙare."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1012,6 +1011,10 @@ msgid "ID"
 msgstr "Lambar ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Shirye-shiryen Sakamako"
 
@@ -1058,6 +1061,14 @@ msgstr "Filin Jeri"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Ƙuduri"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Eh"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "A'a"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1359,14 +1370,6 @@ msgstr "Imel/Jeri"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Aike-aiken da aka yi rajista"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "A'a"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Eh"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2025,6 +2028,24 @@ msgstr "Matsayoyin aiki"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Mutane"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "An kashe"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Bayanin Rajistar Hanyoyin Intanet"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Bayanin Wakilin da Aka Ba wa Izini"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Ba a Samu Cikakkun Bayanai ba"
 
 #: includes/functions-pre13.php
 #, php-format
