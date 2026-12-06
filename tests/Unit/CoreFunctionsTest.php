@@ -668,6 +668,38 @@ it('drops a queued Filter that was deleted rather than retrying it forever', fun
 		->and($deletes[0]['params'])->toBe(array('flowview_rematerialize_queue_8', 'tok8'));
 });
 
+it('drops a queued Filter that was disabled, as it is not materialized until it is enabled', function () {
+	$GLOBALS['__test_exec'] = array();
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	/* the queued entry, nothing materializing, and the Filter is not among the enabled ones */
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('name' => 'flowview_rematerialize_queue_8', 'value' => 'tok8'),
+	));
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+
+	expect(flowview_launch_queued_rematerializations())->toBe(array())
+		->and($GLOBALS['__test_exec'])->toBe(array())
+		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("AND enabled = 'on'")
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe(array(array('flowview_rematerialize_queue_8', 'tok8')));
+});
+
+it('tells whether a Filter is enabled, and takes every Filter as enabled before the upgrade', function () {
+	expect(flowview_filter_is_enabled(4))->toBeTrue()
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_flowview_queries'))->toBeEmpty();
+
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
+
+	expect(flowview_filter_is_enabled(4))->toBeFalse()
+		->and(flowview_filter_is_enabled(5))->toBeTrue()
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_flowview_queries')[0]['params'])->toBe(array(4));
+});
+
 it('ignores a non-positive id when queueing a rematerialization', function () {
 	flowview_queue_rematerialize(0);
 

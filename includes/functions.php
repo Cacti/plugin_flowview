@@ -832,8 +832,9 @@ function save_filter_form(): void {
 	/* the next visit takes the Filter as it is saved, such as dates saved without pressing Go */
 	flowview_reset_filter_session(get_request_var('query'));
 
-	/* a change to what is cached starts a materialization of the Filter in the background */
-	$queued = false;
+	/* a change to what is cached starts a materialization of the Filter in the background, unless it is disabled */
+	$queued   = false;
+	$material = $material && flowview_filter_is_enabled((int) get_request_var('query'));
 
 	if ($material) {
 		/* a Filter that is already being materialized is left to the active run,
@@ -877,8 +878,8 @@ function save_filter(): void {
 		flowview_exit();
 	}
 
-	/* a change to what is cached starts a materialization of the Filter in the background, and says so */
-	if ($material) {
+	/* a change to what is cached starts a materialization of the Filter in the background, and says so, unless it is disabled */
+	if ($material && flowview_filter_is_enabled((int) $id)) {
 		/* a Filter that is already being materialized is left to the active run,
 		 * which is working from the old settings, so queue a fresh rebuild that
 		 * the poller starts once that run finishes, and say which happened */
@@ -5117,10 +5118,13 @@ function flowview_launch_queued_rematerializations(): array {
 
 	$ids = array_keys($pending);
 
-	/* a Filter that was deleted while queued is dropped rather than retried forever */
+	/* a Filter that was deleted, or disabled, while queued is dropped rather than retried forever */
+	$enabled = flowview_filter_enabled_sql();
+
 	$existing = array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT id
 		FROM plugin_flowview_queries
-		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')' .
+		($enabled != '' ? ' AND ' . $enabled : ''),
 		$ids), 'id'));
 
 	foreach (array_diff($ids, $existing) as $gone) {

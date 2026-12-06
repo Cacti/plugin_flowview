@@ -5,7 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
-* issue: Give the Filters the enabled column their Enable and Disable actions set, also on an install already at this version, show whether each Filter is enabled on the Filters page, offer only enabled Filters for reports, new Scheduled Reports and the default Filter, and skip the Scheduled Reports of a disabled Filter (#296)
+* issue: Give the Filters the enabled column their Enable and Disable actions set, also on an install already at this version, show whether each Filter is enabled on the Filters page, offer only enabled Filters for reports, new Scheduled Reports and the default Filter, skip the Scheduled Reports of a disabled Filter, and stop materializing a disabled Filter until it is enabled again, when a materialization starts to catch it up (#296)
 
 * issue: Show the Summary report as a table, instead of warnings and N/A cells, when the Parallel Query is off
 * issue: Head the merged address column of the Source or Destination IP report as Source/Destination IP, as it was always headed Source IP

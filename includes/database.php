@@ -770,3 +770,24 @@ function flowview_get_filter_choices(int $keep_id = 0): array {
 
 	return $choices;
 }
+/**
+ * flowview_filter_is_enabled - Whether a Filter is enabled.  Every Filter is
+ * until the background upgrade has added the enabled column.
+ *
+ * @param int $id The Filter
+ *
+ * @return bool
+ */
+function flowview_filter_is_enabled(int $id): bool {
+	$enabled = flowview_filter_enabled_sql();
+
+	if ($enabled == '') {
+		return true;
+	}
+
+	return (int) flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM plugin_flowview_queries
+		WHERE id = ?
+		AND ' . $enabled,
+		[$id]) > 0;
+}

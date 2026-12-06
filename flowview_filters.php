@@ -143,17 +143,29 @@ function actions_filters(): void {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
 					flowview_db_execute_prepared("UPDATE plugin_flowview_queries SET enabled='on' WHERE id = ?", [$selected_items[$i]]);
 				}
+
+				// a Filter is not materialized while it is disabled, so it catches up now
+				if (cacti_sizeof(flowview_launch_materialize($selected_items))) {
+					raise_message('flowview_materialize', __('The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
+				}
 			} elseif (get_nfilter_request_var('drp_action') == '5') {
+				$enabled_items = array_values(array_filter($selected_items, fn ($id) => flowview_filter_is_enabled((int) $id)));
+				$disabled      = cacti_count($selected_items) - cacti_sizeof($enabled_items);
+
 				// the launch is noted, so the page shows the filters as running before the script registers them
-				$started = flowview_launch_materialize($selected_items);
-				$skipped = cacti_count($selected_items) - cacti_sizeof($started);
+				$started = cacti_sizeof($enabled_items) ? flowview_launch_materialize($enabled_items) : [];
+				$skipped = cacti_sizeof($enabled_items) - cacti_sizeof($started);
 
 				if (cacti_sizeof($started) && $skipped > 0) {
 					raise_message('flowview_materialize', __('Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log.', cacti_sizeof($started), $skipped, 'flowview'), MESSAGE_LEVEL_INFO);
 				} elseif (cacti_sizeof($started)) {
 					raise_message('flowview_materialize', __('Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log.', cacti_sizeof($started), 'flowview'), MESSAGE_LEVEL_INFO);
-				} else {
+				} elseif (cacti_sizeof($enabled_items)) {
 					raise_message('flowview_materialize', __('The selected Filter(s) are already being materialized.  Please try again once that has finished.', 'flowview'), MESSAGE_LEVEL_WARN);
+				}
+
+				if ($disabled > 0) {
+					raise_message('flowview_materialize_disabled', __('%d disabled Filter(s) were not materialized.  Enable them to materialize them.', $disabled, 'flowview'), MESSAGE_LEVEL_WARN);
 				}
 /*			} elseif (get_nfilter_request_var('drp_action') == '2') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
@@ -427,7 +439,7 @@ function show_filters(): void {
 			'display' => __('Enabled', 'flowview'),
 			'align' => 'right',
 			'sort' => 'ASC',
-			'tip' => __('A disabled Filter is not offered for reports or new Scheduled Reports, and its Scheduled Reports are not sent.', 'flowview')
+			'tip' => __('A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up.', 'flowview')
 		),
 		'nosort5' => array(
 			'display' => __('Materialization', 'flowview'),

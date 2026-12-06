@@ -116,6 +116,22 @@ describe('saving a Filter from its editor', function () {
 			->and(isset($_SESSION['flowview_rematerialize_saved']))->toBeFalse();
 	});
 
+	it('saves a disabled Filter without starting a materialization', function () {
+		$_REQUEST['sourceip'] = '10.0.0.2';
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
+		plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+
+		$GLOBALS['__test_exec'] = array();
+
+		expect(fn () => save_filter())->toThrow(FlowviewTestExit::class);
+
+		expect($GLOBALS['__test_exec'])->toBe(array())
+			->and(array_column($GLOBALS['__test_messages'], 0))->not->toContain('flowview_materialize_started')
+			->and(array_column($GLOBALS['__test_messages'], 0))->not->toContain('flowview_materialize_queued');
+	});
+
 	it('queues a fresh materialization and says so when one is already running for the Filter', function () {
 		$_REQUEST['sourceip'] = '10.0.0.2';
 
@@ -231,6 +247,18 @@ describe('saving a Filter from the report page', function () {
 
 		expect($params['statistics'])->toBe(0)
 			->and($params['printed'])->toBe(1);
+	});
+
+	it('starts no materialization when the printed sort field of a disabled Filter changes', function () use ($save) {
+		$GLOBALS['__test_exec'] = array();
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+
+		list($answer) = $save(array('sortfield' => 'packets'), plugin_test_stored_filter(array('statistics' => '0', 'printed' => '1', 'sortfield' => 'bytes')));
+
+		expect($answer)->toBe(array('rematerialize' => false, 'queued' => false))
+			->and($GLOBALS['__test_exec'])->toBe(array());
 	});
 
 	it('starts a materialization when the printed sort field changes, as it is part of the cache', function () use ($save) {
