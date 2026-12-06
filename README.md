@@ -686,11 +686,15 @@ once.  In an HA setup the table must be InnoDB, with a unique key on the task.
 | 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on FlowView's locks in an HA setup |
 
 On Cacti 1.2.29, 1.2.30 or 1.2.31 only, run the same change that 1.2.32 makes,
-once, against the Cacti database (on one node; the result replicates once the
-table is InnoDB).  The `DELETE` keeps the newest row of any task registered
-twice, as the unique key can not be added while duplicates exist:
+once, against the Cacti database, on one node and while the poller is stopped
+(between polling cycles).  The table becomes InnoDB first so that the `DELETE`,
+which keeps the newest row of any task registered twice, replicates to every
+node, and the unique key is added once those duplicates are gone:
 
 ```sql
+ALTER TABLE processes
+	ENGINE=InnoDB;
+
 DELETE older
 	FROM processes AS older
 	INNER JOIN processes AS newer
@@ -700,7 +704,6 @@ DELETE older
 	AND older.id < newer.id;
 
 ALTER TABLE processes
-	ENGINE=InnoDB,
 	ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`);
 ```
 
@@ -723,7 +726,9 @@ which should report `InnoDB` and a `task_key` of 3.  Do not run it on other
 Cacti versions: earlier releases are not supported by this FlowView, and
 later ones convert the table themselves.  A single database server without
 failover does not need the change, as one `MEMORY` registry is then shared by
-every process.
+every process.  With more than one Cacti host sharing the database, also use a
+Cacti release whose poller maintenance only prunes its own host's registry
+entries (Cacti/cacti#9353).
 
 ### Known limitations
 
