@@ -832,8 +832,9 @@ function save_filter_form(): void {
 	/* the next visit takes the Filter as it is saved, such as dates saved without pressing Go */
 	flowview_reset_filter_session(get_request_var('query'));
 
-	/* a change to what is cached starts a materialization of the Filter in the background */
-	$queued = false;
+	/* a change to what is cached starts a materialization of the Filter in the background, unless it is disabled */
+	$queued   = false;
+	$material = $material && flowview_filter_is_enabled((int) get_request_var('query'));
 
 	if ($material) {
 		/* a Filter that is already being materialized is left to the active run,
@@ -877,8 +878,8 @@ function save_filter(): void {
 		flowview_exit();
 	}
 
-	/* a change to what is cached starts a materialization of the Filter in the background, and says so */
-	if ($material) {
+	/* a change to what is cached starts a materialization of the Filter in the background, and says so, unless it is disabled */
+	if ($material && flowview_filter_is_enabled((int) $id)) {
 		/* a Filter that is already being materialized is left to the active run,
 		 * which is working from the old settings, so queue a fresh rebuild that
 		 * the poller starts once that run finishes, and say which happened */
@@ -1185,14 +1186,10 @@ function flowview_display_filter(): void {
 						<select id='query' name='query'>
 							<option value='-1'><?php print __('Select a Filter', 'flowview');?></option>
 							<?php
-							$queries = flowview_db_fetch_assoc('SELECT id, name
-								FROM plugin_flowview_queries
-								ORDER BY name');
+							$queries = flowview_get_filter_choices((int) get_request_var('query'));
 
-							if (cacti_sizeof($queries)) {
-								foreach($queries as $q) {
-									print "<option value='" . $q['id'] . "'" . (get_request_var('query') == $q['id'] ? ' selected':'') . '>' . html_escape($q['name']) . '</option>';
-								}
+							foreach($queries as $id => $name) {
+								print "<option value='" . $id . "'" . (get_request_var('query') == $id ? ' selected':'') . '>' . html_escape($name) . '</option>';
 							}
 							?>
 						</select>
@@ -2472,6 +2469,11 @@ function plugin_flowview_run_schedule($id, $report_id): void {
 
 	if (!cacti_sizeof($query)) {
 		cacti_log(sprintf('WARNING: Flowview Schedule %s references Query %s which no longer exists.  Skipping report generation.', $id, $schedule['query_id']), false, 'FLOWVIEW');
+		return;
+	}
+
+	if (isset($query['enabled']) && $query['enabled'] != 'on') {
+		cacti_log(sprintf('NOTE: Flowview Schedule %s uses Filter %s which is disabled.  Skipping report generation.', $id, $schedule['query_id']), false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 		return;
 	}
 
@@ -4765,6 +4767,28 @@ function flowview_shard_cache_schema_upgrade(): bool {
 }
 
 /**
+ * flowview_filter_state_schema_upgrade - Give the Filters the enabled column
+ * that the Enable and Disable actions of the Filters page set.  The Filters
+ * saved before it are enabled.  The table is left as it is when it does not
+ * exist yet, as it is then created with the column.
+ *
+ * @return bool false when the column could not be added
+ */
+function flowview_filter_state_schema_upgrade(): bool {
+	if (!flowview_db_table_exists('plugin_flowview_queries', false)) {
+		return true;
+	}
+
+	if (flowview_db_column_exists_now('plugin_flowview_queries', 'enabled')) {
+		return true;
+	}
+
+	cacti_log('Adding the enabled column to the plugin_flowview_queries table, so Filters can be disabled.', true, 'FLOWVIEW');
+
+	return flowview_db_execute("ALTER TABLE plugin_flowview_queries ADD COLUMN enabled char(2) NOT NULL default 'on' AFTER name") !== false;
+}
+
+/**
  * flowview_shard_cache_is_current - Decide whether a cached partition shard
  * still reflects its partition.  The cache stores the partition's
  * MIN(start_time), MAX(end_time) and MAX(sequence) from before it was built,
@@ -4948,6 +4972,7 @@ function flowview_launch_materialize(array $query_ids = [], array $partitions = 
  * more than one Filter matches, the most specific one wins deterministically:
  * an exact Listener first, then an exact Stream, then the lowest id.  An empty
  * array is returned when nothing matches, so the caller can omit the link.
+ * A disabled Filter is not a match.
  *
  * @param int    $device_id The graph host's Listener (device) id
  * @param string $ex_addr   The graph host's Stream (exporter) address
@@ -4955,10 +4980,13 @@ function flowview_launch_materialize(array $query_ids = [], array $partitions = 
  * @return array The matching Filter row, or an empty array when none matches
  */
 function flowview_graph_button_filter(int $device_id, string $ex_addr): array {
+	$enabled = flowview_filter_enabled_sql();
+
 	$filter = flowview_db_fetch_row_prepared('SELECT *
 		FROM plugin_flowview_queries
 		WHERE (device_id = ? OR device_id = 0)
-		AND (ex_addr = ? OR ex_addr = ? OR ex_addr = ? OR ex_addr = ?)
+		AND (ex_addr = ? OR ex_addr = ? OR ex_addr = ? OR ex_addr = ?)' .
+		($enabled != '' ? ' AND ' . $enabled : '') . '
 		ORDER BY (device_id = ?) DESC, (ex_addr = ?) DESC, id ASC
 		LIMIT 1',
 		[$device_id, $ex_addr, '-1', '', '0', $device_id, $ex_addr]);
@@ -5094,10 +5122,13 @@ function flowview_launch_queued_rematerializations(): array {
 
 	$ids = array_keys($pending);
 
-	/* a Filter that was deleted while queued is dropped rather than retried forever */
+	/* a Filter that was deleted, or disabled, while queued is dropped rather than retried forever */
+	$enabled = flowview_filter_enabled_sql();
+
 	$existing = array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT id
 		FROM plugin_flowview_queries
-		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')' .
+		($enabled != '' ? ' AND ' . $enabled : ''),
 		$ids), 'id'));
 
 	foreach (array_diff($ids, $existing) as $gone) {

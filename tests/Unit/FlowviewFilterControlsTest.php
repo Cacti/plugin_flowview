@@ -135,6 +135,38 @@ it('has the byte, packet and flow panels disabled in the page for a printed repo
 		->and($output)->toMatch("/id='flows' name='flows' [^>]*disabled>/");
 });
 
+it('shows the enabled Filters on the report page, and the one it shows labelled when it is disabled', function () {
+	plugin_test_reset();
+
+	$_REQUEST['query'] = 7;
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('name' => 'Old Ports', 'statistics' => 10, 'printed' => 0));
+
+	// the Listeners, Templates and Streams of includes/arrays.php, then the Filters
+	foreach (range(1, 3) as $unused) {
+		plugin_test_queue_db_result('db_fetch_assoc', array());
+	}
+
+	plugin_test_queue_db_result('db_fetch_assoc', array(
+		array('id' => 3, 'name' => 'Top Talkers', 'enabled' => 'on'),
+		array('id' => 7, 'name' => 'Old Ports', 'enabled' => ''),
+	));
+
+	ob_start();
+
+	try {
+		flowview_display_filter();
+	} catch (\Throwable $e) {
+		// as above, the part of the form that is checked is emitted first
+	}
+
+	$output = ob_get_clean();
+
+	expect($output)->toContain("<option value='3'>Top Talkers</option>")
+		->and($output)->toContain("<option value='7' selected>Old Ports (Disabled)</option>");
+});
+
 it('shows the Report only for a filter that has none, as it needs one', function () {
 	plugin_test_reset();
 

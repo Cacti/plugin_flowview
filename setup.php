@@ -634,12 +634,7 @@ function flowview_config_settings(): void {
 	}
 
 	if (flowview_db_table_exists('plugin_flowview_queries')) {
-		$queries = array_rekey(
-			flowview_db_fetch_assoc('SELECT id, name
-				FROM plugin_flowview_queries
-				ORDER BY name'),
-			'id', 'name'
-		);
+		$queries = flowview_get_filter_choices((int) read_config_option('flowview_default_filter'));
 	} else {
 		$queries = [];
 	}
@@ -1299,6 +1294,7 @@ function flowview_setup_table(): void {
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_queries` (
 		id int(11) unsigned NOT NULL AUTO_INCREMENT,
 		name varchar(255) NOT NULL,
+		enabled char(2) NOT NULL default 'on',
 		device_id int(11) unsigned NOT NULL,
 		template_id int(11) NOT NULL DEFAULT '0',
 		ex_addr varchar(46) NOT NULL DEFAULT '',
@@ -1517,8 +1513,14 @@ function flowview_graph_button($data): bool {
 
 	/* set the default filter if the admin had not */
 	if (empty($flowview_default_filter)) {
-		/* no default filter defined */
-		$flowview_default_filter = flowview_db_fetch_cell('SELECT id FROM plugin_flowview_queries LIMIT 1');
+		/* no default filter defined, so use the first enabled one */
+		$enabled = flowview_filter_enabled_sql();
+
+		$flowview_default_filter = flowview_db_fetch_cell('SELECT id
+			FROM plugin_flowview_queries' .
+			($enabled != '' ? ' WHERE ' . $enabled : '') . '
+			ORDER BY id
+			LIMIT 1');
 
 		if ($flowview_default_filter > 0) {
 			set_config_option('flowview_default_filter', $flowview_default_filter);

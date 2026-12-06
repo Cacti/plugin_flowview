@@ -190,11 +190,29 @@ if ($worker) {
 	exit(materialize_run_worker($query_ids[0], $nat, $start, $end));
 }
 
-/* the filters to materialize, all of them unless some were asked for */
+/* the filters to materialize, all of the enabled ones unless some were asked for */
+$enabled = flowview_filter_enabled_sql();
+
 if (!cacti_sizeof($query_ids)) {
 	$query_ids = array_map('intval', array_column(flowview_db_fetch_assoc('SELECT id
-		FROM plugin_flowview_queries
+		FROM plugin_flowview_queries' .
+		($enabled != '' ? ' WHERE ' . $enabled : '') . '
 		ORDER BY id'), 'id'));
+} elseif ($enabled != '') {
+	/* a disabled Filter is not materialized until it is enabled again */
+	$disabled = array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT id
+		FROM plugin_flowview_queries
+		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($query_ids), '?')) . ')
+		AND NOT ' . $enabled,
+		$query_ids), 'id'));
+
+	if (cacti_sizeof($disabled)) {
+		$query_ids = array_values(array_diff($query_ids, $disabled));
+
+		flowview_note_launched_materializations([], $disabled);
+
+		materialize_say(sprintf('NOTE: Query(s) %s are disabled, so they are skipped.  Enable them to materialize them.', implode(', ', $disabled)));
+	}
 }
 
 if (!cacti_sizeof($query_ids)) {

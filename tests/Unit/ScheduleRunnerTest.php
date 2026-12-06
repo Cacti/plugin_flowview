@@ -43,6 +43,16 @@ it('skips a schedule that no longer exists and logs why', function () {
 	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('Flowview Schedule 7 no longer exists');
 });
 
+it('skips a schedule whose Filter is disabled before running it', function () {
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 5, 'title' => 'Nightly', 'query_id' => 42));
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 42, 'name' => 'Top Talkers', 'enabled' => '', 'timespan' => 0));
+
+	plugin_flowview_run_schedule(5, 11);
+
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('uses Filter 42 which is disabled')
+		->and(plugin_test_db_calls('db_fetch_cell', 'FROM plugin_config'))->toBeEmpty();
+});
+
 /*
  * Schedule anchoring, kept in step with Cacti core's api_scheduler fixes: a
  * zero interval or unparsable base time is refused instead of looping or

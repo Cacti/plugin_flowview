@@ -518,6 +518,20 @@ it('omits the graph drilldown when no Filter is scoped to the host', function ()
 	expect(flowview_graph_button_filter(3, '10.1.1.1'))->toBe(array());
 });
 
+it('leaves a disabled Filter out of the graph drilldown, keeping its scoping', function () {
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 2, 'device_id' => 0, 'ex_addr' => '-1'));
+
+	expect(flowview_graph_button_filter(3, '10.1.1.1'))->toBe(array('id' => 2, 'device_id' => 0, 'ex_addr' => '-1'));
+
+	$call = plugin_test_db_calls('db_fetch_row_prepared', 'FROM plugin_flowview_queries')[0];
+
+	expect($call['sql'])->toContain("AND (ex_addr = ? OR ex_addr = ? OR ex_addr = ? OR ex_addr = ?) AND enabled = 'on'")
+		->and($call['sql'])->toContain('ORDER BY (device_id = ?) DESC, (ex_addr = ?) DESC, id ASC')
+		->and($call['params'])->toBe(array(3, '10.1.1.1', '-1', '', '0', 3, '10.1.1.1'));
+});
+
 it('queues a Filter for a fresh materialization under its own settings row', function () {
 	flowview_queue_rematerialize(4);
 	flowview_queue_rematerialize(7);
@@ -666,6 +680,38 @@ it('drops a queued Filter that was deleted rather than retrying it forever', fun
 		->and($GLOBALS['__test_exec'])->toBe(array())
 		->and($deletes)->toHaveCount(1)
 		->and($deletes[0]['params'])->toBe(array('flowview_rematerialize_queue_8', 'tok8'));
+});
+
+it('drops a queued Filter that was disabled, as it is not materialized until it is enabled', function () {
+	$GLOBALS['__test_exec'] = array();
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	/* the queued entry, nothing materializing, and the Filter is not among the enabled ones */
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('name' => 'flowview_rematerialize_queue_8', 'value' => 'tok8'),
+	));
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+
+	expect(flowview_launch_queued_rematerializations())->toBe(array())
+		->and($GLOBALS['__test_exec'])->toBe(array())
+		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("AND enabled = 'on'")
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe(array(array('flowview_rematerialize_queue_8', 'tok8')));
+});
+
+it('tells whether a Filter is enabled, and takes every Filter as enabled before the upgrade', function () {
+	expect(flowview_filter_is_enabled(4))->toBeTrue()
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_flowview_queries'))->toBeEmpty();
+
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '0');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '1');
+
+	expect(flowview_filter_is_enabled(4))->toBeFalse()
+		->and(flowview_filter_is_enabled(5))->toBeTrue()
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_flowview_queries')[0]['params'])->toBe(array(4));
 });
 
 it('ignores a non-positive id when queueing a rematerialization', function () {
@@ -2624,6 +2670,58 @@ describe('checking a cached shard against the flows of its partition', function 
 
 		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
 			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+	});
+});
+
+describe('the enabled state of a Filter', function () {
+	it('adds the enabled column to the Filters once, and reports a failure', function () {
+		$alter = "ALTER TABLE plugin_flowview_queries ADD COLUMN enabled char(2) NOT NULL default 'on' AFTER name";
+
+		// the Filters table exists
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+
+		expect(flowview_filter_state_schema_upgrade())->toBeTrue()
+			->and(array_column(plugin_test_db_calls('db_execute', 'ALTER TABLE'), 'sql'))->toBe(array($alter));
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_fail_sql'] = array($alter);
+
+		expect(flowview_filter_state_schema_upgrade())->toBeFalse();
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		expect(flowview_filter_state_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+
+		// a Filters table that is not there yet is created with it
+		plugin_test_reset();
+
+		expect(flowview_filter_state_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+	});
+
+	it('offers every Filter until the upgrade has added the enabled column', function () {
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
+
+		expect(flowview_get_filter_choices(3))->toBe(array(3 => 'Top Talkers'))
+			->and(flowview_filter_enabled_sql())->toBe('')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'FROM plugin_flowview_queries')[0]['sql'])->not->toContain('WHERE');
+	});
+
+	it('offers the enabled Filters, and the one in use labelled when it is disabled', function () {
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(
+			array('id' => 3, 'name' => 'Top Talkers', 'enabled' => 'on'),
+			array('id' => 7, 'name' => 'Old Ports', 'enabled' => ''),
+		));
+
+		expect(flowview_get_filter_choices(7))->toBe(array(3 => 'Top Talkers', 7 => 'Old Ports (Disabled)'))
+			->and(plugin_test_db_calls('db_fetch_assoc', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("WHERE (enabled = 'on' OR id = 7)")
+			->and(flowview_filter_enabled_sql('fq'))->toBe("fq.enabled = 'on'");
 	});
 });
 
