@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Xhosa\n"
@@ -47,18 +47,6 @@ msgstr "Cima"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "I-Cache ye-DNS icinyiwe.  Iza kuphinda izale njengoko iirekhodi zingena."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Iinkcukacha zobhaliso lwendlela ye-Intanethi"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Iinkcukacha ze-Ejenti eGunyazisiweyo"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Akukho Nkcukacha Zifunyenweyo"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -725,7 +713,7 @@ msgstr "Iprothokholi ye-IP eza kusetyenziswa kulo mmameli."
 msgid "UDP Protocol"
 msgstr "Iprothokholi ye-UDP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Ivuliwe"
 
@@ -950,6 +938,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Kucuthwe ii-shard ezikwi-cache ezi-%s ezingangqinelananga nasiphi na Isihluzi."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Utshintsho kwesi Sihluzi luchaphazela iziphumo zaso ezigcinwe kwi-cache, ngoko ke ukuveliswa kwaso kuqalisiwe ngasemva.  Inkqubela yaso iboniswa kwiphepha leeHluzi kwaye iziphumo zaso zixelwa kwilog ye-Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "Ukuveliswa kweSihluzi(iiSihluzi) ezi-%d kuqalisiwe ngasemva.  IiSihluzi ezi-%d sele ziveliswa.  Iziphumo zako zixelwa kwilog ye-Cacti."
@@ -962,6 +956,11 @@ msgstr "Ukuveliswa kweSihluzi(iiSihluzi) ezi-%d kuqalisiwe ngasemva.  Iziphumo z
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Isihluzi (iziHluzi) esikhethiweyo sele senziwa sibe ngokwenene. Nceda uzame kwakhona xa oko kugqityiwe."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1012,6 +1011,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Ukuveliswa"
 
@@ -1058,6 +1061,14 @@ msgstr "Umhlaba wokuhlela"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Isisombululo"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Ewe"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Hayi"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1359,14 +1370,6 @@ msgstr "I-imeyile/Uluhlu"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Izithumelo eziLogiweyo"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Hayi"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Ewe"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2025,6 +2028,24 @@ msgstr "Iindima"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Abantu"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "Icinyiwe"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Iinkcukacha zobhaliso lwendlela ye-Intanethi"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Iinkcukacha ze-Ejenti eGunyazisiweyo"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Akukho Nkcukacha Zifunyenweyo"
 
 #: includes/functions-pre13.php
 #, php-format
