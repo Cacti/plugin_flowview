@@ -47,15 +47,15 @@ msgstr "Обриши"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS кеш је испражњен. Поново ће се пунити како записи буду пристизали."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Детаљи регистра интернет рута"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Детаљи овлашћеног агента"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Детаљи нису пронађени"
 
