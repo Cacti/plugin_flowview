@@ -62,16 +62,10 @@ function plugin_test_query_filter(array $override = array()): array {
 	), $override);
 }
 
-function plugin_test_db_calls(string $fn, string $like): array {
-	return array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) use ($fn, $like) {
-		return $call['fn'] == $fn && strpos($call['sql'], $like) !== false;
-	}));
-}
-
 /* the partitions of a report, read after includes/arrays.php by run_flow_query() and get_tables_for_query() */
 function plugin_test_queue_partitions(array $tables): void {
 	foreach ($tables as $table) {
-		$_SESSION['sess_flowview_table_details'][$table] = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => '');
+		$_SESSION['sess_flowview_partition_bounds'][$table] = array('bounds' => array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => ''), 'time' => time());
 	}
 
 	$list = array_map(fn ($table) => array('table' => $table), $tables);
@@ -636,6 +630,42 @@ describe('a shard worker on the live partition', function () {
 		expect($cached)->toHaveCount(1)
 			->and($cached[0]['params'][3])->toBe(date('Y-m-d 00:00:00'))
 			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toHaveCount(1);
+	});
+
+	it('scans a cold partition again when flows were added since its shard was cached', function () use ($query, $shard) {
+		$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00');
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($bounds, array('max_sequence' => 10, 'results' => '[]')));
+		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_sequence' => 12)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
+
+		parallel_database_child_runner(5, 2);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache')[0]['params'])->toBe(array('abc', 'plugin_flowview_raw_2024002', ''))
+			->and(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toHaveCount(1)
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toHaveCount(1);
+	});
+
+	it('caches a shard with the newest flow read before the scan', function () use ($query, $shard) {
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache']['max_sequence'] = true;
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array());
+		plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'max_sequence' => 42));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
+
+		parallel_database_child_runner(5, 2);
+
+		$calls     = array_column($GLOBALS['__test_db_calls'], 'sql');
+		$signature = array_key_first(array_filter($calls, fn ($sql) => str_contains($sql, 'MAX(sequence)')));
+		$scan      = array_key_first(array_filter($calls, fn ($sql) => $sql === 'SELECT 1'));
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache')[0]['params'][5])->toBe(42)
+			->and($signature)->toBeLessThan($scan);
 	});
 });
 

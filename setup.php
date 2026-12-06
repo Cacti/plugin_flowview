@@ -119,8 +119,8 @@ function plugin_flowview_uninstall(): void {
 	$tables = array_rekey(
 		flowview_db_fetch_assoc('SELECT TABLE_NAME
 			FROM information_schema.TABLES
-			WHERE TABLE_NAME LIKE "plugin_flowview%"
-			OR TABLE_NAME LIKE "parallel_database%"'),
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND (TABLE_NAME LIKE "plugin_flowview%" OR TABLE_NAME LIKE "parallel_database%")'),
 		'TABLE_NAME', 'TABLE_NAME'
 	);
 
@@ -1412,6 +1412,7 @@ function flowview_setup_table(): void {
 		`map_partition` varchar(20) NOT NULL DEFAULT '',
 		`min_date` timestamp NOT NULL default '0000-00-00',
 		`max_date` timestamp NOT NULL default '0000-00-00',
+		`max_sequence` bigint(20) unsigned NOT NULL default '0',
 		`results` longblob NOT NULL DEFAULT '',
 		`date_created` timestamp DEFAULT current_timestamp(),
 		PRIMARY KEY (`md5sum`,`map_table`,`map_partition`))

@@ -235,9 +235,11 @@ if ($maint) {
 
 	flowview_debug('Removing partitioned tables with suffix less than ' . $remove_lessthan);
 
+	// only this database's partitions, so a copy of it on the same server is never read for what to drop
 	$tables = flowview_db_fetch_assoc("SELECT TABLE_NAME
 		FROM INFORMATION_SCHEMA.TABLES
-		WHERE TABLE_NAME LIKE 'plugin_flowview_raw_%'
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE 'plugin_flowview_raw_%'
 		ORDER BY TABLE_NAME");
 
 	$dropped = 0;

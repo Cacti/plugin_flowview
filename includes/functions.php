@@ -38,6 +38,15 @@ if (!defined('FLOWVIEW_LIVE_SHARD_MARKER')) {
 	define('FLOWVIEW_ALTER_LOCK_WAIT', 7200);
 }
 
+if (!defined('FLOWVIEW_COLD_GRACE')) {
+	// a partition is cold, so cached and converted, only this long after its time window ends on this host's clock
+	define('FLOWVIEW_COLD_GRACE', 900);
+	// a cold partition's bounds are kept in the session for this long
+	define('FLOWVIEW_PARTITION_BOUNDS_TTL', 3600);
+	// a launched materialization shows as running for this long, or until it registers
+	define('FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW', 30);
+}
+
 // reports_run()/reports_queue()/reports_log_and_notify() became native in
 // Cacti 1.3. Whether core will declare them is fixed by the Cacti version at
 // bootstrap, so gate the pre-1.3 shims on that rather than on function_exists():
@@ -852,6 +861,9 @@ function save_filter(): void {
 	$material = flowview_filter_form_is_material($save);
 
 	$id = flowview_sql_save($save, 'plugin_flowview_queries', 'id', true);
+
+	// its cache keys follow from its settings
+	flowview_forget_filter_md5sums((int) $id);
 
 	if (is_error_message()) {
 		raise_message(2);
@@ -2797,11 +2809,13 @@ function get_tables_for_query($start, $end = null) {
 
 	$tables = flowview_db_fetch_assoc('SELECT TABLE_NAME AS `table`
 		FROM information_schema.TABLES
-		WHERE TABLE_NAME LIKE "plugin_flowview_raw_%"');
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE "plugin_flowview_raw_%"');
 
 	if (cacti_sizeof($tables)) {
 		/* a materialization worker scans only the partitions of its batch */
 		$allowed = $GLOBALS['flowview_partition_allowlist'] ?? null;
+		$cold    = array_flip(flowview_get_cold_partitions(array_column($tables, 'table')));
 
 		foreach($tables as $t) {
 			if (is_array($allowed) && !isset($allowed[$t['table']])) {
@@ -2819,17 +2833,7 @@ function get_tables_for_query($start, $end = null) {
 			if ($partition >= $start_part && $partition <= $end_part) {
 				$inc_tables[$t['table']]['table_name'] = $t['table'];
 
-				if (!isset($_SESSION['sess_flowview_table_details'][$t['table']])) {
-					$details = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, '' AS table_partition FROM {$t['table']}");
-
-					if (!cacti_sizeof($details)) {
-						cacti_log("WARNING: No Details for {$t['table']} returned");
-					}
-
-					$_SESSION['sess_flowview_table_details'][$t['table']] = $details;
-				} else {
-					$details = $_SESSION['sess_flowview_table_details'][$t['table']];
-				}
+				$details = flowview_partition_bounds($t['table'], isset($cold[$t['table']]));
 
 				$inc_tables[$t['table']]['table_partition'] = $details['table_partition'];
 				$inc_tables[$t['table']]['min_date']        = $details['min_date'];
@@ -2839,6 +2843,46 @@ function get_tables_for_query($start, $end = null) {
 	}
 
 	return $inc_tables;
+}
+
+/**
+ * flowview_partition_bounds - The time of the earliest and the latest flow in
+ * a raw partition.  A partition still receiving flows is read every time, as
+ * its bounds keep moving.  A cold one is kept in the session for
+ * FLOWVIEW_PARTITION_BOUNDS_TTL seconds, so a report over many partitions does
+ * not read them all again, and a flow that still arrives late is seen within
+ * that time.
+ *
+ * @param string $table The raw partition table
+ * @param bool   $cold  Whether the partition is cold
+ *
+ * @return array min_date, max_date and table_partition
+ */
+function flowview_partition_bounds(string $table, bool $cold): array {
+	// earlier releases kept the bounds of every partition for the whole session, live ones included
+	unset($_SESSION['sess_flowview_table_details']);
+
+	$kept = $_SESSION['sess_flowview_partition_bounds'][$table] ?? null;
+
+	if ($cold && is_array($kept) && time() - (int) $kept['time'] < FLOWVIEW_PARTITION_BOUNDS_TTL) {
+		return $kept['bounds'];
+	}
+
+	$details = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, '' AS table_partition FROM $table");
+
+	if (!cacti_sizeof($details)) {
+		cacti_log("WARNING: No Details for $table returned");
+
+		return ['min_date' => '', 'max_date' => '', 'table_partition' => ''];
+	}
+
+	if ($cold) {
+		$_SESSION['sess_flowview_partition_bounds'][$table] = ['bounds' => $details, 'time' => time()];
+	} else {
+		unset($_SESSION['sess_flowview_partition_bounds'][$table]);
+	}
+
+	return $details;
 }
 
 /**
@@ -4550,10 +4594,57 @@ function flowview_get_materialize_range(array $tables): array|false {
 }
 
 /**
+ * flowview_partition_signature - What a cached shard is checked against: the
+ * partition's MIN(start_time), MAX(end_time) and MAX(sequence).  The raw
+ * partitions are only ever added to, and sequence is their auto increment
+ * key, so any flow added since moves MAX(sequence), even one inside the time
+ * bounds.  All three are read from an index.
+ *
+ * @param string $table The raw partition table
+ *
+ * @return array min_date, max_date and max_sequence, or empty when unknown
+ */
+function flowview_partition_signature(string $table): array {
+	$row = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence
+		FROM $table");
+
+	return cacti_sizeof($row) ? $row : [];
+}
+
+/**
+ * flowview_shard_cache_has_signature - Whether the shard cache keeps the
+ * partition's MAX(sequence), which the upgrade adds.
+ *
+ * @return bool
+ */
+function flowview_shard_cache_has_signature(): bool {
+	return (bool) flowview_db_column_exists('parallel_database_query_shard_cache', 'max_sequence', false);
+}
+
+/**
+ * flowview_shard_cache_schema_upgrade - Give the shard cache the column that
+ * keeps each partition's MAX(sequence).  The cache is left as it is when it
+ * does not exist yet, as it is then created with the column.
+ *
+ * @return bool false when the column could not be added
+ */
+function flowview_shard_cache_schema_upgrade(): bool {
+	if (!flowview_db_table_exists('parallel_database_query_shard_cache', false) || flowview_db_column_exists_now('parallel_database_query_shard_cache', 'max_sequence')) {
+		return true;
+	}
+
+	cacti_log('Adding max_sequence to the parallel_database_query_shard_cache table, so a cached shard is checked against the flows added since.', true, 'FLOWVIEW');
+
+	return flowview_db_execute("ALTER TABLE parallel_database_query_shard_cache
+		ADD COLUMN max_sequence bigint(20) unsigned NOT NULL default '0' AFTER max_date") !== false;
+}
+
+/**
  * flowview_shard_cache_is_current - Decide whether a cached partition shard
  * still reflects its partition.  The cache stores the partition's
- * MIN(start_time) and MAX(end_time) from when it was built, so it is current
- * only while the partition still reports the same bounds.
+ * MIN(start_time), MAX(end_time) and MAX(sequence) from before it was built,
+ * so it is current only while the partition still reports the same.  A shard
+ * cached before MAX(sequence) was kept is checked by its bounds alone.
  *
  * The raw tables keep microseconds but the cache keeps whole seconds, which
  * the database either rounds or truncates, so a difference of one second is
@@ -4578,6 +4669,10 @@ function flowview_shard_cache_is_current(array $cached, array $current): bool {
 		}
 	}
 
+	if (!empty($cached['max_sequence']) && (string) $cached['max_sequence'] !== (string) ($current['max_sequence'] ?? '')) {
+		return false;
+	}
+
 	return true;
 }
 
@@ -4596,19 +4691,22 @@ function flowview_shard_cache_is_current(array $cached, array $current): bool {
  * @return array The number of shards kept and removed
  */
 function flowview_invalidate_stale_shard_cache(array $only = []): array {
-	$kept    = 0;
-	$removed = 0;
-	$current = [];
+	$kept      = 0;
+	$removed   = 0;
+	$current   = [];
+	$signature = flowview_shard_cache_has_signature();
+	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence' : '');
+	$cold      = null;
 
 	if (cacti_sizeof($only)) {
-		$cache = flowview_db_fetch_assoc_prepared('SELECT md5sum, map_table, map_partition, min_date, max_date
+		$cache = flowview_db_fetch_assoc_prepared('SELECT ' . $columns . '
 			FROM parallel_database_query_shard_cache
 			WHERE map_table IN (' . implode(', ', array_fill(0, cacti_sizeof($only), '?')) . ')
 			AND map_partition != \'' . FLOWVIEW_LIVE_SHARD_MARKER . '\'
 			ORDER BY map_table',
 			array_values($only));
 	} else {
-		$cache = flowview_db_fetch_assoc('SELECT md5sum, map_table, map_partition, min_date, max_date
+		$cache = flowview_db_fetch_assoc('SELECT ' . $columns . '
 			FROM parallel_database_query_shard_cache
 			WHERE map_partition != \'' . FLOWVIEW_LIVE_SHARD_MARKER . '\'
 			ORDER BY map_table');
@@ -4620,14 +4718,27 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 
 			if (!isset($current[$table])) {
 				if (preg_match('/^plugin_flowview_raw_[0-9]+$/', $table) && flowview_db_table_exists($table)) {
-					$current[$table] = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date
-						FROM $table");
+					$current[$table] = flowview_partition_signature($table);
 				} else {
 					$current[$table] = [];
 				}
 			}
 
 			if (cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
+				// a shard from before MAX(sequence) was kept takes it on once its partition is cold, which is checked from then on
+				if ($signature && empty($entry['max_sequence']) && !empty($current[$table]['max_sequence'])) {
+					$cold ??= array_flip(flowview_get_cold_partitions(flowview_get_partition_tables()));
+				}
+
+				if ($signature && empty($entry['max_sequence']) && isset($cold[$table]) && !empty($current[$table]['max_sequence'])) {
+					flowview_db_execute_prepared('UPDATE parallel_database_query_shard_cache
+						SET max_sequence = ?
+						WHERE md5sum = ?
+						AND map_table = ?
+						AND map_partition = ?',
+						[$current[$table]['max_sequence'], $entry['md5sum'], $entry['map_table'], $entry['map_partition']]);
+				}
+
 				$kept++;
 
 				continue;
@@ -4701,6 +4812,8 @@ function flowview_launch_materialize(array $query_ids = [], array $partitions = 
 	}
 
 	exec_background(read_config_option('path_php_binary'), $arguments);
+
+	flowview_note_launched_materializations($targets);
 
 	return $targets;
 }
@@ -4948,9 +5061,11 @@ function flowview_partition_sort_key(string $table): string {
  * @return array
  */
 function flowview_get_partition_tables(): array {
+	// only this database's partitions, not those of a copy of it on the same server
 	$tables = flowview_db_fetch_assoc('SELECT TABLE_NAME AS `table`
 		FROM information_schema.TABLES
-		WHERE TABLE_NAME LIKE "plugin_flowview_raw_%"');
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE "plugin_flowview_raw_%"');
 
 	$partitions = [];
 
@@ -5001,31 +5116,34 @@ function flowview_is_full_scan(int $start, int $end, int $partition_start, int $
 }
 
 /**
- * flowview_remove_live_partition_cache - Remove anything cached for the live
- * partition, from before it was kept out of the cache.  It would never be
- * used, as the live partition is no longer scanned as a full scan, but it
- * would be counted as materialized.
+ * flowview_remove_live_partition_cache - Remove anything cached for the hot
+ * partitions, see flowview_get_hot_partitions(), such as what was cached
+ * before a partition still being written was told apart from a cold one.  It
+ * would never be used, as a hot partition is not scanned as a full scan, but
+ * it would be counted as materialized.
  *
  * @return int How many cached results were removed
  */
 function flowview_remove_live_partition_cache(): int {
-	$live = flowview_get_live_partition();
+	$hot = flowview_get_hot_partitions(flowview_get_partition_tables());
 
-	if ($live == '') {
+	if (!cacti_sizeof($hot)) {
 		return 0;
 	}
 
+	$in = implode(', ', array_fill(0, cacti_sizeof($hot), '?'));
+
 	$cached = (int) flowview_db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM parallel_database_query_shard_cache
-		WHERE map_table = ?
+		WHERE map_table IN (' . $in . ')
 		AND map_partition != \'' . FLOWVIEW_LIVE_SHARD_MARKER . '\'',
-		[$live]);
+		$hot);
 
 	if ($cached > 0) {
 		flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
-			WHERE map_table = ?
+			WHERE map_table IN (' . $in . ')
 			AND map_partition != \'' . FLOWVIEW_LIVE_SHARD_MARKER . '\'',
-			[$live]);
+			$hot);
 	}
 
 	return $cached;
@@ -5132,25 +5250,53 @@ function flowview_live_shard_expire(): void {
 }
 
 /**
- * flowview_get_cold_partitions - The partitions that have rotated.  The
- * newest partition is the one still receiving flows, every older one is cold.
+ * flowview_get_cold_partitions - The partitions that have stopped receiving
+ * flows.  The collector files a flow under the exporter's clock, so a newer
+ * table name alone does not mean an older partition is finished: an exporter
+ * whose clock is ahead creates a newer table while the current one is still
+ * being written, and one whose clock is behind keeps writing the previous one.
+ * A partition is cold once it is not the newest and its time window ended
+ * FLOWVIEW_COLD_GRACE seconds ago by this host's clock.
  *
- * @param array $tables The partition tables
+ * @param array    $tables The partition tables
+ * @param int|null $now    The time to judge by, now when null
  *
  * @return array
  */
-function flowview_get_cold_partitions(array $tables): array {
-	$keys = array_map('flowview_partition_sort_key', $tables);
+function flowview_get_cold_partitions(array $tables, ?int $now = null): array {
+	$keys = array_filter(array_map('flowview_partition_sort_key', $tables));
 
-	if (!cacti_sizeof($keys)) {
+	if ($keys === []) {
 		return [];
 	}
 
 	$newest = max($keys);
+	$now ??= time();
 
-	return array_values(array_filter($tables, function ($table) use ($newest) {
-		return flowview_partition_sort_key($table) < $newest;
+	return array_values(array_filter($tables, function ($table) use ($newest, $now) {
+		$key = flowview_partition_sort_key($table);
+		$end = flowview_table_name_to_time($table, 'end_time');
+
+		return $key !== '' && $key < $newest && $end !== false && $end + FLOWVIEW_COLD_GRACE <= $now;
 	}));
+}
+
+/**
+ * flowview_get_hot_partitions - The partitions that may still be receiving
+ * flows: the newest, and any whose time window has not ended long enough ago
+ * to be cold.  Nothing is cached for them.
+ *
+ * @param array    $tables The partition tables
+ * @param int|null $now    The time to judge by, now when null
+ *
+ * @return array
+ */
+function flowview_get_hot_partitions(array $tables, ?int $now = null): array {
+	$tables = array_values(array_filter($tables, function ($table) {
+		return flowview_partition_sort_key($table) !== '';
+	}));
+
+	return array_values(array_diff($tables, flowview_get_cold_partitions($tables, $now)));
 }
 
 /**
@@ -5201,28 +5347,24 @@ function flowview_materialize_batch_size(int $current, bool $timed_out, int $thr
 
 /**
  * flowview_get_rotated_partitions - The partitions that went cold since the
- * previous newest partition was recorded.  That partition was still hot then,
- * so it is the first of them, and the newest partition is still hot now.
+ * oldest hot partition was recorded.  That partition, and every newer one,
+ * was still hot then, so what is cold of them now has just gone cold.
  *
- * @param array  $tables   The partition tables
- * @param string $previous The newest partition recorded by the previous cycle
+ * @param array    $tables   The partition tables
+ * @param string   $previous The oldest hot partition recorded by the previous cycle
+ * @param int|null $now      The time to judge by, now when null
  *
  * @return array
  */
-function flowview_get_rotated_partitions(array $tables, string $previous): array {
+function flowview_get_rotated_partitions(array $tables, string $previous, ?int $now = null): array {
 	$previous_key = flowview_partition_sort_key($previous);
-	$keys         = array_map('flowview_partition_sort_key', $tables);
 
-	if ($previous_key === '' || !cacti_sizeof($keys)) {
+	if ($previous_key === '') {
 		return [];
 	}
 
-	$newest = max($keys);
-
-	return array_values(array_filter($tables, function ($table) use ($previous_key, $newest) {
-		$key = flowview_partition_sort_key($table);
-
-		return $key >= $previous_key && $key < $newest;
+	return array_values(array_filter(flowview_get_cold_partitions($tables, $now), function ($table) use ($previous_key) {
+		return flowview_partition_sort_key($table) >= $previous_key;
 	}));
 }
 
@@ -5443,12 +5585,22 @@ function flowview_alter_partition(string $table, string $raw_engine, bool $print
  * ALTER TABLE is running on right now, other than from this connection.  A
  * query against such a table waits for the alter to finish.
  *
+ * The database shows the statements of other sessions only to a user with
+ * the PROCESS privilege.  FlowView's own alters are also found from the
+ * process registry, where each holds a lock while it runs, so they are seen
+ * without the privilege and from any Cacti host.  An alter run outside of
+ * FlowView is only seen with it.
+ *
  * @param array $tables The raw partition tables to look at
  *
  * @return array How many seconds each alter has been running, by table
  */
 function flowview_get_running_partition_alters(array $tables): array {
-	$running = [];
+	$running = flowview_get_registered_partition_alters($tables);
+
+	if (!flowview_db_can_see_all_sessions()) {
+		flowview_warn_without_process_privilege();
+	}
 
 	$processes = flowview_db_fetch_assoc('SELECT TIME, INFO
 		FROM information_schema.PROCESSLIST
@@ -5466,6 +5618,88 @@ function flowview_get_running_partition_alters(array $tables): array {
 	}
 
 	return $running;
+}
+
+/**
+ * flowview_get_registered_partition_alters - The raw partition tables that
+ * another FlowView process holds the alter lock of, see
+ * flowview_alter_partition(), from the process registry.
+ *
+ * @param array $tables The raw partition tables to look at
+ *
+ * @return array How many seconds each lock has been held, by table
+ */
+function flowview_get_registered_partition_alters(array $tables): array {
+	if (!cacti_sizeof($tables) || !db_table_exists('processes')) {
+		return [];
+	}
+
+	$tasks = [];
+
+	foreach ($tables as $table) {
+		$tasks[flowview_lock_task(FLOWVIEW_ALTER_LOCK . $table)] = $table;
+	}
+
+	$rows = db_fetch_assoc_prepared('SELECT taskname, pid, GREATEST(0, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) AS age
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname IN (' . implode(', ', array_fill(0, cacti_sizeof($tasks), '?')) . ')',
+		array_merge(['flowview'], array_keys($tasks)));
+
+	$running = [];
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		// a lock this process holds is its own alter, which it does not wait for
+		if ((int) $row['pid'] === (int) getmypid() || !isset($tasks[$row['taskname']])) {
+			continue;
+		}
+
+		$table           = $tasks[$row['taskname']];
+		$running[$table] = max($running[$table] ?? 0, (int) $row['age']);
+	}
+
+	return $running;
+}
+
+/**
+ * flowview_db_can_see_all_sessions - Whether the FlowView database user has
+ * the PROCESS privilege, without which the process list shows only its own
+ * sessions.  A privilege given through a role is not seen, which only leads
+ * to the warning of flowview_warn_without_process_privilege().
+ *
+ * @return bool
+ */
+function flowview_db_can_see_all_sessions(): bool {
+	$user = (string) flowview_db_fetch_cell('SELECT CURRENT_USER()');
+	$at   = strrpos($user, '@');
+
+	if ($at === false) {
+		return false;
+	}
+
+	$grantee = "'" . substr($user, 0, $at) . "'@'" . substr($user, $at + 1) . "'";
+
+	return (int) flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM information_schema.USER_PRIVILEGES
+		WHERE GRANTEE = ?
+		AND PRIVILEGE_TYPE = ?',
+		[$grantee, 'PROCESS']) > 0;
+}
+
+/**
+ * flowview_warn_without_process_privilege - Say, once a day, that an ALTER
+ * TABLE run outside of FlowView can not be seen.
+ *
+ * @return void
+ */
+function flowview_warn_without_process_privilege(): void {
+	if (read_config_option('flowview_process_privilege_warned', true) == date('Y-m-d')) {
+		return;
+	}
+
+	set_config_option('flowview_process_privilege_warned', date('Y-m-d'));
+
+	cacti_log('WARNING: The FlowView database user does not have the PROCESS privilege, so an ALTER TABLE on a raw partition run outside of FlowView is not seen, and the materializer and the engine conversion do not wait for it.  Grant it with GRANT PROCESS ON *.* TO the user.', false, 'FLOWVIEW');
 }
 
 /**
@@ -5573,7 +5807,65 @@ function flowview_get_materializing_filters(): array {
 		ORDER BY taskid',
 		['flowview', 'materialize']);
 
-	return array_values(array_unique(array_map('intval', array_column($rows, 'taskid'))));
+	$filters = array_merge(array_map('intval', array_column($rows, 'taskid')), flowview_get_launched_materializations());
+
+	sort($filters);
+
+	return array_values(array_unique($filters));
+}
+
+/**
+ * flowview_get_launched_materializations - The filters a materialization was
+ * launched for in the last FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW seconds that it
+ * has not registered yet, so a page loaded right after the launch shows them
+ * as running without waiting for the script to start.
+ *
+ * @return array The filter ids
+ */
+function flowview_get_launched_materializations(): array {
+	$launched = json_decode((string) read_config_option('flowview_materialize_launched', true), true);
+
+	if (!is_array($launched)) {
+		return [];
+	}
+
+	$since = time() - FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW;
+
+	return array_map('intval', array_keys(array_filter($launched, function ($time) use ($since) {
+		return (int) $time >= $since;
+	})));
+}
+
+/**
+ * flowview_note_launched_materializations - Record the filters a
+ * materialization was launched for, or forget them once it has registered
+ * them.  Launches older than FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW are forgotten
+ * as well, as a script that did not start by then is not going to.
+ *
+ * @param array $launched  The filter ids launched now
+ * @param array $registered The filter ids the materialization registered
+ *
+ * @return void
+ */
+function flowview_note_launched_materializations(array $launched, array $registered = []): void {
+	$noted = json_decode((string) read_config_option('flowview_materialize_launched', true), true);
+	$noted = is_array($noted) ? $noted : [];
+	$since = time() - FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW;
+	$kept  = [];
+
+	foreach ($noted as $id => $time) {
+		if ((int) $time >= $since && !in_array((int) $id, array_map('intval', $registered), true)) {
+			$kept[(int) $id] = (int) $time;
+		}
+	}
+
+	foreach ($launched as $id) {
+		$kept[(int) $id] = time();
+	}
+
+	if ($kept != $noted) {
+		set_config_option('flowview_materialize_launched', cacti_sizeof($kept) ? json_encode($kept) : '');
+	}
 }
 
 /**
@@ -5786,7 +6078,8 @@ function flowview_convert_cold_partitions(string $raw_engine, int $limit = 3): a
 
 	foreach (flowview_db_fetch_assoc('SELECT TABLE_NAME, ENGINE
 		FROM information_schema.TABLES
-		WHERE TABLE_NAME LIKE "plugin_flowview_raw_%"') as $row) {
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE "plugin_flowview_raw_%"') as $row) {
 		$engines[$row['TABLE_NAME']] = $row['ENGINE'];
 	}
 
@@ -5815,10 +6108,11 @@ function flowview_convert_cold_partitions(string $raw_engine, int $limit = 3): a
  * every filter with NAT and without.  Partitions that are already
  * materialized and still accurate are skipped by the materializer itself.
  *
- * The newest partition is recorded each cycle.  The record is left alone
- * while nothing can be started, so a later cycle picks up what was missed.
- * The first cycle only records it, as the older partitions are materialized
- * with cli/materialize_queries.php.
+ * The oldest hot partition is recorded each cycle, see
+ * flowview_get_cold_partitions().  The record is left alone while nothing can
+ * be started, so a later cycle picks up what was missed.  The first cycle only
+ * records it, as the older partitions are materialized with
+ * cli/materialize_queries.php.
  *
  * @return array The partitions a materialization was started for
  */
@@ -5829,7 +6123,9 @@ function flowview_materialize_rotated_partitions(): array {
 		return [];
 	}
 
-	$newest   = end($tables);
+	$now      = time();
+	$hot      = flowview_get_hot_partitions($tables, $now);
+	$newest   = $hot[0];
 	$previous = (string) read_config_option('flowview_last_hot_partition');
 
 	if ($previous == '') {
@@ -5838,7 +6134,7 @@ function flowview_materialize_rotated_partitions(): array {
 		return [];
 	}
 
-	$rotated = flowview_get_rotated_partitions($tables, $previous);
+	$rotated = flowview_get_rotated_partitions($tables, $previous, $now);
 
 	if (!cacti_sizeof($rotated)) {
 		if ($previous != $newest) {
@@ -5895,6 +6191,11 @@ function flowview_plan_filter(int $query_id, bool $use_nat): array {
  * @return array The cache keys as nat and non_nat
  */
 function flowview_get_filter_md5sums(int $query_id): array {
+	// planning a filter runs its whole report setup, so a page that needs the keys more than once works them out once
+	if (isset($GLOBALS['flowview_filter_md5sums'][$query_id])) {
+		return $GLOBALS['flowview_filter_md5sums'][$query_id];
+	}
+
 	$md5sums = ['nat' => [], 'non_nat' => []];
 
 	foreach (['nat' => true, 'non_nat' => false] as $mode => $use_nat) {
@@ -5905,7 +6206,25 @@ function flowview_get_filter_md5sums(int $query_id): array {
 		}
 	}
 
+	$GLOBALS['flowview_filter_md5sums'][$query_id] = $md5sums;
+
 	return $md5sums;
+}
+
+/**
+ * flowview_forget_filter_md5sums - Forget the cache keys worked out for a
+ * filter, or for every filter, such as once a filter has been changed.
+ *
+ * @param int|null $query_id The FlowView query, or null for all of them
+ *
+ * @return void
+ */
+function flowview_forget_filter_md5sums(?int $query_id = null): void {
+	if ($query_id === null) {
+		unset($GLOBALS['flowview_filter_md5sums']);
+	} else {
+		unset($GLOBALS['flowview_filter_md5sums'][$query_id]);
+	}
 }
 
 /**
@@ -6134,6 +6453,66 @@ function flowview_get_cached_shard_tables(int $query_id, ?array $md5sums = null)
 }
 
 /**
+ * flowview_get_cached_shard_tables_for - flowview_get_cached_shard_tables()
+ * for many filters, from a single read of the cache.
+ *
+ * @param array $md5sums The cache keys of each filter, by filter id, from
+ *                       flowview_get_filter_md5sums()
+ *
+ * @return array The partition tables cached as nat and non_nat, by filter id
+ */
+function flowview_get_cached_shard_tables_for(array $md5sums): array {
+	$cached = [];
+	$keys   = [];
+
+	foreach ($md5sums as $query_id => $filter) {
+		$cached[$query_id] = ['nat' => [], 'non_nat' => []];
+
+		foreach (['nat', 'non_nat'] as $mode) {
+			foreach ($filter[$mode] ?? [] as $key) {
+				$keys[$key] = true;
+			}
+		}
+	}
+
+	if (!cacti_sizeof($keys)) {
+		return $cached;
+	}
+
+	$keys = array_keys($keys);
+
+	// the cache keys each cached partition has, as a partition counts once every map query of a mode is cached
+	$partitions = [];
+
+	foreach (flowview_db_fetch_assoc_prepared('SELECT DISTINCT md5sum, map_table, map_partition
+		FROM parallel_database_query_shard_cache
+		WHERE md5sum IN (' . implode(', ', array_fill(0, cacti_sizeof($keys), '?')) . ')
+		ORDER BY map_table, map_partition',
+		$keys) as $row) {
+		$partitions[$row['map_table'] . "\0" . $row['map_partition']]['table']           = $row['map_table'];
+		$partitions[$row['map_table'] . "\0" . $row['map_partition']]['keys'][$row['md5sum']] = true;
+	}
+
+	foreach ($md5sums as $query_id => $filter) {
+		foreach (['nat', 'non_nat'] as $mode) {
+			$wanted = $filter[$mode] ?? [];
+
+			if (!cacti_sizeof($wanted)) {
+				continue;
+			}
+
+			foreach ($partitions as $partition) {
+				if (!cacti_sizeof(array_diff($wanted, array_keys($partition['keys'])))) {
+					$cached[$query_id][$mode][] = $partition['table'];
+				}
+			}
+		}
+	}
+
+	return $cached;
+}
+
+/**
  * parallel_database_query_request - Given a series of tables and
  * and inner (map phase) and outer (reduce phase) SQL queries,
  * create a series of shards requests to break the larger query into multiple
@@ -6267,9 +6646,11 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 		$start = $sql_start_time;
 		$end   = $sql_end_time;
 		$index = 0;
-		$live  = flowview_get_live_partition();
+		$hot   = array_flip(flowview_get_hot_partitions(flowview_get_partition_tables()));
 
 		foreach($tables as $table => $details) {
+			$live = isset($hot[$table]);
+
 			if (!empty($details['min_date'])) {
 				$start_time = strtotime($details['min_date']);
 			} else {
@@ -6285,7 +6666,7 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 			$fsql_where  = '';
 			$fsql_params = [];
 
-			$full_scan = flowview_is_full_scan($start, $end, $start_time, $end_time, $table == $live);
+			$full_scan = flowview_is_full_scan($start, $end, $start_time, $end_time, $live);
 
 			if (!$full_scan) {
 				$fsql_where  = $stru_inner['sql_where'] . ($stru_inner['sql_where'] != '' ? ' AND ':'WHERE ') . $stru_inner['sql_range'];
@@ -6318,7 +6699,7 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 					$index,
 					$full_scan ? '1':'0',
 					$details['table_name'],
-					($table == $live && !$full_scan) ? FLOWVIEW_LIVE_SHARD_MARKER : $details['table_partition'],
+					($live && !$full_scan) ? FLOWVIEW_LIVE_SHARD_MARKER : $details['table_partition'],
 					$map_query,
 					json_encode($fsql_params)
 				)
@@ -6980,7 +7361,8 @@ function parallel_database_parent_runner($query_id) {
 	if (cacti_sizeof($tables)) {
 		$total_size = flowview_db_fetch_cell('SELECT SUM(data_length+index_length)
 			FROM information_schema.TABLES
-			WHERE TABLE_NAME IN ("' . implode('","', $tables) . '")');
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND TABLE_NAME IN ("' . implode('","', $tables) . '")');
 	} else {
 		$total_size = 0;
 	}
@@ -6988,7 +7370,8 @@ function parallel_database_parent_runner($query_id) {
 	if (cacti_sizeof($cached_tables)) {
 		$cached_size = flowview_db_fetch_cell('SELECT SUM(data_length+index_length)
 			FROM information_schema.TABLES
-			WHERE TABLE_NAME IN ("' . implode('","', $cached_tables) . '")');
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND TABLE_NAME IN ("' . implode('","', $cached_tables) . '")');
 	} else {
 		$cached_size = 0;
 	}
@@ -7110,6 +7493,8 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				AND shard_id = ?',
 				['running', $query_id, $shard_id]);
 
+			$signature = [];
+
 			if ($shard['full_scan']) {
 				$exists = flowview_db_fetch_row_prepared('SELECT *
 					FROM parallel_database_query_shard_cache
@@ -7122,6 +7507,21 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 						$shard['map_partition']
 					]
 				);
+
+				// read before the map query runs, so a flow added while it runs leaves the cached shard out of date rather than current
+				$signature = flowview_partition_signature($shard['map_table']);
+
+				if (cacti_sizeof($exists) && cacti_sizeof($signature) && !flowview_shard_cache_is_current($exists, $signature)) {
+					cacti_log("FLOWVIEW: Cached shard of {$shard['map_table']} is out of date, as flows were added since, scanning it again", false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
+
+					flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
+						WHERE md5sum = ?
+						AND map_table = ?
+						AND map_partition = ?',
+						[$query['md5sum_tables'], $shard['map_table'], $shard['map_partition']]);
+
+					$exists = [];
+				}
 			} else {
 				$exists = [];
 			}
@@ -7159,23 +7559,28 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 			}
 
 			if ($shard['full_scan'] == 1 && !cacti_sizeof($exists)) {
-				$details = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date
-					FROM {$shard['map_table']}");
+				$details = $signature;
 
 				if (!cacti_sizeof($details)) {
-					$details = array('min_date' => date('Y-m-d 00:00:00'), 'max_date' => date('Y-m-d 00:00:00'));
+					$details = array('min_date' => date('Y-m-d 00:00:00'), 'max_date' => date('Y-m-d 00:00:00'), 'max_sequence' => 0);
 				}
 
+				// the shard cache has max_sequence once the upgrade has run
+				$sequence = flowview_shard_cache_has_signature() ? [(int) ($details['max_sequence'] ?? 0)] : [];
+
 				flowview_db_execute_prepared('INSERT INTO parallel_database_query_shard_cache
-					(md5sum, map_table, map_partition, min_date, max_date, results)
-					VALUES (?, ?, ?, ?, ?, ?)',
-					array(
-						$query['md5sum_tables'],
-						$shard['map_table'],
-						$shard['map_partition'],
-						$details['min_date'],
-						$details['max_date'],
-						json_encode($results)
+					(md5sum, map_table, map_partition, min_date, max_date' . (cacti_sizeof($sequence) ? ', max_sequence' : '') . ', results)
+					VALUES (?, ?, ?, ?, ?' . (cacti_sizeof($sequence) ? ', ?' : '') . ', ?)',
+					array_merge(
+						[
+							$query['md5sum_tables'],
+							$shard['map_table'],
+							$shard['map_partition'],
+							$details['min_date'],
+							$details['max_date'],
+						],
+						$sequence,
+						[json_encode($results)]
 					)
 				);
 			}

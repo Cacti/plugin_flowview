@@ -161,6 +161,10 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to upgrade NBAR history schema');
 	}
 
+	if (!flowview_shard_cache_schema_upgrade()) {
+		throw new RuntimeException('Unable to upgrade the shard cache schema');
+	}
+
 	global $config, $info;
 
 	if ($current != $old) {
@@ -535,6 +539,7 @@ function flowview_upgrade($current, $old): void {
 			`map_partition` varchar(20) NOT NULL DEFAULT '',
 			`min_date` timestamp(6) NOT NULL default '0000-00-00',
 			`max_date` timestamp(6) NOT NULL default '0000-00-00',
+			`max_sequence` bigint(20) unsigned NOT NULL default '0',
 			`results` longblob NOT NULL DEFAULT '',
 			`date_created` timestamp DEFAULT current_timestamp(),
 			PRIMARY KEY (`md5sum`,`map_table`,`map_partition`))
@@ -574,7 +579,8 @@ function flowview_upgrade($current, $old): void {
 
 		$raw_tables = flowview_db_fetch_assoc('SELECT TABLE_NAME, TABLE_COLLATION, ENGINE
 			FROM information_schema.TABLES
-			WHERE TABLE_NAME LIKE "plugin_flowview_raw_%"
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND TABLE_NAME LIKE "plugin_flowview_raw_%"
 			ORDER BY TABLE_NAME DESC');
 
 		$raw_engine = get_set_default_fast_engine();

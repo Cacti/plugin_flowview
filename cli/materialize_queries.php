@@ -221,6 +221,9 @@ if (!$force && !$dry_run) {
 		}
 	}
 
+	// registered, or left to the materialization that has them, they no longer need showing as launched
+	flowview_note_launched_materializations([], $query_ids);
+
 	if (cacti_sizeof($skipped)) {
 		materialize_say(sprintf('NOTE: Query(s) %s are already being materialized, so they are skipped.  To override use --force', implode(', ', $skipped)));
 	}
