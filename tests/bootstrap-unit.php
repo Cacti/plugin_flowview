@@ -113,6 +113,7 @@ if (!function_exists('plugin_test_reset')) {
 		$_POST    = array();
 		$_REQUEST = array();
 		$_SESSION = array();
+		unset($GLOBALS['flowview_filter_md5sums'], $GLOBALS['flowview_partition_bounds']);
 	}
 }
 
@@ -135,6 +136,15 @@ if (!function_exists('plugin_test_queue_db_result')) {
 			$GLOBALS['__test_db_results'][$function] = array();
 		}
 		$GLOBALS['__test_db_results'][$function][] = $result;
+	}
+}
+
+if (!function_exists('plugin_test_db_calls')) {
+	/* the database calls of one function whose SQL contains $like */
+	function plugin_test_db_calls(string $fn, string $like): array {
+		return array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) use ($fn, $like) {
+			return $call['fn'] == $fn && strpos($call['sql'], $like) !== false;
+		}));
 	}
 }
 

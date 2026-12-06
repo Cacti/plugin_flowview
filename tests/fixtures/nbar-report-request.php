@@ -74,7 +74,7 @@ function html_end_box(mixed ...$args): void {
 function bottom_footer(): void {
 	$GLOBALS['__test_footer_rendered'] = true;
 }
-$GLOBALS['__test_config']['flowview_nbar_schema_version']     = '3';
+$GLOBALS['__test_config']['flowview_nbar_schema_version']     = (string) FLOWVIEW_NBAR_SCHEMA_VERSION;
 $GLOBALS['__test_user_settings']['flowview_nbar_preferences'] = json_encode(['prefixes' => ['192.0.2.0/24'], 'listeners' => [], 'dns' => '0']);
 $graph_timespans                                              = [GT_LAST_HALF_HOUR => 'Last Half Hour', GT_LAST_HOUR => 'Last Hour', GT_LAST_DAY => 'Last Day', GT_LAST_YEAR => 'Last Year'];
 $_REQUEST                                                     = ['action' => 'view', 'report' => 'nbar', 'mode' => 'apps', 'listener' => '1'];

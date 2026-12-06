@@ -46,10 +46,13 @@ Flow of a request:
    `exec_background`), polls the shard rows until all are `finished`, then runs
    the **reduce** query over the intermediary map table and writes `results`.
 4. **Child runner** — `parallel_database_child_runner()` per shard: if
-   `full_scan` and a cache row exists → reuse it; else run the map query against
-   the partition (optionally over a MaxScale read/write-split port) and cache
-   the result; insert the shard's rows into the intermediary table; mark
-   `finished`.
+   `full_scan`, read the partition's signature (`MIN(start_time)`,
+   `MAX(end_time)`, `MAX(sequence)`) and, while every flow lies inside the
+   query's range, reuse a cache row whose signature still matches; else run the
+   map query against the partition (optionally over a MaxScale read/write-split
+   port, but on the primary when the result is cached) and cache the result
+   with the signature read before the scan; insert the shard's rows into the
+   intermediary table; mark `finished`.
 
 **The caching insight** (which this service preserves): once a given map
 signature has been run against a partition, its result is cached and
@@ -78,8 +81,22 @@ spawning processes and polling tables can be seconds.
   when it is ready (bounded by `flowview_parallel_runlimit`).
 - **Same cache, same semantics.** It reads/writes the existing
   `parallel_database_query_shard_cache` table with the **same key**
-  `(md5sum, map_table, map_partition)`, so it interoperates with the PHP path
-  and a cold partition is still read only once.
+  `(md5sum, map_table, map_partition)` and the same checks as the PHP worker:
+  a cached result is used, or written, only while the partition's flows all
+  lie inside the query's range, and a cached result whose signature no longer
+  matches the partition (flows added since, or cached before `max_sequence`
+  was kept) is rebuilt.  A scan whose result is cached runs on the primary
+  pool its signature was read from, not on MaxScale.  So it interoperates with
+  the PHP path and a cold partition is still read only once.
+- **Same SQL time zone.** The PHP planner writes the query's time range in the
+  SQL time zone Cacti gives its sessions, the main poller's timezone when it
+  has one.  The service reads that at startup and sets it on every database
+  session, so a range means the same here as in PHP.  Each pool, Cacti,
+  FlowView and MaxScale, uses it only once its own server shows it knows the
+  zone; otherwise a warning is logged and that pool keeps the server's, as
+  Cacti carries on without it.  Load the time zone tables on every server,
+  each MaxScale backend included.  A missing grant on `cacti.poller` is
+  logged as well.
 - **Same reduce, same output.** The reduce runs in SQL over a temporary table
   built from the shard output (mirroring the PHP intermediary map table), so the
   returned rows match the PHP `results` exactly, in column order.
@@ -154,8 +171,11 @@ partitions, read/write the three `parallel_*` tables, create/drop its own
 -- Dedicated service account (adjust host/password/schemas to your deployment)
 CREATE USER 'flowview_svc'@'127.0.0.1' IDENTIFIED BY 'STRONG_PASSWORD';
 
--- Live tuning values from Cacti
+-- Live tuning values from Cacti, and the poller time zone Cacti gives its
+-- database sessions, which the service sets on its own so the reports' time
+-- ranges mean the same as in PHP
 GRANT SELECT ON cacti.settings TO 'flowview_svc'@'127.0.0.1';
+GRANT SELECT ON cacti.poller TO 'flowview_svc'@'127.0.0.1';
 
 -- Flow data + the parallel query tables (read flows, read/write parallel_*,
 -- create/drop the intermediary + temporary reduce tables).

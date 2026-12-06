@@ -67,6 +67,16 @@ func runService(cfg *Config) error {
 	if err != nil {
 		return fmt.Errorf("connect cacti db: %w", err)
 	}
+
+	// the planner writes its times in the SQL time zone Cacti sets, so every pool that knows it uses it too
+	tz := pollerTimeZone(cacti)
+	if tz != "" {
+		cacti.Close()
+		if cacti, err = cfg.Cacti.openInZone(8, tz); err != nil {
+			return fmt.Errorf("connect cacti db: %w", err)
+		}
+		logf("database sessions use the poller time zone %s where the server knows it", tz)
+	}
 	defer cacti.Close()
 
 	settings.refresh(cacti)
@@ -75,7 +85,7 @@ func runService(cfg *Config) error {
 	if cfg.UseCactiDB {
 		flow = cacti
 	} else {
-		flow, err = cfg.FlowView.open(16)
+		flow, err = cfg.FlowView.openInZone(16, tz)
 		if err != nil {
 			return fmt.Errorf("connect flowview db: %w", err)
 		}
@@ -94,7 +104,7 @@ func runService(cfg *Config) error {
 		if cfg.MaxScale.Port != 0 {
 			ms.Port = cfg.MaxScale.Port
 		}
-		maxscale, err = ms.open(maxInt(settings.Threads(), 4))
+		maxscale, err = ms.openInZone(maxInt(settings.Threads(), 4), tz)
 		if err != nil {
 			return fmt.Errorf("connect maxscale: %w", err)
 		}

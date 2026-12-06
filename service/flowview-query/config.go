@@ -3,10 +3,12 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +23,10 @@ type DBConfig struct {
 	Password string `json:"password"`
 	Database string `json:"database"`
 	TLS      string `json:"tls"` // "", "true", "skip-verify", or a registered name
+
+	// TimeZone is the SQL session time zone, Cacti's poller timezone, set at
+	// startup so the planner's times mean the same here as in PHP.
+	TimeZone string `json:"-"`
 }
 
 // Config is the service configuration, loaded from a JSON file and overridable
@@ -169,10 +175,63 @@ func (db DBConfig) dsn() string {
 	cfg.DBName = db.Database
 	cfg.ParseTime = false
 	cfg.Params = map[string]string{"charset": "utf8mb4"}
+	if db.TimeZone != "" {
+		// the driver sets it on every pooled connection
+		cfg.Params["time_zone"] = "'" + strings.ReplaceAll(db.TimeZone, "'", "''") + "'"
+	}
 	if db.TLS != "" {
 		cfg.TLSConfig = db.TLS
 	}
 	return cfg.FormatDSN()
+}
+
+// pollerTimeZone is the time zone Cacti gives its database sessions, the
+// timezone of the main poller, where this service runs, or empty when it has
+// none and the server's is used, as lib/database.php does.  A Cacti without
+// the column has none; any other failure, such as a missing grant on the
+// poller table, is logged, as the service's times may then differ from PHP's.
+func pollerTimeZone(cacti *sql.DB) string {
+	var tz sql.NullString
+
+	err := cacti.QueryRow("SELECT timezone FROM poller WHERE id = 1").Scan(&tz)
+
+	var merr *mysql.MySQLError
+	switch {
+	case err == nil:
+		return tz.String
+	case errors.Is(err, sql.ErrNoRows), errors.As(err, &merr) && merr.Number == 1054:
+		return ""
+	default:
+		logf("WARNING: unable to read the poller time zone, so the database sessions keep the server's, which may differ from the reports' (grant SELECT on the Cacti poller table): %v", err)
+		return ""
+	}
+}
+
+// zoneKnown reports whether a server knows a named time zone, which needs its
+// time zone tables.  The driver refuses every connection whose session setting
+// fails, where Cacti carries on.
+func zoneKnown(h *sql.DB, tz string) bool {
+	var t sql.NullString
+	err := h.QueryRow("SELECT CONVERT_TZ('2000-01-01 00:00:00', ?, '+00:00')", tz).Scan(&t)
+	return err == nil && t.Valid
+}
+
+// openInZone opens a pool whose sessions use the SQL time zone tz when its
+// server knows it, and the server's own otherwise, with a warning.
+func (db DBConfig) openInZone(maxOpen int, tz string) (*sql.DB, error) {
+	h, err := db.open(maxOpen)
+	if err != nil || tz == "" {
+		return h, err
+	}
+
+	if !zoneKnown(h, tz) {
+		logf("WARNING: the poller time zone %s is not known to %s, so its sessions keep the server's (load its time zone tables)", tz, db.Host)
+		return h, nil
+	}
+
+	h.Close()
+	db.TimeZone = tz
+	return db.open(maxOpen)
 }
 
 // open opens and verifies a pooled connection.

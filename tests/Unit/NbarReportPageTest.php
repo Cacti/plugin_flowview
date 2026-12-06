@@ -39,7 +39,7 @@ it('renders combined IPv6 reports with protected controls and escaped rows', fun
 		}
 	}
 	$empty                                                        = $view === 'no-devices';
-	$GLOBALS['__test_config']['flowview_nbar_schema_version']     = '3';
+	$GLOBALS['__test_config']['flowview_nbar_schema_version']     = (string) FLOWVIEW_NBAR_SCHEMA_VERSION;
 	$GLOBALS['__test_user_settings']['flowview_nbar_preferences'] = json_encode(['listeners' => $empty ? [] : [1, 2, 3], 'prefixes' => ['2001:db8::/64'], 'dns' => '0']);
 	$graph_timespans                                              = [GT_LAST_HALF_HOUR => 'Last Half Hour', GT_LAST_HOUR => 'Last Hour', GT_LAST_DAY => 'Last Day', GT_LAST_WEEK => 'Last Week'];
 	$now                                                          = (int) floor(time() / 60) * 60;
