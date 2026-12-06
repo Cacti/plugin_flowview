@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Amharic\n"
@@ -47,18 +47,6 @@ msgstr "ሰርዝ"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "የDNS መሸጎጫ ጸድቷል። መዝገቦች ሲገቡ እንደገና ይሞላል።"
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "የኢንተርኔት መስመር መዝገብ ዝርዝሮች"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "የተፈቀደለት ወኪል ዝርዝሮች"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "ምንም ዝርዝሮች አልተገኙም"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -725,7 +713,7 @@ msgstr "ለዚህ አድማጭ የሚያገለግል የIP ፕሮቶኮል።"
 msgid "UDP Protocol"
 msgstr "የUDP ፕሮቶኮል"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "ነቅቷል"
 
@@ -950,6 +938,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "ከማንኛውም ማጣሪያ ጋር የማይዛመዱ %s የተሸጎጡ ሻርድ(ዶች) ጸድተዋል።"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "የ%d ማጣሪያ(ዎች) ቁሳዊ ማድረግ ከበስተጀርባ ተጀምሯል።  %d ማጣሪያ(ዎች) አስቀድመው ቁሳዊ እየተደረጉ ናቸው።  ውጤቶቹ በCacti ምዝግብ ማስታወሻ ውስጥ ሪፖርት ተደርገዋል።"
@@ -962,6 +956,11 @@ msgstr "የ%d ማጣሪያ(ዎች) ቁሳዊ ማድረግ ከበስተጀርባ 
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "የተመረጠው ማጣሪያ(ዎች) ቀድሞውኑ እየተተገበሩ ነው።  ያ ካለቀ በኋላ እባክዎ እንደገና ይሞክሩ።"
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1012,6 +1011,10 @@ msgid "ID"
 msgstr "መለያ"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "ቁሳዊ ማድረግ"
 
@@ -1058,6 +1061,14 @@ msgstr "የመደርደሪያ መስክ"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "ጥራት"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "አዎ"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "አይ"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1359,14 +1370,6 @@ msgstr "ኢሜይል/ዝርዝር"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "የተመዘገቡ መላኪያዎች"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "አይ"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "አዎ"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2025,6 +2028,24 @@ msgstr "ሚናዎች"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "ሰዎች"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "ተሰናክሏል"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "የኢንተርኔት መስመር መዝገብ ዝርዝሮች"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "የተፈቀደለት ወኪል ዝርዝሮች"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "ምንም ዝርዝሮች አልተገኙም"
 
 #: includes/functions-pre13.php
 #, php-format
