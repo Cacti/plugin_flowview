@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-05 10:14-0500\n"
+"POT-Creation-Date: 2026-12-06 12:21-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hebrew (Israel) <https://translate.cacti.net/projects/cacti/flowview/he_IL/>\n"
@@ -1251,6 +1251,16 @@ msgstr "לא ניתן למצוא נתונים גולמיים של הדוח עב�
 #: flowview_schedules.php
 msgid "You must specify Emails, a Notification List or both!"
 msgstr "יש לציין כתובות דוא\"ל, רשימת התראות או את שניהם!"
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "You must select at least one Filter."
+msgid "You must select a valid Send Interval!"
+msgstr "עליך לבחור לפחות מכשיר אחד."
+
+#: flowview_schedules.php
+msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
 
 #: flowview_schedules.php
 #, php-format
@@ -2660,6 +2670,11 @@ msgstr "InnoDB (איטי, מקבילי גבוה)"
 msgid "Unable to load application chart. Please try again."
 msgstr ""
 
+#: includes/nbar_chart.php nbar_report.php
+#, php-format
+msgid "Application %s"
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Other"
 msgstr ""
@@ -3021,11 +3036,6 @@ msgstr ""
 #| msgid "Next Send"
 msgid "Next"
 msgstr "שלח"
-
-#: includes/nbar_chart.php nbar_report.php
-#, php-format
-msgid "Application %s"
-msgstr ""
 
 #: nbar_report.php
 #, fuzzy
