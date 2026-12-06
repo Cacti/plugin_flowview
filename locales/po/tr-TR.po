@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Turkish <https://translate.cacti.net/projects/cacti/flowview/tr/>\n"
@@ -48,18 +48,6 @@ msgstr "Sil"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS Önbelleği temizlendi.  Kayıtlar geldikçe yeniden doldurulacaktır."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "İnternet Rotası Kayıt Defteri Ayrıntıları"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Yetkili Acente Detayları"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Ayrıntı Bulunamadı"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -726,7 +714,7 @@ msgstr "Bu dinleyici için kullanılacak IP Protokolü."
 msgid "UDP Protocol"
 msgstr "IP Protokolü"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Etkin"
 
@@ -951,6 +939,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Hiçbir Filtreyle eşleşmeyen %s önbelleğe alınmış parça ayıklandı."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Bu Filtrede yapılan değişiklikler önbelleğe alınmış sonuçlarını etkilediği için arka planda bir somutlaştırma (materialization) işlemi başlatıldı. İlerlemesi Filtreler sayfasında gösterilir ve sonuçları Cacti günlüğünde raporlanır."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "%d Filtrenin somutlaştırılması arka planda başlatıldı. %d Filtre zaten somutlaştırılıyor. Sonuçları Cacti günlüğüne bildirilir."
@@ -963,6 +957,11 @@ msgstr "%d Filtrenin somutlaştırılması arka planda başlatıldı. Sonuçlar�
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Seçilen Filtre(ler) zaten oluşturuluyor. Lütfen işlem tamamlandığında yeniden deneyin."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1013,6 +1012,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Somutlaştırma"
 
@@ -1059,6 +1062,14 @@ msgstr "Alan Sırala"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Çözünürlük"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Evet"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Hayır"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1360,14 +1371,6 @@ msgstr "E-posta/Liste"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Günlüğe Kaydedilen Gönderimler"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Hayır"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Evet"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2026,6 +2029,23 @@ msgstr "Roller"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Kişiler"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0 (Devre dışı)"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "İnternet Rotası Kayıt Defteri Ayrıntıları"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Yetkili Acente Detayları"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Ayrıntı Bulunamadı"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4168,10 +4188,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "Etiketli 1 Satır"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0 (Devre dışı)"
 
 #~ msgid "(view)"
 #~ msgstr "(görünüm)"
