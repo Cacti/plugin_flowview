@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hebrew (Israel) <https://translate.cacti.net/projects/cacti/flowview/he_IL/>\n"
@@ -48,18 +48,6 @@ msgstr "מחק"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "מטמון DNS נמחק.  הוא יתמלא מחדש כשהרשומות יגיעו."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "פרטי הרישום של נתיב האינטרנט"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "פרטי סוכן מורשה"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "לא נמצאו פרטים"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -730,7 +718,7 @@ msgstr "המאזין לשימוש עבור המסנן."
 msgid "UDP Protocol"
 msgstr "פרוטוקול IP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "מאופשר"
 
@@ -955,6 +943,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "צומצמו %s רסיסי מטמון שלא תאמו לאף מסנן."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "השינויים במסנן זה משפיעים על תוצאות המטמון שלו, ולכן הופעלה בנייה (materialization) שלו ברקע. ההתקדמות מוצגת בדף המסננים והתוצאות מדווחות ביומן Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "מימוש של %d מסננים הופעל ברקע. %d מסננים כבר נמצאים בתהליך מימוש. התוצאות מדווחות ביומן Cacti."
@@ -967,6 +961,11 @@ msgstr "מימוש של %d מסננים הופעל ברקע. התוצאות מד
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "המסננים שנבחרו כבר נמצאים בתהליך בנייה (materialization). אנא נסה שוב לאחר שהתהליך יסתיים."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1017,6 +1016,10 @@ msgid "ID"
 msgstr "מזהה"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "מימוש"
 
@@ -1063,6 +1066,14 @@ msgstr "שדה מיון"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "רזולוציה"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "כן"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "לא"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1364,14 +1375,6 @@ msgstr "דוא\"ל/רשימה"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "שליחות מתועדות ביומן"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "לא"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "כן"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2030,6 +2033,23 @@ msgstr "תפקידים"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "אנשים"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0 (מושבת)"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "פרטי הרישום של נתיב האינטרנט"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "פרטי סוכן מורשה"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "לא נמצאו פרטים"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4172,10 +4192,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "1 עם תגים"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0 (מושבת)"
 
 #~ msgid "(view)"
 #~ msgstr "(הצגה)"
