@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-05 10:14-0500\n"
+"POT-Creation-Date: 2026-12-06 12:21-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1245,6 +1245,14 @@ msgstr ""
 
 #: flowview_schedules.php
 msgid "You must specify Emails, a Notification List or both!"
+msgstr ""
+
+#: flowview_schedules.php
+msgid "You must select a valid Send Interval!"
+msgstr ""
+
+#: flowview_schedules.php
+msgid "You must specify a valid Scheduled Base Time!"
 msgstr ""
 
 #: flowview_schedules.php
@@ -2643,6 +2651,11 @@ msgstr ""
 msgid "Unable to load application chart. Please try again."
 msgstr ""
 
+#: includes/nbar_chart.php nbar_report.php
+#, php-format
+msgid "Application %s"
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Other"
 msgstr ""
@@ -2964,11 +2977,6 @@ msgstr ""
 
 #: nbar_report.php
 msgid "Next"
-msgstr ""
-
-#: includes/nbar_chart.php nbar_report.php
-#, php-format
-msgid "Application %s"
 msgstr ""
 
 #: nbar_report.php

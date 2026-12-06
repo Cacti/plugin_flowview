@@ -408,6 +408,32 @@ function flowview_upgrade($current, $old): void {
 			flowview_db_execute('ALTER TABLE plugin_flowview_devices ENGINE=InnoDB');
 		}
 
+		// the week, two week and month intervals used to be 5, 10 and 20 days
+		$interval_map = [
+			432000  => 604800,
+			864000  => 1209600,
+			1728000 => 2592000,
+		];
+
+		$short_intervals = flowview_db_fetch_assoc('SELECT id, sendinterval, lastsent
+			FROM plugin_flowview_schedules
+			WHERE sendinterval IN (' . implode(', ', array_keys($interval_map)) . ')');
+
+		if (cacti_sizeof($short_intervals)) {
+			cacti_log('Correcting the Week, 2 Week and Month Send Intervals in the plugin_flowview_schedules table.', true, 'FLOWVIEW');
+
+			// keep each schedule's next send where it is, only the interval after it changes
+			foreach ($short_intervals as $schedule) {
+				$old = (int) $schedule['sendinterval'];
+				$new = $interval_map[$old];
+
+				flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
+					SET sendinterval = ?, lastsent = ?
+					WHERE id = ?',
+					[$new, flowview_schedule_rebase_lastsent((int) $schedule['lastsent'], $old, $new), $schedule['id']]);
+			}
+		}
+
 		flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams` (
 			device_id int(11) unsigned NOT NULL default '0',
 			ex_addr varchar(46) NOT NULL default '',
