@@ -49,15 +49,15 @@ msgstr "删除"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS 缓存已被清除。 当记录传入时，它将重新填充。"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Internet Route Registry 详细信息"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "授权代理详细信息"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "未找到详细信息"
 
