@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hindi <https://translate.cacti.net/projects/cacti/flowview/hi/>\n"
@@ -48,18 +48,6 @@ msgstr "हटाएं"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS कैश को मिटा दिया गया है।  रिकॉर्ड आते ही यह फिर से भर जाएगा।"
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "इंटरनेट मार्ग रजिस्ट्री विवरण"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "अधिकृत एजेंट विवरण"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "कोई विवरण नहीं मिला"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -726,7 +714,7 @@ msgstr "इस लिसनर के लिए उपयोग किया ज
 msgid "UDP Protocol"
 msgstr "UDP प्रोटोकॉल"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "सक्षम"
 
@@ -951,6 +939,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "%s कैश किए गए शार्ड प्रून किए गए जो किसी भी फ़िल्टर से मेल नहीं खाते थे।"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "इस फ़िल्टर में किए गए परिवर्तन इसके कैश किए गए परिणामों को प्रभावित करते हैं, इसलिए पृष्ठभूमि में इसका मटेरियलाइज़ेशन शुरू कर दिया गया है। इसकी प्रगति फ़िल्टर पृष्ठ पर दिखाई जाती है और इसके परिणाम Cacti लॉग में रिपोर्ट किए जाते हैं।"
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "%d फ़िल्टर का मटेरियलाइज़ेशन पृष्ठभूमि में शुरू किया गया। %d फ़िल्टर पहले से मटेरियलाइज़ किए जा रहे हैं। इसके परिणाम Cacti लॉग में रिपोर्ट किए जाते हैं।"
@@ -963,6 +957,11 @@ msgstr "%d फ़िल्टर का मटेरियलाइज़ेश�
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "चयनित फ़िल्टर पहले से ही मटेरियलाइज़ हो रहे हैं। इसके पूरा होने के बाद कृपया पुनः प्रयास करें।"
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1013,6 +1012,10 @@ msgid "ID"
 msgstr "आईडी"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "मटेरियलाइज़ेशन"
 
@@ -1059,6 +1062,14 @@ msgstr "फ़ील्ड को क्रमबद्ध करें"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "होस्टनाम रिज़ॉल्यूशन"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "हाँ"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "नहीं"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1360,14 +1371,6 @@ msgstr "ईमेल/सूची"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "लॉग किए गए प्रेषण"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "नहीं"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "हाँ"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2026,6 +2029,23 @@ msgstr "भूमिकाओं"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "व्यक्तियों"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0 (अक्षम)"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "इंटरनेट मार्ग रजिस्ट्री विवरण"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "अधिकृत एजेंट विवरण"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "कोई विवरण नहीं मिला"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4168,10 +4188,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "1 टैग के साथ लाइन"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0 (अक्षम)"
 
 #, fuzzy
 #~ msgid "(view)"
