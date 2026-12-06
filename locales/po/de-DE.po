@@ -49,15 +49,15 @@ msgstr "Löschen"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Der DNS-Cache wurde gelöscht.  Es wird wieder aufgefüllt, wenn Aufzeichnungen eingehen."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Details zur Internetroutenregistrierung"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Details zum Bevollmächtigten"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Keine Details gefunden"
 
