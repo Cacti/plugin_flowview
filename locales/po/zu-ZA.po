@@ -48,15 +48,15 @@ msgstr "Susa"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Inqolobane ye-DNS isusiwe.  Izogcwaliswa kabusha njengoba amarekhodi engena."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Imininingwane Yerejista Yomzila We-inthanethi"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Imininingwane Ye-ejenti Egunyaziwe"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Ayikho Imininingwane Etholakele"
 
