@@ -672,6 +672,59 @@ far beyond the work it guards (an hour for the NBAR workers, a day for an
 alter, as a copying `ALTER TABLE` of a large partition can run for hours), as
 the registry retires a holder that outlives it.
 
+#### The process registry must be InnoDB in an HA setup
+
+These locks are only as highly available as Cacti's `processes` table.  A
+`MEMORY` table is neither replicated to the other nodes of a Galera or
+replicated cluster nor kept across a failover or restart, so each node then
+keeps its own registry and two Cacti hosts can run the same FlowView task at
+once.  In an HA setup the table must be InnoDB, with a unique key on the task.
+
+| Cacti version | `processes` table | Action |
+| --- | --- | --- |
+| 1.2.32 and later 1.2.x, and develop | Converted to InnoDB with the unique `task` key by `register_process_start()` the first time it runs | None |
+| 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on FlowView's locks in an HA setup |
+
+On Cacti 1.2.29, 1.2.30 or 1.2.31 only, run the same change that 1.2.32 makes,
+once, against the Cacti database (on one node; the result replicates once the
+table is InnoDB).  The `DELETE` keeps the newest row of any task registered
+twice, as the unique key can not be added while duplicates exist:
+
+```sql
+DELETE older
+	FROM processes AS older
+	INNER JOIN processes AS newer
+	ON older.tasktype = newer.tasktype
+	AND older.taskname = newer.taskname
+	AND older.taskid = newer.taskid
+	AND older.id < newer.id;
+
+ALTER TABLE processes
+	ENGINE=InnoDB,
+	ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`);
+```
+
+Check the result with:
+
+```sql
+SELECT t.ENGINE,
+	(SELECT COUNT(*)
+		FROM information_schema.STATISTICS AS s
+		WHERE s.TABLE_SCHEMA = t.TABLE_SCHEMA
+		AND s.TABLE_NAME = t.TABLE_NAME
+		AND s.INDEX_NAME = 'task'
+		AND s.NON_UNIQUE = 0) AS task_key
+	FROM information_schema.TABLES AS t
+	WHERE t.TABLE_SCHEMA = SCHEMA()
+	AND t.TABLE_NAME = 'processes';
+```
+
+which should report `InnoDB` and a `task_key` of 3.  Do not run it on other
+Cacti versions: earlier releases are not supported by this FlowView, and
+later ones convert the table themselves.  A single database server without
+failover does not need the change, as one `MEMORY` registry is then shared by
+every process.
+
 ### Known limitations
 
 * SonicWall's own flow template ("Flow IPFIX extn", 257) describes
