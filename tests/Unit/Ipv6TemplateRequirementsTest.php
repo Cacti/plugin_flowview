@@ -2,14 +2,18 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 beforeAll(function () {
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/arrays.php');
-	// Load the actual acceptance function without starting the collector CLI.
-	if (!function_exists('flowview_template_supported')) {
-		$source = file_get_contents(dirname(__DIR__, 2) . '/flow_collector.php');
-		$start = strpos($source, 'function flowview_template_supported(');
-		$end = strpos($source, "\n/**", $start);
-		eval(substr($source, $start, $end - $start));
-	}
+	flowview_test_load(dirname(__DIR__, 2) . '/includes/flow_templates.php');
+});
+
+beforeEach(function () {
+	// Other suites may already have require_once'd arrays.php inside a function, so read its lists afresh.
+	[$GLOBALS['required_fields_v4'], $GLOBALS['required_fields_v6']] = (function () {
+		global $config;
+
+		include dirname(__DIR__, 2) . '/includes/arrays.php';
+
+		return [$required_fields_v4, $required_fields_v6];
+	})();
 });
 
 it('accepts an unsampled IPv6 template without optional exporter metadata', function () {
