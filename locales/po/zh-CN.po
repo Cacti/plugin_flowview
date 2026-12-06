@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flowview on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-26 03:27-0800\n"
+"POT-Creation-Date: 2026-12-05 10:14-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/flowview/zh_Hans/>\n"
@@ -480,7 +480,7 @@ msgid "Default"
 msgstr "默认"
 
 #: flowview_databases.php flowview_devices.php flowview_filters.php
-#: flowview_schedules.php includes/functions.php
+#: flowview_schedules.php includes/functions.php nbar_report.php
 msgid "Go"
 msgstr "Go"
 
@@ -490,7 +490,7 @@ msgid "Set/Refresh Filters"
 msgstr "设置/刷新过滤器"
 
 #: flowview_databases.php flowview_devices.php flowview_filters.php
-#: flowview_schedules.php includes/functions.php
+#: flowview_schedules.php includes/functions.php nbar_report.php
 msgid "Clear"
 msgstr "清除"
 
@@ -517,7 +517,7 @@ msgid_plural "Click 'Continue' to delete all following DNS Cache Entries."
 msgstr[0] "点击“继续”以删除以下 DNS 缓存条目。"
 
 #: flowview_databases.php flowview_devices.php flowview_filters.php
-#: flowview_schedules.php includes/functions.php
+#: flowview_schedules.php includes/functions.php includes/nbar_preferences.php
 msgid "Cancel"
 msgstr "取消"
 
@@ -712,6 +712,7 @@ msgid "Port this collector will listen on."
 msgstr "这个收集器的端口将监听。"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: nbar_report.php
 msgid "Protocol"
 msgstr "协议"
 
@@ -782,12 +783,29 @@ msgid "Templates"
 msgstr "模板"
 
 #: flowview_devices.php
+msgid "Application Profile"
+msgstr ""
+
+#: flowview_devices.php
+msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
 msgid "Last Updated"
 msgstr "最后更新"
 
 #: flowview_devices.php
 msgid "Active Streams update every 5 minutes"
 msgstr "活动流每 5 分钟更新一次"
+
+#: flowview_devices.php
+#, php-format
+msgid "Auto Detect (%s)"
+msgstr ""
+
+#: flowview_devices.php
+msgid "Upgrade Pending"
+msgstr ""
 
 #: flowview_devices.php
 msgid "No Inbound Streams Detected"
@@ -1066,7 +1084,7 @@ msgstr "所有缓存的分片均匹配筛选器，无需清理。"
 msgid "Prune Cached Shards"
 msgstr "清理缓存分片"
 
-#: flowview_filters.php
+#: flowview_filters.php includes/nbar_preferences.php nbar_setup_guide.php
 msgid "Close"
 msgstr "关闭"
 
@@ -1339,6 +1357,64 @@ msgstr "否"
 msgid "Yes"
 msgstr "是"
 
+#: flowview_sections.php
+#, fuzzy
+#| msgid "FlowView Listeners"
+msgid "FlowView sections"
+msgstr "FlowView监听器"
+
+#: flowview_sections.php
+msgid "Cisco Apps (NBAR)"
+msgstr ""
+
+#: flowview_sections.php
+#, fuzzy
+#| msgid "Report"
+msgid "Flow Reports"
+msgstr "报告"
+
+#: includes/applications.php
+msgid "Auto Detect"
+msgstr ""
+
+#: includes/applications.php
+msgid "Cisco NBAR2 / RFC 6759"
+msgstr ""
+
+#: includes/applications.php
+msgid "Fortinet FortiGate"
+msgstr ""
+
+#: includes/applications.php
+msgid "Juniper SRX (AppID)"
+msgstr ""
+
+#: includes/applications.php
+msgid "Palo Alto Networks (App-ID)"
+msgstr ""
+
+#: includes/applications.php
+msgid "SonicWall (IPFIX with Extensions)"
+msgstr ""
+
+#: includes/applications.php
+msgid "ntop nProbe (nDPI)"
+msgstr ""
+
+#: includes/applications.php
+msgid "Citrix NetScaler / SD-WAN"
+msgstr ""
+
+#: includes/applications.php
+msgid "Ignore Application Data"
+msgstr ""
+
+#: includes/applications.php
+#, fuzzy
+#| msgid "Unverified"
+msgid "Unclassified"
+msgstr "未验证"
+
 #: includes/arrays.php includes/functions.php
 msgid "Select a Report"
 msgstr "选择报告"
@@ -1371,11 +1447,11 @@ msgstr "UDP / TCP源端口"
 msgid "UDP/TCP Port"
 msgstr "UDP / TCP端口"
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Source IP"
 msgstr "来源IP"
 
-#: includes/arrays.php
+#: includes/arrays.php nbar_report.php
 msgid "Destination IP"
 msgstr "目标IP"
 
@@ -1430,6 +1506,11 @@ msgstr "目标前缀"
 #: includes/arrays.php
 msgid "Source/Destination Prefix"
 msgstr "来源/目标前缀"
+
+#: includes/arrays.php includes/functions.php nbar_conversations.php
+#: nbar_report.php
+msgid "Application"
+msgstr ""
 
 #: includes/arrays.php
 msgid "Flow Times"
@@ -1497,7 +1578,7 @@ msgstr "流"
 msgid "Bytes"
 msgstr "Bytes"
 
-#: includes/arrays.php includes/functions.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Packets"
 msgstr "包"
 
@@ -1867,6 +1948,14 @@ msgid "Filter on the translated (post-NAT) Destination Port for in the Filter.  
 msgstr "按筛选器中记录的转换后（NAT 后）目标端口进行筛选。这可以是逗号分隔的端口列表。"
 
 #: includes/arrays.php
+msgid "Applications"
+msgstr ""
+
+#: includes/arrays.php
+msgid "Filter on the Application the exporter classified the flow as (Cisco NBAR2, or the equivalent of another vendor).  This can be a comma delimited list of Application names, where * matches anything, or Application IDs."
+msgstr ""
+
+#: includes/arrays.php
 msgid "DNS Cache"
 msgstr "DNS 缓存"
 
@@ -2022,7 +2111,7 @@ msgstr "创建新的 Flow 过滤器"
 msgid "New"
 msgstr "新"
 
-#: includes/functions.php
+#: includes/functions.php includes/nbar_preferences.php
 msgid "Save"
 msgstr "保存"
 
@@ -2101,19 +2190,19 @@ msgstr "仅域"
 msgid "Show the post-NAT (translated) IP/DNS name instead of the original values"
 msgstr "显示 NAT 后（转换后）的 IP/DNS 名称而非原始值"
 
-#: includes/functions.php
+#: includes/functions.php nbar_report.php
 msgid "Timespan"
 msgstr "时间跨度"
 
-#: includes/functions.php
+#: includes/functions.php nbar_report.php
 msgid "Custom"
 msgstr "自定义"
 
-#: includes/functions.php
+#: includes/functions.php nbar_report.php
 msgid "From"
 msgstr "从"
 
-#: includes/functions.php
+#: includes/functions.php nbar_report.php
 msgid "To"
 msgstr "至"
 
@@ -2301,7 +2390,7 @@ msgstr "未知的统计报表 %s。请在 GitHub 上提交缺陷报告"
 msgid "The Printed Report %s is not known.  Please open a bug on GitHub"
 msgstr "未知的打印报表 %s。请在 GitHub 上提交缺陷报告"
 
-#: includes/functions.php
+#: includes/functions.php nbar_report.php
 msgid "Source DNS"
 msgstr "源 DNS"
 
@@ -2540,6 +2629,12 @@ msgid "Supported (NAT)"
 msgstr "支持（NAT）"
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Supported (NAT)"
+msgid "Supported (Application)"
+msgstr "支持（NAT）"
+
+#: includes/functions.php
 msgid "Not Supported"
 msgstr "不支持"
 
@@ -2554,6 +2649,521 @@ msgstr "Aria（快速、碰撞安全）"
 #: includes/functions.php setup.php
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB（慢速、高并发）"
+
+#: includes/nbar_chart.php
+msgid "Unable to load application chart. Please try again."
+msgstr ""
+
+#: includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/nbar_chart.php
+#, fuzzy
+#| msgid "Top 5 Samples"
+msgid "Top 5 applications"
+msgstr "顶部样本5"
+
+#: includes/nbar_chart.php
+msgid "Top 5 applications by data"
+msgstr ""
+
+#: includes/nbar_chart.php
+msgid "Application data share for the selected period"
+msgstr ""
+
+#: includes/nbar_chart.php
+msgid "No application data in this period"
+msgstr ""
+
+#: includes/nbar_dns.php
+msgid "No reverse DNS"
+msgstr ""
+
+#: includes/nbar_dns.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not resolved"
+msgstr "未解决"
+
+#: includes/nbar_feed_status.php
+msgid "STATUS:"
+msgstr ""
+
+#: includes/nbar_feed_status.php
+msgid "Unable to load NBAR status. Please try again."
+msgstr ""
+
+#: includes/nbar_feed_status.php
+msgid "No recent NBAR"
+msgstr ""
+
+#: includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/nbar_feed_status.php
+#, php-format
+msgid "Last NBAR record: %s"
+msgstr ""
+
+#: includes/nbar_feed_status.php
+msgid "No retained NBAR records"
+msgstr ""
+
+#: includes/nbar_feed_status.php
+msgid "No captures selected"
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "Settings were not saved. Enter valid IPv4/IPv6 networks, or leave the list blank."
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "Settings were not saved. Choose two or three captures to combine, or clear all selections to save Internal Networks only."
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "Bandwidth units"
+msgstr ""
+
+#: includes/nbar_preferences.php
+#, fuzzy
+#| msgid "DNS Hostname"
+msgid "DNS names"
+msgstr "服务器的DNS 主机名或IP 地址"
+
+#: includes/nbar_preferences.php
+msgid "Data units"
+msgstr ""
+
+#: includes/nbar_preferences.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Hide"
+msgstr "显示隐藏"
+
+#: includes/nbar_preferences.php nbar_report.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show"
+msgstr "显示隐藏"
+
+#: includes/nbar_preferences.php
+msgid "Auto"
+msgstr ""
+
+#: includes/nbar_preferences.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Combine Options"
+msgstr "图表选项"
+
+#: includes/nbar_preferences.php nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "（动作）"
+
+#: includes/nbar_preferences.php
+msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
+msgstr ""
+
+#: includes/nbar_preferences.php
+#, fuzzy
+#| msgid "Internet Routers"
+msgid "Internal Networks"
+msgstr "互联网路由器"
+
+#: includes/nbar_preferences.php
+msgid "One internal IPv4 or IPv6 network per line. Used to identify internal hosts and upload/download direction in Conversations. Update delegated IPv6 prefixes when they change, and keep old prefixes for retained history. Exported flows do not automatically identify your site networks."
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid " — combining off"
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid " — select another capture or untick all to save"
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "Average rate across the selected timespan."
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "Decimal units: 1 GB = 1,000 MB."
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "{bytes} bytes"
+msgstr ""
+
+#: includes/nbar_preferences.php
+msgid "{count} of 3 selected"
+msgstr ""
+
+#: includes/nbar_seen.php
+msgid "Unavailable"
+msgstr ""
+
+#: includes/nbar_seen.php
+#, php-format
+msgid "FlowView observation within the selected period; minute precision. Time zone: %s"
+msgstr ""
+
+#: includes/nbar_timespan.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %s Days"
+msgstr "%d 天"
+
+#: includes/nbar_timespan.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Day"
+msgstr "最后更新"
+
+#: nbar_conversations.php
+msgid "Configure your site networks in Application settings to label internal and external devices. Top applications and Connections work directly with exported IPv4 and IPv6 addresses."
+msgstr ""
+
+#: nbar_conversations.php
+msgid "Unable to load conversations. Please try again."
+msgstr ""
+
+#: nbar_conversations.php nbar_report.php
+msgid "← Back to top applications"
+msgstr ""
+
+#: nbar_conversations.php
+msgid "Internal Host ↔ External Host. Click a device to see its individual connections. Bandwidth is averaged over the selected timespan."
+msgstr ""
+
+#: nbar_conversations.php
+msgid "Download (Avg Mbps)"
+msgstr ""
+
+#: nbar_conversations.php
+#, fuzzy
+#| msgid "Download Data"
+msgid "Download (GB)"
+msgstr "下载数据"
+
+#: nbar_conversations.php
+msgid "External Host"
+msgstr ""
+
+#: nbar_conversations.php nbar_report.php
+msgid "First seen"
+msgstr ""
+
+#: nbar_conversations.php
+#, fuzzy
+#| msgid "Interval"
+msgid "Internal Host"
+msgstr "间隔"
+
+#: nbar_conversations.php nbar_report.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last seen"
+msgstr "上次发送"
+
+#: nbar_conversations.php
+msgid "Upload (Avg Mbps)"
+msgstr ""
+
+#: nbar_conversations.php
+msgid "Upload (GB)"
+msgstr ""
+
+#: nbar_conversations.php nbar_report.php
+#, php-format
+msgid "Awaiting name (%s)"
+msgstr ""
+
+#: nbar_conversations.php
+msgid "No conversations for this period. Allow 1–2 minutes for exports, or choose a longer timespan."
+msgstr ""
+
+#: nbar_conversations.php nbar_report.php
+msgid "First seen and Last seen show the earliest and latest FlowView observations within the selected period, at minute precision. They do not identify continuous activity or exact flow start/end times. Unavailable means the retained summary has no complete observation dates."
+msgstr ""
+
+#: nbar_conversations.php nbar_report.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Report information"
+msgstr "目的地"
+
+#: nbar_conversations.php
+#, php-format
+msgid "Top 100 conversations by combined data volume. Each row groups an Internal Host, External Host and application across both directions. Uses only the selected LAN captures to avoid counting WAN copies. Local and multicast traffic is excluded. DNS names identify servers, not the exact website requested. History retention: %d days."
+msgstr ""
+
+#: nbar_conversations.php nbar_report.php
+msgid "Drag to resize column"
+msgstr ""
+
+#: nbar_report.php
+msgid "NBAR history is being upgraded. Refresh this report shortly."
+msgstr ""
+
+#: nbar_report.php
+#, php-format
+msgid "That period is outside the %s-day NBAR retention setting. Showing the last half hour."
+msgstr ""
+
+#: nbar_report.php
+#, php-format
+msgid "Dates adjusted to the %s-day NBAR retention window."
+msgstr ""
+
+#: nbar_report.php
+msgid "Application Report: Cisco Apps Recognition (NBAR)"
+msgstr ""
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "Router Set"
+msgid "Router / capture"
+msgstr "路由集"
+
+#: nbar_report.php
+msgid "Combined routers"
+msgstr ""
+
+#: nbar_report.php
+msgid "Setup guide"
+msgstr ""
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "IP Version"
+msgid "IP version"
+msgstr "IP 版本"
+
+#: nbar_report.php
+msgid "IPv4 and IPv6"
+msgstr ""
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "No Connections"
+msgid "Connections"
+msgstr "无连接"
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "No Connections"
+msgid "Conversations"
+msgstr "无连接"
+
+#: nbar_report.php
+msgid "Top applications"
+msgstr ""
+
+#: nbar_report.php
+msgid "Any IPv4 or IPv6 address"
+msgstr ""
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "Filter"
+msgid "Filter by IP"
+msgstr "过滤"
+
+#: nbar_report.php
+msgid "Show traffic where this IP is the source or destination. Leave blank to show all."
+msgstr ""
+
+#: nbar_report.php
+msgid "Unable to read the NBAR records. Please try again."
+msgstr ""
+
+#: nbar_report.php
+msgid "← Back to conversations"
+msgstr ""
+
+#: nbar_report.php
+msgid "Unable to load applications. Please try again."
+msgstr ""
+
+#: nbar_report.php
+msgid "Unable to load connections. Try a shorter timespan or filter by IP."
+msgstr ""
+
+#: nbar_report.php
+msgid "Counting total pages…"
+msgstr ""
+
+#: nbar_report.php
+msgid "Page"
+msgstr ""
+
+#: nbar_report.php
+msgid "Up to 100 connections per page, ordered by data volume."
+msgstr ""
+
+#: nbar_report.php
+msgid "Previous"
+msgstr ""
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "Next Send"
+msgid "Next"
+msgstr "下一步发送"
+
+#: includes/nbar_chart.php nbar_report.php
+#, php-format
+msgid "Application %s"
+msgstr ""
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "Destination AS"
+msgid "Destination DNS"
+msgstr "目标AS"
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "Destination Port"
+msgid "Destination port"
+msgstr "目标端口"
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "DNS Hostname"
+msgid "Reverse DNS hostname"
+msgstr "服务器的DNS 主机名或IP 地址"
+
+#: nbar_report.php
+#, fuzzy
+#| msgid "Source Port"
+msgid "Source port"
+msgstr "源端口"
+
+#: nbar_report.php
+msgid "Bandwidth (Avg Mbps)"
+msgstr ""
+
+#: nbar_report.php
+msgid "Data (GB)"
+msgstr ""
+
+#: nbar_report.php
+msgid "First FlowView observation in the selected period"
+msgstr ""
+
+#: nbar_report.php
+msgid "Last FlowView observation in the selected period"
+msgstr ""
+
+#: nbar_report.php
+msgid "Records"
+msgstr ""
+
+#: nbar_report.php
+msgid "No application records in this view yet. Try a longer period or another traffic view."
+msgstr ""
+
+#: nbar_report.php
+msgid "Total pages unavailable"
+msgstr ""
+
+#: nbar_report.php
+msgid "of {pages} pages ({connections} connections)"
+msgstr ""
+
+#: nbar_report.php
+msgid "Results are ordered by data volume; Connections shows up to 100 per page. Column sorting applies to the displayed page. NBAR history uses the configured retention setting. Daily summaries are reused across report selections; partial days use hourly summaries, and partial or changed hours use raw records. Connections pages are read from shared daily history, with nearby pages briefly cached for navigation. Average Mbps covers the selected period; allow 1–2 minutes for exports. Capture visibility depends on the device exporter and observation point. NAT can hide internal IPv4 addresses on a WAN capture. Select one observation point per traffic path to avoid duplicate totals. Cisco NBAR may classify encrypted traffic as SSL, QUIC or Unknown. History starts when export is enabled."
+msgstr ""
+
+#: nbar_setup_guide.php
+#, fuzzy
+#| msgid "FlowView Listeners"
+msgid "1. FlowView listener"
+msgstr "FlowView监听器"
+
+#: nbar_setup_guide.php
+msgid "2. Router configuration example"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "Create and enable a listener with the correct UDP port and allowed router export-source address. Start or restart the capture service after adding a listener. Allow the UDP port through the collector firewall. The export source must reach the collector. An IPv4 exporter can carry both IPv4 and IPv6 records."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "Replace the red placeholders with your own values:"
+msgstr ""
+
+#: nbar_setup_guide.php
+#, fuzzy
+#| msgid "Required"
+msgid "Requirements"
+msgstr "要求"
+
+#: nbar_setup_guide.php
+msgid "Setup guide — Cisco Apps (NBAR)"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "This configuration example is based on a Cisco 1100 Series ISR installation using NBAR2, Flexible NetFlow and application export. For other router types, refer to Cisco documentation for your exact router model and IOS XE release for supported commands, features and configuration requirements. Input/output monitoring and licence requirements vary by platform. Protocol packs must match their supported IOS XE release and NBAR engine. This guide does not apply router changes."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "is a router interface whose address can reach the collector;"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "is the Cacti collector address;"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "is the listener UDP port;"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "is the routed LAN interface to monitor. The export source identifies the router sending flow records; it does not choose which traffic is captured. It may differ from the monitored LAN VLAN. Set the FlowView listener to allow the chosen export-source IP. This example uses NetFlow v9 application records from a Cisco 1100 Series ISR. It omits optional routing metadata. Check Cisco documentation for defaults and supported record fields on your platform. Application records are decoded from NetFlow v9 and IPFIX alike. Other vendors that classify applications are covered in the Application Visibility section of the README."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "3. Capture and report settings"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "4. Verify collection"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "For example, replace"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "Top applications and Connections use exported addresses directly. Conversations needs internal IPv4 and IPv6 networks in Options to distinguish Internal Hosts from External Hosts. Update delegated IPv6 prefixes when they change; retain old prefixes while viewing their history."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "Use your monitor and exporter names. Generate traffic and check both caches and export counters. Allow 1-2 minutes for exports to appear. Check QFP load during a speed test; overhead depends on platform, traffic and capture count."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "if that is the routed gateway interface for your LAN. Apply both the IPv4 and IPv6 monitors in input and output directions on that interface, as shown above. Input captures traffic arriving from that LAN towards the WAN; output captures traffic returning from the WAN to that LAN. This covers LAN-to-WAN traffic routed through that interface without also attaching the same monitors to the WAN. Use your actual routed LAN interface or VLAN interface; Vlan1 is an example, not a requirement. Traffic routed between VLANs can also cross this interface, so the capture is not limited to Internet traffic. Locally switched traffic that does not cross the router is outside this capture. Avoid combining LAN and WAN copies of the same traffic. For combined routers, select up to three captures, normally one LAN capture per router."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "with"
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "Average bandwidth covers the selected timespan, not an instantaneous or peak rate. Conversations combines both directions for each Internal Host, External Host and application. Classification comes from the router; encrypted traffic can remain SSL or QUIC. DNS names identify hosts, not the exact HTTPS page."
+msgstr ""
+
+#: nbar_setup_guide.php
+msgid "Reading reports"
+msgstr ""
 
 #: setup.php
 msgid "NetFlow User"
@@ -2797,6 +3407,44 @@ msgstr "%d 个月"
 #, php-format
 msgid "%d Year"
 msgstr "%d 年"
+
+#: setup.php
+msgid "Cisco Apps (NBAR) History Retention"
+msgstr ""
+
+#: setup.php
+msgid "Days of application history to retain. Reducing this removes older history during scheduled cleanup; increasing it cannot restore expired data."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "%d Day"
+msgid "1 Day"
+msgstr "%d 天"
+
+#: setup.php
+#, fuzzy
+#| msgid "%d Days"
+msgid "14 Days"
+msgstr "%d 天"
+
+#: setup.php
+#, fuzzy
+#| msgid "%d Days"
+msgid "3 Days"
+msgstr "%d 天"
+
+#: setup.php
+#, fuzzy
+#| msgid "%d Days"
+msgid "30 Days"
+msgstr "%d 天"
+
+#: setup.php
+#, fuzzy
+#| msgid "%d Days"
+msgid "7 Days"
+msgstr "%d 天"
 
 #: setup.php
 msgid "Database Partitioning Scheme"
@@ -3388,9 +4036,6 @@ msgstr "NetFlow"
 
 #~ msgid "Save Overrides to Selected Filter"
 #~ msgstr "将替代保存到选定的过滤器"
-
-#~ msgid "Top 5 Samples"
-#~ msgstr "顶部样本5"
 
 #~ msgid "Top 4 Samples"
 #~ msgstr "顶部样本4"
