@@ -48,15 +48,15 @@ msgstr "Tirtir"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Kaydka Kumeelgaarka ah ee DNS waa la nadiifiyay.  Wuu buuxsami doonaa marka diiwaannadu soo galaan."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Faahfaahinta Diiwaanka Waddooyinka Internetka"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Faahfaahinta Wakiilka La Oggolaaday"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Faahfaahin Lama Helin"
 
