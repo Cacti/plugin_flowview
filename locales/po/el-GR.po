@@ -49,15 +49,15 @@ msgstr "Διαγραφή"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Η προσωρινή μνήμη DNS έχει εκκαθαριστεί.  Θα ξαναγεμίσει καθώς εισέρχονται εγγραφές."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "Λεπτομέρειες μητρώου διαδρομής Internet"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "Στοιχεία εξουσιοδοτημένου αντιπροσώπου"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "Δεν βρέθηκαν λεπτομέρειες"
 
