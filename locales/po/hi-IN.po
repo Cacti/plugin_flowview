@@ -49,15 +49,15 @@ msgstr "हटाएं"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS कैश को मिटा दिया गया है।  रिकॉर्ड आते ही यह फिर से भर जाएगा।"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "इंटरनेट मार्ग रजिस्ट्री विवरण"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "अधिकृत एजेंट विवरण"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "कोई विवरण नहीं मिला"
 
