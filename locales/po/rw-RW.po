@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Kinyarwanda\n"
@@ -47,18 +47,6 @@ msgstr "Siba"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "Ububiko bw'agateganyo bwa DNS bwasibwe. Buzongera bwuzure uko inyandiko ziza."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Ibisobanuro by'ububiko bw'inzira za interineti"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Ibisobanuro by'umukozi wahawe uburenganzira"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Nta bisobanuro birambuye byabonetse"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -725,7 +713,7 @@ msgstr "Porotokole ya IP ikoreshwa kuri uyu mwumvi."
 msgid "UDP Protocol"
 msgstr "Porotokole ya UDP"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "Byafunguwe"
 
@@ -950,6 +938,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Hakuweho ibice %s byari bibitswe bitahuye n'Akayunguruzo na kamwe."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Impinduka kuri aka Kayunguruzo zigira ingaruka ku bisubizo byako byabitswe by'agateganyo, bityo itunganywa ryako ryatangijwe mu mutima. Aho bigeze herekanwa ku rupapuro rw'Utuyunguruzo kandi ibisubizo byako bitangazwa mu nyandiko y'ibikorwa ya Cacti."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "Itegura mbere ry'Akayunguruzo/Utuyunguruzo %d ryatangiye gukorwa inyuma. Akayunguruzo/Utuyunguruzo %d turi gukorerwa itegura mbere ubu. Ibisubizo byabyo bitangazwa mu nyandiko y'ibikorwa ya Cacti."
@@ -962,6 +956,11 @@ msgstr "Itegura mbere ry'Akayunguruzo/Utuyunguruzo %d ryatangiye gukorwa inyuma.
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "Akayunguruzo (utuyunguruzo) twahiswemo turimo gushyirwa mu bikorwa.  Nyamuneka ongera ugerageze nibimara kurangira."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1012,6 +1011,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "Itegura mbere"
 
@@ -1058,6 +1061,14 @@ msgstr "Umwanya wo gutondeka"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "Igisubizo"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "Yego"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "Oya"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1359,14 +1370,6 @@ msgstr "Imeyili/Urutonde"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "Ibyoherejwe byanditswe mu ikayi"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "Oya"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "Yego"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2025,6 +2028,24 @@ msgstr "Inshingano"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Abantu"
+
+#: includes/database.php
+#, fuzzy, php-format
+#| msgid "Disabled"
+msgid "%s (Disabled)"
+msgstr "Byahagaritswe"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "Ibisobanuro by'ububiko bw'inzira za interineti"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "Ibisobanuro by'umukozi wahawe uburenganzira"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "Nta bisobanuro birambuye byabonetse"
 
 #: includes/functions-pre13.php
 #, php-format
