@@ -18,6 +18,7 @@ installation guidance and source-checked behavior.
 * issue: Also find FlowView's own ALTER TABLE on a partition from the process registry, so it is seen without the PROCESS privilege and from another Cacti host (a registration with this process's pid is its own only when this process holds that lock), and warn once a day when the database user does not have PROCESS (#357)
 * issue: Translate the chart label of an application without a name and the byte count in the NBAR data tooltips
 * docs: Explain that FlowView's locks need Cacti's processes table in InnoDB in an HA setup, which Cacti converts from 1.2.32, and give the conversion for Cacti 1.2.29 to 1.2.31
+* docs: Convert the processes table to InnoDB before removing its duplicate tasks, so the cleanup replicates to every Galera node before the unique key is added
 * issue: Hold a FlowView lock only once the process registry shows this process alone on the task, as register_process_start() does not check its INSERT and on Cacti 1.2.x two processes could both register and run a summary build or partition ALTER at once
 * issue: The application chart reads only the five largest applications and the overall total from the database, and the report refreshes its timespan menu whether it is a Select2 or a jQuery UI menu
 * issue: A DNS server setting the resolver rejects no longer fails the NBAR report pages, and the report ignores timespan answers that arrive after a newer choice
