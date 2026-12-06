@@ -32,7 +32,8 @@ require_once(__DIR__ . '/nbar_summary.php');
 
 // 3: applications are an app_id of the raw flow partitions, named in plugin_flowview_applications
 if (!defined('FLOWVIEW_NBAR_SCHEMA_VERSION')) {
-	define('FLOWVIEW_NBAR_SCHEMA_VERSION', 3);
+	// 4: the shard cache keeps each partition's MAX(sequence)
+	define('FLOWVIEW_NBAR_SCHEMA_VERSION', 4);
 }
 
 /**

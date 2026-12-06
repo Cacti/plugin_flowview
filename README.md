@@ -106,6 +106,15 @@ running PHP 8.1 or above (CI tests PHP 8.2 through 8.6) and MariaDB 10.5 or abov
 MySQL 8.0+ is required. Unfortunately, MySQL does not support Aria Tables and will
 therefore have lower performance than MariaDB for scanning data.
 
+Give the FlowView database user the `PROCESS` privilege
+(`GRANT PROCESS ON *.* TO 'cacti'@'localhost';`, with your user and host).
+Without it the database shows the user only its own sessions, so an
+`ALTER TABLE` on a flow partition started outside of FlowView, for instance
+by hand or by a migration tool, can not be seen, and the materializer and the
+engine conversion do not wait for it.  FlowView's own alters are still seen,
+from the Cacti process registry.  FlowView logs a warning once a day while the
+privilege is missing.
+
 ## Galera Cluster Replication (Aria Tables)
 
 Flowview's raw flow tables use the Aria storage engine. If you replicate your
@@ -225,15 +234,50 @@ more under the FlowView Settings):
 php cli/materialize_queries.php
 ```
 
-The script runs every saved query over every flow partition that has rotated,
-once with NAT on and once with NAT off.  The partition still receiving flows is
-never cached, as a result cached for it would be wrong as soon as more flows
-arrive.  Instead, the table and charts of one report share a single scan of it,
+The script runs every saved query over every cold flow partition, once with
+NAT on and once with NAT off.  A partition still receiving flows is never
+cached, as a result cached for it would be wrong as soon as more flows arrive.
+
+The collector files each flow in the partition of the exporter's clock, not
+the Cacti server's, so a newer partition does not on its own mean an older one
+is finished.  An exporter whose clock is ahead creates the next partition
+early, while others still write the current one, and one whose clock is
+behind keeps writing the previous partition for a while.  A partition is
+therefore cold only once it is not the newest and its hour, or day, ended at
+least 15 minutes ago by the Cacti server's clock.  Until then it is treated
+like the newest one.
+
+Each cached partition also keeps the partition's highest `sequence` and its
+number of flows, both read before the partition is scanned.  The partitions
+are only ever added to, so a flow that still arrives later, even one inside
+the cached time range, raises them.  The count also catches a flow that
+InnoDB committed after one with a higher `sequence`, which two collectors
+writing at once can do.  Whenever a report reads a cached partition, it
+compares them and the time range with the partition's own, and scans the
+partition again when they differ.  On Aria and MyISAM all of this is read
+from the table's indexes and row count, so it is quick; on InnoDB counting
+the flows reads the partition's smallest index.  What was cached before the upgrade that added this check may
+already be missing such a flow, so it is built again: by the next report that
+reads it, or by `cli/materialize_queries.php`, so run that once after
+upgrading.
+
+The time range of a cold partition is kept by the process, a web request or
+a script, for up to an hour.  Before a report relies on it to scan the whole
+partition, it reads the partition's range again, and the query of a whole
+partition keeps the report's time range anyway.  A flow that arrives in a
+cold partition later therefore never brings flows from outside the report's
+time range into it, and a partition with such a flow is not cached for that
+report.  With MaxScale, a scan whose result is cached runs on the same server
+its highest `sequence` was read from, not on a replica that may lag.  The
+query of a report run without the Parallel Query (Max Concurrent Threads of 1)
+always keeps the report's time range, as it caches nothing.  The Query Service
+(`service/flowview-query`) makes the same checks when it runs the shards.  Instead, the table and charts of one report share a single scan of it,
 whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,ID...]` or
 `--nat=on|off` to narrow the run, and `--dry-run` to see what would be run.
 Partitions that are already cached and still match their data are skipped,
 while partitions that have received more flows since, or have been dropped,
-are rebuilt.  Each Filter being materialized is registered in the Cacti process
+are rebuilt.  Only the partitions of FlowView's own database are listed, so a
+restored copy of it on the same database server is never mixed in.  Each Filter being materialized is registered in the Cacti process
 table as `materialize`, with the id of the Filter as the task id, for up to 8
 hours, so Filters can be materialized separately and at the same time.  A Filter
 that is already being materialized is skipped, unless `--force` is used.  The
@@ -262,18 +306,20 @@ notes the partitions that do not have them, and they have no NAT data until
 
 You can also start it from the Filters page by selecting one or more Filters
 and choosing the 'Materialize' action.  It runs in the background after
-you confirm, and the result is written to the Cacti log.  The 'NAT Shards' and
+you confirm, and the result is written to the Cacti log.  The Filters are shown
+as Running straight away, for up to 30 seconds until the script has registered
+them, so the page does not wait for it.  The 'NAT Shards' and
 'Non-NAT Shards' columns on that page show how many partitions of each Filter
 are already cached, with NAT on and with NAT off, out of the total shown in the
 'Partitions' column.
 
 New partitions are materialized automatically.  Each poller cycle records the
-newest partition, which is the one still receiving flows, and materializes the
-partitions that have rotated since the previous cycle for every Filter, with
-NAT on and off, in the background.  The first cycle only records the newest
-partition, so run the script once to materialize the existing ones.  The
+oldest partition that is not cold yet, and materializes the partitions that
+have gone cold since the previous cycle for every Filter, with NAT on and off,
+in the background.  The first cycle only records it, so run the script once to
+materialize the existing ones.  The
 'Materialization' column on the Filters page shows the result for each Filter,
-as Required, Running or Up to date.  The partition still receiving flows is not
+as Required, Running or Up to date.  A partition that is not cold yet is not
 materialized automatically, so it does not count.
 
 When you save a

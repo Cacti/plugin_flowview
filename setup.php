@@ -119,8 +119,8 @@ function plugin_flowview_uninstall(): void {
 	$tables = array_rekey(
 		flowview_db_fetch_assoc('SELECT TABLE_NAME
 			FROM information_schema.TABLES
-			WHERE TABLE_NAME LIKE "plugin_flowview%"
-			OR TABLE_NAME LIKE "parallel_database%"'),
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND (TABLE_NAME LIKE "plugin_flowview%" OR TABLE_NAME LIKE "parallel_database%")'),
 		'TABLE_NAME', 'TABLE_NAME'
 	);
 
@@ -1172,7 +1172,7 @@ function flowview_connect(bool $maxscale = false) {
 		    $flowviewdb_ssl_ca = '';
 		}
 
-		$flowview_cnn = flowview_db_connect_real(
+		$cnn_id = flowview_db_connect_real(
 			$flowviewdb_hostname,
 			$flowviewdb_username,
 			$flowviewdb_password,
@@ -1186,11 +1186,15 @@ function flowview_connect(bool $maxscale = false) {
 			$flowviewdb_ssl_ca
 		);
 
-		$cnn_id = $flowview_cnn;
-
-		if ($flowview_cnn === false) {
+		if ($cnn_id === false) {
 			cacti_log("FATAL Can not connect to the flowview database", false, 'FLOWVIEW');
 			exit;
+		}
+
+		// a MaxScale connection is only handed back, so the default one still reaches the FlowView database directly
+		// @phpstan-ignore booleanNot.alwaysFalse (FLOWVIEW_CONFIG, included above, can send the default connection to a remote database)
+		if (!$maxscale) {
+			$flowview_cnn = $cnn_id;
 		}
 	} else {
 		$cnn_id = $flowview_cnn;
@@ -1412,6 +1416,8 @@ function flowview_setup_table(): void {
 		`map_partition` varchar(20) NOT NULL DEFAULT '',
 		`min_date` timestamp NOT NULL default '0000-00-00',
 		`max_date` timestamp NOT NULL default '0000-00-00',
+		`max_sequence` bigint(20) unsigned NOT NULL default '0',
+		`row_count` bigint(20) unsigned NOT NULL default '0',
 		`results` longblob NOT NULL DEFAULT '',
 		`date_created` timestamp DEFAULT current_timestamp(),
 		PRIMARY KEY (`md5sum`,`map_table`,`map_partition`))

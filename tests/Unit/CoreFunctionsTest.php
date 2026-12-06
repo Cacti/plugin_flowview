@@ -2366,8 +2366,8 @@ describe('stopping the processes of a parallel query', function () {
 		expect(plugin_test_read_source('flowview_filters.php'))->toMatch("/case 'edit':\s*\n\s*if \(!isset_request_var\('embed'\)\)/");
 	});
 
-	it('waits two seconds after starting a materialization before the page is shown again', function () {
-		expect(plugin_test_read_source('flowview_filters.php'))->toMatch('/\$started = flowview_launch_materialize\(\$selected_items\);.*?if \(cacti_sizeof\(\$started\)\) \{\s*sleep\(2\);/s');
+	it('does not hold the web request after starting a materialization', function () {
+		expect(plugin_test_read_source('flowview_filters.php'))->not->toContain('sleep(');
 	});
 
 	it('uses select2 for the Protocols from Cacti 1.2.32 and jquery-multiselect before it', function () {
@@ -2485,5 +2485,400 @@ describe('materializing a part of the partitions at a time', function () {
 		expect($source)->toContain('function materialize_query_mode(')
 			->and($source)->toContain('flowview_materialize_batch_size(')
 			->and($source)->toContain('flowview_get_uncached_partitions(');
+	});
+});
+
+/* a raw partition table named for the hour, or the day, holding $time */
+function plugin_test_partition_at(int $time, bool $hourly = true): string {
+	return 'plugin_flowview_raw_' . date('Y', $time) . substr('000' . date('z', $time), -3) . ($hourly ? date('H', $time) : '');
+}
+
+describe('telling a partition still being written from a cold one', function () {
+	it('keeps a partition hot until its window ended the grace period ago, even behind a newer one', function ($hourly) {
+		$base   = mktime(10, 0, 0, 6, 10, 2026);
+		$tables = array(plugin_test_partition_at($base, $hourly), plugin_test_partition_at($base + ($hourly ? 3600 : 86400), $hourly));
+		$end    = flowview_table_name_to_time($tables[0], 'end_time');
+
+		// an exporter whose clock is ahead created the newer table before this one's window ended
+		expect(flowview_get_cold_partitions($tables, $end - 60))->toBe(array())
+			->and(flowview_get_cold_partitions($tables, $end + FLOWVIEW_COLD_GRACE - 1))->toBe(array())
+			->and(flowview_get_hot_partitions($tables, $end + FLOWVIEW_COLD_GRACE - 1))->toBe($tables)
+			->and(flowview_get_cold_partitions($tables, $end + FLOWVIEW_COLD_GRACE))->toBe(array($tables[0]))
+			->and(flowview_get_hot_partitions(array_merge($tables, array('plugin_flowview_raw_abc')), $end + FLOWVIEW_COLD_GRACE))->toBe(array($tables[1]));
+	})->with(array('hourly' => array(true), 'daily' => array(false)));
+
+	it('never treats the newest partition as cold, however old its window', function () {
+		$table = plugin_test_partition_at(mktime(10, 0, 0, 6, 10, 2026));
+
+		expect(flowview_get_cold_partitions(array($table), time()))->toBe(array())
+			->and(flowview_get_hot_partitions(array($table), time()))->toBe(array($table));
+	});
+
+	it('finds a partition rotated only once it is cold', function () {
+		$base   = mktime(10, 0, 0, 6, 10, 2026);
+		$tables = array(plugin_test_partition_at($base), plugin_test_partition_at($base + 3600), plugin_test_partition_at($base + 7200));
+		$end    = flowview_table_name_to_time($tables[0], 'end_time');
+
+		expect(flowview_get_rotated_partitions($tables, $tables[0], $end + FLOWVIEW_COLD_GRACE - 1))->toBe(array())
+			->and(flowview_get_rotated_partitions($tables, $tables[0], $end + FLOWVIEW_COLD_GRACE))->toBe(array($tables[0]));
+	});
+
+	it('records the oldest hot partition, not a newer table an exporter with a clock ahead made', function () {
+		$now     = time();
+		$current = plugin_test_partition_at($now);
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(
+			array('table' => plugin_test_partition_at($now - 3 * 3600)),
+			array('table' => $current),
+			array('table' => plugin_test_partition_at($now + 2 * 3600)),
+		));
+
+		expect(flowview_materialize_rotated_partitions())->toBe(array())
+			->and($GLOBALS['__test_config']['flowview_last_hot_partition'])->toBe($current);
+	});
+
+	it('removes what was cached for every hot partition, not only the newest', function () {
+		$now = time();
+		$hot = array(plugin_test_partition_at($now), plugin_test_partition_at($now + 2 * 3600));
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(
+			array('table' => plugin_test_partition_at($now - 3 * 3600)),
+			array('table' => $hot[0]),
+			array('table' => $hot[1]),
+		));
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 2);
+
+		expect(flowview_remove_live_partition_cache())->toBe(2)
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache')[0]['params'])->toBe($hot);
+	});
+});
+
+describe('checking a cached shard against the flows of its partition', function () {
+	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00');
+
+	it('is current only while the partition has the same newest flow', function ($cached, $current, $expected) use ($bounds) {
+		expect(flowview_shard_cache_is_current(array_merge($bounds, $cached), array_merge($bounds, $current)))->toBe($expected);
+	})->with(array(
+		'nothing added'                     => array(array('max_sequence' => '10'), array('max_sequence' => 10), true),
+		'a flow added inside the bounds'    => array(array('max_sequence' => '10'), array('max_sequence' => 12), false),
+		'cached before it was kept'         => array(array('max_sequence' => '0'), array('max_sequence' => 12), false),
+		'a cache that does not keep it yet' => array(array(), array('max_sequence' => 12), true),
+		'a flow committed out of order'     => array(array('max_sequence' => '10', 'row_count' => '4'), array('max_sequence' => 10, 'row_count' => 5), false),
+		'every flow counted'                => array(array('max_sequence' => '10', 'row_count' => '5'), array('max_sequence' => 10, 'row_count' => 5), true),
+	));
+
+	it('removes a shard cached before MAX(sequence) was kept, and one flows were added to', function () use ($bounds) {
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(
+			array_merge($bounds, array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'max_sequence' => 0)),
+			array_merge($bounds, array('md5sum' => 'bbb', 'map_table' => 'plugin_flowview_raw_2024002', 'map_partition' => '', 'max_sequence' => 10)),
+		));
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_sequence' => 7)));
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_sequence' => 12)));
+
+		// what was cached before may already miss a flow that left the bounds alone, so it is built again
+		expect(flowview_invalidate_stale_shard_cache())->toBe(array('kept' => 0, 'removed' => 2))
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache'), 'params'))->toBe(array(
+				array('aaa', 'plugin_flowview_raw_2024001', ''),
+				array('bbb', 'plugin_flowview_raw_2024002', ''),
+			));
+	});
+
+	it('adds the signature to the shard cache once, and reports a failure', function () {
+		$alter = "ALTER TABLE parallel_database_query_shard_cache ADD COLUMN max_sequence bigint(20) unsigned NOT NULL default '0' AFTER max_date, ADD COLUMN row_count bigint(20) unsigned NOT NULL default '0' AFTER max_sequence";
+
+		// the cache table exists
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ADD COLUMN max_sequence'))->toHaveCount(1);
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_fail_sql'] = array($alter);
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeFalse();
+
+		// a cache that has max_sequence alone is given row_count
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache']['max_sequence'] = true;
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ADD COLUMN max_sequence'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute', 'ADD COLUMN row_count'))->toHaveCount(1);
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+
+		// a cache table that is not there yet is created with them
+		plugin_test_reset();
+
+		expect(flowview_shard_cache_schema_upgrade())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute', 'ALTER TABLE'))->toBeEmpty();
+	});
+});
+
+it('caches a whole partition only while all of its flows lie inside the range of the query', function ($signature, $expected) {
+	expect(flowview_partition_within_range($signature, array('2024-01-01 00:00:00', '2024-01-05 00:00:00')))->toBe($expected);
+})->with(array(
+	'inside'            => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'), true),
+	'a flow past it'    => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-06 00:00:00'), false),
+	'a flow before it'  => array(array('min_date' => '2023-12-31 00:00:00', 'max_date' => '2024-01-02 23:00:00'), false),
+	'an empty partition' => array(array('min_date' => null, 'max_date' => null), false),
+	'unknown'           => array(array(), false),
+));
+
+it('hands back a MaxScale connection without replacing the default one', function () {
+	if (!function_exists('db_connect_real')) {
+		function db_connect_real(...$args) {
+			return $GLOBALS['__test_connection'];
+		}
+	}
+
+	require_once dirname(__DIR__, 2) . '/setup.php';
+
+	$default                       = new stdClass();
+	$GLOBALS['flowview_cnn']       = $default;
+	$GLOBALS['__test_connection']  = new stdClass();
+
+	try {
+		expect(flowview_connect(true))->toBe($GLOBALS['__test_connection'])
+			->and($GLOBALS['flowview_cnn'])->toBe($default);
+	} finally {
+		unset($GLOBALS['flowview_cnn'], $GLOBALS['__test_connection']);
+	}
+});
+
+it('compares database times as they are written, whatever daylight saving does to them here', function () {
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/New_York');
+
+	try {
+		// 02:15 does not exist in New York that night; read here it moved to 03:15, past a 03:05 flow the database puts after the range
+		expect(flowview_partition_within_range(array('min_date' => '2026-03-08 01:00:00', 'max_date' => '2026-03-08 03:05:00'), array('2026-03-08 00:00:00', '2026-03-08 02:15:00')))->toBeFalse()
+			->and(flowview_sql_wall_time('2026-03-08 02:15:00.500000'))->toBe(gmmktime(2, 15, 0, 3, 8, 2026))
+			->and(flowview_sql_wall_time('soon'))->toBeNull();
+	} finally {
+		date_default_timezone_set($zone);
+	}
+});
+
+describe('reading the time bounds of a partition', function () {
+	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'table_partition' => '');
+
+	it('reads a hot partition every time, as its bounds keep moving', function () use ($bounds) {
+		plugin_test_queue_db_result('db_fetch_row', $bounds);
+		plugin_test_queue_db_result('db_fetch_row', array_merge($bounds, array('max_date' => '2024-01-02 23:30:00')));
+
+		flowview_partition_bounds('plugin_flowview_raw_2024002', false);
+
+		expect(flowview_partition_bounds('plugin_flowview_raw_2024002', false)['max_date'])->toBe('2024-01-02 23:30:00')
+			->and($GLOBALS['flowview_partition_bounds'] ?? array())->toBe(array());
+	});
+
+	it('keeps a cold partition for a while, then reads it again', function () use ($bounds) {
+		plugin_test_queue_db_result('db_fetch_row', $bounds);
+
+		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
+		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
+
+		expect(plugin_test_db_calls('db_fetch_row', 'FROM plugin_flowview_raw_2024001'))->toHaveCount(1);
+
+		$GLOBALS['flowview_partition_bounds']['plugin_flowview_raw_2024001']['time'] = time() - FLOWVIEW_PARTITION_BOUNDS_TTL;
+
+		plugin_test_queue_db_result('db_fetch_row', $bounds);
+		flowview_partition_bounds('plugin_flowview_raw_2024001', true);
+
+		expect(plugin_test_db_calls('db_fetch_row', 'FROM plugin_flowview_raw_2024001'))->toHaveCount(2)
+			->and(flowview_partition_bounds('plugin_flowview_raw_2024001', true)['fresh'])->toBeFalse()
+			->and(flowview_partition_bounds('plugin_flowview_raw_2024001', true, true)['fresh'])->toBeTrue();
+	});
+});
+
+it('lists only the tables of its own database from information_schema', function () {
+	$unscoped = array();
+
+	foreach (array_merge(glob(dirname(__DIR__, 2) . '/*.php'), glob(dirname(__DIR__, 2) . '/{cli,includes}/*.php', GLOB_BRACE)) as $file) {
+		$source = file_get_contents($file);
+		$offset = 0;
+
+		while (($at = stripos($source, 'FROM information_schema.TABLES', $offset)) !== false) {
+			$statement = substr($source, $at, strcspn($source, ';', $at));
+
+			if (stripos($statement, 'TABLE_SCHEMA') === false) {
+				$unscoped[] = basename($file) . ':' . (substr_count(substr($source, 0, $at), "\n") + 1);
+			}
+
+			$offset = $at + 1;
+		}
+	}
+
+	expect($unscoped)->toBe(array());
+});
+
+describe('working out the cache state of the Filters page', function () {
+	it('plans a filter once per request until it is forgotten', function () {
+		$filter = array('id' => 4, 'statistics' => 10, 'printed' => 0, 'sortfield' => 'bytes', 'cutofflines' => 20, 'cutoffoctets' => 0, 'device_id' => 0, 'ex_addr' => '', 'template_id' => -1, 'includeif' => 0, 'usenat' => '', 'protocols' => '', 'tosfields' => '', 'tcpflags' => '');
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', $filter);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $filter);
+
+		$keys  = flowview_get_filter_md5sums(4);
+		$calls = count($GLOBALS['__test_db_calls']);
+
+		expect(flowview_get_filter_md5sums(4))->toBe($keys)
+			->and(count($GLOBALS['__test_db_calls']))->toBe($calls);
+
+		flowview_forget_filter_md5sums(4);
+		flowview_get_filter_md5sums(4);
+
+		expect(count($GLOBALS['__test_db_calls']))->toBeGreaterThan($calls);
+
+		flowview_forget_filter_md5sums();
+
+		expect($GLOBALS)->not->toHaveKey('flowview_filter_md5sums');
+	});
+
+	it('finds the cached partitions of every filter in one read', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('md5sum' => 'a', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => ''),
+			array('md5sum' => 'b', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => ''),
+			array('md5sum' => 'a', 'map_table' => 'plugin_flowview_raw_2024002', 'map_partition' => ''),
+			array('md5sum' => 'c', 'map_table' => 'plugin_flowview_raw_2024002', 'map_partition' => ''),
+		));
+
+		$cached = flowview_get_cached_shard_tables_for(array(
+			1 => array('nat' => array('a', 'b'), 'non_nat' => array('c')),
+			2 => array('nat' => array('a'), 'non_nat' => array()),
+		));
+
+		// a partition counts for a mode only once every map query of the mode is cached
+		expect($cached)->toBe(array(
+			1 => array('nat' => array('plugin_flowview_raw_2024001'), 'non_nat' => array('plugin_flowview_raw_2024002')),
+			2 => array('nat' => array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002'), 'non_nat' => array()),
+		))->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'parallel_database_query_shard_cache'))->toHaveCount(1);
+	});
+
+	it('reads nothing when no filter has cache keys', function () {
+		expect(flowview_get_cached_shard_tables_for(array(3 => array('nat' => array(), 'non_nat' => array()))))->toBe(array(3 => array('nat' => array(), 'non_nat' => array())))
+			->and($GLOBALS['__test_db_calls'])->toBe(array());
+	});
+
+	it('shows a launched materialization as running until it registers, or for a short while', function () {
+		flowview_note_launched_materializations(array(3, 5));
+
+		expect(flowview_get_materializing_filters())->toBe(array(3, 5));
+
+		flowview_note_launched_materializations(array(), array(3));
+
+		expect(flowview_get_materializing_filters())->toBe(array(5));
+
+		$GLOBALS['__test_config']['flowview_materialize_launched'] = json_encode(array(5 => time() - FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW - 1));
+
+		expect(flowview_get_materializing_filters())->toBe(array());
+
+		flowview_note_launched_materializations(array());
+
+		expect($GLOBALS['__test_config']['flowview_materialize_launched'])->toBe('');
+	});
+});
+
+it('sizes the partitions of a parallel query from its own database alone', function () {
+	if (!function_exists('flowview_launch_workers')) {
+		function flowview_launch_workers($query_id, $threads, $running): void {
+		}
+	}
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 'scheduled');
+	plugin_test_queue_db_result('db_fetch_row_prepared', array(
+		'map_range_params' => json_encode(array('2024-01-01 00:00:00', '2024-01-02 00:00:00')),
+		'finished_shards'  => 0,
+		'total_shards'     => 1,
+		'map_table'        => 'parallel_database_query_map_5',
+		'md5sum_tables'    => 'abc',
+		'reduce_query'     => json_encode(array('sql_query' => 'SELECT 1', 'sql_params' => array())),
+	));
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('map_table' => 'plugin_flowview_raw_2024001')));
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('map_table' => 'plugin_flowview_raw_2024001')));
+	plugin_test_queue_db_result('db_fetch_cell', 2000000000);
+	plugin_test_queue_db_result('db_fetch_cell', 1000000000);
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 0);
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 0);
+
+	$stats = parallel_database_parent_runner(5);
+	$sizes = plugin_test_db_calls('db_fetch_cell', 'FROM information_schema.TABLES');
+
+	expect($stats['total_size'])->toEqual(2)
+		->and($stats['cached_size'])->toEqual(1)
+		->and($sizes)->toHaveCount(2)
+		->and($sizes[0]['sql'])->toContain('TABLE_SCHEMA = DATABASE()')
+		->and($sizes[1]['sql'])->toContain('TABLE_SCHEMA = DATABASE()');
+});
+
+describe('finding an alter running on a partition', function () {
+	it('finds the alters other FlowView processes hold the lock for, not one it holds itself', function () {
+		$GLOBALS['flowview_locks_held'][FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024002'] = array('task' => 'x', 'depth' => 1, 'pid' => getmypid());
+
+		// a process on another Cacti host can have the same pid, and holds 2024003 here
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('taskname' => flowview_lock_task(FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024001'), 'pid' => getmypid() + 1, 'age' => 40),
+			array('taskname' => flowview_lock_task(FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024002'), 'pid' => getmypid(), 'age' => 5),
+			array('taskname' => flowview_lock_task(FLOWVIEW_ALTER_LOCK . 'plugin_flowview_raw_2024003'), 'pid' => getmypid(), 'age' => 7),
+		));
+
+		expect(flowview_get_running_partition_alters(array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002', 'plugin_flowview_raw_2024003')))->toBe(array(
+			'plugin_flowview_raw_2024001' => 40,
+			'plugin_flowview_raw_2024003' => 7,
+		));
+	});
+
+	it('does not count an alter lock its holder left past its timeout', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+
+		flowview_get_registered_partition_alters(array('plugin_flowview_raw_2024001'));
+
+		expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['sql'])->toContain('UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()');
+	});
+
+	it('finds no FlowView alter without a process registry', function () {
+		$GLOBALS['__test_tables']['processes'] = false;
+
+		expect(flowview_get_registered_partition_alters(array('plugin_flowview_raw_2024001')))->toBe(array())
+			->and(flowview_get_registered_partition_alters(array()))->toBe(array());
+	});
+
+	it('knows whether the database user can see the sessions of others', function () {
+		plugin_test_queue_db_result('db_fetch_cell', 'cacti@%');
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+
+		expect(flowview_db_can_see_all_sessions())->toBeTrue()
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'USER_PRIVILEGES')[0]['params'])->toBe(array("'cacti'@'%'", 'PROCESS'));
+
+		plugin_test_queue_db_result('db_fetch_cell', 'cacti@localhost');
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 0);
+
+		expect(flowview_db_can_see_all_sessions())->toBeFalse();
+	});
+
+	it('warns once a day that an alter run outside of FlowView can not be seen without PROCESS', function () {
+		$GLOBALS['__test_cacti_log'] = array();
+
+		flowview_get_running_partition_alters(array('plugin_flowview_raw_2024001'));
+		flowview_get_running_partition_alters(array('plugin_flowview_raw_2024001'));
+
+		$warnings = array_filter($GLOBALS['__test_cacti_log'] ?? array(), fn ($line) => str_contains($line, 'PROCESS privilege'));
+
+		expect($warnings)->toHaveCount(1)
+			->and($GLOBALS['__test_config']['flowview_process_privilege_warned'])->toBe(date('Y-m-d'));
 	});
 });

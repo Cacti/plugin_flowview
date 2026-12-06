@@ -33,7 +33,7 @@ require_once($config['base_path'] . '/lib/time.php');
 
 flowview_connect();
 
-$tables = flowview_db_fetch_assoc('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_NAME LIKE "plugin_flowview_raw%"');
+$tables = flowview_db_fetch_assoc('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE "plugin_flowview_raw%"');
 
 if (cacti_sizeof($tables)) {
 	foreach($tables as $table) {

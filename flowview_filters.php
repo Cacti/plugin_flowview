@@ -144,13 +144,9 @@ function actions_filters(): void {
 					flowview_db_execute("UPDATE plugin_flowview_queries SET enabled='on' WHERE id = " . $selected_items[$i]);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '5') {
+				// the launch is noted, so the page shows the filters as running before the script registers them
 				$started = flowview_launch_materialize($selected_items);
 				$skipped = cacti_count($selected_items) - cacti_sizeof($started);
-
-				/* give the materialization time to register, so the page shows it as running */
-				if (cacti_sizeof($started)) {
-					sleep(2);
-				}
 
 				if (cacti_sizeof($started) && $skipped > 0) {
 					raise_message('flowview_materialize', __('Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log.', cacti_sizeof($started), $skipped, 'flowview'), MESSAGE_LEVEL_INFO);
@@ -482,10 +478,17 @@ function show_filters(): void {
 		$partitions = cacti_sizeof($tables);
 		$materializing = flowview_get_materializing_filters();
 		$requests   = flowview_get_running_requests();
+		$md5sums_by = [];
 
 		foreach ($filters as $filter) {
-			$md5sums = flowview_get_filter_md5sums((int) $filter['id']);
-			$cached  = flowview_get_cached_shard_tables((int) $filter['id'], $md5sums);
+			$md5sums_by[(int) $filter['id']] = flowview_get_filter_md5sums((int) $filter['id']);
+		}
+
+		$cached_by = flowview_get_cached_shard_tables_for($md5sums_by);
+
+		foreach ($filters as $filter) {
+			$md5sums = $md5sums_by[(int) $filter['id']];
+			$cached  = $cached_by[(int) $filter['id']];
 			$queries = flowview_count_running_queries($md5sums, $requests);
 
 			/* only the filters being materialized, or with a query running, are running */
