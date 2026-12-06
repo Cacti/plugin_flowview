@@ -518,6 +518,20 @@ it('omits the graph drilldown when no Filter is scoped to the host', function ()
 	expect(flowview_graph_button_filter(3, '10.1.1.1'))->toBe(array());
 });
 
+it('leaves a disabled Filter out of the graph drilldown, keeping its scoping', function () {
+	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 2, 'device_id' => 0, 'ex_addr' => '-1'));
+
+	expect(flowview_graph_button_filter(3, '10.1.1.1'))->toBe(array('id' => 2, 'device_id' => 0, 'ex_addr' => '-1'));
+
+	$call = plugin_test_db_calls('db_fetch_row_prepared', 'FROM plugin_flowview_queries')[0];
+
+	expect($call['sql'])->toContain("AND (ex_addr = ? OR ex_addr = ? OR ex_addr = ? OR ex_addr = ?) AND enabled = 'on'")
+		->and($call['sql'])->toContain('ORDER BY (device_id = ?) DESC, (ex_addr = ?) DESC, id ASC')
+		->and($call['params'])->toBe(array(3, '10.1.1.1', '-1', '', '0', 3, '10.1.1.1'));
+});
+
 it('queues a Filter for a fresh materialization under its own settings row', function () {
 	flowview_queue_rematerialize(4);
 	flowview_queue_rematerialize(7);

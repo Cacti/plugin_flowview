@@ -4972,6 +4972,7 @@ function flowview_launch_materialize(array $query_ids = [], array $partitions = 
  * more than one Filter matches, the most specific one wins deterministically:
  * an exact Listener first, then an exact Stream, then the lowest id.  An empty
  * array is returned when nothing matches, so the caller can omit the link.
+ * A disabled Filter is not a match.
  *
  * @param int    $device_id The graph host's Listener (device) id
  * @param string $ex_addr   The graph host's Stream (exporter) address
@@ -4979,10 +4980,13 @@ function flowview_launch_materialize(array $query_ids = [], array $partitions = 
  * @return array The matching Filter row, or an empty array when none matches
  */
 function flowview_graph_button_filter(int $device_id, string $ex_addr): array {
+	$enabled = flowview_filter_enabled_sql();
+
 	$filter = flowview_db_fetch_row_prepared('SELECT *
 		FROM plugin_flowview_queries
 		WHERE (device_id = ? OR device_id = 0)
-		AND (ex_addr = ? OR ex_addr = ? OR ex_addr = ? OR ex_addr = ?)
+		AND (ex_addr = ? OR ex_addr = ? OR ex_addr = ? OR ex_addr = ?)' .
+		($enabled != '' ? ' AND ' . $enabled : '') . '
 		ORDER BY (device_id = ?) DESC, (ex_addr = ?) DESC, id ASC
 		LIMIT 1',
 		[$device_id, $ex_addr, '-1', '', '0', $device_id, $ex_addr]);
