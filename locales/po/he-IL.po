@@ -49,15 +49,15 @@ msgstr "מחק"
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "מטמון DNS נמחק.  הוא יתמלא מחדש כשהרשומות יגיעו."
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Internet Route Registry Details"
 msgstr "פרטי הרישום של נתיב האינטרנט"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "Authorized Agent Details"
 msgstr "פרטי סוכן מורשה"
 
-#: flowview_databases.php
+#: includes/database_details.php
 msgid "No Details Found"
 msgstr "לא נמצאו פרטים"
 
