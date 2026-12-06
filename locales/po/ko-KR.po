@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 12:21-0500\n"
+"POT-Creation-Date: 2026-12-06 13:11-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/flowview/ko/>\n"
@@ -48,18 +48,6 @@ msgstr "삭제"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS 캐시가 제거되었습니다.  레코드가 들어오면 다시 채워집니다."
-
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "인터넷 경로 레지스트리 세부 정보"
-
-#: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "공인 대리인 세부 정보"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "세부 정보를 찾을 수 없음"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -724,7 +712,7 @@ msgstr "이 리스너에 사용할 IP 프로토콜입니다."
 msgid "UDP Protocol"
 msgstr "UDP 프로토콜"
 
-#: flowview_devices.php flowview_schedules.php
+#: flowview_devices.php flowview_filters.php flowview_schedules.php
 msgid "Enabled"
 msgstr "활성화"
 
@@ -949,6 +937,12 @@ msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "어떤 필터와도 일치하지 않는 캐시된 샤드 %s개를 정리했습니다."
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "이 필터에 대한 변경 사항이 캐시된 결과에 영향을 미치므로 백그라운드에서 구체화(materialization)가 시작되었습니다. 진행 상황은 필터 페이지에 표시되며 결과는 Cacti 로그에 보고됩니다."
+
+#: flowview_filters.php
 #, php-format
 msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
 msgstr "%d개 필터의 구체화(Materialization)가 백그라운드에서 시작되었습니다. %d개의 필터는 이미 구체화 중입니다. 결과는 Cacti 로그에 보고됩니다."
@@ -961,6 +955,11 @@ msgstr "%d개 필터의 구체화(Materialization)가 백그라운드에서 시�
 #: flowview_filters.php
 msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgstr "선택한 필터가 이미 구체화(materialization) 중입니다. 완료된 후 다시 시도하세요."
+
+#: flowview_filters.php
+#, php-format
+msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -1011,6 +1010,10 @@ msgid "ID"
 msgstr "ID"
 
 #: flowview_filters.php
+msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
+msgstr ""
+
+#: flowview_filters.php
 msgid "Materialization"
 msgstr "구체화"
 
@@ -1057,6 +1060,14 @@ msgstr "필드 정렬"
 #: flowview_filters.php
 msgid "Resolution"
 msgstr "해상도"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "Yes"
+msgstr "예"
+
+#: flowview_filters.php flowview_schedules.php includes/arrays.php
+msgid "No"
+msgstr "아니오"
 
 #: flowview_filters.php
 msgid "The cached shards of the Filters could not be told apart from the others, as the cache keys of a Filter could not be worked out."
@@ -1358,14 +1369,6 @@ msgstr "이메일/목록"
 #: flowview_schedules.php
 msgid "Logged Sends"
 msgstr "기록된 전송"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "No"
-msgstr "아니오"
-
-#: flowview_schedules.php includes/arrays.php
-msgid "Yes"
-msgstr "예"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2024,6 +2027,23 @@ msgstr "역할"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "인원"
+
+#: includes/database.php
+#, fuzzy, php-format
+msgid "%s (Disabled)"
+msgstr "0 (사용 안 함)"
+
+#: includes/database_details.php
+msgid "Internet Route Registry Details"
+msgstr "인터넷 경로 레지스트리 세부 정보"
+
+#: includes/database_details.php
+msgid "Authorized Agent Details"
+msgstr "공인 대리인 세부 정보"
+
+#: includes/database_details.php
+msgid "No Details Found"
+msgstr "세부 정보를 찾을 수 없음"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -4166,10 +4186,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "1 Line with Tags"
 #~ msgstr "태그가있는 행 1 개"
-
-#, fuzzy
-#~ msgid "0 (Disabled)"
-#~ msgstr "0 (사용 안 함)"
 
 #~ msgid "(view)"
 #~ msgstr "(보기)"
