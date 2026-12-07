@@ -713,15 +713,11 @@ function flowview_pid_state(int $pid, string $script = ''): string {
 		return $script === '' || str_contains($cmdline, $script) ? 'alive' : 'dead';
 	}
 
-	if (!function_exists('posix_kill')) {
-		return 'unknown';
-	}
-
-	if (posix_kill($pid, 0)) {
+	if (function_exists('posix_kill') && posix_kill($pid, 0)) {
 		return 'alive';
 	}
 
-	// only no such process proves it is gone, another user's process can not be signalled
+	// only no such process proves it is gone, another user's process can not be signalled, and without posix nothing can be told
 	$esrch = defined('SOCKET_ESRCH') ? SOCKET_ESRCH : 3;
 
 	return function_exists('posix_get_last_error') && posix_get_last_error() === $esrch ? 'dead' : 'unknown';
