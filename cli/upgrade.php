@@ -31,6 +31,7 @@ require_once('./plugins/flowview/setup.php');
 require_once('./plugins/flowview/includes/database.php');
 require_once('./plugins/flowview/includes/nbar_common.php');
 require_once('./plugins/flowview/includes/nbar_upgrade.php');
+require_once('./plugins/flowview/includes/collector_stats.php');
 
 flowview_connect();
 
@@ -173,6 +174,10 @@ function flowview_upgrade($current, $old): void {
 
 	if (!flowview_filter_state_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the enabled column to the Filters');
+	}
+
+	if (!flowview_stream_stats_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the collector counter columns to the Streams');
 	}
 
 	global $config, $info;

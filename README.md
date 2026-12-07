@@ -343,6 +343,58 @@ Filter, or of a report with its settings changed on the report page.  The
 Filter, after you confirm in its dialog.  It keeps everything that matches a Filter, and does nothing when
 the cache keys of a Filter that has a report can not be worked out.
 
+## Dashboard
+
+The FlowView tab opens on the **Dashboard**, the first of its section tabs
+(Dashboard, Flow Reports, Cisco Apps (NBAR)).  Flow Reports and Cisco Apps
+still reopen with the settings they were last used with when their tab is
+clicked.  The Dashboard is a grid of cards that can be dragged into any order,
+removed, added back from the 'Add card' list, expanded, refreshed or opened in
+a dialog.  The card order, which cards are expanded and the auto-refresh
+interval are kept for each user.  It needs the NetFlow User realm; links to the
+management pages are shown only to users who also have NetFlow Admin.
+
+* **Collection / Listeners** - each Listener, whether it is enabled, its
+  protocol and port, whether its collector process is running, its exporters,
+  when it last received data, and its records and packets per second, decode
+  errors and data sets of templates not known yet.  A Listener that is enabled
+  but has had no data for 15 minutes is shown as down; one whose collector is
+  not running, or with decode errors above 1% of its records, as degraded.
+* **Exporters** - every exporter (stream) with its version, rates and when it
+  was last seen.  An exporter silent for 15 minutes is stale.
+* **Data Rates** - the flows, packets and bytes per second of all exporters
+  together, and the flows stored per hour over the last 24 hours (per day over
+  the last 7 days with daily partitions), estimated from the row counts the
+  database keeps for the raw partitions.
+* **Raw Partitions** - the number, size, rows and the oldest and newest raw
+  partition, the retention and partitioning settings, and the largest
+  partitions.  It warns when partitions are older than the retention allows,
+  which means the cleanup is not running.
+* **Table Sizes** - the largest FlowView tables, and the space taken by the
+  raw partitions, the materialized and cache tables, the IRR and registry
+  tables and the rest.
+* **Database Storage** - how full the disk holding the database is, from
+  `information_schema.DISKS` (the MariaDB Disks plugin) when it is installed,
+  or from the file system when the database runs on the Cacti host.  It warns
+  above 80% used and is down above 90%.  It also shows the space FlowView takes
+  and the free space inside its InnoDB tables.
+* **Filters** - the Filters and how many are enabled, the Scheduled Reports
+  and the last one sent, and how many Filters are materialized up to date,
+  being materialized or need it.
+* **Templates** - the templates each exporter sent: their observation domain,
+  whether they are options or data templates, whether FlowView supports them
+  and whether they carry an application, with each field's id, enterprise
+  number, length and support.
+* **Exporter Options** - the sampling rate and the interface names each
+  exporter told about in its options records.
+
+The collector counts the packets, bytes, records, decode errors and data sets
+of unknown templates of each exporter in memory, and writes them, with the
+packets and records per second since the last write, to
+`plugin_flowview_device_streams` when it refreshes the stream, every 5 minutes.
+The upgrade adds the columns for them; until it has run, the cards show what
+they can without them.
+
 ## Realms and Menus
 
 The plugin registers two realms, which you grant under Plugin Permissions on the
