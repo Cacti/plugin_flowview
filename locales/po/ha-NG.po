@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -735,6 +735,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Danna 'Ci gaba' don Kunna waɗannan Masu Sauraron NetFlow na gaba.  Bayan haka, Cacti zai yi ƙoƙarin sake kunna Sabis ɗinka na Flow-Capture."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Danna 'Ci gaba' don Kunna waɗannan Masu Sauraron NetFlow na gaba.  Bayan haka, Cacti zai yi ƙoƙarin sake kunna Sabis ɗinka na Flow-Capture."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Dole ne ka zaɓi aƙalla Mai Sauraro guda ɗaya."
 
@@ -749,6 +755,12 @@ msgstr "An yi nasarar ajiyewa. An ajiye Mai Sauraron Flowview, kuma an sake kunn
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "An yi nasarar ajiyewa. An ajiye Mai Sauraron Flowview. Sai dai sabis ɗin flow-capture ba ya aiki."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Mai Sauraro da za a yi amfani da shi don Tacewa."
 
 #: flowview_devices.php
 #, php-format
@@ -1226,6 +1238,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Idan an shigar da Plugin na Thold, za ka iya zaɓar Jerin Sanarwa"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Rahoton zai iso da zarar an kammala."
 
@@ -1266,6 +1283,11 @@ msgstr "Dole ne ka zaɓi aƙalla Tacewa guda ɗaya."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "Ba a Goyan Baya Ba"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Mai Sauri, Ba Mai Kariya Daga Lalacewa ba)"
 
@@ -3222,10 +3248,6 @@ msgstr "An Sabunta Tacewa"
 #: setup.php
 msgid "Import/Export"
 msgstr "Shigarwa/Fitarwa"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
