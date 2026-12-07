@@ -648,7 +648,8 @@ function flowview_filter_change_is_material(array $old, array $new): bool {
 	$normalize = function ($field, $value) use ($unrestricted) {
 		$value = trim((string) $value);
 
-		if (in_array($field, $unrestricted, true) && ($value === '0' || $value === '-1')) {
+		// a protocol of -1 is ICMP excluded, so only 0 means any protocol
+		if (in_array($field, $unrestricted, true) && ($value === '0' || ($value === '-1' && $field != 'protocols'))) {
 			return '';
 		}
 
@@ -2866,6 +2867,7 @@ function get_numeric_filter($sql_where, &$sql_params, $value, $column) {
 
 	$entries    = flowview_filter_entries($value);
 	$predicates = [];
+	$params     = $sql_params;
 
 	foreach (['include' => 'IN', 'exclude' => 'NOT IN'] as $kind => $operator) {
 		$numbers = array_values(array_filter($entries[$kind], 'is_numeric'));
@@ -2876,6 +2878,7 @@ function get_numeric_filter($sql_where, &$sql_params, $value, $column) {
 		} elseif (cacti_sizeof($entries[$kind]) || ($kind == 'include' && !cacti_sizeof($entries['exclude']))) {
 			// entries were given, but none of them is a number
 			$predicates = ['1 = 0'];
+			$sql_params = $params;
 
 			break;
 		}
@@ -2906,6 +2909,7 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 
 	$entries = flowview_filter_entries($value);
 	$where   = [];
+	$params  = $sql_params;
 
 	foreach (['include' => '', 'exclude' => 'NOT '] as $kind => $negate) {
 		$predicates = [];
@@ -2944,7 +2948,8 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 			$where[] = $negate . '(' . implode(' OR ', $predicates) . ')';
 		} elseif (cacti_sizeof($entries[$kind]) || ($kind == 'include' && !cacti_sizeof($entries['exclude']))) {
 			// addresses were given, but none of them is valid
-			$where = ['1 = 0'];
+			$where      = ['1 = 0'];
+			$sql_params = $params;
 
 			break;
 		}
@@ -10399,7 +10404,7 @@ function import_flows(): void {
  * @return string
  */
 function flowview_flow_export_command(string $flow_export, string $file): string {
-	return cacti_escapeshellcmd($flow_export) . ' -f2 -mUNIX_SECS,UNIX_NSECS,SYSUPTIME,EXADDR,DFLOWS,DPKTS,DOCTETS,FIRST,LAST,ENGINE_TYPE,ENGINE_ID,SRCADDR,DSTADDR,NEXTHOP,INPUT,OUTPUT,SRCPORT,DSTPORT,PROT,TOS,TCP_FLAGS,SRC_MASK,DST_MASK,SRC_AS,DST_AS < ' . cacti_escapeshellarg($file) . ' 2> /dev/null';
+	return cacti_escapeshellarg($flow_export) . ' -f2 -mUNIX_SECS,UNIX_NSECS,SYSUPTIME,EXADDR,DFLOWS,DPKTS,DOCTETS,FIRST,LAST,ENGINE_TYPE,ENGINE_ID,SRCADDR,DSTADDR,NEXTHOP,INPUT,OUTPUT,SRCPORT,DSTPORT,PROT,TOS,TCP_FLAGS,SRC_MASK,DST_MASK,SRC_AS,DST_AS < ' . cacti_escapeshellarg($file) . ' 2> /dev/null';
 }
 
 /**

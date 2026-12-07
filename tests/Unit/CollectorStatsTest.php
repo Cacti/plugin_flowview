@@ -95,9 +95,47 @@ it('only counts while the streams have no counter columns', function () {
 		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toBeEmpty()
 		->and($GLOBALS['flowview_stream_stats']['192.0.2.1']['packets'])->toBe(0);
 
-	// the answer is kept for the life of the collector
+	// the answer is kept for 5 minutes, then the server is asked again
 	$GLOBALS['__test_columns']['plugin_flowview_device_streams']['rps'] = true;
 
 	expect(flowview_stream_stats_enabled())->toBeFalse()
-		->and(flowview_stream_stats_enabled(true))->toBeTrue();
+		->and(flowview_stream_stats_enabled(true))->toBeTrue()
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM information_schema.COLUMNS'))->not->toBeEmpty();
+});
+
+it('keeps the counters for the next write when a write fails', function () {
+	$GLOBALS['__test_columns']['plugin_flowview_device_streams']['rps'] = true;
+	flowview_stream_stats_enabled(true);
+
+	$GLOBALS['flowview_stream_stats']['192.0.2.1'] = ['since' => 1000] + flowview_stream_stats_blank(0);
+
+	flowview_stream_stats_count('192.0.2.1', 'records', 50);
+
+	plugin_test_queue_db_result('db_execute_prepared', false);
+
+	expect(flowview_stream_stats_flush(4, '192.0.2.1', 1300))->toBeFalse()
+		->and($GLOBALS['flowview_stream_stats']['192.0.2.1'])->toMatchArray(['records' => 50, 'since' => 1000]);
+
+	expect(flowview_stream_stats_flush(4, '192.0.2.1', 1600))->toBeTrue()
+		->and(end($GLOBALS['__test_db_calls'])['params'][2])->toBe(50)
+		->and($GLOBALS['flowview_stream_stats']['192.0.2.1'])->toBe(flowview_stream_stats_blank(1600));
+});
+
+it('keeps the streams a Cacti Device was chosen for, and forgets options data not resent for a week', function () {
+	flowview_stream_prune(4, true);
+
+	$calls = array_map(fn ($call) => preg_replace('/\s+/', ' ', $call['sql']), plugin_test_db_calls('db_execute_prepared', 'DELETE FROM'));
+
+	expect($calls)->toBe([
+		'DELETE FROM plugin_flowview_device_streams WHERE device_id = ? AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP()-86400)',
+		'DELETE FROM plugin_flowview_exporter_sampling WHERE device_id = ? AND last_seen < FROM_UNIXTIME(UNIX_TIMESTAMP()-604800)',
+		'DELETE FROM plugin_flowview_exporter_interfaces WHERE device_id = ? AND last_seen < FROM_UNIXTIME(UNIX_TIMESTAMP()-604800)',
+	]);
+
+	plugin_test_reset();
+	$GLOBALS['__test_columns']['plugin_flowview_device_streams']['host_id'] = true;
+
+	flowview_stream_prune(4, true);
+
+	expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_device_streams')[0]['sql'])->toContain('AND host_id = 0');
 });

@@ -60,33 +60,161 @@ function flowview_geo_tables(): array {
 }
 
 /**
- * Create the enrichment tables in the FlowView database.
+ * Create the enrichment tables in the FlowView database.  The address family
+ * (4 or 6) leads the key, so a lookup only reads the ranges of its own family.
+ * plugin_flowview_geo_as_names holds the name of each AS number once, for the
+ * reports and the auto-complete.
  *
- * @return void
+ * @return bool false when a table could not be created
  */
-function flowview_geo_create_tables(): void {
-	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_asn` (
+function flowview_geo_create_tables(): bool {
+	$ok = flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_asn` (
+		`family` tinyint(3) unsigned NOT NULL,
 		`ip_from` varbinary(16) NOT NULL,
 		`ip_to` varbinary(16) NOT NULL,
 		`asn` int(10) unsigned NOT NULL DEFAULT '0',
 		`as_name` varchar(128) NOT NULL DEFAULT '',
-		PRIMARY KEY (`ip_from`),
-		KEY `asn` (`asn`))
+		PRIMARY KEY (`family`, `ip_from`))
 		ENGINE=InnoDB
 		ROW_FORMAT=DYNAMIC
-		COMMENT='Plugin Flowview - AS Number and Name of Address Ranges'");
+		COMMENT='Plugin Flowview - AS Number and Name of Address Ranges'") !== false;
 
-	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_country` (
+	$ok = flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_country` (
+		`family` tinyint(3) unsigned NOT NULL,
 		`ip_from` varbinary(16) NOT NULL,
 		`ip_to` varbinary(16) NOT NULL,
 		`country_code` char(2) NOT NULL DEFAULT '',
 		`country_name` varchar(64) NOT NULL DEFAULT '',
-		PRIMARY KEY (`ip_from`))
+		PRIMARY KEY (`family`, `ip_from`))
 		ENGINE=InnoDB
 		ROW_FORMAT=DYNAMIC
-		COMMENT='Plugin Flowview - Country of Address Ranges'");
+		COMMENT='Plugin Flowview - Country of Address Ranges'") !== false && $ok;
+
+	$ok = flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_as_names` (
+		`asn` int(10) unsigned NOT NULL,
+		`as_name` varchar(128) NOT NULL DEFAULT '',
+		PRIMARY KEY (`asn`))
+		ENGINE=InnoDB
+		ROW_FORMAT=DYNAMIC
+		COMMENT='Plugin Flowview - Name of each AS Number in the AS database'") !== false && $ok;
+
+	return $ok;
 }
 
+/**
+ * Replace enrichment tables made before the address family led their key.
+ * Their data is loaded again from the configured files by the next poller
+ * run, or with cli/geo_import.php.
+ *
+ * @return bool false when a table could not be replaced or created
+ */
+function flowview_geo_schema_upgrade(): bool {
+	foreach (flowview_geo_tables() as $type => $info) {
+		if (flowview_db_table_exists($info['table'], false) && !flowview_db_column_exists_now($info['table'], 'family')) {
+			cacti_log("Recreating {$info['table']} keyed by address family, load it again with cli/geo_import.php or from its file under Settings.", true, 'FLOWVIEW');
+
+			if (flowview_db_execute("DROP TABLE `{$info['table']}`") === false) {
+				return false;
+			}
+
+			set_config_option("flowview_geo_{$type}_loaded", '');
+		}
+	}
+
+	return flowview_geo_create_tables();
+}
+
+/**
+ * The address family of an address in INET6_ATON() form.
+ *
+ * @param string $bin
+ *
+ * @return int 4 or 6
+ */
+function flowview_geo_family(string $bin): int {
+	return strlen($bin) == 4 ? 4 : 6;
+}
+
+/**
+ * The address after or before one in INET6_ATON() form.
+ *
+ * @param string $bin
+ * @param int    $step 1 or -1
+ *
+ * @return string|null null past the last or before the first address
+ */
+function flowview_geo_bin_step(string $bin, int $step): ?string {
+	$bytes = array_values(unpack('C*', $bin) ?: []);
+
+	for ($i = count($bytes) - 1; $i >= 0; $i--) {
+		$value = $bytes[$i] + $step;
+
+		if ($value >= 0 && $value <= 255) {
+			$bytes[$i] = $value;
+
+			return pack('C*', ...$bytes);
+		}
+
+		$bytes[$i] = $step > 0 ? 0 : 255;
+	}
+
+	return null;
+}
+
+/**
+ * Turn overlapping ranges of one address family, as routing table dumps
+ * have, into ranges that do not overlap, where the most specific range
+ * wins: an address inside 10.1.0.0/16 and 10.0.0.0/8 gets the data of the
+ * /16, and 10.2.3.4 that of the /8.  Of two ranges that partly overlap, the
+ * one starting later wins where they overlap.
+ *
+ * @param array<int, array{0: string, 1: string, 2: string|int, 3: string}> $ranges
+ *
+ * @return array{rows: array<int, array{0: string, 1: string, 2: string|int, 3: string}>, overlaps: int}
+ */
+function flowview_geo_flatten(array $ranges): array {
+	// by start, and of equal starts the widest first, so the narrower is on top of it
+	usort($ranges, fn ($a, $b) => strcmp($a[0], $b[0]) ?: strcmp($b[1], $a[1]));
+
+	$rows     = [];
+	$stack    = [];
+	$overlaps = 0;
+
+	/** @var string|null $pos The first address not given to a range yet */
+	$pos = null;
+
+	$close = function (array $top) use (&$rows, &$pos): void {
+		if ($pos !== null && strcmp($pos, $top[1]) <= 0) {
+			$rows[] = [$pos, $top[1], $top[2], $top[3]];
+			$pos    = flowview_geo_bin_step($top[1], 1);
+		}
+	};
+
+	foreach ($ranges as $range) {
+		while (count($stack) && strcmp($stack[count($stack) - 1][1], $range[0]) < 0) {
+			$close(array_pop($stack));
+		}
+
+		if (count($stack)) {
+			$overlaps++;
+
+			$top = $stack[count($stack) - 1];
+
+			if ($pos !== null && strcmp($pos, $range[0]) < 0) {
+				$rows[] = [$pos, (string) flowview_geo_bin_step($range[0], -1), $top[2], $top[3]];
+			}
+		}
+
+		$pos     = $range[0];
+		$stack[] = $range;
+	}
+
+	while (count($stack)) {
+		$close(array_pop($stack));
+	}
+
+	return ['rows' => $rows, 'overlaps' => $overlaps];
+}
 /**
  * Convert an unsigned decimal integer of up to 128 bits, as the IP2Location
  * files write addresses, to 16 big-endian bytes.  It needs neither GMP nor
@@ -299,11 +427,12 @@ function flowview_geo_parse_row(array $fields, string $type): ?array {
 }
 
 /**
- * Insert parsed rows into a table, in one statement.
+ * Insert rows of family, ip_from, ip_to and the two data columns into a
+ * table, in one statement.
  *
- * @param string                                           $table
- * @param array<int, string>                               $columns
- * @param array<int, array{0: string, 1: string, 2: string|int, 3: string}> $rows
+ * @param string                     $table
+ * @param array<int, string>         $columns
+ * @param array<int, array<int, mixed>> $rows
  *
  * @return bool
  */
@@ -314,24 +443,134 @@ function flowview_geo_insert_rows(string $table, array $columns, array $rows): b
 		array_push($params, ...$row);
 	}
 
-	$values = implode(', ', array_fill(0, count($rows), '(?, ?, ?, ?)'));
+	$values = implode(', ', array_fill(0, count($rows), '(?, ?, ?, ?, ?)'));
 
-	return flowview_db_execute_prepared("INSERT IGNORE INTO `$table`
-		(ip_from, ip_to, " . implode(', ', $columns) . ")
+	return flowview_db_execute_prepared("INSERT INTO `$table`
+		(family, ip_from, ip_to, " . implode(', ', $columns) . ")
 		VALUES $values",
 		$params) !== false;
 }
 
 /**
+ * Load a file whose ranges are in order and do not overlap, as the
+ * IP2Location files are, a batch at a time without holding it in memory.
+ * It stops as soon as a range starts at or before the end of the one before
+ * it, and says the file is not sorted.
+ *
+ * @param resource           $handle
+ * @param string             $type
+ * @param string             $stage   The staging table
+ * @param array<int, string> $columns
+ *
+ * @return array{rows: int, skipped: int, overlaps: int, failed: bool, sorted: bool}
+ */
+function flowview_geo_load_sorted($handle, string $type, string $stage, array $columns): array {
+	$result = ['rows' => 0, 'skipped' => 0, 'overlaps' => 0, 'failed' => false, 'sorted' => true];
+	$batch  = [];
+	$last   = [];
+
+	while (!$result['failed'] && ($fields = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+		$row = flowview_geo_parse_row($fields, $type);
+
+		if ($row === null) {
+			$result['skipped']++;
+
+			continue;
+		}
+
+		$family = flowview_geo_family($row[0]);
+
+		if (isset($last[$family]) && strcmp($row[0], $last[$family]) <= 0) {
+			$result['sorted'] = false;
+
+			return $result;
+		}
+
+		$last[$family] = $row[1];
+		$batch[]       = [$family, ...$row];
+
+		$result['rows']++;
+
+		if (count($batch) >= FLOWVIEW_GEO_BATCH) {
+			$result['failed'] = !flowview_geo_insert_rows($stage, $columns, $batch);
+			$batch            = [];
+		}
+	}
+
+	if (!$result['failed'] && count($batch)) {
+		$result['failed'] = !flowview_geo_insert_rows($stage, $columns, $batch);
+	}
+
+	return $result;
+}
+
+/**
+ * Load a file whose ranges are out of order or overlap, as a routing table
+ * dump does: it is read whole, and its overlaps are flattened so the most
+ * specific range wins.
+ *
+ * @param resource           $handle
+ * @param string             $type
+ * @param string             $stage   The staging table
+ * @param array<int, string> $columns
+ *
+ * @return array{rows: int, skipped: int, overlaps: int, failed: bool, sorted: bool}
+ */
+function flowview_geo_load_flattened($handle, string $type, string $stage, array $columns): array {
+	$result = ['rows' => 0, 'skipped' => 0, 'overlaps' => 0, 'failed' => false, 'sorted' => false];
+	$ranges = [4 => [], 6 => []];
+
+	while (($fields = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+		$row = flowview_geo_parse_row($fields, $type);
+
+		if ($row === null) {
+			$result['skipped']++;
+		} else {
+			$ranges[flowview_geo_family($row[0])][] = $row;
+		}
+	}
+
+	$batch = [];
+
+	foreach ($ranges as $family => $list) {
+		$flat = flowview_geo_flatten($list);
+
+		$result['overlaps'] += $flat['overlaps'];
+
+		foreach ($flat['rows'] as $row) {
+			$batch[] = [$family, ...$row];
+
+			$result['rows']++;
+
+			if (count($batch) >= FLOWVIEW_GEO_BATCH) {
+				if (!flowview_geo_insert_rows($stage, $columns, $batch)) {
+					$result['failed'] = true;
+
+					return $result;
+				}
+
+				$batch = [];
+			}
+		}
+	}
+
+	if (count($batch)) {
+		$result['failed'] = !flowview_geo_insert_rows($stage, $columns, $batch);
+	}
+
+	return $result;
+}
+
+/**
  * Load a file into an enrichment table.  The rows go into a staging table
  * first, which then replaces the table with one RENAME TABLE, so a lookup
- * never sees a half loaded table.  A file without any usable row leaves the
- * table as it was.
+ * never sees a half loaded table.  The AS names are rebuilt from it in the
+ * same step.  A file without any usable row leaves the table as it was.
  *
  * @param string $type asn or country
  * @param string $file The CSV file
  *
- * @return array{rows: int, skipped: int}|false
+ * @return array{rows: int, skipped: int, overlaps: int}|false
  */
 function flowview_geo_import(string $type, string $file): array|false {
 	$tables = flowview_geo_tables();
@@ -353,61 +592,73 @@ function flowview_geo_import(string $type, string $file): array|false {
 	$stage   = $table . '_load';
 	$old     = $table . '_old';
 
-	flowview_geo_create_tables();
+	flowview_geo_schema_upgrade();
 
 	flowview_db_execute("DROP TABLE IF EXISTS `$stage`");
 	flowview_db_execute("CREATE TABLE `$stage` LIKE `$table`");
 
-	$rows    = 0;
-	$skipped = 0;
-	$batch   = [];
-	$failed  = false;
+	$result = flowview_geo_load_sorted($handle, $type, $stage, $columns);
 
-	while (!$failed && ($fields = fgetcsv($handle, 0, ',', '"', '')) !== false) {
-		$row = flowview_geo_parse_row($fields, $type);
+	if (!$result['sorted']) {
+		flowview_db_execute("TRUNCATE TABLE `$stage`");
 
-		if ($row === null) {
-			$skipped++;
+		rewind($handle);
 
-			continue;
-		}
-
-		$batch[] = $row;
-		$rows++;
-
-		if (count($batch) >= FLOWVIEW_GEO_BATCH) {
-			$failed = !flowview_geo_insert_rows($stage, $columns, $batch);
-			$batch  = [];
-		}
+		$result = flowview_geo_load_flattened($handle, $type, $stage, $columns);
 	}
 
 	fclose($handle);
 
-	if (!$failed && count($batch)) {
-		$failed = !flowview_geo_insert_rows($stage, $columns, $batch);
+	$failed  = $result['failed'];
+	$renames = ["`$table` TO `$old`", "`$stage` TO `$table`"];
+	$drops   = [$old];
+
+	if (!$failed && $result['rows'] > 0 && $type == 'asn') {
+		flowview_db_execute('DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_load`');
+		flowview_db_execute('CREATE TABLE `plugin_flowview_geo_as_names_load` LIKE `plugin_flowview_geo_as_names`');
+
+		$failed = flowview_db_execute("INSERT INTO `plugin_flowview_geo_as_names_load`
+			(asn, as_name)
+			SELECT asn, MAX(as_name)
+			FROM `$stage`
+			GROUP BY asn") === false;
+
+		$renames[] = '`plugin_flowview_geo_as_names` TO `plugin_flowview_geo_as_names_old`';
+		$renames[] = '`plugin_flowview_geo_as_names_load` TO `plugin_flowview_geo_as_names`';
+		$drops[]   = 'plugin_flowview_geo_as_names_old';
 	}
 
-	if ($failed || $rows == 0) {
+	if ($failed || $result['rows'] == 0) {
 		flowview_db_execute("DROP TABLE IF EXISTS `$stage`");
+		flowview_db_execute('DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_load`');
 
 		cacti_log(sprintf('GEO IMPORT: ERROR: The %s file %s was not loaded, %s', $type, $file, $failed ? 'as storing its rows failed' : 'as it has no usable rows'), false, 'FLOWVIEW');
 
 		return false;
 	}
 
-	flowview_db_execute("DROP TABLE IF EXISTS `$old`");
+	if ($result['overlaps'] > 0) {
+		cacti_log(sprintf('GEO IMPORT: NOTE: %d ranges of the %s file %s overlap others, the most specific range of each address is kept', $result['overlaps'], $type, basename($file)), false, 'FLOWVIEW');
+	}
 
-	if (flowview_db_execute("RENAME TABLE `$table` TO `$old`, `$stage` TO `$table`") === false) {
+	foreach ($drops as $drop) {
+		flowview_db_execute("DROP TABLE IF EXISTS `$drop`");
+	}
+
+	if (flowview_db_execute('RENAME TABLE ' . implode(', ', $renames)) === false) {
 		flowview_db_execute("DROP TABLE IF EXISTS `$stage`");
+		flowview_db_execute('DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_load`');
 
 		return false;
 	}
 
-	flowview_db_execute("DROP TABLE IF EXISTS `$old`");
+	foreach ($drops as $drop) {
+		flowview_db_execute("DROP TABLE IF EXISTS `$drop`");
+	}
 
 	flowview_geo_cache_reset();
 
-	return ['rows' => $rows, 'skipped' => $skipped];
+	return ['rows' => $result['rows'], 'skipped' => $result['skipped'], 'overlaps' => $result['overlaps']];
 }
 
 /**
@@ -415,12 +666,12 @@ function flowview_geo_import(string $type, string $file): array|false {
  *
  * @param array<int, string> $args The arguments, without the script name
  *
- * @return array{type: string, file: string, show: string, status: int|null}
+ * @return array{type: string, file: string, reload: bool, show: string, status: int|null}
  *   show is version or help when that is to be printed, and status the exit
  *   status when the run ends without an import
  */
 function flowview_geo_cli_args(array $args): array {
-	$options = ['type' => '', 'file' => '', 'show' => '', 'status' => null];
+	$options = ['type' => '', 'file' => '', 'reload' => false, 'show' => '', 'status' => null];
 
 	foreach ($args as $parameter) {
 		$parts = explode('=', (string) $parameter, 2);
@@ -433,6 +684,10 @@ function flowview_geo_cli_args(array $args): array {
 				break;
 			case '--file':
 				$options['file'] = trim($value);
+
+				break;
+			case '--reload':
+				$options['reload'] = true;
 
 				break;
 			case '--version':
@@ -459,8 +714,8 @@ function flowview_geo_cli_args(array $args): array {
 		}
 	}
 
-	if ($options['status'] === null && (!isset(flowview_geo_tables()[$options['type']]) || $options['file'] === '')) {
-		print 'ERROR: You must provide --type=asn or --type=country, and --file' . PHP_EOL . PHP_EOL;
+	if ($options['status'] === null && !$options['reload'] && (!isset(flowview_geo_tables()[$options['type']]) || $options['file'] === '')) {
+		print 'ERROR: You must provide --type=asn or --type=country, and --file, or --reload' . PHP_EOL . PHP_EOL;
 
 		$options['show']   = 'help';
 		$options['status'] = 1;
@@ -470,24 +725,17 @@ function flowview_geo_cli_args(array $args): array {
 }
 
 /**
- * Import a file, one import at a time, reporting the result.
+ * Import a file and report the result, in the Cacti log as well.  The caller
+ * holds the import lock.
  *
  * @param string $type asn or country
  * @param string $file
  *
  * @return int The exit status
  */
-function flowview_geo_cli_run(string $type, string $file): int {
-	if (!flowview_lock_acquire('flowview_geo_import', FLOWVIEW_GEO_LOCK_TTL)) {
-		print 'ERROR: Another import of the enrichment data is running' . PHP_EOL;
-
-		return 1;
-	}
-
+function flowview_geo_run_import(string $type, string $file): int {
 	$start  = microtime(true);
 	$result = flowview_geo_import($type, $file);
-
-	flowview_lock_release('flowview_geo_import');
 
 	if ($result === false) {
 		print "ERROR: The $type file $file was not loaded, see the Cacti log" . PHP_EOL;
@@ -495,7 +743,7 @@ function flowview_geo_cli_run(string $type, string $file): int {
 		return 1;
 	}
 
-	$message = sprintf('GEO IMPORT: Time:%0.2f Type:%s Rows:%d Skipped:%d File:%s', microtime(true) - $start, $type, $result['rows'], $result['skipped'], basename($file));
+	$message = sprintf('GEO IMPORT: Time:%0.2f Type:%s Rows:%d Skipped:%d Overlaps:%d File:%s', microtime(true) - $start, $type, $result['rows'], $result['skipped'], $result['overlaps'], basename($file));
 
 	print $message . PHP_EOL;
 
@@ -505,42 +753,112 @@ function flowview_geo_cli_run(string $type, string $file): int {
 }
 
 /**
- * Start an import of each file configured under Settings whose contents
- * changed since it was last loaded.  Called by the poller.
+ * Import a file, waiting for an import already running to finish first.
  *
- * @param string $php The PHP binary
+ * @param string $type asn or country
+ * @param string $file
+ * @param float  $wait How long to wait for another import, in seconds
  *
- * @return array<int, string> The types an import was started for
+ * @return int The exit status
  */
-function flowview_geo_poller_reload(string $php): array {
-	global $config;
+function flowview_geo_cli_run(string $type, string $file, float $wait = 1800): int {
+	if (!flowview_lock_acquire('flowview_geo_import', FLOWVIEW_GEO_LOCK_TTL, $wait)) {
+		print 'ERROR: Another import of the enrichment data is still running' . PHP_EOL;
 
-	$started = [];
+		cacti_log("GEO IMPORT: ERROR: The $type file $file was not loaded, as another import is still running", false, 'FLOWVIEW');
+
+		return 1;
+	}
+
+	try {
+		return flowview_geo_run_import($type, $file);
+	} finally {
+		flowview_lock_release('flowview_geo_import');
+	}
+}
+
+/**
+ * The size and time of a file, which tell whether it changed since it was
+ * loaded.
+ *
+ * @param string $file
+ *
+ * @return string
+ */
+function flowview_geo_file_stamp(string $file): string {
+	return filemtime($file) . ':' . filesize($file);
+}
+
+/**
+ * The files configured under Settings that changed since they were loaded.
+ *
+ * @return array<string, string> The file of each type
+ */
+function flowview_geo_changed_files(): array {
+	$changed = [];
 
 	foreach (array_keys(flowview_geo_tables()) as $type) {
 		$file = trim((string) read_config_option("flowview_geo_{$type}_file"));
 
-		if ($file === '' || !is_readable($file)) {
-			continue;
+		if ($file !== '' && is_readable($file) && flowview_geo_file_stamp($file) !== (string) read_config_option("flowview_geo_{$type}_loaded", true)) {
+			$changed[$type] = $file;
 		}
-
-		$stamp = filemtime($file) . ':' . filesize($file);
-
-		if ($stamp === (string) read_config_option("flowview_geo_{$type}_loaded")) {
-			continue;
-		}
-
-		// once per change of the file, even when the import fails
-		set_config_option("flowview_geo_{$type}_loaded", $stamp);
-
-		exec_background($php, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/geo_import.php') . ' --type=' . $type . ' --file=' . cacti_escapeshellarg($file));
-
-		$started[] = $type;
 	}
 
-	return $started;
+	return $changed;
 }
 
+/**
+ * Load the files configured under Settings that changed, one after the
+ * other.  A file is only marked loaded once it loaded, so one that failed is
+ * tried again by the next poller run.  When another import is running, this
+ * one leaves the files to the next poller run.
+ *
+ * @return int The exit status
+ */
+function flowview_geo_cli_reload(): int {
+	if (!flowview_lock_acquire('flowview_geo_import', FLOWVIEW_GEO_LOCK_TTL)) {
+		return 0;
+	}
+
+	$status = 0;
+
+	try {
+		foreach (flowview_geo_changed_files() as $type => $file) {
+			$stamp = flowview_geo_file_stamp($file);
+
+			if (flowview_geo_run_import($type, $file) == 0) {
+				set_config_option("flowview_geo_{$type}_loaded", $stamp);
+			} else {
+				$status = 1;
+			}
+		}
+	} finally {
+		flowview_lock_release('flowview_geo_import');
+	}
+
+	return $status;
+}
+
+/**
+ * Start one background run that loads the files configured under Settings
+ * that changed since they were loaded.  Called by the poller.
+ *
+ * @param string $php The PHP binary
+ *
+ * @return array<int, string> The types that are to be loaded
+ */
+function flowview_geo_poller_reload(string $php): array {
+	global $config;
+
+	$changed = array_keys(flowview_geo_changed_files());
+
+	if (count($changed)) {
+		exec_background($php, '-q ' . cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/geo_import.php') . ' --reload');
+	}
+
+	return $changed;
+}
 /**
  * Forget the looked up addresses and AS names, as after an import.
  *
@@ -586,11 +904,11 @@ function flowview_geo_lookup(string $type, string $address): ?array {
 	// a missing table, before the upgrade made it, is no data
 	$row = flowview_db_fetch_row_prepared('SELECT ip_to, ' . implode(', ', $tables[$type]['columns']) . '
 		FROM ' . $tables[$type]['table'] . '
-		WHERE ip_from <= ?
-		AND LENGTH(ip_from) = ?
+		WHERE family = ?
+		AND ip_from <= ?
 		ORDER BY ip_from DESC
 		LIMIT 1',
-		[$bin, strlen($bin)], false);
+		[flowview_geo_family($bin), $bin], false);
 
 	$result = null;
 
@@ -648,10 +966,9 @@ function flowview_geo_as_names(array $numbers): array {
 	if (count($missing)) {
 		$found = [];
 
-		$rows = flowview_db_fetch_assoc_prepared('SELECT asn, MAX(as_name) AS as_name
-			FROM plugin_flowview_geo_asn
-			WHERE asn IN (' . implode(', ', array_fill(0, count($missing), '?')) . ')
-			GROUP BY asn',
+		$rows = flowview_db_fetch_assoc_prepared('SELECT asn, as_name
+			FROM plugin_flowview_geo_as_names
+			WHERE asn IN (' . implode(', ', array_fill(0, count($missing), '?')) . ')',
 			$missing, false);
 
 		foreach (is_array($rows) ? $rows : [] as $row) {
@@ -773,7 +1090,8 @@ function flowview_geo_asn_term(string $term): ?array {
 
 /**
  * The AS numbers that start with the term, or whose name contains it, from
- * the AS table and then the aut-num objects of the Internet Routing Registry.
+ * the names of the AS database, one row per AS number, and then the aut-num
+ * objects of the Internet Routing Registry.
  *
  * @param string $term
  * @param int    $limit
@@ -800,10 +1118,9 @@ function flowview_geo_asn_suggestions(string $term, int $limit = FLOWVIEW_GEO_SU
 		$params = [$name];
 	}
 
-	$rows = flowview_db_fetch_assoc_prepared('SELECT asn, MAX(as_name) AS as_name
-		FROM plugin_flowview_geo_asn
+	$rows = flowview_db_fetch_assoc_prepared('SELECT asn, as_name
+		FROM plugin_flowview_geo_as_names
 		WHERE ' . $where . '
-		GROUP BY asn
 		ORDER BY asn
 		LIMIT ' . $limit,
 		$params, false);
@@ -881,7 +1198,8 @@ function flowview_geo_asn_autocomplete_js(): void {
 		}
 
 		$('#sourceas, #destas').autocomplete({
-			minLength: 1,
+			minLength: 2,
+			delay: 300,
 			source: function(request, response) {
 				$.getJSON(urlPath + 'plugins/flowview/flowview_filters.php', {
 					action: 'ajax_asn',

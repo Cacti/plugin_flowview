@@ -61,7 +61,7 @@ function flowview_stream_stats_schema_upgrade(): bool {
 	$add = [];
 
 	foreach (flowview_stream_stats_columns() as $column => $definition) {
-		if (!flowview_db_column_exists('plugin_flowview_device_streams', $column, false)) {
+		if (!flowview_db_column_exists_now('plugin_flowview_device_streams', $column)) {
 			$add[] = 'ADD COLUMN ' . $column . ' ' . $definition;
 		}
 	}
@@ -136,17 +136,20 @@ function flowview_stream_stats_packet(string $ex_addr, int $octets, ?int $now = 
 
 /**
  * Whether plugin_flowview_device_streams has the counter columns yet, which
- * the upgrade adds.  Asked once per process.
+ * the upgrade adds.  The server is asked again every 5 minutes, so a
+ * collector started before the upgrade starts writing once it has run.
  *
- * @param bool $reset Ask again
+ * @param bool $reset Ask again now
  *
  * @return bool
  */
 function flowview_stream_stats_enabled(bool $reset = false): bool {
 	static $enabled = null;
+	static $asked   = 0;
 
-	if ($enabled === null || $reset) {
-		$enabled = (bool) flowview_db_column_exists('plugin_flowview_device_streams', 'rps', false);
+	if ($enabled === null || $reset || time() - $asked >= 300) {
+		$asked   = time();
+		$enabled = flowview_db_column_exists_now('plugin_flowview_device_streams', 'rps');
 	}
 
 	return $enabled;
@@ -155,7 +158,8 @@ function flowview_stream_stats_enabled(bool $reset = false): bool {
 /**
  * Write the counters of an exporter to its stream, adding them to the totals
  * and setting the rates to those since the last write, then start counting
- * again.  Nothing is written while the stream does not have the columns.
+ * again.  While the stream does not have the columns the counters are
+ * dropped, and when the write fails they are kept for the next one.
  *
  * @param int      $listener_id The listener
  * @param string   $ex_addr     The exporter
@@ -174,9 +178,9 @@ function flowview_stream_stats_flush(int $listener_id, string $ex_addr, ?int $no
 
 	$stats = $flowview_stream_stats[$ex_addr];
 
-	$flowview_stream_stats[$ex_addr] = flowview_stream_stats_blank($now);
-
 	if (!flowview_stream_stats_enabled()) {
+		$flowview_stream_stats[$ex_addr] = flowview_stream_stats_blank($now);
+
 		return false;
 	}
 
@@ -184,7 +188,7 @@ function flowview_stream_stats_flush(int $listener_id, string $ex_addr, ?int $no
 	$pps     = $elapsed > 0 ? round($stats['packets'] / $elapsed, 3) : 0;
 	$rps     = $elapsed > 0 ? round($stats['records'] / $elapsed, 3) : 0;
 
-	flowview_db_execute_prepared('UPDATE plugin_flowview_device_streams
+	$written = flowview_db_execute_prepared('UPDATE plugin_flowview_device_streams
 		SET packets = packets + ?,
 		octets = octets + ?,
 		records = records + ?,
@@ -209,5 +213,44 @@ function flowview_stream_stats_flush(int $listener_id, string $ex_addr, ?int $no
 			$ex_addr
 		]);
 
+	if ($written === false) {
+		return false;
+	}
+
+	$flowview_stream_stats[$ex_addr] = flowview_stream_stats_blank($now);
+
 	return true;
+}
+
+/**
+ * Forget what a listener knows of exporters it has not heard from: streams
+ * idle for a day, unless a Cacti Device was chosen for them, and the sampling
+ * and interface names of options records not resent for a week.
+ *
+ * @param int  $listener_id The listener
+ * @param bool $reset       Ask again now whether streams can have a Cacti Device
+ *
+ * @return void
+ */
+function flowview_stream_prune(int $listener_id, bool $reset = false): void {
+	static $mapped = null;
+	static $asked  = 0;
+
+	if ($mapped === null || $reset || time() - $asked >= 300) {
+		$asked  = time();
+		$mapped = flowview_db_column_exists_now('plugin_flowview_device_streams', 'host_id');
+	}
+
+	flowview_db_execute_prepared('DELETE FROM plugin_flowview_device_streams
+		WHERE device_id = ?
+		AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP()-86400)' . ($mapped ? '
+		AND host_id = 0' : ''),
+		[$listener_id]);
+
+	foreach (['plugin_flowview_exporter_sampling', 'plugin_flowview_exporter_interfaces'] as $table) {
+		flowview_db_execute_prepared("DELETE FROM $table
+			WHERE device_id = ?
+			AND last_seen < FROM_UNIXTIME(UNIX_TIMESTAMP()-604800)",
+			[$listener_id], false);
+	}
 }

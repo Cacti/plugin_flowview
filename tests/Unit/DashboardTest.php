@@ -573,6 +573,31 @@ describe('the Templates and Exporter Options cards', function () {
 		expect(flowview_dashboard_card_templates(false)['body'])->toContain('No templates have been received yet.');
 	});
 
+	it('lists the first templates only, and still warns of an unsupported one past them', function () {
+		fv_dash_tables(['plugin_flowview_device_templates']);
+
+		foreach (['has_app', 'domain_id', 'options'] as $column) {
+			$GLOBALS['__test_columns']['plugin_flowview_device_templates'][$column] = true;
+		}
+
+		$GLOBALS['flowview_dashboard_template_rows'] = 2;
+
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 256, 'supported' => 1, 'column_spec' => '[]', 'last_updated' => 0, 'has_app' => 0, 'domain_id' => 0, 'options' => 0],
+			['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 257, 'supported' => 1, 'column_spec' => '[]', 'last_updated' => 0, 'has_app' => 0, 'domain_id' => 0, 'options' => 0],
+		]);
+		plugin_test_queue_db_result('db_fetch_row', ['total' => 1500, 'unsupported' => 3]);
+
+		$card = flowview_dashboard_card_templates(false);
+
+		unset($GLOBALS['flowview_dashboard_template_rows']);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('Showing the first 2 of 1,500 templates.')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->toContain('LIMIT 2')
+			->and(plugin_test_db_calls('db_fetch_row', 'COUNT(*) AS total')[0]['sql'])->toContain('SUM(supported = 0 AND options = 0)')
+			->and(flowview_dashboard_template_rows())->toBe(200);
+	});
 	it('shows an options template FlowView learns from as Learned, and one it does not use as Not Used', function () {
 		expect(flowview_dashboard_template_status(true, true))->toContain('Learned')->toContain('up')
 			->and(flowview_dashboard_template_status(true, false))->toContain('Not Used')->toContain('none')

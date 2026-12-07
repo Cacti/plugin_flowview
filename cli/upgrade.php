@@ -177,21 +177,6 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to add the enabled column to the Filters');
 	}
 
-	// templates keyed by observation domain, options templates and the options data of exporters
-	if (!flowview_template_schema_upgrade()) {
-		throw new RuntimeException('Unable to upgrade the template schema');
-	}
-
-	// the AS number and country enrichment tables, from any earlier version
-	flowview_geo_create_tables();
-
-	if (!flowview_if_stream_host_schema_upgrade()) {
-		throw new RuntimeException('Unable to add the host_id column to the Streams');
-	}
-
-	if (!flowview_stream_stats_schema_upgrade()) {
-		throw new RuntimeException('Unable to add the collector counter columns to the Streams');
-	}
 
 	global $config, $info;
 
@@ -683,6 +668,22 @@ function flowview_upgrade($current, $old): void {
 	// only counts as done once every one of them has them, so a failed step makes the next page load run it again
 	if (!flowview_app_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the application columns, the upgrade will run again');
+	}
+	// after the steps above, which create the streams table of an older install without these columns
+	if (!flowview_template_schema_upgrade()) {
+		throw new RuntimeException('Unable to upgrade the template schema, the upgrade will run again');
+	}
+
+	if (!flowview_geo_schema_upgrade()) {
+		throw new RuntimeException('Unable to upgrade the AS number and country tables, the upgrade will run again');
+	}
+
+	if (!flowview_if_stream_host_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the host_id column to the Streams, the upgrade will run again');
+	}
+
+	if (!flowview_stream_stats_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the collector counter columns to the Streams, the upgrade will run again');
 	}
 
 	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);

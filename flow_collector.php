@@ -1111,9 +1111,7 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 
 		flowview_stream_stats_flush((int) $listener_id, $ex_addr);
 
-		flowview_db_execute_prepared("DELETE FROM `plugin_flowview_device_streams`
-			WHERE device_id = ? AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP()-86400)",
-			[$listener_id]);
+		flowview_stream_prune((int) $listener_id);
 
 		heartbeat_process('flowview', 'child_' . $listener_id, $config['poller_id']);
 

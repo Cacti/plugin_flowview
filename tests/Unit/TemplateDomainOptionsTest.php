@@ -251,9 +251,10 @@ describe('shell commands (#249)', function () {
 	it('escapes the flow-export program and the flow file', function () {
 		$command = flowview_flow_export_command('/usr/bin/flow-export', "/var/flows/ft-v05.2026-12-06; rm -rf '");
 
-		expect($command)->toStartWith('/usr/bin/flow-export -f2 -mUNIX_SECS,')
+		expect($command)->toStartWith("'/usr/bin/flow-export' -f2 -mUNIX_SECS,")
 			->and($command)->toEndWith(" < '/var/flows/ft-v05.2026-12-06; rm -rf '\\'''" . ' 2> /dev/null')
-			->and(flowview_flow_export_command('/opt/flow tools;id/flow-export', 'f'))->toStartWith('/opt/flow tools\\;id/flow-export ');
+			// a program path with a space stays one word
+			->and(flowview_flow_export_command('/opt/flow tools;id/flow-export', 'f'))->toStartWith("'/opt/flow tools;id/flow-export' ");
 	});
 
 	it('launches the runner of a pending query through the escaped command', function () {
@@ -279,7 +280,7 @@ describe('shell commands (#249)', function () {
 
 		// a flow-export that keeps what it was given on its standard input
 		file_put_contents("$dir/flow-export", "#!/bin/sh\ncat > \"\$(dirname \"\$0\")/seen\"\n");
-		chmod("$dir/flow-export", 0755);
+		chmod("$dir/flow-export", 0700);
 
 		$file = "$dir/ft-v05 it's; here";
 

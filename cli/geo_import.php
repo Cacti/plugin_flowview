@@ -46,6 +46,10 @@ if ($options['status'] !== null) {
 	exit($options['status']);
 }
 
+if ($options['reload']) {
+	exit(flowview_geo_cli_reload());
+}
+
 exit(flowview_geo_cli_run($options['type'], $options['file']));
 
 /**
@@ -71,7 +75,8 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: geo_import.php --type=asn|country --file=FILE' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: geo_import.php --type=asn|country --file=FILE' . PHP_EOL;
+	print '       geo_import.php --reload' . PHP_EOL . PHP_EOL;
 	print 'Loads the AS number or country database FlowView enriches addresses from.' . PHP_EOL . PHP_EOL;
 	print '--type=asn      FILE is an IP2Location LITE ASN CSV file (IPv4 or IPv6), or' . PHP_EOL;
 	print '                lines of network/length,asn,as_name' . PHP_EOL;
@@ -79,4 +84,8 @@ function display_help(): void {
 	print '                lines of network/length,country_code[,country_name]' . PHP_EOL . PHP_EOL;
 	print 'The file replaces the data loaded before in one step.  Lines that can not be' . PHP_EOL;
 	print 'read, such as a header line, are skipped.' . PHP_EOL;
+	print 'Overlapping ranges, as in a routing table dump, are flattened so the most' . PHP_EOL;
+	print 'specific range of each address wins.  An import waits for one already running.' . PHP_EOL . PHP_EOL;
+	print '--reload        Load the files set under Settings that changed since they' . PHP_EOL;
+	print '                were loaded, one after the other.  The poller runs this.' . PHP_EOL;
 }

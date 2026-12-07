@@ -218,12 +218,27 @@ function export_template(): void {
 	$device_id   = get_filter_request_var('id');
 	$ex_addr     = get_nfilter_request_var('ex_addr');
 
+	$domain      = isset_request_var('domain') ? (int) get_filter_request_var('domain') : -1;
+	$params      = [$device_id, $template_id, $ex_addr];
+	$sql_domain  = '';
+
+	// a template id is only unique within the domain of an exporter, so take the chosen one, or the first
+	if (flowview_db_column_exists('plugin_flowview_device_templates', 'domain_id', false)) {
+		if ($domain >= 0) {
+			$sql_domain = ' AND domain_id = ?';
+			$params[]   = $domain;
+		}
+
+		$sql_domain .= ' ORDER BY domain_id';
+	}
+
 	$data = flowview_db_fetch_cell_prepared('SELECT column_spec
 		FROM plugin_flowview_device_templates
 		WHERE device_id = ?
 		AND template_id = ?
-		AND ex_addr = ?',
-		[$device_id, $template_id, $ex_addr]);
+		AND ex_addr = ?' . $sql_domain . '
+		LIMIT 1',
+		$params);
 
 	if ($data != '') {
 		$data = json_decode($data, true);
@@ -694,7 +709,11 @@ function edit_device(): void {
 				'filter' => FILTER_CALLBACK,
 				'default' => '-1',
 				'options' => ['options' => 'sanitize_search_string']
-			)
+			),
+			'domain' => [
+				'filter' => FILTER_VALIDATE_INT,
+				'default' => '-1'
+			]
 		);
 
 		validate_store_request_vars($filters, 'sess_fvdt');
@@ -707,6 +726,19 @@ function edit_device(): void {
 		} else {
 			$sql_where = '';
 			$sql_params[] = $device['id'];
+		}
+
+		$has_domain = flowview_db_column_exists('plugin_flowview_device_templates', 'domain_id', false);
+
+		$domains = $has_domain ? flowview_db_fetch_assoc_prepared("SELECT DISTINCT domain_id
+			FROM plugin_flowview_device_templates AS dt
+			WHERE dt.device_id = ?
+			$sql_where
+			ORDER BY domain_id", $sql_params) : [];
+
+		if ($has_domain && get_request_var('domain') >= 0) {
+			$sql_where   .= ' AND domain_id = ?';
+			$sql_params[] = get_request_var('domain');
 		}
 
 		$templates = flowview_db_fetch_assoc_prepared("SELECT *
@@ -747,6 +779,20 @@ function edit_device(): void {
 							</select>
 						</td>
 						<td>
+							<?php print __('Domain', 'flowview');?>
+						</td>
+						<td>
+							<select id='domain'>
+								<?php
+								print "<option value='-1'" . (get_request_var('domain') == -1 ? ' selected':'') . '>' . __('All', 'flowview') . '</option>';
+
+								foreach($domains as $d) {
+									print "<option value='" . (int) $d['domain_id'] . "'" . (get_request_var('domain') == $d['domain_id'] ? ' selected':'') . '>' . (int) $d['domain_id'] . '</option>';
+								}
+								?>
+							</select>
+						</td>
+						<td>
 							<?php print __('Template', 'flowview');?>
 						</td>
 						<td>
@@ -774,6 +820,7 @@ function edit_device(): void {
 				strURL  = 'flowview_devices.php?action=edit&id=<?php print get_filter_request_var('id'); ?>&tab=templates&header=false';
 				strURL += '&template=' + $('#template').val();
 				strURL += '&ex_addr='  + $('#ex_addr').val();
+				strURL += '&domain='   + $('#domain').val();
 				loadPageNoHeader(strURL);
 			}
 
@@ -781,6 +828,7 @@ function edit_device(): void {
 				strURL  = 'flowview_devices.php?action=export&id=<?php print get_filter_request_var('id'); ?>&tab=templates&header=false';
 				strURL += '&template=' + $('#template').val();
 				strURL += '&ex_addr='  + $('#ex_addr').val();
+				strURL += '&domain='   + $('#domain').val();
 
 				document.location = strURL;
 
@@ -788,7 +836,7 @@ function edit_device(): void {
 			}
 
 			$(function() {
-				$('#template, #ex_addr').on('change', function() {
+				$('#template, #ex_addr, #domain').on('change', function() {
 					applyFilter();
 				});
 

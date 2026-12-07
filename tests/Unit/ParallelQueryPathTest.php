@@ -385,7 +385,7 @@ describe('running a report', function () {
 		$output = run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
 
 		expect($output['table'])->toContain('64500 (EXAMPLE-NET)', '>64501<', '192.0.2.1 <span class="flowviewCountry" title="Netherlands">[NL]</span>', '>198.51.100.1<')
-			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_geo_asn'))->toHaveCount(1);
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_geo_as_names'))->toHaveCount(1);
 	});
 
 	it('renders the Bytes/Packet column header for non-summary statistical reports', function () {

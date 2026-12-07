@@ -1357,6 +1357,15 @@ function flowview_dashboard_template_status(bool $options, bool $supported): str
 }
 
 /**
+ * The most templates the Templates card lists.
+ *
+ * @return int
+ */
+function flowview_dashboard_template_rows(): int {
+	return (int) ($GLOBALS['flowview_dashboard_template_rows'] ?? 200);
+}
+
+/**
  * The Templates card: the templates each exporter sent, with their fields.
  *
  * @param bool $expanded
@@ -1381,9 +1390,13 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 		$order = ['ex_addr', 'domain_id', 'template_id'];
 	}
 
+	$limit     = flowview_dashboard_template_rows();
 	$templates = flowview_db_fetch_assoc('SELECT ' . implode(', ', $columns) . '
 		FROM plugin_flowview_device_templates
-		ORDER BY ' . implode(', ', $order));
+		ORDER BY ' . implode(', ', $order) . '
+		LIMIT ' . $limit);
+	$templates = is_array($templates) ? $templates : [];
+	$more      = '';
 
 	flowview_dashboard_field_arrays();
 
@@ -1391,7 +1404,7 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 	$rows = [];
 	$sevs = [];
 
-	foreach (is_array($templates) ? $templates : [] as $template) {
+	foreach ($templates as $template) {
 		$options   = !empty($template['options']);
 		$supported = $options || !empty($template['supported']);
 		$fields    = json_decode((string) $template['column_spec'], true);
@@ -1409,9 +1422,21 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 		];
 	}
 
+	// only the first rows are listed, but every template counts towards the state
+	if (cacti_sizeof($templates) >= $limit) {
+		$all = flowview_db_fetch_row('SELECT COUNT(*) AS total, SUM(supported = 0' . (in_array('options', $columns, true) ? ' AND options = 0' : '') . ') AS unsupported
+			FROM plugin_flowview_device_templates');
+
+		if (!empty($all['unsupported'])) {
+			$sevs[] = 'warn';
+		}
+
+		$more = '<p class="fvDashNote">' . __esc('Showing the first %s of %s templates.  The Templates tab of each Listener lists them all.', number_format($limit), number_format((int) ($all['total'] ?? $limit)), 'flowview') . '</p>';
+	}
+
 	return [
 		'state' => flowview_dashboard_worst($sevs),
-		'body'  => flowview_dashboard_table(
+		'body'  => $more . flowview_dashboard_table(
 			[__('Exporter', 'flowview'), '>' . __('Domain', 'flowview'), '>' . __('Template', 'flowview'), __('Type', 'flowview'), __('Supported', 'flowview'), __('Application', 'flowview'), '>' . __('Fields', 'flowview'), '>' . __('Updated', 'flowview')],
 			$rows,
 			__('No templates have been received yet.', 'flowview')

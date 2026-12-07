@@ -119,6 +119,24 @@ it('excludes addresses and ranges with a leading dash', function () {
 		->and(get_ip_filter('', $params, ' , ', 'src_addr'))->toBe('WHERE 1 = 0');
 });
 
+it('binds no parameters for a field that matches nothing, so the placeholders and parameters agree', function () {
+	$params = array('existing');
+
+	expect(get_numeric_filter('WHERE `listener_id` = ?', $params, '80,-abc', 'dst_port'))->toBe('WHERE `listener_id` = ? AND 1 = 0')
+		->and($params)->toBe(array('existing'));
+
+	$params = array('existing');
+
+	expect(get_ip_filter('WHERE `listener_id` = ?', $params, '192.0.2.1,-bogus', 'src_addr'))->toBe('WHERE `listener_id` = ? AND 1 = 0')
+		->and($params)->toBe(array('existing'));
+});
+
+it('treats excluding ICMP (-1) as a change of the protocols, as only 0 means any', function () {
+	expect(flowview_filter_change_is_material(array('id' => 1, 'protocols' => ''), array('protocols' => '-1')))->toBeTrue()
+		->and(flowview_filter_change_is_material(array('id' => 1, 'protocols' => '0'), array('protocols' => '')))->toBeFalse()
+		->and(flowview_filter_change_is_material(array('id' => 1, 'device_id' => '-1'), array('device_id' => '0')))->toBeFalse();
+});
+
 it('saves excluded protocols with a dash and shows them as selected with Exclude checked', function () {
 	expect(flowview_filter_protocols_value(array('6', '17', '0', 'x'), false))->toBe('6, 17')
 		->and(flowview_filter_protocols_value(array('1', '50'), true))->toBe('-1, -50')

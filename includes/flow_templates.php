@@ -858,8 +858,10 @@ function flowview_template_columns(bool $refresh = false): array {
 
 /**
  * Record a template of an exporter's domain.  Exporters resend their
- * templates every few seconds, so nothing is written unless the template
- * changed, or $touch asks for its time to be updated.
+ * templates every few seconds, so it is only written when it changed, when
+ * $touch asks for its time to be updated, or when it was last written 5
+ * minutes ago, which restores a template the upgrade removed and records the
+ * columns it added.
  *
  * @param int    $device_id The listener
  * @param string $ex_addr   The exporter
@@ -880,11 +882,13 @@ function flowview_template_record(int $device_id, string $ex_addr, int $domain, 
 	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . ($options ? '1' : '0') . $spec;
 	$key   = $device_id . '|' . flowview_template_key($ex_addr, $domain) . '|' . $tid;
 
-	if (!$touch && ($state[$key] ?? '') === $value) {
+	$now = time();
+
+	if (!$touch && ($state[$key][0] ?? '') === $value && $now - $state[$key][1] < 300) {
 		return false;
 	}
 
-	$state[$key] = $value;
+	$state[$key] = [$value, $now];
 
 	$have    = flowview_template_columns();
 	$columns = ['device_id' => $device_id, 'ex_addr' => $ex_addr];

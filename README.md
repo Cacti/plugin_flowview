@@ -221,7 +221,8 @@ Options templates are recorded as well.  From their records FlowView learns:
   exporter.
 
 Exporters resend this data every few minutes; a row is only written when it
-changes, or once an hour to show it is still sent.  The tables of templates
+changes, or once an hour to show it is still sent, and a row not resent for a
+week is removed.  The tables of templates
 recorded before this change are replaced on upgrade, and exporters send their
 templates again within minutes.
 
@@ -389,6 +390,11 @@ Device's ifName, ifAlias, ifDescr, ifHighSpeed and ifSpeed.  An interface Cacti
 does not know is named from the exporter's own NetFlow/IPFIX options records,
 when FlowView has collected them.
 
+A Stream that sends nothing for a day is removed from the Inbound Streams
+table, unless a Cacti Device was chosen for it, so the choice survives a quiet
+exporter.  Interface names and aliases are shown to every user with the
+NetFlow User realm, as FlowView has no per Device permissions.
+
 Reports show an interface as `ifName (ifAlias) [ifIndex]`, and the number alone
 when its name is not known.  The rows of a report do not say which exporter they
 came from, so a report of more than one Stream only names an ifIndex that every
@@ -514,7 +520,10 @@ Two tables in the FlowView database hold the data: `plugin_flowview_geo_asn`
 (address range, AS number and AS name) and `plugin_flowview_geo_country`
 (address range, country code and country name).  The ranges are stored in
 `INET6_ATON()` form, as the raw flow tables store addresses, so IPv4 and IPv6
-are both supported.
+are both supported.  The address family leads their key, so looking up an
+IPv6 address only reads IPv6 ranges.  `plugin_flowview_geo_as_names` holds
+the name of each AS number once, for the reports and the auto-complete, and is
+rebuilt with each AS import.
 
 ### Getting the databases
 
@@ -546,6 +555,14 @@ of networks in CIDR notation, one per line:
 Lines that can not be read, such as a header line or a comment, and the ranges
 IP2Location has no data for (`-`), are skipped.
 
+Networks may overlap, as they do in a routing table dump, and may come in any
+order.  Overlapping networks are flattened when they are loaded, so each
+address gets the data of the most specific network that holds it: with
+10.0.0.0/8 and 10.1.0.0/16 loaded, 10.1.2.3 gets the /16 and 10.2.3.4 the /8.
+The Cacti log says how many networks overlapped.  A file in order without
+overlaps, as the IP2Location files are, is loaded as it is read; any other is
+read into memory first.
+
 ### Loading them
 
 ```
@@ -556,12 +573,15 @@ php plugins/flowview/cli/geo_import.php --type=country --file=/path/IP2LOCATION-
 The file is loaded into a staging table, which then replaces the loaded data
 with one `RENAME TABLE`, so the collector and the reports never see a half
 loaded table.  A file without any usable line leaves the loaded data as it
-is.  Only one import runs at a time.
+is.  Only one import runs at a time; another waits for it to finish.
 
 To keep the data current without a cron job, enter the paths of the files
 under Settings > Flowview > AS Number and Country Enrichment (AS Database File
 and Country Database File).  The poller loads a file again whenever it
-changes, so replacing the file with a newer download is enough.
+changes, so replacing the file with a newer download is enough.  It starts
+`cli/geo_import.php --reload`, which loads the changed files one after the
+other, and only marks a file loaded once it loaded, so a file that failed is
+tried again by the next poller run.
 
 ### What gets enriched
 
@@ -578,8 +598,9 @@ changes, so replacing the file with a newer download is enough.
   addresses show the country code of each address, with the country name as
   its tooltip.
 * **AS auto-complete**: the Source AS and Dest AS fields of the Filter editor
-  suggest AS numbers by number prefix or by name, from the AS database and the
-  Internet Registry.  A chosen AS number is added to the comma separated list.
+  suggest AS numbers by number prefix or by name, from the AS names and the
+  Internet Registry, once at least 2 characters are typed.  A chosen AS number
+  is added to the comma separated list.
 
 There are no Source Country or Destination Country reports.  Grouping flows by
 country would need the country of every flow in the raw flow tables, which

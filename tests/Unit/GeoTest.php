@@ -121,38 +121,96 @@ describe('reading the import files', function () {
 });
 
 describe('loading a file', function () {
-	it('creates both tables with the addresses in INET6_ATON form', function () {
-		flowview_geo_create_tables();
+	it('creates the tables keyed by address family, and the AS names', function () {
+		expect(flowview_geo_create_tables())->toBeTrue();
 
 		$sql = plugin_test_geo_sql();
 
-		expect($sql)->toHaveCount(2)
-			->and($sql[0])->toContain('CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_asn`', '`ip_from` varbinary(16) NOT NULL', '`asn` int(10) unsigned', '`as_name` varchar(128)', 'PRIMARY KEY (`ip_from`)', 'KEY `asn` (`asn`)')
-			->and($sql[1])->toContain('CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_country`', '`ip_to` varbinary(16) NOT NULL', '`country_code` char(2)', '`country_name` varchar(64)', 'PRIMARY KEY (`ip_from`)');
+		expect($sql)->toHaveCount(3)
+			->and($sql[0])->toContain('CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_asn`', '`family` tinyint(3) unsigned NOT NULL', '`ip_from` varbinary(16) NOT NULL', '`asn` int(10) unsigned', '`as_name` varchar(128)', 'PRIMARY KEY (`family`, `ip_from`)')
+			->and($sql[1])->toContain('CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_country`', '`ip_to` varbinary(16) NOT NULL', '`country_code` char(2)', '`country_name` varchar(64)', 'PRIMARY KEY (`family`, `ip_from`)')
+			->and($sql[2])->toContain('CREATE TABLE IF NOT EXISTS `plugin_flowview_geo_as_names`', 'PRIMARY KEY (`asn`)');
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_execute', false);
+
+		expect(flowview_geo_create_tables())->toBeFalse();
 	});
 
-	it('loads a staging table and swaps it in with one RENAME TABLE', function () {
+	it('replaces a table made before the family led its key, to be loaded again', function () {
+		// the AS table exists without the family column, the country table does not exist
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_config']['flowview_geo_asn_loaded'] = '1:2';
+
+		expect(flowview_geo_schema_upgrade())->toBeTrue()
+			->and(plugin_test_geo_sql())->toContain('DROP TABLE `plugin_flowview_geo_asn`')
+			->and($GLOBALS['__test_config']['flowview_geo_asn_loaded'])->toBe('');
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_fail_sql'] = ['DROP TABLE `plugin_flowview_geo_asn`'];
+
+		expect(flowview_geo_schema_upgrade())->toBeFalse();
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		plugin_test_queue_db_result('db_fetch_cell', 1);
+		$GLOBALS['__test_columns']['plugin_flowview_geo_asn']['family']     = true;
+		$GLOBALS['__test_columns']['plugin_flowview_geo_country']['family'] = true;
+
+		expect(flowview_geo_schema_upgrade())->toBeTrue()
+			->and(implode("\n", plugin_test_geo_sql()))->not->toContain('DROP TABLE');
+	});
+
+	it('loads a sorted file into a staging table and swaps it in with the AS names in one RENAME TABLE', function () {
 		$GLOBALS['flowview_geo_cache'] = ['asn:x' => null];
 
-		$file = plugin_test_geo_file("\"ip_from\",\"ip_to\",\"cidr\",\"asn\",\"as\"\n\"16777216\",\"16777471\",\"1.0.0.0/24\",\"13335\",\"CloudFlare, Inc\"\n\n\"0\",\"16777215\",\"-\",\"-\",\"-\"\n192.0.2.0/24,64500,Example\n");
+		$file = plugin_test_geo_file("\"ip_from\",\"ip_to\",\"cidr\",\"asn\",\"as\"\n\"16777216\",\"16777471\",\"1.0.0.0/24\",\"13335\",\"CloudFlare, Inc\"\n\n\"0\",\"16777215\",\"-\",\"-\",\"-\"\n192.0.2.0/24,64500,Example\n2001:db8::/32,64501,Six\n");
 
-		expect(flowview_geo_import('asn', $file))->toBe(['rows' => 2, 'skipped' => 3]);
+		expect(flowview_geo_import('asn', $file))->toBe(['rows' => 3, 'skipped' => 3, 'overlaps' => 0]);
 
-		$sql = plugin_test_geo_sql();
+		$sql = array_map(fn ($statement) => preg_replace('/\s+/', ' ', $statement), plugin_test_geo_sql());
 
-		expect(array_slice($sql, 2))->toBe([
+		// after the two table checks and the three CREATE TABLE IF NOT EXISTS of the schema
+		expect(array_slice($sql, 5))->toBe([
 			'DROP TABLE IF EXISTS `plugin_flowview_geo_asn_load`',
 			'CREATE TABLE `plugin_flowview_geo_asn_load` LIKE `plugin_flowview_geo_asn`',
-			'INSERT IGNORE INTO `plugin_flowview_geo_asn_load` (ip_from, ip_to, asn, as_name) VALUES (?, ?, ?, ?), (?, ?, ?, ?)',
+			'INSERT INTO `plugin_flowview_geo_asn_load` (family, ip_from, ip_to, asn, as_name) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)',
+			'DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_load`',
+			'CREATE TABLE `plugin_flowview_geo_as_names_load` LIKE `plugin_flowview_geo_as_names`',
+			'INSERT INTO `plugin_flowview_geo_as_names_load` (asn, as_name) SELECT asn, MAX(as_name) FROM `plugin_flowview_geo_asn_load` GROUP BY asn',
 			'DROP TABLE IF EXISTS `plugin_flowview_geo_asn_old`',
-			'RENAME TABLE `plugin_flowview_geo_asn` TO `plugin_flowview_geo_asn_old`, `plugin_flowview_geo_asn_load` TO `plugin_flowview_geo_asn`',
+			'DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_old`',
+			'RENAME TABLE `plugin_flowview_geo_asn` TO `plugin_flowview_geo_asn_old`, `plugin_flowview_geo_asn_load` TO `plugin_flowview_geo_asn`, `plugin_flowview_geo_as_names` TO `plugin_flowview_geo_as_names_old`, `plugin_flowview_geo_as_names_load` TO `plugin_flowview_geo_as_names`',
 			'DROP TABLE IF EXISTS `plugin_flowview_geo_asn_old`',
+			'DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_old`',
 		]);
 
-		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE')[0]['params'])->toBe([
-			inet_pton('1.0.0.0'), inet_pton('1.0.0.255'), 13335, 'CloudFlare, Inc',
-			inet_pton('192.0.2.0'), inet_pton('192.0.2.255'), 64500, 'Example',
+		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO')[0]['params'])->toBe([
+			4, inet_pton('1.0.0.0'), inet_pton('1.0.0.255'), 13335, 'CloudFlare, Inc',
+			4, inet_pton('192.0.2.0'), inet_pton('192.0.2.255'), 64500, 'Example',
+			6, inet_pton('2001:db8::'), inet_pton('2001:db8:ffff:ffff:ffff:ffff:ffff:ffff'), 64501, 'Six',
 		])->and($GLOBALS['flowview_geo_cache'])->toBe([]);
+	});
+
+	it('flattens the overlapping ranges of a routing table dump, the most specific winning', function () {
+		$file = plugin_test_geo_file("network,asn,as_name\n10.1.0.0/16,64502,Inner\n10.0.0.0/8,64501,Outer\n10.1.2.0/24,64503,Innermost\n10.0.0.0/8,64504,Same start\n");
+
+		ob_start();
+		expect(flowview_geo_import('asn', $file))->toBe(['rows' => 5, 'skipped' => 1, 'overlaps' => 3]);
+		ob_end_clean();
+
+		$params = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO `plugin_flowview_geo_asn_load`')[0]['params'];
+		$rows   = array_map(fn ($row) => [inet_ntop($row[1]), inet_ntop($row[2]), $row[3]], array_chunk($params, 5));
+
+		expect($rows)->toBe([
+			['10.0.0.0', '10.0.255.255', 64504],
+			['10.1.0.0', '10.1.1.255', 64502],
+			['10.1.2.0', '10.1.2.255', 64503],
+			['10.1.3.0', '10.1.255.255', 64502],
+			['10.2.0.0', '10.255.255.255', 64504],
+		])->and(plugin_test_db_calls('db_execute', 'TRUNCATE TABLE `plugin_flowview_geo_asn_load`'))->toHaveCount(1)
+			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('3 ranges of the asn file');
 	});
 
 	it('stores a large file in batches', function () {
@@ -162,13 +220,19 @@ describe('loading a file', function () {
 			$lines .= sprintf("10.%d.%d.0/24,NL,Netherlands\n", intdiv($i, 256), $i % 256);
 		}
 
-		expect(flowview_geo_import('country', plugin_test_geo_file($lines)))->toBe(['rows' => FLOWVIEW_GEO_BATCH + 1, 'skipped' => 0]);
+		expect(flowview_geo_import('country', plugin_test_geo_file($lines)))->toBe(['rows' => FLOWVIEW_GEO_BATCH + 1, 'skipped' => 0, 'overlaps' => 0]);
 
-		$inserts = plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO `plugin_flowview_geo_country_load`');
+		$inserts = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO `plugin_flowview_geo_country_load`');
 
 		expect($inserts)->toHaveCount(2)
-			->and($inserts[0]['params'])->toHaveCount(FLOWVIEW_GEO_BATCH * 4)
-			->and($inserts[1]['params'])->toHaveCount(4);
+			->and($inserts[0]['params'])->toHaveCount(FLOWVIEW_GEO_BATCH * 5)
+			->and($inserts[1]['params'])->toHaveCount(5);
+
+		// out of order, so flattened, in batches as well
+		plugin_test_reset();
+
+		expect(flowview_geo_import('country', plugin_test_geo_file("192.0.2.0/24,NL\n" . $lines)))->toBe(['rows' => FLOWVIEW_GEO_BATCH + 2, 'skipped' => 0, 'overlaps' => 0])
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO `plugin_flowview_geo_country_load`'))->toHaveCount(2);
 	});
 
 	it('keeps the loaded data when the file can not be used', function ($contents, $fail_insert) {
@@ -176,20 +240,32 @@ describe('loading a file', function () {
 			plugin_test_queue_db_result('db_execute_prepared', false);
 		}
 
-		$lines = $contents === 'many' ? str_repeat("192.0.2.0/24,NL\n", FLOWVIEW_GEO_BATCH + 5) : $contents;
+		$lines = match ($contents) {
+			'many'     => implode('', array_map(fn ($i) => sprintf("10.%d.%d.0/24,NL\n", intdiv($i, 256), $i % 256), range(0, FLOWVIEW_GEO_BATCH + 4))),
+			'unsorted' => implode('', array_map(fn ($i) => sprintf("10.%d.%d.0/24,NL\n", intdiv($i, 256), $i % 256), range(FLOWVIEW_GEO_BATCH + 4, 0, -1))),
+			default    => $contents,
+		};
 
 		expect(flowview_geo_import('country', plugin_test_geo_file($lines)))->toBeFalse();
 
 		$sql = plugin_test_geo_sql();
 
-		expect(end($sql))->toBe('DROP TABLE IF EXISTS `plugin_flowview_geo_country_load`')
+		expect(end($sql))->toBe('DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_load`')
 			->and(implode("\n", $sql))->not->toContain('RENAME TABLE')
-			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE'))->toHaveCount($fail_insert ? 1 : 0);
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO'))->toHaveCount($fail_insert ? 1 : 0);
 	})->with([
-		'no usable rows'                => ["ip_from,ip_to\n", false],
-		'the last rows fail to store'   => ["192.0.2.0/24,NL\n", true],
-		'a full batch fails to store'   => ['many', true],
+		'no usable rows'                         => ["ip_from,ip_to\n", false],
+		'the last rows fail to store'            => ["192.0.2.0/24,NL\n", true],
+		'a full batch fails to store'            => ['many', true],
+		'a full flattened batch fails to store'  => ['unsorted', true],
 	]);
+
+	it('keeps the loaded data when the AS names can not be built', function () {
+		$GLOBALS['__test_fail_sql'] = ["INSERT INTO `plugin_flowview_geo_as_names_load`\n\t\t\t(asn, as_name)\n\t\t\tSELECT asn, MAX(as_name)\n\t\t\tFROM `plugin_flowview_geo_asn_load`\n\t\t\tGROUP BY asn"];
+
+		expect(flowview_geo_import('asn', plugin_test_geo_file("192.0.2.0/24,64500,Example\n")))->toBeFalse()
+			->and(implode("\n", plugin_test_geo_sql()))->not->toContain('RENAME TABLE');
+	});
 
 	it('leaves the table in place when it can not be swapped', function () {
 		$GLOBALS['__test_fail_sql'][] = 'RENAME TABLE `plugin_flowview_geo_country` TO `plugin_flowview_geo_country_old`, `plugin_flowview_geo_country_load` TO `plugin_flowview_geo_country`';
@@ -198,9 +274,36 @@ describe('loading a file', function () {
 
 		$sql = plugin_test_geo_sql();
 
-		expect(end($sql))->toBe('DROP TABLE IF EXISTS `plugin_flowview_geo_country_load`');
+		expect(end($sql))->toBe('DROP TABLE IF EXISTS `plugin_flowview_geo_as_names_load`');
 	});
 
+	it('steps an address forwards and backwards, across bytes and not past the ends', function () {
+		expect(inet_ntop((string) flowview_geo_bin_step(inet_pton('10.0.0.255'), 1)))->toBe('10.0.1.0')
+			->and(inet_ntop((string) flowview_geo_bin_step(inet_pton('10.1.0.0'), -1)))->toBe('10.0.255.255')
+			->and(flowview_geo_bin_step(inet_pton('255.255.255.255'), 1))->toBeNull()
+			->and(flowview_geo_bin_step(inet_pton('0.0.0.0'), -1))->toBeNull()
+			->and(flowview_geo_family(inet_pton('192.0.2.1')))->toBe(4)
+			->and(flowview_geo_family(inet_pton('2001:db8::1')))->toBe(6);
+	});
+
+	it('flattens partly overlapping ranges and ranges that reach the last address', function () {
+		$range = fn ($from, $to, $asn) => [inet_pton($from), inet_pton($to), $asn, ''];
+		$flat  = flowview_geo_flatten([
+			$range('10.0.0.1', '10.0.0.10', 1),
+			$range('10.0.0.5', '10.0.0.15', 2),
+			$range('10.0.0.20', '10.0.0.30', 3),
+			$range('255.255.255.0', '255.255.255.255', 4),
+			$range('255.255.255.128', '255.255.255.255', 5),
+		]);
+
+		expect(array_map(fn ($row) => [inet_ntop($row[0]), inet_ntop($row[1]), $row[2]], $flat['rows']))->toBe([
+			['10.0.0.1', '10.0.0.4', 1],
+			['10.0.0.5', '10.0.0.15', 2],
+			['10.0.0.20', '10.0.0.30', 3],
+			['255.255.255.0', '255.255.255.127', 4],
+			['255.255.255.128', '255.255.255.255', 5],
+		])->and($flat['overlaps'])->toBe(2);
+	});
 	it('refuses an unknown type and a file it can not read', function () {
 		expect(flowview_geo_import('city', __FILE__))->toBeFalse()
 			->and(flowview_geo_import('asn', __DIR__ . '/missing-geo.csv'))->toBeFalse()
@@ -210,7 +313,8 @@ describe('loading a file', function () {
 
 describe('the import command', function () {
 	it('reads the type and the file', function () {
-		expect(flowview_geo_cli_args(['--type=ASN', '--file= /data/asn.csv']))->toBe(['type' => 'asn', 'file' => '/data/asn.csv', 'show' => '', 'status' => null]);
+		expect(flowview_geo_cli_args(['--type=ASN', '--file= /data/asn.csv']))->toBe(['type' => 'asn', 'file' => '/data/asn.csv', 'reload' => false, 'show' => '', 'status' => null])
+			->and(flowview_geo_cli_args(['--reload']))->toBe(['type' => '', 'file' => '', 'reload' => true, 'show' => '', 'status' => null]);
 	});
 
 	it('prints the version or the help', function ($arg, $show) {
@@ -240,7 +344,7 @@ describe('the import command', function () {
 		$output = ob_get_clean();
 
 		expect($status)->toBe(0)
-			->and($output)->toMatch('/GEO IMPORT: Time:[\d.]+ Type:country Rows:1 Skipped:0 File:geo-/')
+			->and($output)->toMatch('/GEO IMPORT: Time:[\d.]+ Type:country Rows:1 Skipped:0 Overlaps:0 File:geo-/')
 			->and(plugin_test_lock_events())->toBe(['register lock_geo_import', 'unregister lock_geo_import']);
 	});
 
@@ -258,15 +362,16 @@ describe('the import command', function () {
 		plugin_test_hold_lock('flowview_geo_import');
 
 		ob_start();
-		$status = flowview_geo_cli_run('asn', 'x.csv');
+		$status = flowview_geo_cli_run('asn', 'x.csv', 0);
 		$output = ob_get_clean();
 
 		expect($status)->toBe(1)
 			->and($output)->toContain('Another import')
+			->and(end($GLOBALS['__test_cacti_log']))->toContain('as another import is still running')
 			->and(plugin_test_db_calls('db_execute', 'DROP TABLE'))->toBe([]);
 	});
 
-	it('starts an import from the poller only when a configured file changes', function () {
+	it('starts one reload from the poller when a configured file changed, and leaves marking it loaded to the reload', function () {
 		$file = plugin_test_geo_file("192.0.2.0/24,64500\n");
 
 		$GLOBALS['__test_config']['flowview_geo_asn_file']     = $file;
@@ -275,9 +380,42 @@ describe('the import command', function () {
 		expect(flowview_geo_poller_reload('/usr/bin/php'))->toBe(['asn'])
 			->and($GLOBALS['__test_exec'])->toHaveCount(1)
 			->and($GLOBALS['__test_exec'][0][0])->toBe('/usr/bin/php')
-			->and($GLOBALS['__test_exec'][0][1])->toContain('/plugins/flowview/cli/geo_import.php', '--type=asn', "--file='$file'")
-			->and($GLOBALS['__test_config']['flowview_geo_asn_loaded'])->toBe(filemtime($file) . ':' . filesize($file))
-			->and(flowview_geo_poller_reload('/usr/bin/php'))->toBe([]);
+			->and($GLOBALS['__test_exec'][0][1])->toContain('/plugins/flowview/cli/geo_import.php', '--reload')
+			->and($GLOBALS['__test_config'])->not->toHaveKey('flowview_geo_asn_loaded');
+
+		$GLOBALS['__test_config']['flowview_geo_asn_loaded'] = filemtime($file) . ':' . filesize($file);
+
+		expect(flowview_geo_poller_reload('/usr/bin/php'))->toBe([])
+			->and($GLOBALS['__test_exec'])->toHaveCount(1);
+	});
+
+	it('loads both changed files one after the other, and marks only a loaded one', function () {
+		$asn     = plugin_test_geo_file("192.0.2.0/24,64500\n");
+		$country = plugin_test_geo_file("no usable line\n");
+
+		$GLOBALS['__test_config']['flowview_geo_asn_file']     = $asn;
+		$GLOBALS['__test_config']['flowview_geo_country_file'] = $country;
+
+		ob_start();
+		$status = flowview_geo_cli_reload();
+		ob_end_clean();
+
+		expect($status)->toBe(1)
+			->and($GLOBALS['__test_config']['flowview_geo_asn_loaded'])->toBe(filemtime($asn) . ':' . filesize($asn))
+			->and($GLOBALS['__test_config'])->not->toHaveKey('flowview_geo_country_loaded')
+			->and(plugin_test_lock_events())->toBe(['register lock_geo_import', 'unregister lock_geo_import'])
+			// the country file is tried again
+			->and(flowview_geo_changed_files())->toBe(['country' => $country]);
+	});
+
+	it('leaves the files to the next poller run while another import runs', function () {
+		$GLOBALS['__test_config']['flowview_geo_asn_file'] = plugin_test_geo_file("192.0.2.0/24,64500\n");
+
+		plugin_test_hold_lock('flowview_geo_import');
+
+		expect(flowview_geo_cli_reload())->toBe(0)
+			->and(plugin_test_db_calls('db_execute', 'CREATE TABLE'))->toBe([])
+			->and($GLOBALS['__test_config'])->not->toHaveKey('flowview_geo_asn_loaded');
 	});
 });
 
@@ -289,13 +427,13 @@ describe('looking addresses up', function () {
 
 		$call = $GLOBALS['__test_db_calls'][0];
 
-		expect(preg_replace('/\s+/', ' ', $call['sql']))->toBe('SELECT ip_to, asn, as_name FROM plugin_flowview_geo_asn WHERE ip_from <= ? AND LENGTH(ip_from) = ? ORDER BY ip_from DESC LIMIT 1')
-			->and($call['params'])->toBe([inet_pton('192.0.2.10'), 4]);
+		expect(preg_replace('/\s+/', ' ', $call['sql']))->toBe('SELECT ip_to, asn, as_name FROM plugin_flowview_geo_asn WHERE family = ? AND ip_from <= ? ORDER BY ip_from DESC LIMIT 1')
+			->and($call['params'])->toBe([4, inet_pton('192.0.2.10')]);
 
 		plugin_test_queue_db_result('db_fetch_row_prepared', ['ip_to' => inet_pton('2001:db8::ff'), 'country_code' => 'NL', 'country_name' => 'Netherlands']);
 
 		expect(flowview_geo_lookup('country', '2001:db8::1:0'))->toBeNull()
-			->and($GLOBALS['__test_db_calls'][1]['params'])->toBe([inet_pton('2001:db8::1:0'), 16])
+			->and($GLOBALS['__test_db_calls'][1]['params'])->toBe([6, inet_pton('2001:db8::1:0')])
 			->and(flowview_geo_lookup('country', '2001:db8::1:0'))->toBeNull()
 			->and(flowview_geo_lookup('asn', '192.0.2.10'))->toBe(['asn' => '64500', 'as_name' => 'Example'])
 			->and($GLOBALS['__test_db_calls'])->toHaveCount(2);
@@ -348,7 +486,7 @@ describe('showing AS names and countries in reports', function () {
 
 		expect($calls)->toHaveCount(2)
 			->and($calls[0]['params'])->toBe([64500, 64501, 64502])
-			->and($calls[0]['sql'])->toContain('FROM plugin_flowview_geo_asn', 'WHERE asn IN (?, ?, ?)')
+			->and($calls[0]['sql'])->toContain('FROM plugin_flowview_geo_as_names', 'WHERE asn IN (?, ?, ?)')
 			->and($calls[1]['params'])->toBe(['AS64501', 'AS64502'])
 			->and($calls[1]['sql'])->toContain('FROM plugin_flowview_irr_aut_num', 'WHERE aut_num IN (?, ?)')
 			->and(flowview_geo_as_names([64502]))->toBe([64502 => ''])
@@ -417,7 +555,7 @@ describe('the AS auto-complete', function () {
 
 		$calls = $GLOBALS['__test_db_calls'];
 
-		expect(preg_replace('/\s+/', ' ', $calls[0]['sql']))->toBe('SELECT asn, MAX(as_name) AS as_name FROM plugin_flowview_geo_asn WHERE CAST(asn AS CHAR) LIKE ? OR as_name LIKE ? GROUP BY asn ORDER BY asn LIMIT 20')
+		expect(preg_replace('/\s+/', ' ', $calls[0]['sql']))->toBe('SELECT asn, as_name FROM plugin_flowview_geo_as_names WHERE CAST(asn AS CHAR) LIKE ? OR as_name LIKE ? ORDER BY asn LIMIT 20')
 			->and($calls[0]['params'])->toBe(['133%', '%133%'])
 			->and($calls[1]['sql'])->toContain('FROM plugin_flowview_irr_aut_num', 'WHERE aut_num LIKE ? OR as_name LIKE ?')
 			->and($calls[1]['params'])->toBe(['AS133%', '%133%']);
