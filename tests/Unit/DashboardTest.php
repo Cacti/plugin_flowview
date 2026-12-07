@@ -565,12 +565,19 @@ describe('the Templates and Exporter Options cards', function () {
 		$card = flowview_dashboard_card_templates(false);
 
 		expect($card['state'])->toBe('up')
-			->and($card['body'])->toContain('Options')->toContain('N/A')->toContain('Yes')->toContain('No fields')
+			->and($card['body'])->toContain('Options')->toContain('Not Used')->toContain('Yes')->toContain('No fields')
 			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->toContain('ORDER BY ex_addr, domain_id, template_id');
 
 		plugin_test_queue_db_result('db_fetch_assoc', false);
 
 		expect(flowview_dashboard_card_templates(false)['body'])->toContain('No templates have been received yet.');
+	});
+
+	it('shows an options template FlowView learns from as Learned, and one it does not use as Not Used', function () {
+		expect(flowview_dashboard_template_status(true, true))->toContain('Learned')->toContain('up')
+			->and(flowview_dashboard_template_status(true, false))->toContain('Not Used')->toContain('none')
+			->and(flowview_dashboard_template_status(false, true))->toContain('Supported')
+			->and(flowview_dashboard_template_status(false, false))->toContain('Not Supported')->toContain('warn');
 	});
 
 	it('merges the sampling and interface names each exporter told about', function () {

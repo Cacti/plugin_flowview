@@ -1339,6 +1339,24 @@ function flowview_dashboard_template_fields(string $spec): string {
 }
 
 /**
+ * The status of a template: whether FlowView stores the records of a data
+ * template, or learns from an options template (application names, sampling
+ * or interface names).  An options template it does not use is no problem.
+ *
+ * @param bool $options   Whether it is an options template
+ * @param bool $supported Whether it is supported
+ *
+ * @return string
+ */
+function flowview_dashboard_template_status(bool $options, bool $supported): string {
+	if ($options) {
+		return $supported ? flowview_dashboard_pill(__('Learned', 'flowview'), 'up') : flowview_dashboard_pill(__('Not Used', 'flowview'), 'none');
+	}
+
+	return $supported ? flowview_dashboard_pill(__('Supported', 'flowview'), 'up') : flowview_dashboard_pill(__('Not Supported', 'flowview'), 'warn');
+}
+
+/**
  * The Templates card: the templates each exporter sent, with their fields.
  *
  * @param bool $expanded
@@ -1384,7 +1402,7 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 			isset($template['domain_id']) ? flowview_dashboard_num((int) $template['domain_id']) : '-',
 			flowview_dashboard_num((int) $template['template_id']),
 			html_escape($options ? __('Options', 'flowview') : __('Data', 'flowview')),
-			$options ? flowview_dashboard_pill(__('N/A', 'flowview'), 'none') : flowview_dashboard_pill(!empty($template['supported']) ? __('Supported', 'flowview') : __('Not Supported', 'flowview'), $supported ? 'up' : 'warn'),
+			flowview_dashboard_template_status($options, !empty($template['supported'])),
 			isset($template['has_app']) ? html_escape($template['has_app'] ? __('Yes', 'flowview') : __('No', 'flowview')) : '-',
 			'<details><summary>' . flowview_dashboard_num(is_array($fields) ? cacti_sizeof($fields) : 0) . '</summary>' . flowview_dashboard_template_fields((string) $template['column_spec']) . '</details>',
 			html_escape(flowview_dashboard_age((int) $template['last_updated'], $now)),
