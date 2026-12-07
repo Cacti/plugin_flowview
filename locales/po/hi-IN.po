@@ -1647,10 +1647,6 @@ msgstr "स्थान"
 msgid "TOS"
 msgstr "टीओएस"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "गंतव्य उपसर्ग"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "प्रारंभ समय"
@@ -2411,8 +2407,9 @@ msgid "Netflow - %s"
 msgstr "नेटफ्लो - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "सबनेट फ़िल्टर: %s मान CIDR प्रारूप नहीं है"
 
 #: includes/functions.php
@@ -3647,6 +3644,9 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "गंतव्य उपसर्ग"
 
 #~ msgid "Select a Listener"
 #~ msgstr "प्रिंट रिपोर्ट"
