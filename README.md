@@ -201,6 +201,40 @@ time.  However, we recommend you have you watch the CPU utilization of the
 flow collector processes, and if they start consuming near 100% utilization,
 you should add more listeners to spread the load.
 
+## Templates, Observation Domains and Options Data
+
+NetFlow v9 and IPFIX template ids are only unique within an exporter's source
+id (v9) or observation domain (IPFIX), so several line cards or VRFs behind one
+address may each use template 256 for a different layout.  FlowView keeps every
+template by exporter, domain and template id, and the Templates tab of a
+Listener and the Dashboard's Templates card show the domain of each.
+
+Options templates are recorded as well.  From their records FlowView learns:
+
+* the names of applications, for application reports,
+* the sampling rate, as one in N packets (IEs 34 and 35, the v9 sampler IEs 48
+  to 50, or the IPFIX IEs 302 and 304 to 306), kept in
+  `plugin_flowview_exporter_sampling`, and
+* the names and descriptions of interfaces (IEs 82 and 83, for an ingress or
+  egress interface or a v9 interface scope), kept in
+  `plugin_flowview_exporter_interfaces` and used when Cacti does not poll the
+  exporter.
+
+Exporters resend this data every few minutes; a row is only written when it
+changes, or once an hour to show it is still sent.  The tables of templates
+recorded before this change are replaced on upgrade, and exporters send their
+templates again within minutes.
+
+## Excluding Entries from a Filter
+
+Every comma delimited field of a Filter (addresses and ranges, ports,
+interfaces, AS numbers, TOS and TCP flags) takes a leading dash to exclude an
+entry.  `192.168.1.0/24,-192.168.1.10` matches the network but not one host,
+`-53` matches every port but 53, and `-203.0.113.0/24` leaves out a CDN.  The
+entries to match are combined with OR, and the excluded ones are removed from
+what is left.  Protocols are chosen from a list, so check Exclude Protocols to
+match every protocol except the selected ones.
+
 ## Automatic Domain Resolution:
 
 The flow-capture script will receive the flow data, and attempt to resolve the

@@ -115,7 +115,7 @@ if (function_exists('pcntl_signal')) {
 $templates  = [];
 $tlengths   = [];
 
-/** @var array<string, array<int, array{options: bool, flow: bool, app: bool}>> $tmeta */
+/** @var array<string, array<int, array{options: bool, flow: bool, app: bool, supported: bool}>> $tmeta */
 $tmeta      = [];
 $tsupported = [];
 $start     = 0;
