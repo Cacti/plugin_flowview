@@ -822,9 +822,16 @@ $filter_edit = array(
 		'select_all_text' => __('All Protocols', 'flowview'),
 		'array' => $ip_protocols_array
 	),
+	'protocols_exclude' => array(
+		'friendly_name' => __('Exclude Protocols', 'flowview'),
+		'description' => __('Match every Protocol except the ones selected above, for example to leave out ICMP or ESP.', 'flowview'),
+		'method' => 'checkbox',
+		'value' => '|arg1:protocols_exclude|',
+		'default' => ''
+	),
 	'tcpflags' => array(
 		'friendly_name' => __('TCP Flags', 'flowview'),
-		'description' => __('The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags', 'flowview'),
+		'description' => __('The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:tcpflags|',
 		'max_length' => '20',
@@ -832,7 +839,7 @@ $filter_edit = array(
 	),
 	'tosfields' => array(
 		'friendly_name' => __('TOS Fields', 'flowview'),
-		'description' => __('The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields', 'flowview'),
+		'description' => __('The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:tosfields|',
 		'max_length' => '20',
@@ -840,7 +847,7 @@ $filter_edit = array(
 	),
 	'sourceip' => array(
 		'friendly_name' => __('Source IP', 'flowview'),
-		'description' => __('Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).', 'flowview'),
+		'description' => __('Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10).', 'flowview'),
 		'method' => 'textarea',
 		'value' => '|arg1:sourceip|',
 		'textarea_rows' => '2',
@@ -848,7 +855,7 @@ $filter_edit = array(
 	),
 	'sourceport' => array(
 		'friendly_name' => __('Source Ports', 'flowview'),
-		'description' => __('Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.', 'flowview'),
+		'description' => __('Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:sourceport|',
 		'max_length' => '20',
@@ -856,7 +863,7 @@ $filter_edit = array(
 	),
 	'sourceinterface' => array(
 		'friendly_name' => __('Source Interface', 'flowview'),
-		'description' => __('Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces', 'flowview'),
+		'description' => __('Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:sourceinterface|',
 		'max_length' => '20',
@@ -864,7 +871,7 @@ $filter_edit = array(
 	),
 	'sourceas' => array(
 		'friendly_name' => __('Source AS', 'flowview'),
-		'description' => __('Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS\'s', 'flowview'),
+		'description' => __('Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS\'s.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:sourceas|',
 		'max_length' => '20',
@@ -872,7 +879,7 @@ $filter_edit = array(
 	),
 	'destip' => array(
 		'friendly_name' => __('Dest IP', 'flowview'),
-		'description' => __('Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).', 'flowview'),
+		'description' => __('Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN).', 'flowview'),
 		'method' => 'textarea',
 		'value' => '|arg1:destip|',
 		'textarea_rows' => '2',
@@ -880,7 +887,7 @@ $filter_edit = array(
 	),
 	'destport' => array(
 		'friendly_name' => __('Dest Ports', 'flowview'),
-		'description' => __('Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.', 'flowview'),
+		'description' => __('Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:destport|',
 		'max_length' => '20',
@@ -888,7 +895,7 @@ $filter_edit = array(
 	),
 	'destinterface' => array(
 		'friendly_name' => __('Dest Interface', 'flowview'),
-		'description' => __('Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.', 'flowview'),
+		'description' => __('Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:destinterface|',
 		'max_length' => '20',
@@ -896,7 +903,7 @@ $filter_edit = array(
 	),
 	'destas' => array(
 		'friendly_name' => __('Dest AS', 'flowview'),
-		'description' => __('Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS\'s', 'flowview'),
+		'description' => __('Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS\'s.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:destas|',
 		'max_length' => '20',

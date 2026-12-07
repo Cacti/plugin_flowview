@@ -1292,18 +1292,9 @@ function flowview_setup_table(): void {
 		ROW_FORMAT=DYNAMIC,
 		COMMENT='Plugin Flowview - List of Streams coming into each of the listeners'");
 
-	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_templates` (
-		device_id int(11) unsigned NOT NULL default '0',
-		ex_addr varchar(46) NOT NULL default '',
-		template_id int(11) NOT NULL default '0',
-		supported tinyint unsigned NOT NULL default '0',
-		has_app tinyint unsigned NOT NULL default '0',
-		column_spec blob default '',
-		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-		PRIMARY KEY (device_id, ex_addr, template_id))
-		ENGINE=InnoDB,
-		ROW_FORMAT=DYNAMIC,
-		COMMENT='Plugin Flowview - List of Stream Templates coming into each of the listeners'");
+	require_once(__DIR__ . '/includes/flow_templates.php');
+
+	flowview_template_tables_create();
 
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_queries` (
 		id int(11) unsigned NOT NULL AUTO_INCREMENT,

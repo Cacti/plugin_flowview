@@ -761,7 +761,7 @@ function edit_device(): void {
 
 				$('#sorttable').tablesorter({
 					widgets: ['zebra', 'resizable'],
-					sortList: [[4,0]],
+					sortList: [[6,0]],
 					widgetZebra: { css: ['even', 'odd'] },
 					headerTemplate: '<div class="textSubHeaderDark">{content} {icon}</div>',
 					cssIconAsc: 'fa-sort-up',
@@ -787,7 +787,15 @@ function edit_device(): void {
 				'align'   => 'left'
 			),
 			array(
+				'display' => __('Domain', 'flowview'),
+				'align'   => 'right'
+			),
+			array(
 				'display' => __('Template ID', 'flowview'),
+				'align'   => 'left'
+			),
+			array(
+				'display' => __('Type', 'flowview'),
 				'align'   => 'left'
 			),
 			array(
@@ -838,7 +846,9 @@ function edit_device(): void {
 						foreach($items as $ti) {
 							print '<tr>';
 							form_selectable_cell(html_escape($row['ex_addr']), $i);
+							form_selectable_cell((int) ($row['domain_id'] ?? 0), $i, '', 'right');
 							form_selectable_cell($row['template_id'], $i);
+							form_selectable_cell(!empty($row['options']) ? __('Options', 'flowview') : __('Data', 'flowview'), $i);
 							form_selectable_cell($ti['name'], $i);
 							form_selectable_cell(get_colored_field_column($ti['key'] ?? (int) $ti['field_id']), $i);
 							form_selectable_cell($ti['key'] ?? $ti['field_id'], $i, '', 'right');

@@ -34,7 +34,8 @@ require_once(__DIR__ . '/nbar_summary.php');
 if (!defined('FLOWVIEW_NBAR_SCHEMA_VERSION')) {
 	// 4: the shard cache keeps each partition's MAX(sequence)
 	// 5: the Filters have an enabled column
-	define('FLOWVIEW_NBAR_SCHEMA_VERSION', 5);
+	// 6: templates are keyed by observation domain, with options templates and the exporters' options data
+	define('FLOWVIEW_NBAR_SCHEMA_VERSION', 6);
 }
 
 /**

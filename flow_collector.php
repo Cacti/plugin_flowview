@@ -674,18 +674,7 @@ flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams`
 
 flowview_db_execute('DELETE FROM plugin_flowview_device_streams WHERE ex_addr LIKE "%:%"');
 
-flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_templates` (
-	device_id int(11) unsigned NOT NULL default '0',
-	ex_addr varchar(46) NOT NULL default '',
-	template_id int(11) unsigned NOT NULL default '0',
-	supported tinyint unsigned NOT NULL default '0',
-	has_app tinyint unsigned NOT NULL default '0',
-	column_spec blob default '',
-	last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-	PRIMARY KEY (device_id, ex_addr, template_id))
-	ENGINE=InnoDB,
-	ROW_FORMAT=DYNAMIC,
-	COMMENT='Plugin Flowview - List of Stream Templates coming into each of the listeners'");
+flowview_template_tables_create();
 
 flowview_db_execute('DELETE FROM plugin_flowview_device_templates WHERE ex_addr LIKE "%:%"');
 
@@ -885,20 +874,17 @@ if ($socket !== false) {
 				$stored = false;
 
 				foreach ($templates as $tkey => $list) {
-					if (strpos($tkey, $ex_addr . '/') !== 0) {
+					[$t_addr, $t_domain] = flowview_template_key_parts((string) $tkey);
+
+					if ($t_addr !== $ex_addr) {
 						continue;
 					}
 
 					foreach ($list as $template_id => $t) {
-						// options templates describe the exporter, not flows
-						if (!empty($tmeta[$tkey][$template_id]['options'])) {
-							continue;
-						}
+						$meta = $tmeta[$tkey][$template_id] ?? [];
 
-						flowview_db_execute_prepared('INSERT INTO `plugin_flowview_device_templates`
-							(device_id, ex_addr, template_id, column_spec) VALUES (?, ?, ?, ?)
-							ON DUPLICATE KEY UPDATE column_spec=VALUES(column_spec), last_updated=NOW()',
-							[$listener['id'], $ex_addr, $template_id, json_encode($t)]);
+						flowview_template_record((int) $listener['id'], $ex_addr, $t_domain, (int) $template_id, $t,
+							!empty($meta['supported']), !empty($meta['app']), !empty($meta['options']), true);
 
 						$stored = true;
 					}
@@ -1375,7 +1361,7 @@ function process_fv9($p, $ex_addr): void {
  * @return void
  */
 function process_template_flows(string $p, string $ex_addr, int $version): void {
-	global $templates, $tlengths, $tmeta;
+	global $templates, $tlengths, $tmeta, $listener_id;
 
 	flowview_connect();
 
@@ -1405,7 +1391,7 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 		$sets      = [2, 3];
 	}
 
-	$tkey = $ex_addr . '/' . $domain;
+	$tkey = flowview_template_key($ex_addr, (int) $domain);
 
 	if (!isset($templates[$tkey])) {
 		$templates[$tkey] = [];
@@ -1445,6 +1431,10 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 					if (!$meta['flow']) {
 						flowview_app_learn_record($data, $fsid, $ex_addr, $profile['profile'], $profile['juniper']);
 
+						if ($meta['options']) {
+							flowview_options_learn_record((int) $listener_id, $ex_addr, (int) $domain, $data);
+						}
+
 						continue;
 					}
 
@@ -1477,8 +1467,8 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 
 /**
  * flowview_store_template - Keep a template that was just received, or forget
- * one that was withdrawn, and record whether the template is supported and
- * carries an application.
+ * one that was withdrawn, and record it for its exporter and domain: whether
+ * it is supported, carries an application, or is an options template.
  *
  * @param string $tkey     The exporter and domain the template belongs to
  * @param string $ex_addr  The exporter
@@ -1487,7 +1477,7 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
  * @return void
  */
 function flowview_store_template(string $tkey, string $ex_addr, array $template): void {
-	global $templates, $tlengths, $tmeta;
+	global $templates, $tlengths, $tmeta, $listener_id;
 
 	$tid = $template['id'];
 
@@ -1506,70 +1496,28 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 	// a template without any address is a mapping table, not flows
 	$flow = !$template['options'] && (in_array(8, $keys, true) || in_array(12, $keys, true) || in_array(27, $keys, true) || in_array(28, $keys, true));
 
+	// options templates are supported when FlowView learns from them
+	$supported = $template['options'] ? cacti_sizeof(flowview_options_template_kinds($fields)) > 0 : flowview_template_supported($fields, $tid);
+
 	$templates[$tkey][$tid] = $fields;
 	$tlengths[$tkey][$tid]  = $template['length'];
-	$tmeta[$tkey][$tid]     = ['options' => $template['options'], 'flow' => $flow, 'app' => $app];
+	$tmeta[$tkey][$tid]     = ['options' => $template['options'], 'flow' => $flow, 'app' => $app, 'supported' => $supported];
 
 	debug(sprintf('Flow: Template %d Captured, Fields: %d, Size: %d%s%s', $tid, cacti_sizeof($fields), $template['length'],
 		$template['options'] ? ', Options' : '', $app ? ', Application' : ''));
+
+	[, $domain] = flowview_template_key_parts($tkey);
+
+	flowview_template_record((int) $listener_id, $ex_addr, $domain, (int) $tid, $fields, $supported, $app, (bool) $template['options']);
 
 	if ($template['options']) {
 		return;
 	}
 
-	flowview_update_template_support($ex_addr, $tid, $fields, flowview_template_supported($fields, $tid), $app);
-
 	$profile = flowview_app_detect_profile($fields);
 
 	if ($profile != 'auto') {
 		flowview_stream_app_detected($ex_addr, $profile);
-	}
-}
-
-/**
- * flowview_update_template_support - Record a template, whether FlowView
- * supports it, and whether it carries an application.  Exporters resend
- * their templates every few seconds, so nothing is written unless it changed.
- *
- * @param string $ex_addr
- * @param int    $tid
- * @param array  $fields
- * @param bool   $supported
- * @param bool   $app
- *
- * @return void
- */
-function flowview_update_template_support(string $ex_addr, int $tid, array $fields, bool $supported, bool $app): void {
-	global $listener_id;
-
-	static $state   = [];
-	static $has_app = null;
-
-	$spec  = json_encode($fields);
-	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . $spec;
-
-	if (($state[$ex_addr][$tid] ?? '') === $value) {
-		return;
-	}
-
-	$state[$ex_addr][$tid] = $value;
-
-	if ($has_app === null) {
-		$has_app = (bool) flowview_db_column_exists('plugin_flowview_device_templates', 'has_app', false);
-	}
-
-	if ($has_app) {
-		flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
-			(device_id, ex_addr, template_id, supported, has_app, column_spec)
-			VALUES (?, ?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE supported = VALUES(supported), has_app = VALUES(has_app), column_spec = VALUES(column_spec)',
-			[$listener_id, $ex_addr, $tid, $supported ? 1 : 0, $app ? 1 : 0, $spec]);
-	} else {
-		flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
-			(device_id, ex_addr, template_id, supported, column_spec)
-			VALUES (?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE supported = VALUES(supported), column_spec = VALUES(column_spec)',
-			[$listener_id, $ex_addr, $tid, $supported ? 1 : 0, $spec]);
 	}
 }
 

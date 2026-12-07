@@ -44,6 +44,7 @@
             <file>includes/locks.php</file>
             <file>includes/irr_tables.php</file>
             <file>includes/flow_templates.php</file>
+            <file>includes/capture.php</file>
             <file>includes/nbar_upgrade.php</file>
             <file>includes/nbar_common.php</file>
             <file>includes/nbar_connections.php</file>

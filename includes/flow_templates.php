@@ -723,3 +723,395 @@ function flowview_tcp_split_messages(string &$buffer): array {
 
 	return $messages;
 }
+
+/**
+ * The key the collector keeps an exporter's templates under.  Template ids
+ * are only unique within an exporter's source id (NetFlow v9, RFC 3954
+ * section 5.1) or observation domain (IPFIX, RFC 7011 section 8), so two
+ * line cards or VRFs behind one address keep their own templates.
+ *
+ * @param string $ex_addr The exporter
+ * @param int    $domain  The source id or observation domain
+ *
+ * @return string
+ */
+function flowview_template_key(string $ex_addr, int $domain): string {
+	return $ex_addr . '/' . $domain;
+}
+
+/**
+ * The exporter and domain of a template key.
+ *
+ * @param string $tkey From flowview_template_key()
+ *
+ * @return array The exporter and the domain
+ */
+function flowview_template_key_parts(string $tkey): array {
+	$pos = strrpos($tkey, '/');
+
+	if ($pos === false) {
+		return [$tkey, 0];
+	}
+
+	return [substr($tkey, 0, $pos), (int) substr($tkey, $pos + 1)];
+}
+
+/**
+ * Create the tables the collector records templates and options data in,
+ * when they do not exist yet.  Every listener runs this as it starts, so it
+ * only creates and never alters; flowview_template_schema_upgrade() brings
+ * an older plugin_flowview_device_templates up to date.
+ *
+ * @return bool false when a table could not be created
+ */
+function flowview_template_tables_create(): bool {
+	$ok = flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_templates` (
+		device_id int(11) unsigned NOT NULL default '0',
+		ex_addr varchar(46) NOT NULL default '',
+		domain_id int(10) unsigned NOT NULL default '0',
+		template_id int(11) unsigned NOT NULL default '0',
+		supported tinyint unsigned NOT NULL default '0',
+		has_app tinyint unsigned NOT NULL default '0',
+		options tinyint unsigned NOT NULL default '0',
+		column_spec blob default '',
+		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+		PRIMARY KEY (device_id, ex_addr, domain_id, template_id))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - List of Stream Templates coming into each of the listeners'") !== false;
+
+	$ok = flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_exporter_sampling` (
+		device_id int(11) unsigned NOT NULL default '0',
+		ex_addr varchar(46) NOT NULL default '',
+		domain_id int(10) unsigned NOT NULL default '0',
+		selector_id bigint(20) unsigned NOT NULL default '0',
+		sampling_interval int(10) unsigned NOT NULL default '0',
+		sampling_algorithm smallint(5) unsigned NOT NULL default '0',
+		last_seen timestamp NOT NULL default CURRENT_TIMESTAMP,
+		PRIMARY KEY (device_id, ex_addr, domain_id, selector_id))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - Sampling each exporter reports in its options data'") !== false && $ok;
+
+	$ok = flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_exporter_interfaces` (
+		device_id int(11) unsigned NOT NULL default '0',
+		ex_addr varchar(46) NOT NULL default '',
+		domain_id int(10) unsigned NOT NULL default '0',
+		if_index int(10) unsigned NOT NULL default '0',
+		if_name varchar(64) NOT NULL default '',
+		if_descr varchar(255) NOT NULL default '',
+		last_seen timestamp NOT NULL default CURRENT_TIMESTAMP,
+		PRIMARY KEY (device_id, ex_addr, domain_id, if_index))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - Interface names each exporter reports in its options data'") !== false && $ok;
+
+	return $ok;
+}
+
+/**
+ * Key the recorded templates by the exporter's domain as well, record
+ * options templates, and create the tables of the options data.  The table
+ * of templates only holds what exporters send again within minutes, so an
+ * older one is replaced rather than converted.
+ *
+ * @return bool false when a change could not be made, so the upgrade runs again
+ */
+function flowview_template_schema_upgrade(): bool {
+	$table = 'plugin_flowview_device_templates';
+
+	if (flowview_db_table_exists($table, false) && (!flowview_db_column_exists_now($table, 'domain_id') || !flowview_db_column_exists_now($table, 'options'))) {
+		cacti_log('Keying the FlowView templates by exporter, observation domain and template id, and recording options templates.', true, 'FLOWVIEW');
+
+		if (flowview_db_execute("DROP TABLE $table") === false) {
+			return false;
+		}
+	}
+
+	return flowview_template_tables_create();
+}
+
+/**
+ * Which columns plugin_flowview_device_templates has, as a listener may run
+ * before the upgrade has added them.  They are read again every 5 minutes,
+ * so a running listener picks them up once the upgrade adds them.
+ *
+ * @param bool $refresh Read them again
+ *
+ * @return array domain_id, has_app and options, each true or false
+ */
+function flowview_template_columns(bool $refresh = false): array {
+	static $columns = null;
+	static $read    = 0;
+
+	if ($columns === null || $refresh || time() - $read >= 300) {
+		$read    = time();
+		$columns = [];
+
+		foreach (['domain_id', 'has_app', 'options'] as $column) {
+			$columns[$column] = flowview_db_column_exists_now('plugin_flowview_device_templates', $column);
+		}
+	}
+
+	return $columns;
+}
+
+/**
+ * Record a template of an exporter's domain.  Exporters resend their
+ * templates every few seconds, so nothing is written unless the template
+ * changed, or $touch asks for its time to be updated.
+ *
+ * @param int    $device_id The listener
+ * @param string $ex_addr   The exporter
+ * @param int    $domain    The source id or observation domain
+ * @param int    $tid       The template id
+ * @param array  $fields    The template fields
+ * @param bool   $supported Whether FlowView stores its records
+ * @param bool   $app       Whether it carries an application
+ * @param bool   $options   Whether it is an options template
+ * @param bool   $touch     Write it even when it did not change
+ *
+ * @return bool Whether it was written
+ */
+function flowview_template_record(int $device_id, string $ex_addr, int $domain, int $tid, array $fields, bool $supported, bool $app, bool $options, bool $touch = false): bool {
+	static $state = [];
+
+	$spec  = (string) json_encode($fields);
+	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . ($options ? '1' : '0') . $spec;
+	$key   = $device_id . '|' . flowview_template_key($ex_addr, $domain) . '|' . $tid;
+
+	if (!$touch && ($state[$key] ?? '') === $value) {
+		return false;
+	}
+
+	$state[$key] = $value;
+
+	$have    = flowview_template_columns();
+	$columns = ['device_id' => $device_id, 'ex_addr' => $ex_addr];
+
+	if ($have['domain_id']) {
+		$columns['domain_id'] = $domain;
+	}
+
+	$columns['template_id'] = $tid;
+	$columns['supported']   = $supported ? 1 : 0;
+
+	if ($have['has_app']) {
+		$columns['has_app'] = $app ? 1 : 0;
+	}
+
+	if ($have['options']) {
+		$columns['options'] = $options ? 1 : 0;
+	}
+
+	$columns['column_spec'] = $spec;
+
+	$updates = [];
+
+	foreach (array_keys($columns) as $column) {
+		if (!in_array($column, ['device_id', 'ex_addr', 'domain_id', 'template_id'], true)) {
+			$updates[] = "$column = VALUES($column)";
+		}
+	}
+
+	$updates[] = 'last_updated = NOW()';
+
+	flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
+		(' . implode(', ', array_keys($columns)) . ')
+		VALUES (' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')
+		ON DUPLICATE KEY UPDATE ' . implode(', ', $updates),
+		array_values($columns));
+
+	return true;
+}
+
+/**
+ * What an options template tells the collector about its exporter.
+ *
+ * @param array $fields The template fields
+ *
+ * @return array Any of application, sampling and interface
+ */
+function flowview_options_template_kinds(array $fields): array {
+	$keys  = array_column($fields, 'key');
+	$kinds = [];
+
+	if (flowview_template_has_application($fields) || in_array(96, $keys, true)) {
+		$kinds[] = 'application';
+	}
+
+	if (array_intersect([34, 50, 305], $keys)) {
+		$kinds[] = 'sampling';
+	}
+
+	if (array_intersect([82, 83], $keys) && array_intersect([10, 14, 'scope:2'], $keys)) {
+		$kinds[] = 'interface';
+	}
+
+	return $kinds;
+}
+
+/**
+ * A number from an options record.  Numbers are decoded as integers, or as
+ * their digits for single bytes in NetFlow v9; a v9 scope field is kept as
+ * its bytes, which are read as an unsigned big endian number.
+ *
+ * @param mixed $value
+ * @param bool  $bytes Whether the value is the raw bytes of a scope field
+ *
+ * @return int|null
+ */
+function flowview_options_number($value, bool $bytes = false): ?int {
+	if ($bytes) {
+		if (!is_string($value) || $value === '' || strlen($value) > 8) {
+			return null;
+		}
+
+		$number = 0;
+
+		foreach (str_split($value) as $byte) {
+			$number = ($number << 8) | ord($byte);
+		}
+
+		return $number;
+	}
+
+	if (is_int($value)) {
+		return $value;
+	}
+
+	if (is_string($value) && ctype_digit($value)) {
+		return (int) $value;
+	}
+
+	return null;
+}
+
+/**
+ * The sampling of an options record: the sampler or selector it describes,
+ * the one in N packets it samples and the algorithm.  IPFIX describes
+ * systematic sampling as N packets sampled out of N + M (IEs 305 and 306),
+ * NetFlow v9 as a sampling interval (IE 34) or a sampler's random interval
+ * (IE 50).
+ *
+ * @param array $data The record
+ *
+ * @return array|null selector, interval and algorithm, or null when it carries no sampling
+ */
+function flowview_options_sampling(array $data): ?array {
+	$packets  = flowview_options_number($data[305] ?? null);
+	$space    = flowview_options_number($data[306] ?? null) ?? 0;
+	$random   = flowview_options_number($data[50] ?? null);
+	$interval = flowview_options_number($data[34] ?? null);
+
+	if ($packets !== null && $packets > 0) {
+		$rate      = (int) round(($packets + $space) / $packets);
+		$algorithm = $data[304] ?? $data[35] ?? 0;
+	} elseif ($random !== null && $random > 0) {
+		$rate      = $random;
+		$algorithm = $data[49] ?? $data[35] ?? 0;
+	} elseif ($interval !== null && $interval > 0) {
+		$rate      = $interval;
+		$algorithm = $data[35] ?? 0;
+	} else {
+		return null;
+	}
+
+	return [
+		'selector'  => flowview_options_number($data[302] ?? $data[48] ?? 0) ?? 0,
+		'interval'  => $rate,
+		'algorithm' => flowview_options_number($algorithm) ?? 0,
+	];
+}
+
+/**
+ * The interface name and description of an options record, for the ifIndex
+ * of its ingress or egress interface, or of a NetFlow v9 interface scope.
+ *
+ * @param array $data The record
+ *
+ * @return array|null index, name and description, or null when it names no interface
+ */
+function flowview_options_interface(array $data): ?array {
+	if (isset($data[10])) {
+		$index = flowview_options_number($data[10]);
+	} elseif (isset($data[14])) {
+		$index = flowview_options_number($data[14]);
+	} else {
+		$index = flowview_options_number($data['scope:2'] ?? null, true);
+	}
+
+	$name  = mb_substr(trim((string) ($data[82] ?? '')), 0, 64);
+	$descr = mb_substr(trim((string) ($data[83] ?? '')), 0, 255);
+
+	if ($index === null || ($name === '' && $descr === '')) {
+		return null;
+	}
+
+	return ['index' => $index, 'name' => $name, 'descr' => $descr];
+}
+
+/**
+ * Keep what an options record says about its exporter: its sampling and
+ * the names of its interfaces.  Exporters resend their options data every
+ * few minutes, so a row is only written when it changed, or every hour to
+ * show it is still sent.
+ *
+ * @param int    $device_id The listener
+ * @param string $ex_addr   The exporter
+ * @param int    $domain    The source id or observation domain
+ * @param array  $data      The record
+ * @param int    $now       The time
+ *
+ * @return array What was written, as sampling and interface
+ */
+function flowview_options_learn_record(int $device_id, string $ex_addr, int $domain, array $data, int $now = 0): array {
+	static $seen = [];
+
+	$now     = $now ?: time();
+	$written = [];
+	$prefix  = $device_id . '|' . flowview_template_key($ex_addr, $domain);
+
+	// an exporter can name many interfaces, but not without end
+	$seen = cacti_sizeof($seen) > 100000 ? [] : $seen;
+
+	$sampling = flowview_options_sampling($data);
+
+	if ($sampling !== null) {
+		$key   = $prefix . '|s' . $sampling['selector'];
+		$value = $sampling['interval'] . '/' . $sampling['algorithm'];
+
+		if (($seen[$key][0] ?? null) !== $value || $now - $seen[$key][1] >= 3600) {
+			$seen[$key] = [$value, $now];
+
+			flowview_db_execute_prepared('INSERT INTO plugin_flowview_exporter_sampling
+				(device_id, ex_addr, domain_id, selector_id, sampling_interval, sampling_algorithm, last_seen)
+				VALUES (?, ?, ?, ?, ?, ?, NOW())
+				ON DUPLICATE KEY UPDATE sampling_interval = VALUES(sampling_interval), sampling_algorithm = VALUES(sampling_algorithm), last_seen = NOW()',
+				[$device_id, $ex_addr, $domain, $sampling['selector'], $sampling['interval'], $sampling['algorithm']]);
+
+			$written[] = 'sampling';
+		}
+	}
+
+	$interface = flowview_options_interface($data);
+
+	if ($interface !== null) {
+		$key   = $prefix . '|i' . $interface['index'];
+		$value = $interface['name'] . "\0" . $interface['descr'];
+
+		if (($seen[$key][0] ?? null) !== $value || $now - $seen[$key][1] >= 3600) {
+			$seen[$key] = [$value, $now];
+
+			flowview_db_execute_prepared('INSERT INTO plugin_flowview_exporter_interfaces
+				(device_id, ex_addr, domain_id, if_index, if_name, if_descr, last_seen)
+				VALUES (?, ?, ?, ?, ?, ?, NOW())
+				ON DUPLICATE KEY UPDATE if_name = VALUES(if_name), if_descr = VALUES(if_descr), last_seen = NOW()',
+				[$device_id, $ex_addr, $domain, $interface['index'], $interface['name'], $interface['descr']]);
+
+			$written[] = 'interface';
+		}
+	}
+
+	return $written;
+}
