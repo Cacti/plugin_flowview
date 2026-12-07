@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Greek <https://translate.cacti.net/projects/cacti/flowview/el/>\n"
@@ -736,6 +736,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Κάντε κλικ στο 'Συνέχεια' για να ενεργοποιήσετε τους ακόλουθους ακροατές NetFlow (Listeners). Στη συνέχεια, το Cacti θα επιχειρήσει να επανεκκινήσει την υπηρεσία Flow-Capture."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Κάντε κλικ στο 'Συνέχεια' για να ενεργοποιήσετε τους ακόλουθους ακροατές NetFlow (Listeners). Στη συνέχεια, το Cacti θα επιχειρήσει να επανεκκινήσει την υπηρεσία Flow-Capture."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Πρέπει να επιλέξετε τουλάχιστον έναν δέκτη."
 
@@ -750,6 +756,12 @@ msgstr "Αποθήκευση με επιτυχία.  Το πρόγραμμα α�
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Αποθήκευση με επιτυχία.  Το πρόγραμμα ακρόασης Flowview έχει αποθηκευτεί.  Ωστόσο, η καταγραφή ροής υπηρεσίας δεν εκτελείται."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Ο ακροατής που θα χρησιμοποιηθεί για το φίλτρο."
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Εάν είναι εγκατεστημένο το πρόσθετο Thold, μπορείτε να επιλέξετε μια λίστα ειδοποιήσεων"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Η αναφορά θα αποσταλεί μόλις ολοκληρωθεί."
 
@@ -1267,6 +1284,11 @@ msgstr "Πρέπει να επιλέξετε τουλάχιστον ένα φί�
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "Δεν υποστηρίζεται"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Γρήγορη, χωρίς ασφάλεια σε κατάρρευση)"
 
@@ -3224,10 +3250,6 @@ msgstr "Το φίλτρο έχει ενημερωθεί"
 #: setup.php
 msgid "Import/Export"
 msgstr "Εισαγωγή/Εξαγωγή"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
