@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 22:53-0500\n"
+"POT-Creation-Date: 2026-12-07 09:53-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: French (Morocco)\n"
@@ -68,7 +68,7 @@ msgstr "Non défini"
 msgid "Route Set"
 msgstr "Ensembles d’itinéraires"
 
-#: flowview_databases.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Domain"
 msgstr "Domaine"
 
@@ -120,7 +120,7 @@ msgstr "Remarques"
 msgid "Last Modified"
 msgstr "Dernière modification"
 
-#: flowview_databases.php includes/arrays.php
+#: flowview_databases.php includes/arrays.php includes/dashboard.php
 msgid "Source"
 msgstr "Source"
 
@@ -180,7 +180,7 @@ msgstr "E-mail"
 msgid "Address"
 msgstr "Adresse"
 
-#: flowview_databases.php flowview_devices.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Status"
 msgstr "État"
 
@@ -714,6 +714,7 @@ msgid "UDP Protocol"
 msgstr "Protocole IP"
 
 #: flowview_devices.php flowview_filters.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Enabled"
 msgstr "Activé"
 
@@ -771,15 +772,15 @@ msgstr "Rapport : [Modifier : %s]"
 msgid "Listener [new]"
 msgstr "Rapport : [nouveau]"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Name"
 msgstr "Nom"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Version"
 msgstr "Version"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
 msgstr "Modèles"
 
@@ -789,6 +790,16 @@ msgstr ""
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy
+#| msgid "Cacti %s"
+msgid "Cacti Device"
+msgstr "Cacti %s"
+
+#: flowview_devices.php
+msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
 msgstr ""
 
 #: flowview_devices.php
@@ -824,7 +835,7 @@ msgstr "Ex Addr"
 msgid "All"
 msgstr "Tout"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Template"
 msgstr "Modèle"
 
@@ -832,15 +843,21 @@ msgstr "Modèle"
 msgid "Template ID"
 msgstr "Template ID"
 
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "AS Type"
+msgid "Type"
+msgstr "AS Type"
+
 #: flowview_devices.php
 msgid "Field Name"
 msgstr "Nom du champ"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
 msgstr "Pris en charge"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
 msgstr "Champ – Identifiant"
 
@@ -848,13 +865,26 @@ msgstr "Champ – Identifiant"
 msgid "Field Type"
 msgstr "Type de champ"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Length"
 msgstr "Longueur"
 
 #: flowview_devices.php
 msgid "Unpack"
 msgstr "Déballer"
+
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data"
+msgstr "Bases de données"
+
+#: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
+#: nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "Actions"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -916,7 +946,8 @@ msgstr "Les versions de Traffic Flow observées."
 msgid "The maximum update time from all streams being collected.  This value is updated every 5 minutes."
 msgstr "Temps de mise à jour maximal de tous les flux collectés.  Cette valeur est mise à jour toutes les 5 minutes."
 
-#: flowview_devices.php flowview_schedules.php includes/functions.php
+#: flowview_devices.php flowview_schedules.php includes/dashboard.php
+#: includes/functions.php
 msgid "None"
 msgstr "Aucun"
 
@@ -925,6 +956,7 @@ msgid "No Connections"
 msgstr "Aucune connexion"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: includes/interfaces.php
 msgid "N/A"
 msgstr "N/A"
 
@@ -1035,7 +1067,7 @@ msgstr "Filtres d'écoulement"
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Filtres FlowView [Ajouter des appareils avant les filtres]"
 
-#: flowview_filters.php setup.php
+#: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
 msgstr "Filtres"
 
@@ -1059,7 +1091,7 @@ msgstr "ID"
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
 msgstr "Matérialisation"
 
@@ -1067,7 +1099,7 @@ msgstr "Matérialisation"
 msgid "Materialization pre-computes the results of a Filter for each flow partition, with NAT on and off, and stores them in the Parallel Query cache, so reports over older data open quickly.  New partitions are materialized automatically once they stop receiving flows.  Required means partitions that have rotated are not materialized yet, Running means a materialization is in progress, and Up to date means every rotated partition is materialized.  Running: N is how many queries of the Filter are working now.  The partition still receiving flows is not materialized, so it does not count."
 msgstr "La matérialisation précalcule les résultats d'un filtre pour chaque partition de flux, avec NAT activé et désactivé, et les stocke dans le cache Parallel Query afin que les rapports sur les données plus anciennes s'ouvrent rapidement. Les nouvelles partitions sont matérialisées automatiquement dès qu'elles cessent de recevoir des flux. « Requis » signifie que des partitions ayant effectué une rotation ne sont pas encore matérialisées, « En cours » signifie qu'une matérialisation est en cours d'exécution et « À jour » signifie que chaque partition ayant effectué une rotation est matérialisée. « En cours : N » indique le nombre de requêtes du filtre actuellement actives. La partition qui reçoit encore des flux n'est pas matérialisée et n'est donc pas comptabilisée."
 
-#: flowview_filters.php includes/arrays.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Listener"
 msgstr "Auditeur"
 
@@ -1091,7 +1123,7 @@ msgstr "Shards sans NAT"
 msgid "The number of partitions of this Filter that are stored in the Parallel Query cache with NAT off."
 msgstr "Le nombre de partitions de ce Filtre stockées dans le cache de requêtes parallèles avec NAT désactivé."
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Partitions"
 msgstr "Partitions"
 
@@ -1108,10 +1140,12 @@ msgid "Resolution"
 msgstr "Résolution"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "Yes"
 msgstr "Oui"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "No"
 msgstr "Non"
 
@@ -1436,7 +1470,11 @@ msgstr "Écouteuses FlowView"
 msgid "Cisco Apps (NBAR)"
 msgstr ""
 
-#: flowview_sections.php
+#: flowview_sections.php setup.php
+msgid "Dashboard"
+msgstr "Tableau de bord"
+
+#: flowview_sections.php setup.php
 #, fuzzy
 #| msgid "Report"
 msgid "Flow Reports"
@@ -1576,8 +1614,8 @@ msgstr "Préfixe de destination"
 msgid "Source/Destination Prefix"
 msgstr "Préfixe Source/Destination"
 
-#: includes/arrays.php includes/functions.php nbar_conversations.php
-#: nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
+#: nbar_conversations.php nbar_report.php
 msgid "Application"
 msgstr ""
 
@@ -1687,7 +1725,7 @@ msgstr "Heure de début"
 msgid "End Time"
 msgstr "Heure de fin"
 
-#: includes/arrays.php
+#: includes/arrays.php includes/dashboard.php
 msgid "Active"
 msgstr "Actif"
 
@@ -1913,11 +1951,23 @@ msgid "All Protocols"
 msgstr "Tous les protocoles"
 
 #: includes/arrays.php
+#, fuzzy
+#| msgid "All Protocols"
+msgid "Exclude Protocols"
+msgstr "Tous les protocoles"
+
+#: includes/arrays.php
+msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
+msgstr ""
+
+#: includes/arrays.php
 msgid "TCP Flags"
 msgstr "Drapeaux TCP"
 
 #: includes/arrays.php
-msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+#, fuzzy
+#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Les indicateurs TCP à rechercher dans le filtre. Cela peut être une liste délimitée par des virgules d'indicateurs TCP"
 
 #: includes/arrays.php
@@ -1925,11 +1975,15 @@ msgid "TOS Fields"
 msgstr "Champs PEF"
 
 #: includes/arrays.php
-msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+#, fuzzy
+#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Les champs TOS à rechercher dans le filtre. Cela peut être une liste de champs TOS séparés par des virgules"
 
 #: includes/arrays.php
-msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
 msgstr "Filtrez sur l'adresse IP source sélectionnée dans le filtre. Il peut s'agir d'une liste d'adresses IPv4 ou IPv6 délimitée par des virgules, ou d'une liste délimitée par des virgules de plages d'adresses IPv4 ou IPv6 au format CIDR (par exemple 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1937,7 +1991,9 @@ msgid "Source Ports"
 msgstr "Ports de Source"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+#, fuzzy
+#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filtrez sur les ports source sélectionnés pour dans le filtre. Cela peut être une liste de ports sources séparés par des virgules."
 
 #: includes/arrays.php
@@ -1945,15 +2001,21 @@ msgid "Source Interface"
 msgstr "Interface Source"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+#, fuzzy
+#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filtrez sur l'interface source pour sélectionner dans le filtre. Cela peut être une liste d'interfaces source séparées par des virgules"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filtrer sur la destination AS sélectionnée pour dans le filtre. Cela peut être une liste délimitée par des virgules des AS source"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
 msgstr "Filtrez sur l'adresse IP de destination sélectionnée pour dans le filtre. Il peut s'agir d'une liste d'adresses IPv4 ou IPv6 délimitée par des virgules, ou d'une liste délimitée par des virgules de plages d'adresses IPv4 ou IPv6 au format CIDR (par exemple 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1961,7 +2023,9 @@ msgid "Dest Ports"
 msgstr "Port de destination"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+#, fuzzy
+#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filtrez sur les ports de destination sélectionnés pour dans le filtre. Cela peut être une liste de ports de Destimation séparés par des virgules."
 
 #: includes/arrays.php
@@ -1969,7 +2033,9 @@ msgid "Dest Interface"
 msgstr "Interface Dest"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+#, fuzzy
+#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filtrez sur l'interface de destination sélectionnée pour dans le filtre. Cela peut être une liste d'interfaces de Destimation séparées par des virgules."
 
 #: includes/arrays.php includes/functions.php
@@ -1977,7 +2043,9 @@ msgid "Dest AS"
 msgstr "Dest AS"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filtrer sur la destination AS sélectionnée pour dans le filtre. Cela peut être une liste délimitée par des virgules de Destimation AS"
 
 #: includes/arrays.php
@@ -2079,6 +2147,555 @@ msgstr "Rôles"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "Personnes"
+
+#: includes/dashboard.php
+msgid "Never"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d sec ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours ago"
+msgstr "%d heures"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d days ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s is not available yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Listener information"
+msgstr "Destination"
+
+#: includes/dashboard.php includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Degraded"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Use NAT Data"
+msgid "No Data"
+msgstr "Utiliser les données NAT"
+
+#: includes/dashboard.php setup.php
+msgid "Disabled"
+msgstr "Désactivé"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Running"
+msgstr "En cours"
+
+#: includes/dashboard.php
+msgid "Stopped"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Listener Name"
+msgid "Listeners Enabled"
+msgstr "Auditeur"
+
+#: includes/dashboard.php
+msgid "Collectors Running"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporters"
+msgstr "Exporter"
+
+#: includes/dashboard.php
+msgid "Records/s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collector"
+msgstr "Méthode de collecte"
+
+#: includes/dashboard.php
+msgid "Decode Errors"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Data"
+msgstr "Dernière mise à jour"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Packets"
+msgid "Packets/s"
+msgstr "Paquets"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Protocol"
+msgid "Protocol/Port"
+msgstr "Protocole"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Templates"
+msgid "Unknown Templates"
+msgstr "Modèles"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No Listeners are defined yet."
+msgstr "L'auditeur à utiliser pour le filtre."
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Bytes"
+msgid "Bytes/s"
+msgstr "Bytes"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporter"
+msgstr "Exporter"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Seen"
+msgstr "Dernier envoi"
+
+#: includes/dashboard.php
+msgid "No Exporters have sent flows yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Rate information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+msgid "Flows stored per day, last 7 days (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Flows stored per hour, last 24 hours (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows"
+msgid "Flows/s"
+msgstr "Flux"
+
+#: includes/dashboard.php
+msgid "Active Exporters"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The collector statistics are not available until the FlowView upgrade has added them."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Partition information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+msgid "There are no raw flow partitions yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Rows (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Oldest"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Newest"
+msgstr ""
+
+#: includes/dashboard.php setup.php
+#, php-format
+msgid "%d Days"
+msgstr "%d jours"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Retention"
+msgstr "Destination"
+
+#: includes/dashboard.php setup.php
+msgid "Daily"
+msgstr "Quotidien"
+
+#: includes/dashboard.php setup.php
+msgid "Hourly"
+msgstr "Horaire"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Partitioning"
+msgstr "Partitions"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Largest Partitions"
+msgstr "Partitions"
+
+#: includes/dashboard.php
+msgid "Rows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Table information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Raw Partitions"
+msgstr "Partitions"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Materialize"
+msgid "Materialized and Cache"
+msgstr "Matérialiser"
+
+#: includes/dashboard.php
+msgid "IRR and Registries"
+msgstr ""
+
+#: includes/dashboard.php includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Largest Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no FlowView tables yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "FlowView Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "InnoDB Free (data_free)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Local file system"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data Directory"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Filter information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "Scheduled Reports"
+msgstr "Rapport planifié : [nouveau]"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Report Sent"
+msgstr "Dernier envoi"
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Up to date"
+msgid "Up to date: %d"
+msgstr "À jour"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Queued: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Running: %s"
+msgid "Running: %d"
+msgstr "En cours : %s"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Failed: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Required"
+msgid "Required: %d"
+msgstr "Requis"
+
+#: includes/dashboard.php
+msgid "Manage"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Enterprise"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "No fields"
+msgstr "Champs PEF"
+
+#: includes/dashboard.php
+msgid "Learned"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Used"
+msgstr "non résolu"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Not Supported"
+msgstr "Non Supporté"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Template information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "Fields"
+msgstr "Champs PEF"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Updated"
+msgstr "Horaire de mise à jour"
+
+#: includes/dashboard.php
+msgid "No templates have been received yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "deterministic"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "random"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter options information"
+msgstr "Destination"
+
+#: includes/dashboard.php
+msgid "Unsampled"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Interface"
+msgid "Interface Names"
+msgstr "Interface"
+
+#: includes/dashboard.php
+msgid "No exporter options have been learned yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collection / Listeners"
+msgstr "Méthode de collecte"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data Rates"
+msgstr "Bases de données"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Database Storage"
+msgstr "Bases de données"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Table Sizes"
+msgstr "Tableau"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Exporter Options"
+msgstr "Options de graphique"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show more"
+msgstr "Afficher / Masquer"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show less"
+msgstr "Afficher / Masquer"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The layout is too large to save."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minute"
+msgid "1 Minute"
+msgstr "%d Minute"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%s Seconds"
+msgid "30 Seconds"
+msgstr "%s secondes"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minutes"
+msgid "5 Minutes"
+msgstr "%d minutes"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Invalid value for Source Interface!"
+msgid "Invalid refresh interval."
+msgstr "Valeur incorrecte pour l'interface source !"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown card."
+msgstr "Inconnu (%s)"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "MNT Reference"
+msgid "No Refresh"
+msgstr "Référence MNT"
 
 #: includes/database.php
 #, fuzzy, php-format
@@ -2556,10 +3173,6 @@ msgid "Queued"
 msgstr ""
 
 #: includes/functions.php
-msgid "Running"
-msgstr "En cours"
-
-#: includes/functions.php
 msgid "Restarting"
 msgstr ""
 
@@ -2760,10 +3373,6 @@ msgstr "Pris en charge (NAT)"
 msgid "Supported (Application)"
 msgstr "Pris en charge (NAT)"
 
-#: includes/functions.php
-msgid "Not Supported"
-msgstr "Non Supporté"
-
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (rapide, non tolérant aux pannes)"
@@ -2780,6 +3389,34 @@ msgstr "InnoDB (simultanéité lente et élevée)"
 msgid "FlowView"
 msgstr "FlowView"
 
+#: includes/interfaces.php
+#, php-format
+msgid "ifIndex %s"
+msgstr ""
+
+#: includes/interfaces.php
+msgid "The share of the interface speed the bytes used over the timespan of the report."
+msgstr ""
+
+#: includes/interfaces.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Utilisation"
+msgstr "Matérialisation"
+
+#: includes/interfaces.php
+msgid "Known interfaces of the Stream are suggested as you type."
+msgstr ""
+
+#: includes/interfaces.php
+msgid "Automatic"
+msgstr ""
+
+#: includes/interfaces.php
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
 #: includes/materialize_queue.php
 msgid "The materialization stopped without finishing."
 msgstr ""
@@ -2791,10 +3428,6 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
-
-#: includes/nbar_chart.php
-msgid "Other"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2833,10 +3466,6 @@ msgstr ""
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
-
-#: includes/nbar_feed_status.php
-msgid "Receiving"
 msgstr ""
 
 #: includes/nbar_feed_status.php
@@ -2895,12 +3524,6 @@ msgstr ""
 #| msgid "Charting Options"
 msgid "Combine Options"
 msgstr "Options de graphique"
-
-#: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
-msgid "Options"
-msgstr "Actions"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
@@ -3342,10 +3965,6 @@ msgid "Flow Viewer"
 msgstr "Visualiseur d'écoulement"
 
 #: setup.php
-msgid "Dashboard"
-msgstr "Tableau de bord"
-
-#: setup.php
 msgid "(save)"
 msgstr "Sauvegarder"
 
@@ -3488,6 +4107,44 @@ msgid "Enter binary path"
 msgstr "Entrez le chemin binaire"
 
 #: setup.php
+msgid "AS Number and Country Enrichment"
+msgstr ""
+
+#: setup.php
+msgid "Fill in Missing AS Numbers"
+msgstr ""
+
+#: setup.php
+msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
+msgstr ""
+
+#: setup.php
+msgid "Show the Country of Addresses"
+msgstr ""
+
+#: setup.php
+msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Databases"
+msgid "AS Database File"
+msgstr "Bases de données"
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
+msgid "Country Database File"
+msgstr ""
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
 msgid "Graph Drilldown Settings"
 msgstr "Paramètres d'exploration détaillée du graphique"
 
@@ -3583,14 +4240,6 @@ msgid "Depending on the number of flows per minute, you may require more tables 
 msgstr "Selon le nombre de flux par minute, vous pouvez avoir besoin de plus de tables par jour."
 
 #: setup.php
-msgid "Daily"
-msgstr "Quotidien"
-
-#: setup.php
-msgid "Hourly"
-msgstr "Horaire"
-
-#: setup.php
 msgid "Storage Engine for Raw Tables"
 msgstr "Moteur de stockage pour les tables brutes"
 
@@ -3651,10 +4300,6 @@ msgid "The maximum number of threads that will be dispatched to run the FlowView
 msgstr "Nombre maximal de threads qui seront distribués pour exécuter les requêtes FlowView.  Notez que vous pouvez avoir au plus 1 thread par partition de base de données et que vous devez veiller à ne pas surcharger votre serveur de base de données en ayant trop de threads simultanés en cours d’exécution."
 
 #: setup.php
-msgid "Disabled"
-msgstr "Désactivé"
-
-#: setup.php
 #, php-format
 msgid "%d Threads"
 msgstr "%d Threads"
@@ -3684,11 +4329,6 @@ msgstr "%d heures"
 #, php-format
 msgid "%d Day"
 msgstr "%d jour"
-
-#: setup.php
-#, php-format
-msgid "%d Days"
-msgstr "%d jours"
 
 #: setup.php
 msgid "MaxScale Sharding"
