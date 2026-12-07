@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Yoruba\n"
@@ -733,6 +733,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Tẹ 'Tẹ̀síwájú' láti Mú Àwọn Olùgbọ́ NetFlow wọ̀nyí ṣiṣẹ́. Lẹ́yìn èyí, Cacti yóò gbìyànjú láti tún Iṣẹ́ Flow-Capture rẹ bẹ̀rẹ̀."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Tẹ 'Tẹ̀síwájú' láti Mú Àwọn Olùgbọ́ NetFlow wọ̀nyí ṣiṣẹ́. Lẹ́yìn èyí, Cacti yóò gbìyànjú láti tún Iṣẹ́ Flow-Capture rẹ bẹ̀rẹ̀."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "O gbọ́dọ̀ yan ó kéré jù Olùgbọ́ kan."
 
@@ -747,6 +753,12 @@ msgstr "Ìfipamọ́ Ti Ṣeéṣe.  Olùgbọ́ Flowview ti di fífipamọ́, i
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Ìfipamọ́ Ti Ṣeéṣe.  Olùgbọ́ Flowview ti di fífipamọ́.  Ṣùgbọ́n, iṣẹ́ flow-capture kò ṣiṣẹ́ lọ́wọ́."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Olùfetísílẹ̀ láti lò fún Àlẹ̀mọ́."
 
 #: flowview_devices.php
 #, php-format
@@ -1224,6 +1236,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Tí a bá ti fi Àfikún Thold sori ẹ̀rọ, o lè yan Àkójọ Ìfitónilétí kan"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Ìròyìn náà yóò dé nígbà tí ó bá parí."
 
@@ -1264,6 +1281,11 @@ msgstr "O gbọ́dọ̀ yan ó kéré jù Àlẹ̀mọ́ kan."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2669,6 +2691,10 @@ msgid "Not Supported"
 msgstr "Kò ní àtìlẹ́yìn"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Yára, Kò Ní Ààbò Ìjàmbá)"
 
@@ -3220,10 +3246,6 @@ msgstr "A ti Ṣe Àtúnṣe sí Àlẹ̀mọ́"
 #: setup.php
 msgid "Import/Export"
 msgstr "Ìgbàwọlé/Ìfìjáde"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
