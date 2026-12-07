@@ -763,6 +763,7 @@ describe('the card chrome, layout and endpoints', function () {
 			->toContain('<option value="60" selected>1 Minute</option>')->not->toContain('Never')
 			->toContain('id="flowview_dashboard" class="ccGrid"')->toContain('data-card="options"')
 			->toContain('"listeners":"Collection \/ Listeners"')->toContain('initFlowviewDashboard();')
+			->toMatch('/id="flowview_dashboard" class="ccGrid"[^>]* data-core-timer="\\{&quot;seconds&quot;:\\d+,/')
 			->and($GLOBALS['__test_page_refresh'])->toBe(['seconds' => 60, 'page' => '/cacti/plugins/flowview/flowview.php?action=dashboard&header=false', 'logout' => 'false']);
 
 		unset($GLOBALS['__test_page_refresh']);
@@ -773,6 +774,50 @@ describe('the card chrome, layout and endpoints', function () {
 		ob_end_clean();
 
 		expect($GLOBALS)->not->toHaveKey('__test_page_refresh');
+	});
+});
+
+describe('the Dashboard page timer', function () {
+	$read = function (string $relative): string {
+		return (string) file_get_contents(dirname(__DIR__, 2) . '/' . $relative);
+	};
+
+	it('watches for the grid leaving with an observer and restores Cacti\'s timer policy', function () use ($read) {
+		$js    = $read('js/flowview_dashboard.js');
+		$start = strpos($js, 'function flowviewDashGuardPageTimer(grid, gridSelector, match) {');
+		$guard = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
+
+		expect($start)->toBeGreaterThan(0);
+		expect($js)->toContain("flowviewDashGuardPageTimer(grid, '#flowview_dashboard', /plugins\\/flowview\\/flowview\\.php\\?action=dashboard\\b/);");
+		expect($guard)->toContain('var timer  = $(grid).data(\'coreTimer\');');
+		expect($guard)->toContain('var observer = new MutationObserver(function() {');
+		expect($guard)->toContain('if ($(gridSelector).length || typeof window.refreshPage !== \'string\' || !match.test(window.refreshPage)) {');
+		expect($guard)->toContain('window.refreshMSeconds = timer.seconds * 1000 <= 2147483647 ? timer.seconds * 1000 : undefined;');
+		expect($guard)->not->toContain('setInterval');
+		expect($guard)->not->toContain('document.');
+		expect(substr_count($read('includes/dashboard.php'), "data-core-timer=\"' . html_escape((string) json_encode(flowview_dashboard_core_timer())) . '\""))->toBe(1);
+	});
+
+	it('computes the timer Cacti\'s footer arms without a page refresh', function () use ($read) {
+		$php = $read('includes/dashboard.php');
+
+		expect($php)->toContain('function flowview_dashboard_core_timer(): array {');
+		expect($php)->toContain('read_config_option(\'auth_cache_enabled\') == \'on\' && !empty($_SESSION[\'cacti_remembers\'])');
+		expect($php)->toContain("read_user_setting('user_auto_logout_time') > 0 && is_realm_allowed(8)");
+		expect($php)->toContain("(int) ini_get('session.gc_maxlifetime')");
+		expect($php)->toContain('if ($guest || read_config_option(\'auth_method\') == 2) {');
+	});
+
+	it('restores Cacti\'s own page timer after ajax navigation clears every timer', function () {
+		$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+		if ($node === '') {
+			$this->markTestSkipped('Node.js is not installed');
+		}
+
+		exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../js/page_timer_guard.cjs') . ' 2>&1', $output, $status);
+
+		expect($status)->toBe(0, implode("\n", $output));
 	});
 });
 
