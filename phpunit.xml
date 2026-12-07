@@ -63,6 +63,7 @@
             <file>flowview_sections.php</file>
             <file>includes/database_details.php</file>
             <file>includes/arrays.php</file>
+            <file>includes/interfaces.php</file>
         </include>
     </source>
 </phpunit>
