@@ -5,7 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
-* issue: Match NBAR chart filters to Conversations, label the top-100 row limit, and link chart applications to matching conversations.
+* issue: Match NBAR chart filters to Conversations, label the top-100 row limit, and link chart applications to matching conversations (#386)
 * issue: Leaving the Dashboard with Refresh set no longer lets Cacti's page timer load the Dashboard over another page; once the Dashboard leaves the screen the timer is put back to Cacti's default
 * issue: Stop materializations of the same Filter stacking up: the poller deleted the registration of a materialization that was still running, as Cacti's cacti_process_still_running() compares a process with the script that asks, so the next launch started the same Filter again; a running parallel query of another script is no longer taken for gone either (#376)
 * feature: A Dashboard tab, first and the default, of cards built on the shared Card API: Listeners and their collectors, exporters with their record, packet and byte rates, decode errors and unknown templates, flows stored per hour, raw partitions, table sizes, the free space of the database's disk, Filters and their materialization, templates with their fields, and the sampling and interface names exporters report (#344)

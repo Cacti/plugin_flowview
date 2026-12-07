@@ -105,19 +105,31 @@ it('keeps all-application chart traffic independent of internal networks', funct
 	expect($call['sql'])->not->toContain(fv_nbar_conversation_sql());
 });
 
-it('keeps identically named application IDs distinct for precise chart drilldowns', function () {
+it('skips the conversation chart query when there are no site networks', function () {
+	$GLOBALS['fv_nbar_preferences']['prefixes'] = [];
+	ob_start();
+	fv_nbar_chart('d.listener_id IN (1,2,3)', [1800000000, 1800001800], 'all', '', ['mode' => 'conversations']);
+	expect(ob_get_clean())->toBe('');
+	expect($GLOBALS['__test_db_calls'])->toBe([]);
+});
+
+it('distinguishes identically named applications in the legend', function ($mode) {
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [
 		['app_id' => 7, 'name' => 'bittorrent', 'bytes' => 7000000, 'total' => 10000000],
 		['app_id' => 8, 'name' => 'bittorrent', 'bytes' => 3000000, 'total' => 10000000],
 	]);
 	ob_start();
-	fv_nbar_chart('d.listener_id IN (1,2,3)', [1800000000, 1800001800], 'all', '', ['mode' => 'conversations', 'base' => 'flowview.php?report=nbar']);
+	fv_nbar_chart('d.listener_id IN (1,2,3)', [1800000000, 1800001800], 'all', '', ['mode' => $mode, 'base' => 'flowview.php?report=nbar']);
 	$html = ob_get_clean();
 	$call = end($GLOBALS['__test_db_calls']);
-	expect($html)->toContain('app=7', 'app=8', '7.00 MB', '3.00 MB');
+	expect($html)->toContain('bittorrent (7)', 'bittorrent (8)', '7.00 MB', '3.00 MB');
+	if ($mode === 'conversations') {
+		expect($html)->toContain('app=7', 'app=8');
+	} else {
+		expect($html)->not->toContain('<a ');
+	}
 	expect($call['sql'])->toContain('GROUP BY d.app_id,COALESCE');
-});
-
+})->with(['apps', 'conversations']);
 
 it('selects the correct chart summary for a completed hour without a host filter', function ($mode, $kind) {
 	$start = strtotime('yesterday noon');

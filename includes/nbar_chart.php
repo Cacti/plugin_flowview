@@ -36,6 +36,10 @@
  */
 function fv_nbar_chart(string $scope, array $args, string $family, string $host = '', array $filters = []): void {
 	$mode = $filters['mode'] ?? 'apps';
+	if ($mode === 'conversations' && empty($GLOBALS['fv_nbar_preferences']['prefixes'])) {
+		// The Conversations table already displays the site network configuration hint.
+		return;
+	}
 	$aid = (string) ($filters['app'] ?? '');
 	$internal = (string) ($filters['internal'] ?? '');
 	$external = (string) ($filters['external'] ?? '');
@@ -91,6 +95,7 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 	if ($other > 0) {
 		$items[] = ['name' => __('Other', 'flowview'), 'bytes' => $other];
 	}
+	$name_counts = array_count_values(array_column($items, 'name'));
 	$colors   = ['#4c9bd6', '#73ae53', '#e2a545', '#a780c5', '#de7970', '#91979d'];
 	$stops    = [];
 	$legend   = '';
@@ -106,7 +111,11 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 		$stops[]  = $colors[$i] . ' ' . round($position, 5) . '% ' . round($next, 5) . '%';
 		$position = $next;
 		$value    = $bytes >= 1000000000 ? number_format($bytes / 1000000000, 2) . ' GB' : number_format($bytes / 1000000, 2) . ' MB';
-		$name = fv_nbar_h($item['name']);
+		$label = $item['name'];
+		if ($name_counts[$label] > 1 && isset($item['app_id'])) {
+			$label .= ' (' . $item['app_id'] . ')';
+		}
+		$name = fv_nbar_h($label);
 
 		if ($mode === 'conversations' && !empty($filters['base']) && isset($item['app_id'])) {
 			$url = $filters['base'] . '&mode=conversations&app=' . rawurlencode((string) $item['app_id']);
@@ -117,7 +126,7 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 	print '<aside class="nbarChart" aria-label="' . fv_nbar_h(__('Top 5 applications by data', 'flowview')) . '"><strong>' . __('Top 5 applications', 'flowview') . '</strong>';
 
 	if ($mode === 'conversations') {
-		print '<div class="nbarChartScope">' . html_escape(__('All matching conversations', 'flowview')) . '</div>';
+		print '<div class="nbarChartScope">' . fv_nbar_h(__('All matching conversations', 'flowview')) . '</div>';
 	}
 
 	if ($total > 0) {
