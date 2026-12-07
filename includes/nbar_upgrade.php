@@ -552,7 +552,7 @@ function flowview_nbar_purge_legacy(?callable $say = null): int|false {
  *
  * @param array $partitions The raw partitions that changed
  *
- * @return array The Filters a materialization was started for
+ * @return array The Filters that were queued for it
  */
 function flowview_app_rematerialize(array $partitions): array {
 	$partitions = array_values(array_filter($partitions, function ($table) {
@@ -570,7 +570,14 @@ function flowview_app_rematerialize(array $partitions): array {
 	}
 
 	if (read_config_option('flowview_parallel_threads') > 1 && read_config_option('path_php_binary') != '') {
-		return flowview_launch_materialize([], array_values(array_intersect($partitions, flowview_get_cold_partitions(flowview_get_partition_tables()))));
+		$cold = array_values(array_intersect($partitions, flowview_get_cold_partitions(flowview_get_partition_tables())));
+
+		if (!cacti_sizeof($cold)) {
+			return [];
+		}
+
+		// a run may already have cached these partitions before they changed, so they are done again after it, and what it cached is removed first
+		return array_keys(array_intersect(flowview_materialize_request([], $cold, 'followup', 'nbar', null, true, $cold), ['queued', 'already_queued', 'followup']));
 	}
 
 	return [];
