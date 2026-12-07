@@ -1164,8 +1164,7 @@ describe('finding a materialization that is still running', function () {
 
 	it('finds the running requests from the process table', function () {
 		// a live process whose command line names the runner, as cacti_process_still_running() would call it gone from another script
-		$runner = proc_open(array(PHP_BINARY, '-r', 'sleep(30);', 'flowview_runner.php'), array(), $pipes);
-		$pid    = proc_get_status($runner)['pid'];
+		[$runner, $pid] = plugin_test_spawn(array(PHP_BINARY, '-r', 'sleep(30);', 'flowview_runner.php'), 'flowview_runner.php');
 
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
 			// old, and the process is gone

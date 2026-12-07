@@ -573,8 +573,7 @@ describe('what the review of the queue found', function () {
 			$this->markTestSkipped('procfs is not available.');
 		}
 
-		$runner = proc_open(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php'), array(), $pipes);
-		$pid    = proc_get_status($runner)['pid'];
+		[$runner, $pid] = plugin_test_spawn(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php'), 'materialize_queries.php');
 		$now    = 1700001000;
 
 		try {
@@ -600,8 +599,7 @@ describe('what the review of the queue found', function () {
 			$this->markTestSkipped('procfs and posix are not available.');
 		}
 
-		$worker = proc_open(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php', '--worker'), array(), $pipes);
-		$pid    = proc_get_status($worker)['pid'];
+		[$worker, $pid] = plugin_test_spawn(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php', '--worker'), '--worker');
 
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => 4, 'token' => 'old', 'pid' => $pid, 'host' => flowview_mq_host())));
 
