@@ -282,8 +282,8 @@ function actions_devices(): void {
 
 
 	/* setup some variables */
-	$device_list = '';
-	$i = 0;
+	$device_list  = '';
+	$device_array = [];
 
 	/* loop through each of the devices selected on the previous page and get more info about them */
 	foreach($_POST as $var => $val) {
@@ -293,9 +293,10 @@ function actions_devices(): void {
 			/* ==================================================== */
 
 			$device_list .= '<li>' . html_escape((string) flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_devices WHERE id = ?', [$matches[1]])) . '</li>';
-			$device_array[$i] = $matches[1];
+
+			/* a list, as sanitize_unserialize_selected_items() refuses other keys */
+			$device_array[] = $matches[1];
 		}
-		$i++;
 	}
 
 	general_header();
@@ -327,7 +328,7 @@ function actions_devices(): void {
 		</tr>";
 	}
 
-	if (!isset($device_array)) {
+	if (!cacti_sizeof($device_array)) {
 		print "<tr><td class='even'><span class='textError'>" . __('You must select at least one Listener.', 'flowview') . "</span></td></tr>\n";
 		$save_html = '';
 	} else {
@@ -337,7 +338,7 @@ function actions_devices(): void {
 	print "<tr>
 		<td class='saveRow'>
 			<input type='hidden' name='action' value='actions'>
-			<input type='hidden' name='selected_items' value='" . (isset($device_array) ? serialize($device_array) : '') . "'>
+			<input type='hidden' name='selected_items' value='" . (cacti_sizeof($device_array) ? serialize($device_array) : '') . "'>
 			<input type='hidden' name='drp_action' value='" . get_filter_request_var('drp_action') . "'>
 			<button type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' data-url='flowview_devices.php'>" . __esc('Cancel', 'flowview') . "</button>
 			$save_html

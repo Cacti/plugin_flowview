@@ -142,3 +142,26 @@ it('splits NetFlow v5 on its record count, and v9 once its header is in', functi
 		->and(flowview_tcp_split_messages($odd))->toBe([])
 		->and($odd)->toBe('');
 });
+
+// #328
+it('dates a NetFlow v5 record from its uptimes in milliseconds', function () {
+	// First is 60 s and Last 2 s before the header uptime, exported 5 ms past the second
+	expect(flowview_v5_flow_dates(940000, 998000, 1000000, 1700000000.005))
+		->toBe(['2023-11-14 22:12:20.005000', '2023-11-14 22:13:18.005000']);
+});
+
+it('dates a NetFlow v5 record across a 32 bit uptime wrap', function () {
+	expect(flowview_v5_flow_dates(4294966796, 500, 1500, 1700000000))
+		->toBe(['2023-11-14 22:13:18.000000', '2023-11-14 22:13:19.000000']);
+});
+
+// #329
+it('returns the exporter address without brackets or port', function ($peer, $expected) {
+	expect(get_peer_address($peer))->toBe($expected);
+})->with([
+	['[2001:db8::1]:2055', '2001:db8::1'],
+	['[2001:db8::1]', '2001:db8::1'],
+	['2001:db8::1', '2001:db8::1'],
+	['192.0.2.1:2055', '192.0.2.1'],
+	['192.0.2.1', '192.0.2.1'],
+]);

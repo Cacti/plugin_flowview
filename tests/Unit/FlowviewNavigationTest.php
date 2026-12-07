@@ -24,3 +24,12 @@ it('adds the flowview breadcrumb entries without disturbing existing ones', func
 
 	expect($nav['flowview_devices.php:edit']['mapping'])->toBe('index.php:,flowview_devices.php:');
 });
+
+// #337
+it('gives the Databases page a breadcrumb entry', function () {
+	$nav = flowview_draw_navigation_text(array());
+
+	expect($nav)->toHaveKey('flowview_databases.php:')
+		->and($nav['flowview_databases.php:']['url'])->toBe('flowview_databases.php')
+		->and($nav['flowview_databases.php:actions']['mapping'])->toBe('index.php:,flowview_databases.php:');
+});

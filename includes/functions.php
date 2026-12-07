@@ -2614,7 +2614,7 @@ function plugin_flowview_run_schedule($id, $report_id): void {
 	if ($data !== false && cacti_sizeof($data['data'])) {
 		reports_log_and_notify($report_id, $start_time, 'html', 'flowview', $id, $subject, $data['data'], $body, $body_html, $body_text, [], $headers);
 	} else {
-		cacti_log(sprintf('WARNING: Running of Flowview Schedule %s Returned not Data.  Please Check your Flowview Schedule', $report_id), false, 'FLOWVIEW');
+		cacti_log(sprintf('WARNING: Running of Flowview Schedule %s Returned not Data.  Please Check your Flowview Schedule', $id), false, 'FLOWVIEW');
 	}
 }
 
@@ -2836,7 +2836,7 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 					$sql_params[] = inet_ntop($network);
 					$sql_params[] = inet_ntop($broadcast);
 				} else {
-					raise_message('subnet_filter', __('Subnet Filter: %s is not a value CIDR format', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
+					raise_message('subnet_filter', __('Subnet Filter: %s is not a valid CIDR format', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
 				}
 			} elseif (is_ipaddress($part)) {
 				$predicates[] = "(`$column` = INET6_ATON(?))";
@@ -3355,9 +3355,9 @@ function get_category_columns($statistics, $domain) {
 				break;
 			case 8:
 				if ($domain == 'false') {
-					$category = ['src_addr', 'dst_addr'];
+					$category = ['dst_addr'];
 				} else {
-					$category = ['src_domain', 'dst_domain'];
+					$category = ['dst_domain'];
 				}
 				break;
 			case 9:
@@ -3716,7 +3716,8 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					}
 
 					$sql_groupby       = '';
-					$sql_inner_groupby = '';
+					// an empty partition would give a row of NULL sums, which the NOT NULL map table refuses
+					$sql_inner_groupby = 'HAVING COUNT(*) > 0';
 					$sql_order         = '';
 
 					break;
@@ -8073,9 +8074,7 @@ function parse_type_of_service($tos) {
 			$i++;
 		}
 
-		if (strlen($output) < 8) {
-			$output .= '0000';
-		}
+		$output = str_pad($output, 8, '0', STR_PAD_LEFT);
 
 		return '<td class="left" title="' . __('Boolean: %s, Numeric: %s, Hex: %s', '0b' . $output, $otosn, '0x' . strtoupper($otosx), 'flowview') . '">' . parse_tos($otosn) . '</td>';
 	}
@@ -8284,7 +8283,12 @@ function plugin_flowview_get_protocol($prot, $prot_hex) {
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
-	$prot = ltrim($prot,'0');
+	$prot = ltrim((string) $prot, '0');
+
+	if ($prot == '') {
+		$prot = '0';
+	}
+
 	$prot = ($prot_hex ? hexdec($prot):$prot);
 
 	if (isset($ip_protocols_array[$prot])) {
@@ -8303,7 +8307,7 @@ function plugin_flowview_get_protocol($prot, $prot_hex) {
 function plugin_flowview_formatoctet($size, int $div = 1024) {
 	$x=0;
 	$tag = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-	while ($size > $div) {
+	while ($size > $div && $x < cacti_sizeof($tag) - 1) {
 		$size = $size / $div;
 		$x++;
 	}
@@ -8331,7 +8335,7 @@ function flowview_altrow($i): string {
 function flowview_get_rdomain_from_domain($domain) {
 	$str = '';
 
-	if ($domain != '' && strpos($domain, '.') !== false) {
+	if ($domain != '' && strpos($domain, '.') !== false && filter_var($domain, FILTER_VALIDATE_IP) === false) {
 		$parts = explode('.', $domain);
 		$size  = cacti_sizeof($parts);
 		$str .= $parts[$size - 2] . '.' . $parts[$size - 1];
@@ -8373,8 +8377,8 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
 			$services[$port] = $service;
 			return $service;
 		} else {
-			$services_details[$port] = $service . '(' . $port . ')';
-			return $services_details[$port];
+			$services_detail[$port] = $service . '(' . $port . ')';
+			return $services_detail[$port];
 		}
 	} elseif ($port >= 49152) {
 		if (!$detail) {
@@ -8391,6 +8395,30 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
 		$services_detail[$port] = 'unknown (' . $port . ')';
 		return $services_detail[$port];
 	}
+}
+
+/**
+ * Whether an exploded Filter address entry ([address, prefix]) is a valid
+ * IPv6 address with an optional exclusion dash and prefix length.
+ *
+ * @param array $parts
+ *
+ * @return bool
+ */
+function flowview_is_ipv6_filter_address(array $parts): bool {
+	$address = ltrim(trim($parts[0]), '-');
+
+	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+		return false;
+	}
+
+	if (isset($parts[1])) {
+		$prefix = trim($parts[1]);
+
+		return cacti_sizeof($parts) == 2 && preg_match('/^[0-9]{1,3}$/', $prefix) && $prefix <= 128;
+	}
+
+	return true;
 }
 
 /**
@@ -8419,6 +8447,10 @@ function flowview_check_fields() {
 		foreach ($a as $source_a) {
 			$s = explode('/', $source_a);
 			$source_ip = $s[0];
+
+			if (flowview_is_ipv6_filter_address($s)) {
+				continue;
+			}
 
 			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $source_ip)) {
 				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
@@ -8456,6 +8488,11 @@ function flowview_check_fields() {
 		foreach ($a as $dest_a) {
 			$s = explode('/',$dest_a);
 			$dest_ip = $s[0];
+
+			if (flowview_is_ipv6_filter_address($s)) {
+				continue;
+			}
+
 			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $dest_ip)) {
 				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
 			}
@@ -8713,10 +8750,12 @@ function flowview_get_dns_from_ip($ip, int $timeout = 1000) {
 	$arin_id  = 0;
 	$arin_ver = 0;
 
+	$dns_method = read_config_option('flowview_dns_method');
+
 	/* check for private ranges first */
 	$dns_name = flowview_check_for_private_network($ip);
 	if ($ip != $dns_name) {
-		$priv_dns_name = gethostbyaddr($ip);
+		$priv_dns_name = ($dns_method == 2 ? false : gethostbyaddr($ip));
 		$local_range   = flowview_check_local_iprange($ip);
 		$arin_ver      = 1;
 
@@ -8771,8 +8810,13 @@ function flowview_get_dns_from_ip($ip, int $timeout = 1000) {
 		}
 	}
 
+	/* "Don't Resolve DNS": leave uncached public addresses unresolved */
+	if ($dns_method == 2) {
+		return $ip . $suffix;
+	}
+
 	/* now let's try our specified DNS if this option is selected */
-	if (read_config_option('flowview_dns_method') == 1 && ($dns1 != '' || $dns2 != '')) {
+	if ($dns_method == 1 && ($dns1 != '' || $dns2 != '')) {
 		$nameservers = [];
 
 		if ($dns1 != '') {
@@ -9073,8 +9117,12 @@ function flowview_check_local_iprange($ip): bool {
     $range_parts   = explode('/', $local_iprange);
 
     if (cacti_sizeof($range_parts) == 1) {
+		if (trim($local_iprange) == '') {
+			return false;
+		}
+
         /* without a mask we will assume zero's */
-		$ip_parts = explode('.', $local_iprange);
+		$ip_parts = explode('.', trim($local_iprange));
 
         for ($i = cacti_count($ip_parts) - 1; $i > 0; $i--) {
             if ($ip_parts[$i] == 0) {
@@ -9084,10 +9132,10 @@ function flowview_check_local_iprange($ip): bool {
             }
         }
 
-		$ip_start = implode('.', $ip_parts);
-		$ip_len   = strlen($ip_start);
+		/* compare whole octets, so 192.168.1 does not match 192.168.10.5 */
+		$host_parts = array_slice(explode('.', $ip), 0, cacti_sizeof($ip_parts));
 
-		if (substr($ip, 0, $ip_len) == $ip_start) {
+		if ($host_parts === array_values($ip_parts)) {
 			return true;
 		}
     } else {
@@ -9744,7 +9792,7 @@ function flowview_check_for_private_network($host) {
 			return 'ip-' . str_replace('.', '-', $host) . '.private.net';
 		} elseif ($parts[0] . '.' . $parts[1] . '.' . $parts[2] == '192.0.0') {
 			return 'ip-' . str_replace('.', '-', $host) . '.private.net';
-		} elseif ($parts[0] . '.' . $parts[1] == '168.254') {
+		} elseif ($parts[0] . '.' . $parts[1] == '169.254') {
 			return 'ip-' . str_replace('.', '-', $host) . '.private.net';
 		} elseif ($parts[0] . '.' . $parts[1] == '198.18') {
 			return 'ip-' . str_replace('.', '-', $host) . '.private.net';
@@ -9764,13 +9812,15 @@ function flowview_check_for_private_network($host) {
 			return 'ip-' . str_replace('.', '-', $host) . '.private.net';
 		}
 	} elseif (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-		$parts = explode(':', $host);
+		$bin = inet_pton($host);
+		$b0  = ord($bin[0]);
+		$b1  = ord($bin[1]);
 
-		if ($parts[0] >= 'FF00' ) {
+		if ($b0 == 0xff) {
 			return 'ip-' . str_replace('.', '-', $host) . '.mcast.net';
-		} elseif ($parts[0] . ':' . $parts[1] . ':' . $parts[2] . ':' . $parts[3] == 'FE80:0000:0000:0000') {
+		} elseif ($b0 == 0xfe && ($b1 & 0xc0) == 0x80) {
 			return 'ip-' . str_replace('.', '-', $host) . '.linklocal.net';
-		} elseif ($parts[0] >= 'FC00') {
+		} elseif (($b0 & 0xfe) == 0xfc || $bin === inet_pton('::1')) {
 			return 'ip-' . str_replace('.', '-', $host) . '.private.net';
 		}
 	}
@@ -10393,6 +10443,33 @@ function flowview_load_flow_file_into_database($file, $listener_id): void {
 }
 
 /**
+ * Whether a raw partition suffix (YYYYDDD daily or YYYYDDDHH hourly) is
+ * older than the retention cutoff.  Each table is judged by its own scheme,
+ * so a change between daily and hourly partitioning keeps recent tables
+ * and still removes old ones.
+ *
+ * @param string $date_part
+ * @param int    $cutoff
+ *
+ * @return bool
+ */
+function flowview_partition_expired(string $date_part, int $cutoff): bool {
+	if (!ctype_digit($date_part)) {
+		return false;
+	}
+
+	$day = date('Y', $cutoff) . substr('000' . date('z', $cutoff), -3);
+
+	if (strlen($date_part) == 7) {
+		return strcmp($date_part, $day) < 0;
+	} elseif (strlen($date_part) == 9) {
+		return strcmp($date_part, $day . '00') < 0;
+	}
+
+	return false;
+}
+
+/**
  * @param mixed $begin
  * @param mixed $end
  *
@@ -10406,12 +10483,19 @@ function get_tables_range($begin, $end = null) {
 		$end = time();
 	}
 
-	$current = $begin;
+	/* step from the start of the partition holding $begin, so the partition $end falls in is reached too */
+	if ($partition == 0) {
+		$current = mktime(0, 0, 0, (int) date('n', $begin), (int) date('j', $begin), (int) date('Y', $begin));
+	} else {
+		$current = mktime((int) date('G', $begin), 0, 0, (int) date('n', $begin), (int) date('j', $begin), (int) date('Y', $begin));
+	}
 
 	while ($current < $end) {
 		if ($partition == 0) {
 			$suffix = date('Y', $current) . substr('000' . date('z', $current), -3);
-			$current += 86400;
+
+			/* by the calendar, as a day can have 23, 24 or 25 hours */
+			$current = mktime(0, 0, 0, (int) date('n', $current), (int) date('j', $current) + 1, (int) date('Y', $current));
 		} else {
 			$suffix = date('Y', $current) . substr('000' . date('z', $current), -3) . date('H', $current);
 			$current += 3600;
@@ -10419,14 +10503,19 @@ function get_tables_range($begin, $end = null) {
 
 		$table = 'plugin_flowview_raw_' . $suffix;
 
+		/* the repeated hour when clocks go back maps to the same partition */
+		if (isset($tables[$table])) {
+			continue;
+		}
+
 		if (!flowview_db_table_exists($table)) {
 			create_raw_partition($table);
 		}
 
-		$tables[]  = $table;
+		$tables[$table] = $table;
 	}
 
-	return $tables;
+	return array_values($tables);
 }
 
 /**

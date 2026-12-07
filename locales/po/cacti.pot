@@ -1633,10 +1633,6 @@ msgstr ""
 msgid "TOS"
 msgstr ""
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr ""
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr ""
@@ -2394,7 +2390,7 @@ msgstr ""
 
 #: includes/functions.php
 #, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr ""
 
 #: includes/functions.php

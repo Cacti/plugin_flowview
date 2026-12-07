@@ -2314,7 +2314,7 @@ msgstr "ייצא נתונים גולמיים"
 
 #: includes/functions.php
 msgid "Save Flow Filter"
-msgstr "סינון"
+msgstr "שמור מסנן זרימה"
 
 #: includes/functions.php
 msgid "New Name"

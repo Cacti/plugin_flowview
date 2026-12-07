@@ -36,3 +36,11 @@ it('continues accepting IPv4 flow templates with the equivalent minimum fields',
 	$fields = array_map(static fn($key) => ['key' => $key], [1, 2, 4, 7, 8, 11, 12]);
 	expect(flowview_template_supported($fields, 256))->toBeTrue();
 });
+
+// #326
+it('refuses every incomplete IPv4 template, not only the first one logged', function () {
+	$fields = array_map(static fn($key) => ['key' => $key], [1, 2, 8, 12]);
+
+	expect(flowview_template_supported($fields, 256))->toBeFalse()
+		->and(flowview_template_supported($fields, 257))->toBeFalse();
+});

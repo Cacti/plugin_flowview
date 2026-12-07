@@ -145,7 +145,7 @@ function flowview_export_data(): void {
 	flowview_request_vars();
 	$data  = load_data_for_filter();
 
-	if (cacti_sizeof($data['data'])) {
+	if ($data !== false && cacti_sizeof($data['data'])) {
 		$columns = array_keys(reset($data['data']));
 
 		header('Content-type: application/csv');

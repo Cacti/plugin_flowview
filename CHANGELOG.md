@@ -5,6 +5,19 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Report the Summary of an empty partition without an SQL error, as its per partition sums are no longer NULL (#231)
+* issue: Name the "Save Flow Filter" translations of he-IL and vi-VN correctly, and drop the obsolete "Destingation Prefix" and "value CIDR" template strings (#313)
+* issue: Date NetFlow v5 flows from their uptimes in milliseconds, across an uptime wrap, with a six digit fraction (#328)
+* issue: The collector stops on SIGTERM while idle, logs and exits when its port can not be bound, and stores an IPv6 exporter address without brackets, port or a lost last group (#329)
+* issue: Disable, Enable and Delete on the Listeners page act on the ticked Listeners again (#330)
+* issue: Log the Schedule id, not the queued report id, when a Scheduled Report returns no data (#331)
+* issue: Judge each raw partition by its own daily or hourly date when dropping old ones, so a change of scheme keeps recent tables, and list each partition of a range once, including the one it ends in, on days with 23, 24 or 25 hours (#332)
+* issue: Give an address no registered domain, honour "Don't Resolve DNS", match a local range by whole octets and an empty range never, treat 169.254.0.0/16 as link local, and classify lower case and compressed IPv6 addresses without warnings (#333)
+* issue: Chart the Destination IP report by destination only, export a report without flows without a warning, and label report 26's column Destination Prefix (#334)
+* issue: Pad a one digit type of service in binary on the left, name protocol 0 the same in decimal and hex, show sizes above 1024 TB without a warning, and cache the detail of a known port (#335)
+* issue: Accept IPv6 source and destination addresses in a Filter, and read "is not a valid CIDR format" (#336)
+* issue: Give the Databases page a breadcrumb entry (#337)
+
 * security: Escape Filter, Schedule, Listener and exporter names where they are shown, so a name, or the reverse DNS name of an exporter, can not run script in another user's browser
 * security: Escape the whois and wget arguments, check the CIDR from the ARIN response before it reaches the shell, and pass the proxy credentials to wget in a private wgetrc rather than on the command line
 * security: Validate the Listener page's rows, the sort field of a printed report, and the Minimum Bytes and Maximum Rows of a saved Filter before they reach the SQL
