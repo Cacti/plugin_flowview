@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -736,6 +736,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Кликните на „Настави“ да омогућите следеће NetFlow ослушкиваче. Након тога, Cacti ће покушати да поново покрене ваш Flow-Capture сервис."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Кликните на „Настави“ да омогућите следеће NetFlow ослушкиваче. Након тога, Cacti ће покушати да поново покрене ваш Flow-Capture сервис."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Морате изабрати бар један ослушкивач."
 
@@ -750,6 +756,12 @@ msgstr "Чување успешно. Flowview ослушкивач је сачу
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Чување успешно. Flowview ослушкивач је сачуван. Међутим, сервис flow-capture није покренут."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Слушач који се користи за филтер."
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Ако је додатак Thold инсталиран, можете изабрати листу обавештења"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Извештај ће стићи чим буде завршен."
 
@@ -1267,6 +1284,11 @@ msgstr "Морате изабрати бар један филтер."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2672,6 +2694,10 @@ msgid "Not Supported"
 msgstr "Није подржано"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (брзо, без заштите од пада)"
 
@@ -3223,10 +3249,6 @@ msgstr "Филтер је ажуриран"
 #: setup.php
 msgid "Import/Export"
 msgstr "Увоз/Извоз"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
