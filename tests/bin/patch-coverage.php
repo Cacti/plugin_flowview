@@ -185,6 +185,8 @@ $unmeasured_allowlist = [
 	'flowview_schedules.php',
 	'cli/upgrade.php',
 	'cli/upgrade_nat_columns.php',
+	// thin CLI wrapper; its argument parsing and import live in includes/geo.php
+	'cli/geo_import.php',
 	'run_schedule.php',
 	// Compatibility shim for pre-1.3 Cacti cores (reports_log_and_notify() and
 	// friends). It only loads on those cores and needs the legacy reports,

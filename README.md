@@ -385,9 +385,96 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/upgrade.php [--forcever=VERSION]` - the background schema upgrade, which
   FlowView starts by itself when the plugin is upgraded.  Run it by hand only to
   repeat an upgrade from `VERSION`.
+* `cli/geo_import.php --type=asn|country --file=FILE` - loads the AS number or
+  country database used to enrich addresses; see AS Number and Country
+  Enrichment below.
 
 All of these change to the Cacti directory themselves, so they can be run from
 anywhere, for example `php /var/www/html/cacti/plugins/flowview/cli/cleanup.php --proceed`.
+
+## AS Number and Country Enrichment
+
+Many exporters send no source or destination AS number, which leaves the AS
+reports with nothing but AS 0.  FlowView can fill these in, and show the AS
+name and the country of the addresses in its reports, from local databases
+that you provide.  Nothing is looked up on the Internet.
+
+Two tables in the FlowView database hold the data: `plugin_flowview_geo_asn`
+(address range, AS number and AS name) and `plugin_flowview_geo_country`
+(address range, country code and country name).  The ranges are stored in
+`INET6_ATON()` form, as the raw flow tables store addresses, so IPv4 and IPv6
+are both supported.
+
+### Getting the databases
+
+The free IP2Location LITE databases work as they are downloaded, after
+registering at <https://lite.ip2location.com>:
+
+* **IP2Location LITE ASN** (`IP2LOCATION-LITE-ASN.CSV` or the IPv6 file
+  `IP2LOCATION-LITE-ASN.IPV6.CSV`) for the AS numbers and names.
+* **IP2Location LITE DB1** (`IP2LOCATION-LITE-DB1.CSV` or
+  `IP2LOCATION-LITE-DB1.IPV6.CSV`) for the countries.
+
+The IPv6 files hold the IPv4 ranges as well, as IPv4-mapped addresses
+(`::ffff:0:0/96`), which are stored as IPv4, so use those when your flows have
+IPv6 addresses.  IP2Location LITE data is licensed under CC BY-SA 4.0 and
+requires attribution; see their site.
+
+Any other source, such as a routing table dump, can be converted to a CSV file
+of networks in CIDR notation, one per line:
+
+```
+# AS numbers: network/length,asn,as_name
+192.0.2.0/24,64500,EXAMPLE-NET
+2001:db8::/32,AS64501,EXAMPLE6-NET
+
+# countries: network/length,country_code[,country_name]
+198.51.100.0/24,NL,Netherlands
+```
+
+Lines that can not be read, such as a header line or a comment, and the ranges
+IP2Location has no data for (`-`), are skipped.
+
+### Loading them
+
+```
+php plugins/flowview/cli/geo_import.php --type=asn --file=/path/IP2LOCATION-LITE-ASN.IPV6.CSV
+php plugins/flowview/cli/geo_import.php --type=country --file=/path/IP2LOCATION-LITE-DB1.IPV6.CSV
+```
+
+The file is loaded into a staging table, which then replaces the loaded data
+with one `RENAME TABLE`, so the collector and the reports never see a half
+loaded table.  A file without any usable line leaves the loaded data as it
+is.  Only one import runs at a time.
+
+To keep the data current without a cron job, enter the paths of the files
+under Settings > Flowview > AS Number and Country Enrichment (AS Database File
+and Country Database File).  The poller loads a file again whenever it
+changes, so replacing the file with a newer download is enough.
+
+### What gets enriched
+
+* **Fill in Missing AS Numbers** (off by default): when the exporter sends 0
+  as the source or destination AS number, the collector looks the address up
+  and stores the AS number it finds.  AS numbers the exporter sends are always
+  kept.  The collector keeps the answers for the 50,000 most recently seen
+  addresses, so it does not query the database for every flow.  Flows already
+  stored are not changed.
+* **AS names**: the reports show the name of each AS number they list, from
+  the AS database, or else the `aut-num` objects of the Internet Registry when
+  it is downloaded.
+* **Show the Country of Addresses** (off by default): reports that list IP
+  addresses show the country code of each address, with the country name as
+  its tooltip.
+* **AS auto-complete**: the Source AS and Dest AS fields of the Filter editor
+  suggest AS numbers by number prefix or by name, from the AS database and the
+  Internet Registry.  A chosen AS number is added to the comma separated list.
+
+There are no Source Country or Destination Country reports.  Grouping flows by
+country would need the country of every flow in the raw flow tables, which
+store no such column, or a range lookup per flow inside the query of every
+partition, which the parallel query and its cache of partition results are
+not built for.
 
 ## Application Visibility (Cisco NBAR2 and vendor equivalents)
 

@@ -66,6 +66,7 @@ if (
 
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
+require_once(__DIR__ . '/geo.php');
 
 /**
  * @param mixed $id
@@ -555,6 +556,8 @@ function edit_filter(): void {
 	});
 	</script>
 	<?php
+
+	flowview_geo_asn_autocomplete_js();
 }
 
 /**
@@ -4297,6 +4300,8 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		$table = '';
 		if (cacti_sizeof($results)) {
 			if ($data['statistics'] != 99) {
+				flowview_geo_prefetch($results);
+
 				$table .= '<table id="sorttable" class="cactiTable"><thead>';
 
 				foreach($results as $r) {
@@ -4447,11 +4452,11 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					}
 
 					if (isset($r['src_addr'])) {
-						$table .= '<td class="left">' . html_escape($r['src_addr']) . '</td>';
+						$table .= '<td class="left">' . flowview_geo_addr_cell($r['src_addr']) . '</td>';
 					}
 
 					if (isset($r['dst_addr'])) {
-						$table .= '<td class="left">' . html_escape($r['dst_addr']) . '</td>';
+						$table .= '<td class="left">' . flowview_geo_addr_cell($r['dst_addr']) . '</td>';
 					}
 
 					if (isset($r['src_port'])) {
@@ -4479,11 +4484,11 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					}
 
 					if (isset($r['src_as'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_as']) . '</td>';
+						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . flowview_geo_as_cell($r['src_as']) . '</td>';
 					}
 
 					if (isset($r['dst_as'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_as']) . '</td>';
+						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . flowview_geo_as_cell($r['dst_as']) . '</td>';
 					}
 
 					if (isset($r['src_prefix'])) {
