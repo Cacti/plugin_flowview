@@ -41,7 +41,7 @@ function flowview_capture_launch_listeners(string $cacti_base, bool $missing_onl
 	}
 
 	foreach ($devices as $device) {
-		$collector = $cacti_base . '/plugins/flowview/flow_collector.php --listener-id=' . $device['id'];
+		$collector = cacti_escapeshellarg($cacti_base . '/plugins/flowview/flow_collector.php') . ' --listener-id=' . (int) $device['id'];
 
 		if ($missing_only) {
 			$registered = db_fetch_cell_prepared('SELECT pid

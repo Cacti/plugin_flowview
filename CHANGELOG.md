@@ -5,10 +5,19 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Leaving the Dashboard with Refresh set no longer lets Cacti's page timer load the Dashboard over another page; once the Dashboard leaves the screen the timer is put back to Cacti's default
 * issue: Stop materializations of the same Filter stacking up: the poller deleted the registration of a materialization that was still running, as Cacti's cacti_process_still_running() compares a process with the script that asks, so the next launch started the same Filter again; a running parallel query of another script is no longer taken for gone either (#376)
+* feature: A Dashboard tab, first and the default, of cards built on the shared Card API: Listeners and their collectors, exporters with their record, packet and byte rates, decode errors and unknown templates, flows stored per hour, raw partitions, table sizes, the free space of the database's disk, Filters and their materialization, templates with their fields, and the sampling and interface names exporters report (#344)
+* feature: Key NetFlow v9 and IPFIX templates by exporter, source id or observation domain, and template id, in the collector and in the stored templates, and record options templates too (#338)
+* feature: Learn the sampling rate and interface names exporters send in their options records (#339)
+* feature: Show interface names, and utilisation for a Filter of one Stream, from the interface data Cacti already polls, or else from the exporter's options records (#341)
+* feature: Optionally fill in missing AS numbers when flows are collected, and show AS names and countries in reports, from IP2Location LITE or CIDR CSV files loaded with cli/geo_import.php, where overlapping networks are flattened so the most specific wins (#342)
+* feature: Suggest AS numbers and names as you type in the Source AS and Dest AS fields of a Filter (#130)
+* feature: Exclude an address, range, port, interface, AS, TOS or TCP flag from a Filter with a leading dash, and exclude the selected Protocols with Exclude Protocols (#213)
 * feature: Queue materializations in plugin_flowview_materialize_queue, one entry per Filter that asking again never duplicates, worked through one Filter at a time by a single runner with a heartbeat lease; a changed Filter stops its run and is queued again under its new settings, partitions that rotate while it runs follow it, a disabled Filter is cancelled, a deleted one is dropped, and the Filter of a runner that died is queued again, up to three tries; the Filters page shows Queued, Running, Restarting, Cancelling and Failed (#377)
 * feature: Add a Cancel Materialization action to the Filters page that takes a Filter off the queue or stops its run, keeping what it already cached (#378)
 * feature: Share one scan of a cold partition between parallel query requests that cache it for the same map query, instead of each scanning it (#379)
+* security: Escape the flow-export command and file of the legacy flow-tools import, and the scripts the parallel query runner, the Scheduled Report runner and the collector supervisor launch (#249)
 * issue: Report the Summary of an empty partition without an SQL error, as its per partition sums are no longer NULL (#231)
 * issue: Name the "Save Flow Filter" translations of he-IL and vi-VN correctly, and drop the obsolete "Destingation Prefix" and "value CIDR" template strings (#313)
 * issue: Date NetFlow v5 flows from their uptimes in milliseconds, across an uptime wrap, with a six digit fraction (#328)

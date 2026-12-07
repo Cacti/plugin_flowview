@@ -272,7 +272,7 @@ function flowview_launch_workers($query_id, $threads, $running): void {
 
 				//cacti_log('NOTE: Launching FlowView Database Shard Process ' . $shard_id, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 
-				exec_background($php_binary, $config['base_path'] . "/plugins/flowview/flowview_runner.php --query-id=$query_id --shard-id=$shard_id" . ($debug ? ' --debug':''), $redirect);
+				exec_background($php_binary, flowview_runner_arguments($config['base_path'], (int) $query_id, (int) $shard_id, (bool) $debug), $redirect);
 			} else {
 				break;
 			}

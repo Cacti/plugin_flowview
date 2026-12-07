@@ -10,7 +10,11 @@ it('renders report boundaries without leaking unsafe parameters', function ($sce
 	try {
 		[$stdout, $result] = flowview_test_request(dirname(__DIR__) . '/fixtures/nbar-report-request.php', $scenario, $directory);
 
-		if (str_starts_with($scenario, 'nav-redirect')) {
+		if (str_starts_with($scenario, 'nav-dashboard')) {
+			expect($stdout)->toBe('');
+			expect($result['redirect'])->toBeNull();
+			expect($result['dashboard'])->toBeTrue();
+		} elseif (str_starts_with($scenario, 'nav-redirect')) {
 			expect($stdout)->toBe('');
 			expect($result['footer'])->toBeFalse();
 			parse_str(parse_url($result['redirect'], PHP_URL_QUERY), $redirect);
@@ -40,7 +44,7 @@ it('renders report boundaries without leaking unsafe parameters', function ($sce
 		rmdir($directory);
 	}
 })->with([
-	['nav-redirect', ''], ['nav-redirect-header', ''], ['nav-redirect-fragment', ''], ['nav-redirect-fragment-header', ''], ['nav-redirect-fragment-flows', ''], ['nav-select', 'Cisco Apps'], ['combine', 'Combined routers'],
+	['nav-dashboard', ''], ['nav-dashboard-header', ''], ['nav-redirect-fragment', ''], ['nav-redirect-fragment-header', ''], ['nav-redirect-fragment-flows', ''], ['nav-select', 'Cisco Apps'], ['combine', 'Combined routers'],
 	['default', 'Last Half Hour'], ['invalid', 'Fixture router'], ['retention', 'outside the 7-day'],
 	['fallback-span', 'Last Hour'], ['all-history', 'Last 7 Days'], ['clamped', 'Dates adjusted'],
 	['legacy', 'Last Hour'], ['drilldown', 'Back to conversations'], ['conversations', 'Internal Host'],

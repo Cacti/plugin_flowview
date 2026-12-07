@@ -44,6 +44,7 @@ require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/flow_templates.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
 chdir(__DIR__);
 
 ini_set('max_execution_time', '-1');
@@ -114,7 +115,7 @@ if (function_exists('pcntl_signal')) {
 $templates  = [];
 $tlengths   = [];
 
-/** @var array<string, array<int, array{options: bool, flow: bool, app: bool}>> $tmeta */
+/** @var array<string, array<int, array{options: bool, flow: bool, app: bool, supported: bool}>> $tmeta */
 $tmeta      = [];
 $tsupported = [];
 $start     = 0;
@@ -667,6 +668,14 @@ flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams`
 	app_profile varchar(12) NOT NULL default 'auto',
 	app_profile_detected varchar(12) NOT NULL default '',
 	last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+	packets bigint unsigned NOT NULL default '0',
+	octets bigint unsigned NOT NULL default '0',
+	records bigint unsigned NOT NULL default '0',
+	decode_errors bigint unsigned NOT NULL default '0',
+	unknown_templates bigint unsigned NOT NULL default '0',
+	last_packet timestamp NULL default NULL,
+	pps float NOT NULL default '0',
+	rps float NOT NULL default '0',
 	PRIMARY KEY (device_id, ex_addr))
 	ENGINE=InnoDB,
 	ROW_FORMAT=DYNAMIC,
@@ -674,18 +683,7 @@ flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams`
 
 flowview_db_execute('DELETE FROM plugin_flowview_device_streams WHERE ex_addr LIKE "%:%"');
 
-flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_templates` (
-	device_id int(11) unsigned NOT NULL default '0',
-	ex_addr varchar(46) NOT NULL default '',
-	template_id int(11) unsigned NOT NULL default '0',
-	supported tinyint unsigned NOT NULL default '0',
-	has_app tinyint unsigned NOT NULL default '0',
-	column_spec blob default '',
-	last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-	PRIMARY KEY (device_id, ex_addr, template_id))
-	ENGINE=InnoDB,
-	ROW_FORMAT=DYNAMIC,
-	COMMENT='Plugin Flowview - List of Stream Templates coming into each of the listeners'");
+flowview_template_tables_create();
 
 flowview_db_execute('DELETE FROM plugin_flowview_device_templates WHERE ex_addr LIKE "%:%"');
 
@@ -846,6 +844,8 @@ if ($socket !== false) {
 			if ($p !== false && empty($GLOBALS['reload'])) {
 				$version = unpack('n', substr($p, 0, 2)) ?: [];
 
+				flowview_stream_stats_packet($ex_addr, strlen($p));
+
 				update_stream_stats($listener['id'], $ex_addr, $version[1], $tmpl_refreshed, $templates, $refresh_seconds);
 
 				debug("Flow: Packet from: $peer v" . $version[1] . " - Len: " . strlen($p));
@@ -865,6 +865,8 @@ if ($socket !== false) {
 
 					$previous_version = 10;
 				} else {
+					flowview_stream_stats_count($ex_addr, 'decode_errors');
+
 					$previous_version = -1;
 				}
 
@@ -885,20 +887,17 @@ if ($socket !== false) {
 				$stored = false;
 
 				foreach ($templates as $tkey => $list) {
-					if (strpos($tkey, $ex_addr . '/') !== 0) {
+					[$t_addr, $t_domain] = flowview_template_key_parts((string) $tkey);
+
+					if ($t_addr !== $ex_addr) {
 						continue;
 					}
 
 					foreach ($list as $template_id => $t) {
-						// options templates describe the exporter, not flows
-						if (!empty($tmeta[$tkey][$template_id]['options'])) {
-							continue;
-						}
+						$meta = $tmeta[$tkey][$template_id] ?? [];
 
-						flowview_db_execute_prepared('INSERT INTO `plugin_flowview_device_templates`
-							(device_id, ex_addr, template_id, column_spec) VALUES (?, ?, ?, ?)
-							ON DUPLICATE KEY UPDATE column_spec=VALUES(column_spec), last_updated=NOW()',
-							[$listener['id'], $ex_addr, $template_id, json_encode($t)]);
+						flowview_template_record((int) $listener['id'], $ex_addr, $t_domain, (int) $template_id, $t,
+							!empty($meta['supported']), !empty($meta['app']), !empty($meta['options']), true);
 
 						$stored = true;
 					}
@@ -1110,9 +1109,9 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 				last_updated = VALUES(last_updated)",
 			[$listener_id, $ex_addr, $name, $db_version, $update_time]);
 
-		flowview_db_execute_prepared("DELETE FROM `plugin_flowview_device_streams`
-			WHERE device_id = ? AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP()-86400)",
-			[$listener_id]);
+		flowview_stream_stats_flush((int) $listener_id, $ex_addr);
+
+		flowview_stream_prune((int) $listener_id);
 
 		heartbeat_process('flowview', 'child_' . $listener_id, $config['poller_id']);
 
@@ -1242,6 +1241,8 @@ function process_fv5($p, $ex_addr): void {
 
 	debug('Flow: Processing v5 Data, Records: ' . $records);
 
+	flowview_stream_stats_count($ex_addr, 'records', (int) $records);
+
 	for ($i = 0; $i < $records; $i++) {
 		$flowrec = substr($p, $header_len + ($i * $flowrec_len), $flowrec_len);
 
@@ -1288,7 +1289,7 @@ function process_fv5($p, $ex_addr): void {
 
 			db_qstr($src_domain)            . ', ' .
 			db_qstr($src_rdomain)           . ', ' .
-			db_qstr($data['src_as'])        . ', ' .
+			db_qstr(flowview_geo_fill_as($data['src_as'], $src_addr)) . ', ' .
 			db_qstr($data['src_if'])        . ', ' .
 			db_qstr($data['src_prefix'])    . ', ' .
 			db_qstr($data['src_port'])      . ', ' .
@@ -1298,7 +1299,7 @@ function process_fv5($p, $ex_addr): void {
 
 			db_qstr($dst_domain)            . ', ' .
 			db_qstr($dst_rdomain)           . ', ' .
-			db_qstr($data['dst_as'])        . ', ' .
+			db_qstr(flowview_geo_fill_as($data['dst_as'], $dst_addr)) . ', ' .
 			db_qstr($data['dst_if'])        . ', ' .
 			db_qstr($data['dst_prefix'])    . ', ' .
 			db_qstr($data['dst_port'])      . ', ' .
@@ -1375,7 +1376,7 @@ function process_fv9($p, $ex_addr): void {
  * @return void
  */
 function process_template_flows(string $p, string $ex_addr, int $version): void {
-	global $templates, $tlengths, $tmeta;
+	global $templates, $tlengths, $tmeta, $listener_id;
 
 	flowview_connect();
 
@@ -1405,7 +1406,7 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 		$sets      = [2, 3];
 	}
 
-	$tkey = $ex_addr . '/' . $domain;
+	$tkey = flowview_template_key($ex_addr, (int) $domain);
 
 	if (!isset($templates[$tkey])) {
 		$templates[$tkey] = [];
@@ -1425,6 +1426,8 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 		if ($fslen < 4 || $set_end > $end) {
 			debug("Flow: ERROR: Bad Set with FSId:$fsid Length:$fslen");
 
+			flowview_stream_stats_count($ex_addr, 'decode_errors');
+
 			break;
 		}
 
@@ -1441,9 +1444,15 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 
 				debug(sprintf('Flow: Template %d, Records: %d', $fsid, cacti_sizeof($records)));
 
+				flowview_stream_stats_count($ex_addr, 'records', $meta['flow'] ? cacti_sizeof($records) : 0);
+
 				foreach ($records as $data) {
 					if (!$meta['flow']) {
 						flowview_app_learn_record($data, $fsid, $ex_addr, $profile['profile'], $profile['juniper']);
+
+						if ($meta['options']) {
+							flowview_options_learn_record((int) $listener_id, $ex_addr, (int) $domain, $data);
+						}
 
 						continue;
 					}
@@ -1455,10 +1464,14 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 						$sql[] = $result;
 					} else {
 						debug("Flow: ERROR: Bad Record with FSId:$fsid");
+
+						flowview_stream_stats_count($ex_addr, 'decode_errors');
 					}
 				}
 			} else {
 				debug("Flow: Template $fsid Not Found, Skipping");
+
+				flowview_stream_stats_count($ex_addr, 'unknown_templates');
 			}
 		} else {
 			debug("Flow: Skipping Set with FSId:$fsid");
@@ -1477,8 +1490,8 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 
 /**
  * flowview_store_template - Keep a template that was just received, or forget
- * one that was withdrawn, and record whether the template is supported and
- * carries an application.
+ * one that was withdrawn, and record it for its exporter and domain: whether
+ * it is supported, carries an application, or is an options template.
  *
  * @param string $tkey     The exporter and domain the template belongs to
  * @param string $ex_addr  The exporter
@@ -1487,7 +1500,7 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
  * @return void
  */
 function flowview_store_template(string $tkey, string $ex_addr, array $template): void {
-	global $templates, $tlengths, $tmeta;
+	global $templates, $tlengths, $tmeta, $listener_id;
 
 	$tid = $template['id'];
 
@@ -1506,70 +1519,28 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 	// a template without any address is a mapping table, not flows
 	$flow = !$template['options'] && (in_array(8, $keys, true) || in_array(12, $keys, true) || in_array(27, $keys, true) || in_array(28, $keys, true));
 
+	// options templates are supported when FlowView learns from them
+	$supported = $template['options'] ? cacti_sizeof(flowview_options_template_kinds($fields)) > 0 : flowview_template_supported($fields, $tid);
+
 	$templates[$tkey][$tid] = $fields;
 	$tlengths[$tkey][$tid]  = $template['length'];
-	$tmeta[$tkey][$tid]     = ['options' => $template['options'], 'flow' => $flow, 'app' => $app];
+	$tmeta[$tkey][$tid]     = ['options' => $template['options'], 'flow' => $flow, 'app' => $app, 'supported' => $supported];
 
 	debug(sprintf('Flow: Template %d Captured, Fields: %d, Size: %d%s%s', $tid, cacti_sizeof($fields), $template['length'],
 		$template['options'] ? ', Options' : '', $app ? ', Application' : ''));
+
+	[, $domain] = flowview_template_key_parts($tkey);
+
+	flowview_template_record((int) $listener_id, $ex_addr, $domain, (int) $tid, $fields, $supported, $app, (bool) $template['options']);
 
 	if ($template['options']) {
 		return;
 	}
 
-	flowview_update_template_support($ex_addr, $tid, $fields, flowview_template_supported($fields, $tid), $app);
-
 	$profile = flowview_app_detect_profile($fields);
 
 	if ($profile != 'auto') {
 		flowview_stream_app_detected($ex_addr, $profile);
-	}
-}
-
-/**
- * flowview_update_template_support - Record a template, whether FlowView
- * supports it, and whether it carries an application.  Exporters resend
- * their templates every few seconds, so nothing is written unless it changed.
- *
- * @param string $ex_addr
- * @param int    $tid
- * @param array  $fields
- * @param bool   $supported
- * @param bool   $app
- *
- * @return void
- */
-function flowview_update_template_support(string $ex_addr, int $tid, array $fields, bool $supported, bool $app): void {
-	global $listener_id;
-
-	static $state   = [];
-	static $has_app = null;
-
-	$spec  = json_encode($fields);
-	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . $spec;
-
-	if (($state[$ex_addr][$tid] ?? '') === $value) {
-		return;
-	}
-
-	$state[$ex_addr][$tid] = $value;
-
-	if ($has_app === null) {
-		$has_app = (bool) flowview_db_column_exists('plugin_flowview_device_templates', 'has_app', false);
-	}
-
-	if ($has_app) {
-		flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
-			(device_id, ex_addr, template_id, supported, has_app, column_spec)
-			VALUES (?, ?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE supported = VALUES(supported), has_app = VALUES(has_app), column_spec = VALUES(column_spec)',
-			[$listener_id, $ex_addr, $tid, $supported ? 1 : 0, $app ? 1 : 0, $spec]);
-	} else {
-		flowview_db_execute_prepared('INSERT INTO plugin_flowview_device_templates
-			(device_id, ex_addr, template_id, supported, column_spec)
-			VALUES (?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE supported = VALUES(supported), column_spec = VALUES(column_spec)',
-			[$listener_id, $ex_addr, $tid, $supported ? 1 : 0, $spec]);
 	}
 }
 
@@ -1978,7 +1949,7 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		'INET6_ATON(' . db_qstr($src_addr) . ')'            . ', ' .
 		db_qstr($src_domain)                                . ', ' .
 		db_qstr($src_rdomain)                               . ', ' .
-		check_set($data, $flow_fields['src_as'])            . ', ' .
+		flowview_geo_fill_as(check_set($data, $flow_fields['src_as']), $src_addr) . ', ' .
 		check_set($data, $flow_fields['src_if'])            . ', ' .
 		$src_prefix                                         . ', ' .
 		check_set($data, $flow_fields['src_port'])          . ', ' .
@@ -1987,7 +1958,7 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		'INET6_ATON(' . db_qstr($dst_addr) . ')'            . ', ' .
 		db_qstr($dst_domain)                                . ', ' .
 		db_qstr($dst_rdomain)                               . ', ' .
-		check_set($data, $flow_fields['dst_as'])            . ', ' .
+		flowview_geo_fill_as(check_set($data, $flow_fields['dst_as']), $dst_addr) . ', ' .
 		check_set($data, $flow_fields['dst_if'])            . ', ' .
 		$dst_prefix                                         . ', ' .
 		check_set($data, $flow_fields['dst_port'])          . ', ' .

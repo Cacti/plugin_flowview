@@ -27,7 +27,7 @@ register_shutdown_function(static function () use ($directory, $driver) {
 		$coverage = xdebug_get_code_coverage();
 		xdebug_stop_code_coverage();
 	}
-	file_put_contents($directory . '/result.json', json_encode(['session' => $_SESSION ?? [], 'calls' => $GLOBALS['__test_db_calls'], 'coverage' => $coverage, 'status' => http_response_code(), 'footer' => $GLOBALS['__test_footer_rendered'] ?? false, 'redirect' => $GLOBALS['restore'] ?? null]));
+	file_put_contents($directory . '/result.json', json_encode(['session' => $_SESSION ?? [], 'calls' => $GLOBALS['__test_db_calls'], 'coverage' => $coverage, 'status' => http_response_code(), 'footer' => $GLOBALS['__test_footer_rendered'] ?? false, 'redirect' => $GLOBALS['restore'] ?? null, 'dashboard' => $GLOBALS['__test_dashboard'] ?? false]));
 });
 flowview_test_load(dirname(__DIR__, 2) . '/setup.php');
 $constants = file_get_contents($config['base_path'] . '/include/global_constants.php');
@@ -80,7 +80,11 @@ $graph_timespans                                              = [GT_LAST_HALF_HO
 $_REQUEST                                                     = ['action' => 'view', 'report' => 'nbar', 'mode' => 'apps', 'listener' => '1'];
 $_SERVER['REQUEST_METHOD']                                    = 'GET';
 
-if (str_starts_with($scenario, 'nav-redirect')) {
+if (str_starts_with($scenario, 'nav-dashboard')) {
+	// a bare entry, as from the FlowView tab, opens the Dashboard whatever section was used last
+	$_REQUEST = $scenario === 'nav-dashboard-header' ? ['headercontent' => 'true'] : [];
+	$GLOBALS['__test_user_settings']['flowview_last_section'] = 'nbar';
+} elseif (str_starts_with($scenario, 'nav-redirect')) {
 	$_REQUEST = in_array($scenario, ['nav-redirect-header', 'nav-redirect-fragment-header'], true) ? ['headercontent' => 'true'] : [];
 
 	if (str_contains($scenario, 'fragment')) {
@@ -155,4 +159,9 @@ foreach (range(1, 3) as $unused) {
 }
 plugin_test_queue_db_result('db_fetch_assoc', $scenario === 'combine' ? [['id' => 1, 'name' => 'Fixture router'], ['id' => 2, 'name' => 'Second']] : [['id' => 1, 'name' => 'Fixture router']]);
 require(dirname(__DIR__, 2) . '/flowview_sections.php');
+
+if (get_nfilter_request_var('action') === 'dashboard') {
+	$GLOBALS['__test_dashboard'] = true;
+	exit;
+}
 require(dirname(__DIR__, 2) . '/nbar_report.php');

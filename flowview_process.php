@@ -144,7 +144,7 @@ if (cacti_sizeof($schedules)) {
 }
 
 /* run all scheduled reports */
-exec_background($php, $config['base_path'] . '/plugins/flowview/run_schedule.php --scheduled');
+exec_background($php, cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/run_schedule.php') . ' --scheduled');
 
 $total = flowview_db_fetch_cell('SELECT COUNT(*) FROM plugin_flowview_devices');
 

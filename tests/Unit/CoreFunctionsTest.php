@@ -2973,9 +2973,10 @@ it('accepts IPv6 source and destination addresses in a Filter', function ($field
 	['destip', 'fe80::1/64', true],
 	['sourceip', '2001:db8::1/129', false],
 	['sourceip', 'not-an-address', false],
-	// get_ip_filter() has no exclusions, so a dashed address is refused rather than ignored
-	['sourceip', '-2001:db8::/32', false],
-	['destip', '-192.0.2.1', false],
+	// a dash excludes the address, which get_ip_filter() builds a NOT from
+	['sourceip', '-2001:db8::/32', true],
+	['destip', '-192.0.2.1', true],
+	['destip', '-not-an-address', false],
 ]);
 
 // #332

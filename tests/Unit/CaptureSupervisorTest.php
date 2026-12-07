@@ -63,7 +63,7 @@ it('starts only enabled listeners at service startup', function () {
 
 	expect($launched)->toBe(2)
 		->and(capture_test_launched())->toBe([2, 4])
-		->and($GLOBALS['__test_exec'][0])->toBe(['/usr/bin/php', ' -q /cacti/plugins/flowview/flow_collector.php --listener-id=2']);
+		->and($GLOBALS['__test_exec'][0])->toBe(['/usr/bin/php', " -q '/cacti/plugins/flowview/flow_collector.php' --listener-id=2"]);
 });
 
 it('relaunches missing or crashed enabled listeners without starting disabled listeners', function ($pids, $expected) {

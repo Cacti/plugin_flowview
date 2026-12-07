@@ -64,8 +64,10 @@ if (
 	require_once(__DIR__ . '/functions-pre13.php');
 }
 
+require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
+require_once(__DIR__ . '/geo.php');
 require_once(__DIR__ . '/materialize_queue.php');
 
 /**
@@ -249,6 +251,50 @@ function flowview_cacti_uses_select2(): bool {
 }
 
 /**
+ * flowview_filter_protocols_value - The protocols of the Filter form as they
+ * are saved: a comma delimited list, each with a dash when they are
+ * excluded.
+ *
+ * @param mixed $protocols The selected protocols
+ * @param bool  $exclude   Whether the protocols are excluded
+ *
+ * @return string
+ */
+function flowview_filter_protocols_value($protocols, bool $exclude): string {
+	if (!is_array($protocols)) {
+		return '';
+	}
+
+	$ids = [];
+
+	foreach ($protocols as $protocol) {
+		if (is_numeric($protocol) && $protocol > 0) {
+			$ids[] = ($exclude ? '-' : '') . (int) $protocol;
+		}
+	}
+
+	return implode(', ', $ids);
+}
+
+/**
+ * flowview_filter_protocols_form - The protocols of a saved Filter as the
+ * form shows them: the protocols selected, and Exclude Protocols checked
+ * when they are excluded.
+ *
+ * @param string $protocols The saved protocols
+ *
+ * @return array protocols and protocols_exclude
+ */
+function flowview_filter_protocols_form(string $protocols): array {
+	$entries = flowview_filter_entries($protocols);
+
+	return [
+		'protocols'         => implode(', ', array_merge($entries['include'], $entries['exclude'])),
+		'protocols_exclude' => cacti_sizeof($entries['exclude']) ? 'on' : '',
+	];
+}
+
+/**
  * @return void
  */
 function edit_filter(): void {
@@ -348,6 +394,9 @@ function edit_filter(): void {
 		);
 	}
 
+	/* excluded protocols are saved with a dash, and shown as selected with Exclude checked */
+	$report = array_merge($report, flowview_filter_protocols_form((string) ($report['protocols'] ?? '')));
+
 	draw_edit_form(
 		array(
 			'config' => ['no_form_tag' => true],
@@ -358,6 +407,8 @@ function edit_filter(): void {
 	html_end_box();
 
 	form_save_button($page, 'return');
+
+	print flowview_if_filter_datalist($report);
 
 	$js = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
@@ -556,6 +607,8 @@ function edit_filter(): void {
 	});
 	</script>
 	<?php
+
+	flowview_geo_asn_autocomplete_js();
 }
 
 /**
@@ -596,7 +649,8 @@ function flowview_filter_change_is_material(array $old, array $new): bool {
 	$normalize = function ($field, $value) use ($unrestricted) {
 		$value = trim((string) $value);
 
-		if (in_array($field, $unrestricted, true) && ($value === '0' || $value === '-1')) {
+		// a protocol of -1 is ICMP excluded, so only 0 means any protocol
+		if (in_array($field, $unrestricted, true) && ($value === '0' || ($value === '-1' && $field != 'protocols'))) {
 			return '';
 		}
 
@@ -661,11 +715,7 @@ function flowview_filter_form_values(): array {
 	$save['tosfields']       = get_nfilter_request_var('tosfields');
 	$save['tcpflags']        = get_nfilter_request_var('tcpflags');
 
-	if (is_array(get_nfilter_request_var('protocols')) && cacti_sizeof(get_nfilter_request_var('protocols'))) {
-		$save['protocols']   = implode(', ', get_nfilter_request_var('protocols'));
-	} else {
-		$save['protocols']   = '';
-	}
+	$save['protocols']       = flowview_filter_protocols_value(get_nfilter_request_var('protocols'), isset_request_var('protocols_exclude'));
 
 	$save['sourceip']        = get_nfilter_request_var('sourceip');
 	$save['sourceport']      = get_nfilter_request_var('sourceport');
@@ -2751,8 +2801,47 @@ function load_data_for_filter(int $id = 0, int|false $start = false, int|false $
 }
 
 /**
+ * flowview_filter_entries - The entries of a comma delimited Filter field,
+ * split into the ones to match and the ones to exclude, which start with a
+ * dash.  Empty entries are dropped.
+ *
+ * @param mixed $value The field, or a list of its entries
+ *
+ * @return array include and exclude, each a list of entries
+ */
+function flowview_filter_entries($value): array {
+	$entries = ['include' => [], 'exclude' => []];
+
+	if (is_array($value)) {
+		$value = implode(',', $value);
+	}
+
+	foreach (explode(',', (string) $value) as $part) {
+		$part = trim($part);
+
+		if ($part === '') {
+			continue;
+		}
+
+		if ($part[0] === '-') {
+			$part = trim(substr($part, 1));
+
+			if ($part !== '') {
+				$entries['exclude'][] = $part;
+			}
+		} else {
+			$entries['include'][] = $part;
+		}
+	}
+
+	return $entries;
+}
+
+/**
  * get_numeric_filter - This function constructs a $sql_where
- * from numeric data.
+ * from a comma delimited list of numbers.  A number with a leading
+ * dash is excluded, so '-53' matches everything but 53, and
+ * '80,443,-8080' matches 80 and 443 but never 8080.
  *
  * @param mixed $sql_where
  * @param mixed $sql_params
@@ -2768,34 +2857,37 @@ function get_numeric_filter($sql_where, &$sql_params, $value, $column) {
 		$value = implode(',', $value);
 	}
 
-	$instr = '';
+	if ($value == '') {
+		return $sql_where;
+	}
 
-	if ($value != '') {
-		$parts  = explode(',', $value);
+	$entries    = flowview_filter_entries($value);
+	$predicates = [];
+	$params     = $sql_params;
 
-		foreach($parts as $part) {
-			$part = trim($part);
+	foreach (['include' => 'IN', 'exclude' => 'NOT IN'] as $kind => $operator) {
+		$numbers = array_values(array_filter($entries[$kind], 'is_numeric'));
 
-			if (is_numeric($part)) {
-				$instr .= ($instr != '' ? ', ':'') . '?';
-				$sql_params[] = $part;
-			}
-		}
+		if (cacti_sizeof($numbers)) {
+			$predicates[] = "`$column` $operator (" . implode(', ', array_fill(0, cacti_sizeof($numbers), '?')) . ')';
+			$sql_params   = array_merge($sql_params, $numbers);
+		} elseif (cacti_sizeof($entries[$kind]) || ($kind == 'include' && !cacti_sizeof($entries['exclude']))) {
+			// entries were given, but none of them is a number
+			$predicates = ['1 = 0'];
+			$sql_params = $params;
 
-		if ($instr != '') {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . "`$column` IN ($instr)";
-		} else {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . '1 = 0';
+			break;
 		}
 	}
 
-	return $sql_where;
+	return $sql_where . ($sql_where != '' ? ' AND ':'WHERE ') . implode(' AND ', $predicates);
 }
 
 /**
  * get_ip_filter - This function constructs a sql _where from
  * the ip ranges.  This function accepts ip addresses or ranges
- * using the CIDR format.
+ * using the CIDR format.  An address or range with a leading
+ * dash is excluded.
  *
  * @param mixed $sql_where
  * @param mixed $sql_params
@@ -2807,13 +2899,18 @@ function get_numeric_filter($sql_where, &$sql_params, $value, $column) {
 function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 	$sql_where = trim($sql_where);
 
-	if ($value != '') {
-		$parts  = explode(',', $value);
-		$predicates = array();
+	if ($value == '') {
+		return $sql_where;
+	}
 
-		foreach($parts as $part) {
-			$part = trim($part);
+	$entries = flowview_filter_entries($value);
+	$where   = [];
+	$params  = $sql_params;
 
+	foreach (['include' => '', 'exclude' => 'NOT '] as $kind => $negate) {
+		$predicates = [];
+
+		foreach ($entries[$kind] as $part) {
 			if (strpos($part, '/') !== false) {
 				// Split to $addr['subnet'], $addr['ip']
 				$addr = cacti_pton($part);
@@ -2844,13 +2941,17 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 		}
 
 		if (!empty($predicates)) {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . '(' . implode(' OR ', $predicates) . ')';
-		} else {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . '1 = 0';
+			$where[] = $negate . '(' . implode(' OR ', $predicates) . ')';
+		} elseif (cacti_sizeof($entries[$kind]) || ($kind == 'include' && !cacti_sizeof($entries['exclude']))) {
+			// addresses were given, but none of them is valid
+			$where      = ['1 = 0'];
+			$sql_params = $params;
+
+			break;
 		}
 	}
 
-	return $sql_where;
+	return $sql_where . ($sql_where != '' ? ' AND ':'WHERE ') . implode(' AND ', $where);
 }
 
 /**
@@ -3284,7 +3385,7 @@ function flowview_get_chartdata(): void {
 						if (isset($row[$c]) && $c == 'app_id') {
 							$catstring .= ($catstring != '' ? ' / ':'') . flowview_app_name($row[$c]);
 						} elseif (isset($row[$c])) {
-							$catstring .= ($catstring != '' ? ' / ':'') . $row[$c];
+							$catstring .= ($catstring != '' ? ' / ':'') . flowview_if_chart_label($row, $c);
 						} else {
 							cacti_log("ERROR: Unable to process column:$c information for report:$report, type:$type.  Please open a ticket on GitHub", false, 'FLOWVIEW');
 						}
@@ -4224,6 +4325,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 			return true;
 		}
 
+		$span       = (int) $end - (int) $start;
 		$tables     = get_tables_for_query($start, $end);
 		$sql        = '';
 		$all_params = [];
@@ -4286,6 +4388,8 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 			}
 		}
 
+		$results = flowview_interfaces_decorate($results, $data, $span);
+
 		$output         = $data;
 		$output['data'] = $results;
 
@@ -4293,6 +4397,8 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		$table = '';
 		if (cacti_sizeof($results)) {
 			if ($data['statistics'] != 99) {
+				flowview_geo_prefetch($results);
+
 				$table .= '<table id="sorttable" class="cactiTable"><thead>';
 
 				foreach($results as $r) {
@@ -4404,6 +4510,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						}
 
 						$table .= '<th class="right">' . __('Bytes/Packet', 'flowview') . '</th>';
+						$table .= flowview_if_utilisation_header($r);
 
 						$table .= '</tr></thead><tbody>';
 					}
@@ -4443,11 +4550,11 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					}
 
 					if (isset($r['src_addr'])) {
-						$table .= '<td class="left">' . html_escape($r['src_addr']) . '</td>';
+						$table .= '<td class="left">' . flowview_geo_addr_cell($r['src_addr']) . '</td>';
 					}
 
 					if (isset($r['dst_addr'])) {
-						$table .= '<td class="left">' . html_escape($r['dst_addr']) . '</td>';
+						$table .= '<td class="left">' . flowview_geo_addr_cell($r['dst_addr']) . '</td>';
 					}
 
 					if (isset($r['src_port'])) {
@@ -4467,19 +4574,19 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					}
 
 					if (isset($r['src_if'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_if']) . '</td>';
+						$table .= flowview_if_cell($r, 'src_if', $data['statistics'] > 0 ? 'left':'right');
 					}
 
 					if (isset($r['dst_if'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_if']) . '</td>';
+						$table .= flowview_if_cell($r, 'dst_if', $data['statistics'] > 0 ? 'left':'right');
 					}
 
 					if (isset($r['src_as'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_as']) . '</td>';
+						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . flowview_geo_as_cell($r['src_as']) . '</td>';
 					}
 
 					if (isset($r['dst_as'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_as']) . '</td>';
+						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . flowview_geo_as_cell($r['dst_as']) . '</td>';
 					}
 
 					if (isset($r['src_prefix'])) {
@@ -4524,6 +4631,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						$table .= '<td class="right">0</td>';
 					}
 
+					$table .= flowview_if_utilisation_cell($r);
 					$table .= '</tr>';
 
 					$i++;
@@ -6859,7 +6967,7 @@ function parallel_database_query_run($requests) {
 
 			cacti_log('NOTE: Launching FlowView Database Query Process ' . $request_id, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 
-			exec_background($php, $config['base_path'] . "/plugins/flowview/flowview_runner.php --query-id=$request_id" . ($debug ? ' --debug':''), $redirect);
+			exec_background($php, flowview_runner_arguments($config['base_path'], (int) $request_id, null, (bool) $debug), $redirect);
 		} else {
 			db_debug('Not Launching FlowView Database Query Process ' . $request_id . ' as it has already completed or is running.');
 		}
@@ -8151,8 +8259,8 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
 
 /**
  * Whether an exploded Filter address entry ([address, prefix]) is a valid
- * IPv6 address with an optional prefix length.  A leading dash is refused,
- * as get_ip_filter() has no exclusions.
+ * IPv6 address with an optional prefix length.  The dash that excludes an
+ * entry is taken off by the caller.
  *
  * @param array $parts
  *
@@ -8198,7 +8306,8 @@ function flowview_check_fields() {
 		$a = explode(',', get_request_var('sourceip'));
 
 		foreach ($a as $source_a) {
-			$s = explode('/', $source_a);
+			// a leading dash excludes the address
+			$s = explode('/', preg_replace('/^\s*-/', '', $source_a));
 			$source_ip = $s[0];
 
 			if (flowview_is_ipv6_filter_address($s)) {
@@ -8239,7 +8348,8 @@ function flowview_check_fields() {
 		$a = explode(',', get_request_var('destip'));
 
 		foreach ($a as $dest_a) {
-			$s = explode('/',$dest_a);
+			// a leading dash excludes the address
+			$s = explode('/', preg_replace('/^\s*-/', '', $dest_a));
 			$dest_ip = $s[0];
 
 			if (flowview_is_ipv6_filter_address($s)) {
@@ -10037,6 +10147,37 @@ function import_flows(): void {
 }
 
 /**
+ * The flow-export command that reads one legacy flow-tools file, with the
+ * program and the file escaped for the shell.
+ *
+ * @param string $flow_export The flow-export program
+ * @param string $file        The flow-tools file
+ *
+ * @return string
+ */
+function flowview_flow_export_command(string $flow_export, string $file): string {
+	return cacti_escapeshellarg($flow_export) . ' -f2 -mUNIX_SECS,UNIX_NSECS,SYSUPTIME,EXADDR,DFLOWS,DPKTS,DOCTETS,FIRST,LAST,ENGINE_TYPE,ENGINE_ID,SRCADDR,DSTADDR,NEXTHOP,INPUT,OUTPUT,SRCPORT,DSTPORT,PROT,TOS,TCP_FLAGS,SRC_MASK,DST_MASK,SRC_AS,DST_AS < ' . cacti_escapeshellarg($file) . ' 2> /dev/null';
+}
+
+/**
+ * The arguments of a background flowview_runner.php run, for one query or
+ * one shard of it, with the script escaped for the shell.
+ *
+ * @param string   $base_path The Cacti directory
+ * @param int      $query_id  The parallel query
+ * @param int|null $shard_id  The shard, or null for the whole query
+ * @param bool     $debug     Whether the runner logs its queries
+ *
+ * @return string
+ */
+function flowview_runner_arguments(string $base_path, int $query_id, ?int $shard_id = null, bool $debug = false): string {
+	return cacti_escapeshellarg($base_path . '/plugins/flowview/flowview_runner.php') .
+		' --query-id=' . $query_id .
+		($shard_id !== null ? ' --shard-id=' . $shard_id : '') .
+		($debug ? ' --debug' : '');
+}
+
+/**
  * @param mixed $file
  * @param mixed $listener_id
  *
@@ -10049,7 +10190,7 @@ function flowview_load_flow_file_into_database($file, $listener_id): void {
 
 	if (file_exists($flow_export)) {
 		if (is_executable($flow_export)) {
-			$data = shell_exec($flow_export . ' -f2 -mUNIX_SECS,UNIX_NSECS,SYSUPTIME,EXADDR,DFLOWS,DPKTS,DOCTETS,FIRST,LAST,ENGINE_TYPE,ENGINE_ID,SRCADDR,DSTADDR,NEXTHOP,INPUT,OUTPUT,SRCPORT,DSTPORT,PROT,TOS,TCP_FLAGS,SRC_MASK,DST_MASK,SRC_AS,DST_AS < ' . $file . ' 2> /dev/null');
+			$data = shell_exec(flowview_flow_export_command($flow_export, (string) $file));
 		} else {
 			cacti_log('Binary flow-export is not executable for import file ' . $file, false, 'FLOWVIEW');
 		}

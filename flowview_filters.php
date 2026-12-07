@@ -59,6 +59,9 @@ switch (get_request_var('action')) {
 	case 'check_material':
 		flowview_check_filter_save();
 		break;
+	case 'ajax_asn':
+		flowview_geo_ajax_asn();
+		break;
 	case 'prune_shards':
 		prune_shards();
 		break;

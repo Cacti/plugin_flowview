@@ -120,6 +120,10 @@ switch (get_request_var('action')) {
 		save_stream_app_profile();
 
 		break;
+	case 'stream_host':
+		save_stream_host();
+
+		break;
 	case 'save':
 		save_device();
 
@@ -178,6 +182,25 @@ function save_stream_app_profile(): void {
 }
 
 /**
+ * Saves the Cacti Device an inbound stream is mapped to, for its interface
+ * names, sent by the Cacti Device selector of the Inbound Streams table.
+ * Called from this script's main request-dispatch switch when
+ * action=stream_host.
+ *
+ * @return void
+ */
+function save_stream_host(): void {
+	header('Content-Type: application/json');
+
+	// Cacti checks the CSRF token of a POST only, so a change of state is never taken from a GET
+	$saved = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && flowview_if_save_stream_host((int) get_filter_request_var('id'), get_nfilter_request_var('ex_addr'), get_nfilter_request_var('host_id'));
+
+	print json_encode(['saved' => $saved]);
+
+	exit;
+}
+
+/**
  * Exports a device's detected flow template column spec (with each
  * field flagged supported/unsupported per this plugin's known field
  * ids) as a downloadable YAML (preferred) or JSON file. Called from
@@ -195,12 +218,27 @@ function export_template(): void {
 	$device_id   = get_filter_request_var('id');
 	$ex_addr     = get_nfilter_request_var('ex_addr');
 
+	$domain      = isset_request_var('domain') ? (int) get_filter_request_var('domain') : -1;
+	$params      = [$device_id, $template_id, $ex_addr];
+	$sql_domain  = '';
+
+	// a template id is only unique within the domain of an exporter, so take the chosen one, or the first
+	if (flowview_db_column_exists('plugin_flowview_device_templates', 'domain_id', false)) {
+		if ($domain >= 0) {
+			$sql_domain = ' AND domain_id = ?';
+			$params[]   = $domain;
+		}
+
+		$sql_domain .= ' ORDER BY domain_id';
+	}
+
 	$data = flowview_db_fetch_cell_prepared('SELECT column_spec
 		FROM plugin_flowview_device_templates
 		WHERE device_id = ?
 		AND template_id = ?
-		AND ex_addr = ?',
-		[$device_id, $template_id, $ex_addr]);
+		AND ex_addr = ?' . $sql_domain . '
+		LIMIT 1',
+		$params);
 
 	if ($data != '') {
 		$data = json_decode($data, true);
@@ -536,6 +574,11 @@ function edit_device(): void {
 					'tip'     => __('How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends.', 'flowview')
 				),
 				array(
+					'display' => __('Cacti Device', 'flowview'),
+					'align'   => 'left',
+					'tip'     => __('The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname.', 'flowview')
+				),
+				array(
 					'display' => __('Last Updated', 'flowview'),
 					'align'   => 'right',
 					'tip'     => __('Active Streams update every 5 minutes', 'flowview')
@@ -546,6 +589,8 @@ function edit_device(): void {
 
 			$profiles     = flowview_app_profiles();
 			$has_profiles = flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false);
+			$has_hosts    = flowview_db_column_exists('plugin_flowview_device_streams', 'host_id', false);
+			$hosts        = $has_hosts ? flowview_if_host_descriptions() : [];
 
 			if (cacti_sizeof($streams)) {
 				$i = 0;
@@ -597,6 +642,8 @@ function edit_device(): void {
 						form_selectable_cell(__('Upgrade Pending', 'flowview'), $i);
 					}
 
+					form_selectable_cell($has_hosts ? flowview_if_stream_host_select($row, $hosts) : __('Upgrade Pending', 'flowview'), $i);
+
 					form_selectable_cell($row['last_updated'], $i, '', 'right');
 					form_end_row();
 
@@ -617,6 +664,15 @@ function edit_device(): void {
 						id: <?php print (int) $device['id']; ?>,
 						ex_addr: $(this).data('ex-addr'),
 						profile: $(this).val()
+					});
+				});
+
+				$('.fvStreamHost').off('change').on('change', function() {
+					$.post('flowview_devices.php?action=stream_host', {
+						__csrf_magic: csrfMagicToken,
+						id: <?php print (int) $device['id']; ?>,
+						ex_addr: $(this).data('ex-addr'),
+						host_id: $(this).val()
 					});
 				});
 			});
@@ -653,7 +709,11 @@ function edit_device(): void {
 				'filter' => FILTER_CALLBACK,
 				'default' => '-1',
 				'options' => ['options' => 'sanitize_search_string']
-			)
+			),
+			'domain' => [
+				'filter' => FILTER_VALIDATE_INT,
+				'default' => '-1'
+			]
 		);
 
 		validate_store_request_vars($filters, 'sess_fvdt');
@@ -666,6 +726,19 @@ function edit_device(): void {
 		} else {
 			$sql_where = '';
 			$sql_params[] = $device['id'];
+		}
+
+		$has_domain = flowview_db_column_exists('plugin_flowview_device_templates', 'domain_id', false);
+
+		$domains = $has_domain ? flowview_db_fetch_assoc_prepared("SELECT DISTINCT domain_id
+			FROM plugin_flowview_device_templates AS dt
+			WHERE dt.device_id = ?
+			$sql_where
+			ORDER BY domain_id", $sql_params) : [];
+
+		if ($has_domain && get_request_var('domain') >= 0) {
+			$sql_where   .= ' AND domain_id = ?';
+			$sql_params[] = get_request_var('domain');
 		}
 
 		$templates = flowview_db_fetch_assoc_prepared("SELECT *
@@ -706,6 +779,20 @@ function edit_device(): void {
 							</select>
 						</td>
 						<td>
+							<label for='domain'><?php print __('Domain', 'flowview');?></label>
+						</td>
+						<td>
+							<select id='domain'>
+								<?php
+								print "<option value='-1'" . (get_request_var('domain') == -1 ? ' selected':'') . '>' . __('All', 'flowview') . '</option>';
+
+								foreach($domains as $d) {
+									print "<option value='" . (int) $d['domain_id'] . "'" . (get_request_var('domain') == $d['domain_id'] ? ' selected':'') . '>' . (int) $d['domain_id'] . '</option>';
+								}
+								?>
+							</select>
+						</td>
+						<td>
 							<?php print __('Template', 'flowview');?>
 						</td>
 						<td>
@@ -733,6 +820,7 @@ function edit_device(): void {
 				strURL  = 'flowview_devices.php?action=edit&id=<?php print get_filter_request_var('id'); ?>&tab=templates&header=false';
 				strURL += '&template=' + $('#template').val();
 				strURL += '&ex_addr='  + $('#ex_addr').val();
+				strURL += '&domain='   + $('#domain').val();
 				loadPageNoHeader(strURL);
 			}
 
@@ -740,6 +828,7 @@ function edit_device(): void {
 				strURL  = 'flowview_devices.php?action=export&id=<?php print get_filter_request_var('id'); ?>&tab=templates&header=false';
 				strURL += '&template=' + $('#template').val();
 				strURL += '&ex_addr='  + $('#ex_addr').val();
+				strURL += '&domain='   + $('#domain').val();
 
 				document.location = strURL;
 
@@ -747,7 +836,7 @@ function edit_device(): void {
 			}
 
 			$(function() {
-				$('#template, #ex_addr').on('change', function() {
+				$('#template, #ex_addr, #domain').on('change', function() {
 					applyFilter();
 				});
 
@@ -761,7 +850,7 @@ function edit_device(): void {
 
 				$('#sorttable').tablesorter({
 					widgets: ['zebra', 'resizable'],
-					sortList: [[4,0]],
+					sortList: [[6,0]],
 					widgetZebra: { css: ['even', 'odd'] },
 					headerTemplate: '<div class="textSubHeaderDark">{content} {icon}</div>',
 					cssIconAsc: 'fa-sort-up',
@@ -787,7 +876,15 @@ function edit_device(): void {
 				'align'   => 'left'
 			),
 			array(
+				'display' => __('Domain', 'flowview'),
+				'align'   => 'right'
+			),
+			array(
 				'display' => __('Template ID', 'flowview'),
+				'align'   => 'left'
+			),
+			array(
+				'display' => __('Type', 'flowview'),
 				'align'   => 'left'
 			),
 			array(
@@ -838,7 +935,9 @@ function edit_device(): void {
 						foreach($items as $ti) {
 							print '<tr>';
 							form_selectable_cell(html_escape($row['ex_addr']), $i);
+							form_selectable_cell((int) ($row['domain_id'] ?? 0), $i, '', 'right');
 							form_selectable_cell($row['template_id'], $i);
+							form_selectable_cell(!empty($row['options']) ? __('Options', 'flowview') : __('Data', 'flowview'), $i);
 							form_selectable_cell($ti['name'], $i);
 							form_selectable_cell(get_colored_field_column($ti['key'] ?? (int) $ti['field_id']), $i);
 							form_selectable_cell($ti['key'] ?? $ti['field_id'], $i, '', 'right');

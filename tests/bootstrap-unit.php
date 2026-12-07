@@ -131,6 +131,12 @@ if (!function_exists('cacti_escapeshellarg')) {
 	}
 }
 
+if (!function_exists('cacti_escapeshellcmd')) {
+	function cacti_escapeshellcmd($string) {
+		return escapeshellcmd((string) $string);
+	}
+}
+
 if (!function_exists('plugin_test_queue_db_result')) {
 	function plugin_test_queue_db_result($function, $result) {
 		if (!isset($GLOBALS['__test_db_results'][$function])) {

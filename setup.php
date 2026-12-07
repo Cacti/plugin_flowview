@@ -359,9 +359,16 @@ function flowview_draw_navigation_text($nav) {
 	$nav['flowview.php:applications'] = $nav['flowview.php:'];
 
 	$nav['flowview.php:view'] = array(
-		'title' => __('Dashboard', 'flowview'),
+		'title' => __('Flow Reports', 'flowview'),
 		'mapping' => 'flowview.php:',
 		'url' => 'flowview.php',
+		'level' => '1'
+	);
+
+	$nav['flowview.php:dashboard'] = array(
+		'title' => __('Dashboard', 'flowview'),
+		'mapping' => 'flowview.php:',
+		'url' => 'flowview.php?action=dashboard',
 		'level' => '1'
 	);
 
@@ -717,6 +724,39 @@ function flowview_config_settings(): void {
 			'max_length' => 30,
 			'size' => 30
 		),
+		'flowview_geo_header' => array(
+			'friendly_name' => __('AS Number and Country Enrichment', 'flowview'),
+			'method' => 'spacer',
+			'collapsible' => 'true'
+		),
+		'flowview_geo_fill_as' => array(
+			'friendly_name' => __('Fill in Missing AS Numbers', 'flowview'),
+			'description' => __('When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with \'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE\', or from the AS Database File below.  See the README for the file formats.', 'flowview'),
+			'method' => 'checkbox',
+			'default' => ''
+		),
+		'flowview_geo_show_country' => array(
+			'friendly_name' => __('Show the Country of Addresses', 'flowview'),
+			'description' => __('In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with \'php plugins/flowview/cli/geo_import.php --type=country --file=FILE\', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them.', 'flowview'),
+			'method' => 'checkbox',
+			'default' => ''
+		),
+		'flowview_geo_asn_file' => array(
+			'friendly_name' => __('AS Database File', 'flowview'),
+			'description' => __('Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes.', 'flowview'),
+			'method' => 'textbox',
+			'default' => '',
+			'max_length' => 255,
+			'size' => 60
+		),
+		'flowview_geo_country_file' => array(
+			'friendly_name' => __('Country Database File', 'flowview'),
+			'description' => __('Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes.', 'flowview'),
+			'method' => 'textbox',
+			'default' => '',
+			'max_length' => 255,
+			'size' => 60
+		),
 		'flowview_dd_header' => array(
 			'friendly_name' => __('Graph Drilldown Settings', 'flowview'),
 			'method' => 'spacer',
@@ -942,6 +982,10 @@ function flowview_poller_bottom(): void {
 	}
 
 	exec_background($php, cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/flowview_process.php'));
+
+	require_once($config['base_path'] . '/plugins/flowview/includes/geo.php');
+
+	flowview_geo_poller_reload($php);
 }
 
 /**
@@ -1264,6 +1308,10 @@ function flowview_setup_table(): void {
 
 	flowview_create_irr_tables();
 
+	require_once($config['base_path'] . '/plugins/flowview/includes/geo.php');
+
+	flowview_geo_create_tables();
+
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_devices` (
 		id int(11) unsigned NOT NULL AUTO_INCREMENT,
 		name varchar(64) NOT NULL,
@@ -1283,27 +1331,27 @@ function flowview_setup_table(): void {
 		device_id int(11) unsigned NOT NULL default '0',
 		ex_addr varchar(46) NOT NULL default '',
 		name varchar(64) NOT NULL default '',
+		host_id int(11) unsigned NOT NULL default '0',
 		version varchar(5) NOT NULL default '',
 		app_profile varchar(12) NOT NULL default 'auto',
 		app_profile_detected varchar(12) NOT NULL default '',
 		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+		packets bigint unsigned NOT NULL default '0',
+		octets bigint unsigned NOT NULL default '0',
+		records bigint unsigned NOT NULL default '0',
+		decode_errors bigint unsigned NOT NULL default '0',
+		unknown_templates bigint unsigned NOT NULL default '0',
+		last_packet timestamp NULL default NULL,
+		pps float NOT NULL default '0',
+		rps float NOT NULL default '0',
 		PRIMARY KEY (device_id, ex_addr))
 		ENGINE=InnoDB,
 		ROW_FORMAT=DYNAMIC,
 		COMMENT='Plugin Flowview - List of Streams coming into each of the listeners'");
 
-	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_templates` (
-		device_id int(11) unsigned NOT NULL default '0',
-		ex_addr varchar(46) NOT NULL default '',
-		template_id int(11) NOT NULL default '0',
-		supported tinyint unsigned NOT NULL default '0',
-		has_app tinyint unsigned NOT NULL default '0',
-		column_spec blob default '',
-		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-		PRIMARY KEY (device_id, ex_addr, template_id))
-		ENGINE=InnoDB,
-		ROW_FORMAT=DYNAMIC,
-		COMMENT='Plugin Flowview - List of Stream Templates coming into each of the listeners'");
+	require_once(__DIR__ . '/includes/flow_templates.php');
+
+	flowview_template_tables_create();
 
 	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_queries` (
 		id int(11) unsigned NOT NULL AUTO_INCREMENT,

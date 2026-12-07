@@ -201,6 +201,41 @@ time.  However, we recommend you have you watch the CPU utilization of the
 flow collector processes, and if they start consuming near 100% utilization,
 you should add more listeners to spread the load.
 
+## Templates, Observation Domains and Options Data
+
+NetFlow v9 and IPFIX template ids are only unique within an exporter's source
+id (v9) or observation domain (IPFIX), so several line cards or VRFs behind one
+address may each use template 256 for a different layout.  FlowView keeps every
+template by exporter, domain and template id, and the Templates tab of a
+Listener and the Dashboard's Templates card show the domain of each.
+
+Options templates are recorded as well.  From their records FlowView learns:
+
+* the names of applications, for application reports,
+* the sampling rate, as one in N packets (IEs 34 and 35, the v9 sampler IEs 48
+  to 50, or the IPFIX IEs 302 and 304 to 306), kept in
+  `plugin_flowview_exporter_sampling`, and
+* the names and descriptions of interfaces (IEs 82 and 83, for an ingress or
+  egress interface or a v9 interface scope), kept in
+  `plugin_flowview_exporter_interfaces` and used when Cacti does not poll the
+  exporter.
+
+Exporters resend this data every few minutes; a row is only written when it
+changes, or once an hour to show it is still sent, and a row not resent for a
+week is removed.  The tables of templates
+recorded before this change are replaced on upgrade, and exporters send their
+templates again within minutes.
+
+## Excluding Entries from a Filter
+
+Every comma delimited field of a Filter (addresses and ranges, ports,
+interfaces, AS numbers, TOS and TCP flags) takes a leading dash to exclude an
+entry.  `192.168.1.0/24,-192.168.1.10` matches the network but not one host,
+`-53` matches every port but 53, and `-203.0.113.0/24` leaves out a CDN.  The
+entries to match are combined with OR, and the excluded ones are removed from
+what is left.  Protocols are chosen from a list, so check Exclude Protocols to
+match every protocol except the selected ones.
+
 ## Automatic Domain Resolution:
 
 The flow-capture script will receive the flow data, and attempt to resolve the
@@ -373,6 +408,88 @@ Filter, or of a report with its settings changed on the report page.  The
 Filter, after you confirm in its dialog.  It keeps everything that matches a Filter, and does nothing when
 the cache keys of a Filter that has a report can not be worked out.
 
+## Interface Names and Utilisation
+
+Flows carry the input and output interfaces as SNMP ifIndex numbers.  FlowView
+shows them by name using the interface data query Cacti already polls.  Each
+Stream (exporter address) is matched to a Cacti Device: the Device chosen for the
+Stream in the 'Cacti Device' column of the Listener's Inbound Streams table, else
+a Device whose hostname is the address, else one whose hostname resolves to it
+(at most 20 DNS lookups a request).  The ifIndex is then looked up in the
+Device's ifName, ifAlias, ifDescr, ifHighSpeed and ifSpeed.  An interface Cacti
+does not know is named from the exporter's own NetFlow/IPFIX options records,
+when FlowView has collected them.
+
+A Stream that sends nothing for a day is removed from the Inbound Streams
+table, unless a Cacti Device was chosen for it, so the choice survives a quiet
+exporter.  Interface names and aliases are shown to every user with the
+NetFlow User realm, as FlowView has no per Device permissions.
+
+Reports show an interface as `ifName (ifAlias) [ifIndex]`, and the number alone
+when its name is not known.  The rows of a report do not say which exporter they
+came from, so a report of more than one Stream only names an ifIndex that every
+one of its Streams names the same way.  Restrict the Filter to one Stream for
+names on every row.  The CSV export has the names as `src_if_name` and
+`dst_if_name`.
+
+The Input and Output Interface reports of a Filter restricted to one Stream also
+have a Utilisation column: the bytes, in bits, over the timespan of the report,
+as a percentage of the interface speed.  It is N/A for an interface whose speed
+is not known.  The Source and Dest Interface inputs of the Filter page suggest
+the known interfaces of the Filter's Streams.
+
+## Dashboard
+
+The FlowView tab opens on the **Dashboard**, the first of its section tabs
+(Dashboard, Flow Reports, Cisco Apps (NBAR)).  Flow Reports and Cisco Apps
+still reopen with the settings they were last used with when their tab is
+clicked.  The Dashboard is a grid of cards that can be dragged into any order,
+removed, added back from the 'Add card' list, expanded, refreshed or opened in
+a dialog.  The card order, which cards are expanded and the auto-refresh
+interval are kept for each user.  It needs the NetFlow User realm; links to the
+management pages are shown only to users who also have NetFlow Admin.
+
+* **Collection / Listeners** - each Listener, whether it is enabled, its
+  protocol and port, whether its collector process is running, its exporters,
+  when it last received data, and its records and packets per second, decode
+  errors and data sets of templates not known yet.  A Listener that is enabled
+  but has had no data for 15 minutes is shown as down; one whose collector is
+  not running, or with decode errors above 1% of its records, as degraded.
+* **Exporters** - every exporter (stream) with its version, rates and when it
+  was last seen.  An exporter silent for 15 minutes is stale.
+* **Data Rates** - the flows, packets and bytes per second of all exporters
+  together, and the flows stored per hour over the last 24 hours (per day over
+  the last 7 days with daily partitions), estimated from the row counts the
+  database keeps for the raw partitions.
+* **Raw Partitions** - the number, size, rows and the oldest and newest raw
+  partition, the retention and partitioning settings, and the largest
+  partitions.  It warns when partitions are older than the retention allows,
+  which means the cleanup is not running.
+* **Table Sizes** - the largest FlowView tables, and the space taken by the
+  raw partitions, the materialized and cache tables, the IRR and registry
+  tables and the rest.
+* **Database Storage** - how full the disk holding the database is, from
+  `information_schema.DISKS` (the MariaDB Disks plugin) when it is installed,
+  or from the file system when the database runs on the Cacti host.  It warns
+  above 80% used and is down above 90%.  It also shows the space FlowView takes
+  and the free space inside its InnoDB tables.
+* **Filters** - the Filters and how many are enabled, the Scheduled Reports
+  and the last one sent, and how many Filters are materialized up to date,
+  being materialized or need it.
+* **Templates** - the templates each exporter sent: their observation domain,
+  whether they are options or data templates, whether FlowView supports them
+  and whether they carry an application, with each field's id, enterprise
+  number, length and support.
+* **Exporter Options** - the sampling rate and the interface names each
+  exporter told about in its options records.
+
+The collector counts the packets, bytes, records, decode errors and data sets
+of unknown templates of each exporter in memory, and writes them, with the
+packets and records per second since the last write, to
+`plugin_flowview_device_streams` when it refreshes the stream, every 5 minutes.
+The upgrade adds the columns for them; until it has run, the cards show what
+they can without them.
+
 ## Realms and Menus
 
 The plugin registers two realms, which you grant under Plugin Permissions on the
@@ -415,9 +532,111 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/upgrade.php [--forcever=VERSION]` - the background schema upgrade, which
   FlowView starts by itself when the plugin is upgraded.  Run it by hand only to
   repeat an upgrade from `VERSION`.
+* `cli/geo_import.php --type=asn|country --file=FILE` - loads the AS number or
+  country database used to enrich addresses; see AS Number and Country
+  Enrichment below.
 
 All of these change to the Cacti directory themselves, so they can be run from
 anywhere, for example `php /var/www/html/cacti/plugins/flowview/cli/cleanup.php --proceed`.
+
+## AS Number and Country Enrichment
+
+Many exporters send no source or destination AS number, which leaves the AS
+reports with nothing but AS 0.  FlowView can fill these in, and show the AS
+name and the country of the addresses in its reports, from local databases
+that you provide.  Nothing is looked up on the Internet.
+
+Two tables in the FlowView database hold the data: `plugin_flowview_geo_asn`
+(address range, AS number and AS name) and `plugin_flowview_geo_country`
+(address range, country code and country name).  The ranges are stored in
+`INET6_ATON()` form, as the raw flow tables store addresses, so IPv4 and IPv6
+are both supported.  The address family leads their key, so looking up an
+IPv6 address only reads IPv6 ranges.  `plugin_flowview_geo_as_names` holds
+the name of each AS number once, for the reports and the auto-complete, and is
+rebuilt with each AS import.
+
+### Getting the databases
+
+The free IP2Location LITE databases work as they are downloaded, after
+registering at <https://lite.ip2location.com>:
+
+* **IP2Location LITE ASN** (`IP2LOCATION-LITE-ASN.CSV` or the IPv6 file
+  `IP2LOCATION-LITE-ASN.IPV6.CSV`) for the AS numbers and names.
+* **IP2Location LITE DB1** (`IP2LOCATION-LITE-DB1.CSV` or
+  `IP2LOCATION-LITE-DB1.IPV6.CSV`) for the countries.
+
+The IPv6 files hold the IPv4 ranges as well, as IPv4-mapped addresses
+(`::ffff:0:0/96`), which are stored as IPv4, so use those when your flows have
+IPv6 addresses.  IP2Location LITE data is licensed under CC BY-SA 4.0 and
+requires attribution; see their site.
+
+Any other source, such as a routing table dump, can be converted to a CSV file
+of networks in CIDR notation, one per line:
+
+```
+# AS numbers: network/length,asn,as_name
+192.0.2.0/24,64500,EXAMPLE-NET
+2001:db8::/32,AS64501,EXAMPLE6-NET
+
+# countries: network/length,country_code[,country_name]
+198.51.100.0/24,NL,Netherlands
+```
+
+Lines that can not be read, such as a header line or a comment, and the ranges
+IP2Location has no data for (`-`), are skipped.
+
+Networks may overlap, as they do in a routing table dump, and may come in any
+order.  Overlapping networks are flattened when they are loaded, so each
+address gets the data of the most specific network that holds it: with
+10.0.0.0/8 and 10.1.0.0/16 loaded, 10.1.2.3 gets the /16 and 10.2.3.4 the /8.
+The Cacti log says how many networks overlapped.  A file in order without
+overlaps, as the IP2Location files are, is loaded as it is read; any other is
+read into memory first.
+
+### Loading them
+
+```
+php plugins/flowview/cli/geo_import.php --type=asn --file=/path/IP2LOCATION-LITE-ASN.IPV6.CSV
+php plugins/flowview/cli/geo_import.php --type=country --file=/path/IP2LOCATION-LITE-DB1.IPV6.CSV
+```
+
+The file is loaded into a staging table, which then replaces the loaded data
+with one `RENAME TABLE`, so the collector and the reports never see a half
+loaded table.  A file without any usable line leaves the loaded data as it
+is.  Only one import runs at a time; another waits for it to finish.
+
+To keep the data current without a cron job, enter the paths of the files
+under Settings > Flowview > AS Number and Country Enrichment (AS Database File
+and Country Database File).  The poller loads a file again whenever it
+changes, so replacing the file with a newer download is enough.  It starts
+`cli/geo_import.php --reload`, which loads the changed files one after the
+other, and only marks a file loaded once it loaded, so a file that failed is
+tried again by the next poller run.
+
+### What gets enriched
+
+* **Fill in Missing AS Numbers** (off by default): when the exporter sends 0
+  as the source or destination AS number, the collector looks the address up
+  and stores the AS number it finds.  AS numbers the exporter sends are always
+  kept.  The collector keeps the answers for the 50,000 most recently seen
+  addresses, so it does not query the database for every flow.  Flows already
+  stored are not changed.
+* **AS names**: the reports show the name of each AS number they list, from
+  the AS database, or else the `aut-num` objects of the Internet Registry when
+  it is downloaded.
+* **Show the Country of Addresses** (off by default): reports that list IP
+  addresses show the country code of each address, with the country name as
+  its tooltip.
+* **AS auto-complete**: the Source AS and Dest AS fields of the Filter editor
+  suggest AS numbers by number prefix or by name, from the AS names and the
+  Internet Registry, once at least 2 characters are typed.  A chosen AS number
+  is added to the comma separated list.
+
+There are no Source Country or Destination Country reports.  Grouping flows by
+country would need the country of every flow in the raw flow tables, which
+store no such column, or a range lookup per flow inside the query of every
+partition, which the parallel query and its cache of partition results are
+not built for.
 
 ## Application Visibility (Cisco NBAR2 and vendor equivalents)
 
