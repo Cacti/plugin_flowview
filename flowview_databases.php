@@ -671,6 +671,9 @@ function view_db_table($tab, &$tabs): void {
 	}
 
 	$table_det     = $tabs[$tab];
+
+	// the tab printed back into the page is the known key, not the request value
+	$form_tab = (string) array_search($table_det, $tabs, true);
 	$columns       = array_map('trim', explode(',', $table_det['columns']));
 	$search        = array_map('trim', explode(',', $table_det['search']));
 	$filter        = array_map('trim', explode(',', $table_det['filter']));
@@ -822,7 +825,7 @@ function view_db_table($tab, &$tabs): void {
 	?>
 	<tr class='even'>
 		<td>
-			<form id='form' action='flowview_databases.php?tab=<?php print html_escape($tab);?>'>
+			<form id='form_db_table' action='flowview_databases.php?tab=<?php print html_escape($form_tab);?>'>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -968,7 +971,7 @@ function view_db_table($tab, &$tabs): void {
 					purgeFilter();
 				});
 
-				$('#form').on('submit', function(event) {
+				$('#form_db_table').on('submit', function(event) {
 					event.preventDefault();
 					applyFilter();
 				});
@@ -1195,7 +1198,7 @@ function view_dns_cache(): void {
 	?>
 	<tr class='even'>
 		<td>
-			<form id='form' action='flowview_databases.php?tab=dns_cache'>
+			<form id='form_dns_cache' action='flowview_databases.php?tab=dns_cache'>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1300,7 +1303,7 @@ function view_dns_cache(): void {
 					purgeFilter();
 				});
 
-				$('#form').on('submit', function(event) {
+				$('#form_dns_cache').on('submit', function(event) {
 					event.preventDefault();
 					applyFilter();
 				});
@@ -1502,7 +1505,7 @@ function view_routes($tab): void {
 	?>
 	<tr class='even'>
 		<td>
-			<form id='form' action='flowview_databases.php?tab=route'>
+			<form id='form_routes' action='flowview_databases.php?tab=route'>
 			<table class='filterTable'>
 				<tr>
 					<td>
@@ -1512,7 +1515,7 @@ function view_routes($tab): void {
 						<input type='text' class='ui-state-default ui-corner-all' id='filter' name='filter' size='25' value='<?php print html_escape_request_var('filter');?>'>
 					</td>
 					<td>
-						<?php print __('IP Version', 'flowview');?>
+						<label for='version'><?php print __('IP Version', 'flowview');?></label>
 					</td>
 					<td>
 						<select id='version' name='version'>
@@ -1659,7 +1662,7 @@ function view_routes($tab): void {
 					purgeFilter();
 				});
 
-				$('#form').on('submit', function(event) {
+				$('#form_routes').on('submit', function(event) {
 					event.preventDefault();
 					applyFilter();
 				});
