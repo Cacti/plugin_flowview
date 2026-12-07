@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Spanish <https://translate.cacti.net/projects/cacti/flowview/es/>\n"
@@ -736,6 +736,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Haga clic en 'Continuar' para habilitar los siguientes receptores NetFlow. Después, Cacti intentará reiniciar el servicio Flow-Capture."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Haga clic en 'Continuar' para habilitar los siguientes receptores NetFlow. Después, Cacti intentará reiniciar el servicio Flow-Capture."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Debe seleccionar al menos un receptor."
 
@@ -750,6 +756,12 @@ msgstr "Guardar con éxito.  Se ha guardado el agente de escucha de Flowview y s
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Guardar con éxito.  Se ha guardado el agente de escucha de vista flujo.  Sin embargo, la captura de flujo de servicio no se está ejecutando."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "El oyente que se utilizará para el filtro."
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Si el complemento Thold está instalado, puede seleccionar una lista de notificaciones"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "El informe llegará una vez completado."
 
@@ -1267,6 +1284,11 @@ msgstr "Debe seleccionar al menos un filtro."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "No soportado"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (rápido, sin protección ante fallos)"
 
@@ -3224,10 +3250,6 @@ msgstr "El filtro ha sido actualizado"
 #: setup.php
 msgid "Import/Export"
 msgstr "Importar/Exportar"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
