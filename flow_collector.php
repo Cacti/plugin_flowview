@@ -1274,7 +1274,7 @@ function process_fv5($p, $ex_addr): void {
 
 			db_qstr($src_domain)            . ', ' .
 			db_qstr($src_rdomain)           . ', ' .
-			db_qstr($data['src_as'])        . ', ' .
+			db_qstr(flowview_geo_fill_as($data['src_as'], $src_addr)) . ', ' .
 			db_qstr($data['src_if'])        . ', ' .
 			db_qstr($data['src_prefix'])    . ', ' .
 			db_qstr($data['src_port'])      . ', ' .
@@ -1284,7 +1284,7 @@ function process_fv5($p, $ex_addr): void {
 
 			db_qstr($dst_domain)            . ', ' .
 			db_qstr($dst_rdomain)           . ', ' .
-			db_qstr($data['dst_as'])        . ', ' .
+			db_qstr(flowview_geo_fill_as($data['dst_as'], $dst_addr)) . ', ' .
 			db_qstr($data['dst_if'])        . ', ' .
 			db_qstr($data['dst_prefix'])    . ', ' .
 			db_qstr($data['dst_port'])      . ', ' .
@@ -1926,7 +1926,7 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		'INET6_ATON(' . db_qstr($src_addr) . ')'            . ', ' .
 		db_qstr($src_domain)                                . ', ' .
 		db_qstr($src_rdomain)                               . ', ' .
-		check_set($data, $flow_fields['src_as'])            . ', ' .
+		flowview_geo_fill_as(check_set($data, $flow_fields['src_as']), $src_addr) . ', ' .
 		check_set($data, $flow_fields['src_if'])            . ', ' .
 		$src_prefix                                         . ', ' .
 		check_set($data, $flow_fields['src_port'])          . ', ' .
@@ -1935,7 +1935,7 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		'INET6_ATON(' . db_qstr($dst_addr) . ')'            . ', ' .
 		db_qstr($dst_domain)                                . ', ' .
 		db_qstr($dst_rdomain)                               . ', ' .
-		check_set($data, $flow_fields['dst_as'])            . ', ' .
+		flowview_geo_fill_as(check_set($data, $flow_fields['dst_as']), $dst_addr) . ', ' .
 		check_set($data, $flow_fields['dst_if'])            . ', ' .
 		$dst_prefix                                         . ', ' .
 		check_set($data, $flow_fields['dst_port'])          . ', ' .

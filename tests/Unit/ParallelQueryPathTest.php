@@ -366,6 +366,28 @@ describe('running a report', function () {
 		}
 	})->with(array('the Source or Destination IP report' => 11, 'the Source IP report' => 9));
 
+	it('shows the AS names and the address countries in a report', function () {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+		$GLOBALS['__test_config']['flowview_geo_show_country'] = 'on';
+
+		flowview_geo_cache_reset();
+
+		plugin_test_queue_partitions(array('plugin_flowview_raw_2024001'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 21)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('src_addr' => '192.0.2.1', 'dst_addr' => '198.51.100.1', 'src_as' => 64500, 'dst_as' => 64501, 'flows' => 2, 'bytes' => 200, 'packets' => 4),
+		));
+
+		// the AS names of the page together, then the countries of its addresses
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('asn' => 64500, 'as_name' => 'EXAMPLE-NET')));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('ip_to' => inet_pton('192.0.2.255'), 'country_code' => 'NL', 'country_name' => 'Netherlands'));
+
+		$output = run_flow_query(false, 4, strtotime('2024-01-01 00:00:00'), strtotime('2024-01-05 00:00:00'));
+
+		expect($output['table'])->toContain('64500 (EXAMPLE-NET)', '>64501<', '192.0.2.1 <span class="flowviewCountry" title="Netherlands">[NL]</span>', '>198.51.100.1<')
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_geo_asn'))->toHaveCount(1);
+	});
+
 	it('renders the Bytes/Packet column header for non-summary statistical reports', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 

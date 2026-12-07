@@ -181,6 +181,9 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to upgrade the template schema');
 	}
 
+	// the AS number and country enrichment tables, from any earlier version
+	flowview_geo_create_tables();
+
 	global $config, $info;
 
 	if ($current != $old) {

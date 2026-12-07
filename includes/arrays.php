@@ -874,8 +874,8 @@ $filter_edit = array(
 		'description' => __('Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS\'s.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:sourceas|',
-		'max_length' => '20',
-		'size' => '14'
+		'max_length' => '64',
+		'size' => '40'
 	),
 	'destip' => array(
 		'friendly_name' => __('Dest IP', 'flowview'),
@@ -906,8 +906,8 @@ $filter_edit = array(
 		'description' => __('Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS\'s.  Prefix an entry with a dash (-) to exclude it.', 'flowview'),
 		'method' => 'textbox',
 		'value' => '|arg1:destas|',
-		'max_length' => '20',
-		'size' => '14'
+		'max_length' => '64',
+		'size' => '40'
 	),
 	'postnatsourceip' => array(
 		'friendly_name' => __('Post-NAT Source IP', 'flowview'),
