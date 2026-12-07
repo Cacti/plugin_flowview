@@ -117,3 +117,36 @@ it('keeps identically named application IDs distinct for precise chart drilldown
 	expect($html)->toContain('app=7', 'app=8', '7.00 MB', '3.00 MB');
 	expect($call['sql'])->toContain('GROUP BY d.app_id,COALESCE');
 });
+
+
+it('selects the correct chart summary for a completed hour without a host filter', function ($mode, $kind) {
+	$start = strtotime('yesterday noon');
+	$end = $start + 3600;
+
+	// No daily checkpoints: the completed hour must use the hourly summaries.
+	foreach ($GLOBALS['combined_lids'] as $listener) {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', []);
+	}
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [
+		['app_id' => 7, 'name' => 'bittorrent', 'bytes' => 7000000, 'total' => 7000000],
+	]);
+	ob_start();
+	fv_nbar_chart('d.listener_id IN (1,2,3)', [$start, $end], 'all', '', ['mode' => $mode]);
+	$html = ob_get_clean();
+	$call = end($GLOBALS['__test_db_calls']);
+
+	expect($call['params'])->toBe([$start, $end]);
+	expect($call['sql'])->toContain('FROM plugin_flowview_nbar_' . $kind . ' WHERE', 'hour>=' . $start, 'hour<' . $end);
+	foreach ($GLOBALS['combined_lids'] as $listener) {
+		expect($call['sql'])->toContain('listener_id=' . $listener);
+	}
+	if ($mode === 'conversations') {
+		expect($call['sql'])->toContain(fv_nbar_conversation_sql())->not->toContain('FROM plugin_flowview_nbar_apps WHERE', 'REPEAT(CHAR(0),family)');
+	} else {
+		expect($call['sql'])->toContain('REPEAT(CHAR(0),family)')->not->toContain('FROM plugin_flowview_nbar_pairs WHERE', fv_nbar_conversation_sql());
+	}
+	expect($html)->toContain('bittorrent', '7.00 MB');
+})->with([
+	'conversation endpoint summaries' => ['conversations', 'pairs'],
+	'application totals summaries' => ['apps', 'apps'],
+]);
