@@ -1646,10 +1646,6 @@ msgstr "IF y'icyerekezo"
 msgid "TOS"
 msgstr "TOS"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "Imbanziriza y'icyerekezo"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "Igihe cyo gutangira"
@@ -2411,8 +2407,9 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "Akayunguruzo k'umuyoboro muto: %s si imiterere yemewe ya CIDR"
 
 #: includes/functions.php
@@ -3645,3 +3642,6 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "Imbanziriza y'icyerekezo"
