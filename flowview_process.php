@@ -223,12 +223,12 @@ if ($maint) {
 	if ($retention_days > 0) {
 		/* dated from the calendar, so leap years and year boundaries are right */
 		$cutoff  = strtotime('-' . $retention_days . ' days');
-		$min_day = substr('000' . date('z', $cutoff), -3) . ($partition_mode == 0 ? '' : '00');
 
-		$remove_lessthan = date('Y', $cutoff) . $min_day;
+		$remove_lessthan = date('Y', $cutoff) . substr('000' . date('z', $cutoff), -3) . ($partition_mode == 0 ? '' : '00');
 
 		flowview_debug('Removing partitioned tables with suffix less than ' . $remove_lessthan);
 	} else {
+		$cutoff          = 0;
 		$remove_lessthan = '';
 
 		cacti_log('WARNING: FlowView Data Retention Policy is not set, no partitioned tables are removed', false, 'FLOWVIEW');
@@ -247,7 +247,7 @@ if ($maint) {
 		foreach($tables as $t) {
 			$date_part = str_replace('plugin_flowview_raw_', '', $t['TABLE_NAME']);
 
-			if ($date_part <  $remove_lessthan) {
+			if (flowview_partition_expired($date_part, $cutoff)) {
 				$dropped++;
 				flowview_debug("Removing partitioned table 'plugin_flowview_raw_" . $date_part . "'");
 				flowview_db_execute('DROP TABLE plugin_flowview_raw_' . $date_part);

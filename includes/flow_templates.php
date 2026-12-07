@@ -618,6 +618,58 @@ function flowview_flow_dates(array $data, array $flow_fields, int|float $flowtim
 }
 
 /**
+ * The start and end date of a NetFlow v5 record.  First and Last are the
+ * exporter uptime in milliseconds when the flow started and ended, so each
+ * is dated the uptime difference to the header uptime before the export.
+ * Uptimes wrap at 2^32, so the difference is taken modulo 2^32.
+ *
+ * @param int|float $first     - the record First, in milliseconds of uptime
+ * @param int|float $last      - the record Last, in milliseconds of uptime
+ * @param int|float $sysuptime - the header uptime, in milliseconds
+ * @param int|float $flowtime  - the export time, unix_secs plus unix_nsecs
+ *
+ * @return array - the start date and the end date
+ */
+function flowview_v5_flow_dates(int|float $first, int|float $last, int|float $sysuptime, int|float $flowtime): array {
+	$start = $flowtime - ((((int) $sysuptime - (int) $first) & 0xFFFFFFFF) / 1000);
+	$end   = $flowtime - ((((int) $sysuptime - (int) $last) & 0xFFFFFFFF) / 1000);
+
+	if ($start > $end) {
+		$start = $end;
+	}
+
+	return [flowview_flow_date($start), flowview_flow_date($end)];
+}
+
+/**
+ * The exporter address of a peer, without the brackets and port of
+ * '[addr]:port' or the port of 'a.b.c.d:port'.  A bare address, IPv4 or
+ * IPv6, is returned whole.
+ *
+ * @param mixed $peer
+ *
+ * @return mixed
+ */
+function get_peer_address($peer) {
+	$peer = trim((string) $peer);
+
+	if (preg_match('/^\[([^\]]+)\](?::[0-9]+)?$/', $peer, $matches)) {
+		return $matches[1];
+	}
+
+	if (filter_var($peer, FILTER_VALIDATE_IP) !== false) {
+		return $peer;
+	}
+
+	/* only an IPv4 address carries a single colon, before its port */
+	if (substr_count($peer, ':') == 1) {
+		return substr($peer, 0, strpos($peer, ':'));
+	}
+
+	return $peer;
+}
+
+/**
  * Take the complete export messages off the front of a TCP stream buffer.
  * IPFIX carries its message length in the header (RFC 7011 section 10.4),
  * and a NetFlow v5 export is its 24 byte header and a 48 byte record for

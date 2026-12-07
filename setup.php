@@ -463,6 +463,20 @@ function flowview_draw_navigation_text($nav) {
 		'level' => '2'
 	);
 
+	$nav['flowview_databases.php:'] = array(
+		'title' => __('Databases', 'flowview'),
+		'mapping' => 'index.php:',
+		'url' => 'flowview_databases.php',
+		'level' => '1'
+	);
+
+	$nav['flowview_databases.php:actions'] = array(
+		'title' => __('(actions)', 'flowview'),
+		'mapping' => 'index.php:,flowview_databases.php:',
+		'url' => 'flowview_databases.php',
+		'level' => '2'
+	);
+
 	return $nav;
 }
 

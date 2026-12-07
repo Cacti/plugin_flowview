@@ -3217,3 +3217,164 @@ it('escapes the Filter name in a chart title', function () {
 	expect($html)->not->toContain('<img')
 		->and($html)->toContain('&lt;img src=x onerror=alert(1)&gt;');
 });
+
+// #335
+it('formats type of service, protocol 0, very large sizes and cached ports', function () {
+	$warnings = [];
+	set_error_handler(function ($errno, $message) use (&$warnings) {
+		$warnings[] = $message;
+
+		return true;
+	});
+
+	try {
+		$size = plugin_flowview_formatoctet(2 ** 60);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect(parse_type_of_service(8))->toContain('Boolean: 0b00001000,')
+		->and(parse_type_of_service(0x28))->toContain('Boolean: 0b00101000,')
+		->and(plugin_flowview_get_protocol('0', false))->toBe(plugin_flowview_get_protocol('00', true))
+		->and(plugin_flowview_get_protocol('0', false))->not->toBe('')
+		->and($warnings)->toBe([])
+		->and($size)->toEndWith(' TB');
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 'svc-335');
+
+	expect(flowview_translate_port(33535, false))->toBe('svc-335(33535)')
+		->and(flowview_translate_port(33535, false))->toBe('svc-335(33535)')
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'plugin_flowview_ports'))->toHaveCount(1);
+});
+
+// #333
+it('gives an address no registered domain', function () {
+	expect(flowview_get_rdomain_from_domain('203.0.113.9'))->toBe('')
+		->and(flowview_get_rdomain_from_domain('2001:db8::1'))->toBe('');
+});
+
+it('classifies link local, private and multicast addresses', function ($host, $suffix) {
+	$warnings = [];
+	set_error_handler(function ($errno, $message) use (&$warnings) {
+		$warnings[] = $message;
+
+		return true;
+	});
+
+	try {
+		$name = flowview_check_for_private_network($host);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($warnings)->toBe([]);
+
+	if ($suffix === null) {
+		expect($name)->toBe($host);
+	} else {
+		expect($name)->toEndWith($suffix);
+	}
+})->with([
+	'169.254 is link local'     => ['169.254.1.1', '.private.net'],
+	'168.254 is public'         => ['168.254.1.1', null],
+	'fe80 is link local'        => ['fe80::1', '.linklocal.net'],
+	'FE80 is link local'        => ['FE80::1', '.linklocal.net'],
+	'fd12 is private'           => ['fd12::1', '.private.net'],
+	'ff02 is multicast'         => ['ff02::1', '.mcast.net'],
+	'::1 is private'            => ['::1', '.private.net'],
+	'a global address is public' => ['2001:db8::1', null],
+]);
+
+it('matches a local range without a mask by whole octets, and an empty range never', function ($range, $ip, $expected) {
+	$GLOBALS['__test_config']['flowview_local_iprange'] = $range;
+
+	expect(flowview_check_local_iprange($ip))->toBe($expected);
+})->with([
+	['192.168.1.0', '192.168.1.5', true],
+	['192.168.1.0', '192.168.10.5', false],
+	['192.168.1.0', '192.168.100.9', false],
+	['10.0.0.0', '10.1.2.3', true],
+	['10.0.0.0', '100.1.1.1', false],
+	['', '192.0.2.1', false],
+]);
+
+it('leaves an uncached public address unresolved with Don\'t Resolve DNS', function () {
+	$GLOBALS['__test_config']['flowview_dns_method']   = 2;
+	$GLOBALS['__test_config']['settings_dns_timeout'] = 1000;
+
+	expect(flowview_get_dns_from_ip('192.0.2.200'))->toBe('192.0.2.200')
+		->and(plugin_test_db_calls('db_execute_prepared', 'plugin_flowview_dnscache'))->toBe([]);
+
+	// a private address is named statically, without asking the resolver
+	expect(flowview_get_dns_from_ip('10.9.8.7'))->toBe('ip-10-9-8-7.private.net');
+});
+
+// #334
+it('charts the Destination IP report by destination only', function () {
+	expect(get_category_columns(8, 'false'))->toBe(['dst_addr'])
+		->and(get_category_columns(8, 'true'))->toBe(['dst_domain']);
+});
+
+// #336
+it('accepts IPv6 source and destination addresses in a Filter', function ($field, $value, $valid) {
+	set_request_var('statistics', 10);
+	set_request_var('printed', 0);
+	set_request_var('date1', '2026-01-01 00:00:00');
+	set_request_var('date2', '2026-01-02 00:00:00');
+	set_request_var('sourceip', '');
+	set_request_var('destip', '');
+	set_request_var($field, $value);
+
+	$result = (string) flowview_check_fields();
+
+	if ($valid) {
+		expect($result)->not->toContain('Invalid IP')->not->toContain('Invalid subnet');
+	} else {
+		expect($result)->toContain('Invalid');
+	}
+})->with([
+	['sourceip', '2001:db8::1', true],
+	['sourceip', '2001:db8::/32,192.0.2.1/24', true],
+	['destip', 'fe80::1/64', true],
+	['sourceip', '2001:db8::1/129', false],
+	['sourceip', 'not-an-address', false],
+	// get_ip_filter() has no exclusions, so a dashed address is refused rather than ignored
+	['sourceip', '-2001:db8::/32', false],
+	['destip', '-192.0.2.1', false],
+]);
+
+// #332
+it('judges a partition by its own daily or hourly scheme', function ($suffix, $expected) {
+	// the cutoff is day 150 (0 based) of 2026
+	$cutoff = mktime(12, 0, 0, 5, 31, 2026);
+
+	expect(flowview_partition_expired($suffix, $cutoff))->toBe($expected);
+})->with([
+	'an old daily table'    => ['2026149', true],
+	'a recent daily table'  => ['2026150', false],
+	'an old hourly table'   => ['202614923', true],
+	'a recent hourly table' => ['202615000', false],
+	'not a partition'       => ['2026149_old', false],
+	'an unknown length'     => ['20261', false],
+]);
+
+it('lists the partitions of a range, including the one it ends in, once each', function ($tz, $mode, $begin, $end, $expected) {
+	date_default_timezone_set($tz);
+
+	$GLOBALS['__test_config']['flowview_partition'] = $mode;
+
+	$tables = get_tables_range(strtotime($begin), strtotime($end));
+
+	expect(array_map(fn ($t) => substr($t, strlen('plugin_flowview_raw_')), $tables))->toBe($expected);
+})->with([
+	'daily, evening to morning'         => ['UTC', 0, '2026-01-01 18:00', '2026-01-02 06:00', ['2026000', '2026001']],
+	'hourly, ending later in the hour'  => ['UTC', 1, '2026-01-01 10:30', '2026-01-01 11:45', ['202600010', '202600011']],
+	'daily, into a 23 hour day'         => ['America/New_York', 0, '2026-03-07 23:30', '2026-03-08 23:30', ['2026065', '2026066']],
+	'daily, over a 25 hour day'         => ['America/New_York', 0, '2026-10-31 12:00', '2026-11-02 01:00', ['2026303', '2026304', '2026305']],
+	'hourly, over the repeated hour'    => ['America/New_York', 1, '2026-11-01 00:30', '2026-11-01 02:30', ['202630400', '202630401', '202630402']],
+	'daily, ending on a midnight'       => ['UTC', 0, '2026-01-01 18:00', '2026-01-02 00:00', ['2026000', '2026001']],
+	'hourly, ending on the hour'        => ['UTC', 1, '2026-01-01 10:30', '2026-01-01 11:00', ['202600010', '202600011']],
+	'hourly, within the first repeated hour' => ['Europe/Berlin', 1, '2026-10-25T02:15:00+02:00', '2026-10-25T02:45:00+02:00', ['202629702']],
+	'hourly, over a half hour rollback' => ['Australia/Lord_Howe', 1, '2026-04-05T01:30:00+11:00', '2026-04-05T03:05:00+10:30', ['202609401', '202609402', '202609403']],
+	'a range ending before it begins'   => ['UTC', 1, '2026-01-01 11:00', '2026-01-01 10:00', []],
+]);

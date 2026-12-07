@@ -518,7 +518,7 @@ $stat_columns_array = array(
 	),
 	26 => array(
 		'src_prefix'  => __('Source Prefix', 'flowview'),
-		'dst_prefix'  => __('Destingation Prefix', 'flowview'),
+		'dst_prefix'  => __('Destination Prefix', 'flowview'),
 		'flows'       => __('Flows', 'flowview'),
 		'bytes'       => __('Bytes', 'flowview'),
 		'packets'     => __('Packets', 'flowview')

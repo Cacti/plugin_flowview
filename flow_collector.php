@@ -104,11 +104,11 @@ if (empty($listener_id)) {
 	exit(1);
 }
 
-/* install signal handlers for UNIX only */
+/* install signal handlers for UNIX only, without restarting a blocked read, so an idle collector still stops */
 if (function_exists('pcntl_signal')) {
-	pcntl_signal(SIGTERM, 'sig_handler');
-	pcntl_signal(SIGINT, 'sig_handler');
-	pcntl_signal(SIGHUP, 'sig_handler');
+	pcntl_signal(SIGTERM, 'sig_handler', false);
+	pcntl_signal(SIGINT, 'sig_handler', false);
+	pcntl_signal(SIGHUP, 'sig_handler', false);
 }
 
 $templates  = [];
@@ -740,7 +740,20 @@ if (cacti_sizeof($listener)) {
 		}
 
 if ($socket !== false) {
-			socket_bind($socket, $listener['bind_address'], $listener['port']);
+			if (!@socket_bind($socket, $listener['bind_address'], $listener['port'])) {
+				$errno  = socket_last_error($socket);
+				$errstr = socket_strerror($errno);
+
+				cacti_log("FATAL: Flowview Listener unable to open port {$listener['port']}! Error: $errstr ($errno)", false, 'FLOWVIEW');
+
+				socket_close($socket);
+
+				if (!$force) {
+					unregister_process('flowview', $taskname, $config['poller_id'], (int) getmypid());
+				}
+
+				exit(1);
+			}
 
 			if ($protocol == 'tcp') {
 				socket_listen($socket, 1024);
@@ -786,9 +799,16 @@ if ($socket !== false) {
 					continue;
 				}
 			} else {
-				$status = socket_recvfrom($socket, $p, 8192, 0, $peer, $listener['port']);
+				$status = @socket_recvfrom($socket, $p, 8192, 0, $peer, $listener['port']);
 
 				if ($peer === null || $status === false) {
+					/* a read interrupted by SIGHUP picks up the reload without waiting for a flow */
+					if (!empty($GLOBALS['reload'])) {
+						socket_close($socket);
+
+						break;
+					}
+
 					sleep(1);
 					continue;
 				}
@@ -1109,26 +1129,6 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 
 /**
  * @param mixed $peer
- *
- * @return mixed
- */
-function get_peer_address($peer) {
-	$parts = explode(':', $peer);
-
-	/* remove the port part */
-	array_pop($parts);
-
-	if (cacti_sizeof($parts) > 1) {
-		return implode(':', $parts);
-	} elseif (isset($parts[0])) {
-		return $parts[0];
-	} else {
-		return $peer;
-	}
-}
-
-/**
- * @param mixed $peer
  * @param mixed $range
  *
  * @return mixed
@@ -1249,23 +1249,14 @@ function process_fv5($p, $ex_addr): void {
 
 		$flowtime    = $header['unix_secs'] + ($header['unix_nsecs'] / 1000000000);
 		$time        = time();
-		$delta_start = $delta_end = 0;
 		$sysuptime   = $header['sysuptime'];
-		$flowtimeus  = ($header['unix_nsecs'] / 1000);
 
 		$src_addr = $data['src_addr1'] . '.' . $data['src_addr2'] . '.' . $data['src_addr3'] . '.' . $data['src_addr4'];
 		$dst_addr = $data['dst_addr1'] . '.' . $data['dst_addr2'] . '.' . $data['dst_addr3'] . '.' . $data['dst_addr4'];
 		$nexthop  = $data['nexthop1']  . '.' . $data['nexthop2']  . '.' . $data['nexthop3']  . '.' . $data['nexthop4'];
 		$ex_addr  = $ex_addr;
 
-		$delta_start = ($data['First'] - $sysuptime) / 1000000;
-		$delta_end   = ($data['Last']  - $sysuptime) / 1000000;
-
-		$start_date = date('Y-m-d H:i:s', intval($flowtime + $delta_start)) . '.' . abs(intval($flowtimeus + ($delta_start * 1000000)));
-		$end_date   = date('Y-m-d H:i:s', intval($flowtime + $delta_end))   . '.' . abs(intval($flowtimeus + ($delta_end * 1000000)));
-
-		//cacti_log("Time:$time, FlowTime:{$flowtime}, Start Time:{$data['First']}, SysUptime:{$sysuptime}, DeltaTime:$delta_start");
-		//cacti_log("Time:$time, FlowTime:{$flowtime}, End Time:{$data['Last']}, SysUptime:{$sysuptime}, DeltaTime:$delta_end");
+		[$start_date, $end_date] = flowview_v5_flow_dates($data['First'], $data['Last'], $sysuptime, $flowtime);
 
 		$sql_prefix = get_sql_prefix($flowtime);
 

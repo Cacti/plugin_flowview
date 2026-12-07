@@ -2308,7 +2308,7 @@ msgstr "Xuất dữ liệu thô"
 
 #: includes/functions.php
 msgid "Save Flow Filter"
-msgstr "Bộ lọc mới"
+msgstr "Lưu bộ lọc Flow"
 
 #: includes/functions.php
 msgid "New Name"
