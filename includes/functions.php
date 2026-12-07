@@ -8399,14 +8399,15 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
 
 /**
  * Whether an exploded Filter address entry ([address, prefix]) is a valid
- * IPv6 address with an optional exclusion dash and prefix length.
+ * IPv6 address with an optional prefix length.  A leading dash is refused,
+ * as get_ip_filter() has no exclusions.
  *
  * @param array $parts
  *
  * @return bool
  */
 function flowview_is_ipv6_filter_address(array $parts): bool {
-	$address = ltrim(trim($parts[0]), '-');
+	$address = trim($parts[0]);
 
 	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
 		return false;
@@ -8452,7 +8453,7 @@ function flowview_check_fields() {
 				continue;
 			}
 
-			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $source_ip)) {
+			if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $source_ip)) {
 				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
 			}
 
@@ -8493,7 +8494,7 @@ function flowview_check_fields() {
 				continue;
 			}
 
-			if (!preg_match('/^[-]{0,1}[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $dest_ip)) {
+			if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $dest_ip)) {
 				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
 			}
 			$subs = explode('.', $dest_ip);
@@ -10483,36 +10484,38 @@ function get_tables_range($begin, $end = null) {
 		$end = time();
 	}
 
-	/* step from the start of the partition holding $begin, so the partition $end falls in is reached too */
-	if ($partition == 0) {
-		$current = mktime(0, 0, 0, (int) date('n', $begin), (int) date('j', $begin), (int) date('Y', $begin));
-	} else {
-		$current = mktime((int) date('G', $begin), 0, 0, (int) date('n', $begin), (int) date('j', $begin), (int) date('Y', $begin));
+	/**
+	 * Walk the range in absolute time, finer than any partition or clock
+	 * change, so a repeated or skipped hour, a 23 or 25 hour day, or a half
+	 * hour DST shift neither repeats nor drops a partition.  The partition
+	 * $end falls in is always included, even when $end is on its boundary.
+	 */
+	$step = ($partition == 0 ? 3600 : 900);
+
+	if ($begin > $end) {
+		return [];
 	}
 
-	while ($current < $end) {
+	for ($current = $begin; ; $current = min($current + $step, $end)) {
 		if ($partition == 0) {
 			$suffix = date('Y', $current) . substr('000' . date('z', $current), -3);
-
-			/* by the calendar, as a day can have 23, 24 or 25 hours */
-			$current = mktime(0, 0, 0, (int) date('n', $current), (int) date('j', $current) + 1, (int) date('Y', $current));
 		} else {
 			$suffix = date('Y', $current) . substr('000' . date('z', $current), -3) . date('H', $current);
-			$current += 3600;
 		}
 
 		$table = 'plugin_flowview_raw_' . $suffix;
 
-		/* the repeated hour when clocks go back maps to the same partition */
-		if (isset($tables[$table])) {
-			continue;
+		if (!isset($tables[$table])) {
+			if (!flowview_db_table_exists($table)) {
+				create_raw_partition($table);
+			}
+
+			$tables[$table] = $table;
 		}
 
-		if (!flowview_db_table_exists($table)) {
-			create_raw_partition($table);
+		if ($current >= $end) {
+			break;
 		}
-
-		$tables[$table] = $table;
 	}
 
 	return array_values($tables);

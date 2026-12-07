@@ -3334,10 +3334,13 @@ it('accepts IPv6 source and destination addresses in a Filter', function ($field
 	}
 })->with([
 	['sourceip', '2001:db8::1', true],
-	['sourceip', '-2001:db8::/32,192.0.2.1/24', true],
+	['sourceip', '2001:db8::/32,192.0.2.1/24', true],
 	['destip', 'fe80::1/64', true],
 	['sourceip', '2001:db8::1/129', false],
 	['sourceip', 'not-an-address', false],
+	// get_ip_filter() has no exclusions, so a dashed address is refused rather than ignored
+	['sourceip', '-2001:db8::/32', false],
+	['destip', '-192.0.2.1', false],
 ]);
 
 // #332
@@ -3369,4 +3372,9 @@ it('lists the partitions of a range, including the one it ends in, once each', f
 	'daily, into a 23 hour day'         => ['America/New_York', 0, '2026-03-07 23:30', '2026-03-08 23:30', ['2026065', '2026066']],
 	'daily, over a 25 hour day'         => ['America/New_York', 0, '2026-10-31 12:00', '2026-11-02 01:00', ['2026303', '2026304', '2026305']],
 	'hourly, over the repeated hour'    => ['America/New_York', 1, '2026-11-01 00:30', '2026-11-01 02:30', ['202630400', '202630401', '202630402']],
+	'daily, ending on a midnight'       => ['UTC', 0, '2026-01-01 18:00', '2026-01-02 00:00', ['2026000', '2026001']],
+	'hourly, ending on the hour'        => ['UTC', 1, '2026-01-01 10:30', '2026-01-01 11:00', ['202600010', '202600011']],
+	'hourly, within the first repeated hour' => ['Europe/Berlin', 1, '2026-10-25T02:15:00+02:00', '2026-10-25T02:45:00+02:00', ['202629702']],
+	'hourly, over a half hour rollback' => ['Australia/Lord_Howe', 1, '2026-04-05T01:30:00+11:00', '2026-04-05T03:05:00+10:30', ['202609401', '202609402', '202609403']],
+	'a range ending before it begins'   => ['UTC', 1, '2026-01-01 11:00', '2026-01-01 10:00', []],
 ]);
