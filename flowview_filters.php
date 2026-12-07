@@ -134,6 +134,9 @@ function actions_filters(): void {
 			if (get_nfilter_request_var('drp_action') == '1') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
 					flowview_db_execute_prepared('DELETE FROM plugin_flowview_queries WHERE id = ?', [$selected_items[$i]]);
+
+					// as when a single Filter is deleted, its Schedules go with it
+					flowview_db_execute_prepared('DELETE FROM plugin_flowview_schedules WHERE query_id = ?', [$selected_items[$i]]);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '3') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
@@ -285,11 +288,13 @@ function show_filters(): void {
     $filters = array(
 		'rows' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
 			'pageset' => true,
 			'default' => '-1'
 			],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 			],
 		'filter' => [

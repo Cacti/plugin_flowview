@@ -165,9 +165,9 @@ it('keeps the other value formats, and decodes nothing it can not', function () 
 	expect(flowview_template_field(152, 8, 0, 10)['unpack'])->toBe('J');
 	expect(flowview_decode_field(hex2bin('000102030405'), flowview_template_field(152, 6, 0, 10), 10))->toBe(0x000102030405);
 
-	// the types without a natural width are read byte by byte, as digits in v9 and as a number in IPFIX
+	// seconds are a 32 bit number in both v9 and IPFIX
 	expect(flowview_decode_field(hex2bin('00000102'), flowview_template_field(150, 4, 0, 10), 10))->toBe(258);
-	expect(flowview_decode_field(hex2bin('00000102'), flowview_template_field(150, 4, 0, 9), 9))->toBe('0012');
+	expect(flowview_decode_field(hex2bin('00000102'), flowview_template_field(150, 4, 0, 9), 9))->toBe(258);
 
 	expect(flowview_decode_field(str_repeat("\1", 9), flowview_template_field(1, 9, 0, 10), 10))->toBe(0);
 	expect(flowview_decode_field('', flowview_template_field(150, 0, 0, 10), 10))->toBe(0);

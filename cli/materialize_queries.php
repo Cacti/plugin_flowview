@@ -79,6 +79,11 @@ $longopts  = [
 
 $options = getopt($shortopts, $longopts);
 
+if (!is_array($options)) {
+	print 'ERROR: The options could not be read' . PHP_EOL;
+	exit(1);
+}
+
 foreach ($options as $arg => $value) {
 	$value = is_array($value) ? end($value) : $value;
 
@@ -302,10 +307,13 @@ if (!cacti_sizeof($queries)) {
 
 $modes = $nat !== false ? [$nat] : ['on', 'off'];
 
+$first_time = flowview_table_name_to_time(reset($tables), 'start_time');
+$last_time  = flowview_table_name_to_time(end($tables), 'end_time');
+
 materialize_say(sprintf('FlowView Materialization: Partitions:%d From:%s To:%s Queries:%d NAT:%s',
 	cacti_sizeof($tables),
-	date('Y-m-d H:i:s', flowview_table_name_to_time(reset($tables), 'start_time')),
-	date('Y-m-d H:i:s', flowview_table_name_to_time(end($tables), 'end_time')),
+	$first_time !== false ? date('Y-m-d H:i:s', $first_time) : '?',
+	$last_time !== false ? date('Y-m-d H:i:s', $last_time) : '?',
 	cacti_sizeof($queries),
 	implode('/', $modes)));
 

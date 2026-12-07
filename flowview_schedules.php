@@ -243,11 +243,29 @@ function actions_schedules(): void {
 			} elseif (get_nfilter_request_var('drp_action') == '2') {
 				$php = read_config_option('path_php_binary');
 
+				$queued   = 0;
+				$disabled = [];
+
 				foreach($selected_items as $item) {
-					$report = flowview_db_fetch_row_prepared('SELECT *
-						FROM plugin_flowview_schedules
-						WHERE id = ?',
+					$filter_enabled = flowview_filter_enabled_sql('fq');
+
+					// until the upgrade adds the enabled column, every Filter is enabled
+					$report = flowview_db_fetch_row_prepared('SELECT fs.*, ' . ($filter_enabled != '' ? 'fq.enabled' : 'NULL') . ' AS filter_enabled
+						FROM plugin_flowview_schedules AS fs
+						LEFT JOIN plugin_flowview_queries AS fq
+						ON fq.id = fs.query_id
+						WHERE fs.id = ?',
 						[$item]);
+
+					if (!is_array($report) || !cacti_sizeof($report)) {
+						continue;
+					}
+
+					if ($report['filter_enabled'] !== null && $report['filter_enabled'] != 'on') {
+						$disabled[] = $report['title'];
+
+						continue;
+					}
 
 					$command = "$php {$config['base_path']}/plugins/flowview/run_schedule.php";
 
@@ -262,9 +280,17 @@ function actions_schedules(): void {
 					}
 
 					reports_queue($report['title'], 0, 'flowview', $item, $command, $notification);
+
+					$queued++;
 				}
 
-				raise_message('report_send_finish', __('The Report will arrive once complete.', 'flowview'), MESSAGE_LEVEL_INFO);
+				if (cacti_sizeof($disabled)) {
+					raise_message('report_filter_disabled', __('These Reports were not sent because their Filter is disabled: %s', implode(', ', $disabled), 'flowview'), MESSAGE_LEVEL_WARN);
+				}
+
+				if ($queued > 0) {
+					raise_message('report_send_finish', __('The Report will arrive once complete.', 'flowview'), MESSAGE_LEVEL_INFO);
+				}
 			}
 		}
 
@@ -282,10 +308,10 @@ function actions_schedules(): void {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			$schedule_list .= '<li>' . flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_queries AS pfq
+			$schedule_list .= '<li>' . html_escape((string) flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_queries AS pfq
 				INNER JOIN plugin_flowview_schedules AS pfs
 				ON pfq.id=pfs.query_id
-				WHERE pfs.id = ?', [$matches[1]]) . '</li>';
+				WHERE pfs.id = ?', [$matches[1]])) . '</li>';
 			$schedule_array[] = $matches[1];
 		}
 	}
@@ -357,21 +383,22 @@ function view_log_data(): void {
 	$id   = get_filter_request_var('id');
 	$type = get_nfilter_request_var('type');
 
-	$log_data = db_fetch_row_prepared('SELECT * FROM reports_log WHERE id = ?', [$id]);
+	$log_data = db_fetch_row_prepared('SELECT *
+		FROM reports_log
+		WHERE id = ?
+		AND source = ?',
+		[$id, 'flowview']);
 
 	if (is_array($log_data) && cacti_sizeof($log_data)) {
-		$data    = json_decode($log_data['report_raw_data'], true);
-		$columns = array_keys($data[0]);
-
 		if ($type == 'raw') {
-	        print $log_data['report_raw_output'];
+			print $log_data['report_raw_output'];
 		} else {
-	        print $log_data['report_html_output'];
+			print $log_data['report_html_output'];
 		}
 	} else {
 		raise_message('no_report_data', __('Unable to find Report Raw Data for Report ID %s', $id, 'flowview'), MESSAGE_LEVEL_ERROR);
 
-		header('Location: flowview_schedules?action=edit&tab=logs&id=' . $id);
+		header('Location: flowview_schedules.php');
 	}
 
 	exit;
@@ -383,24 +410,41 @@ function view_log_data(): void {
 function download_log_data(): void {
 	$id = get_filter_request_var('id');
 
-	$log_data = db_fetch_row_prepared('SELECT * FROM reports_log WHERE id = ?', [$id]);
+	$log_data = db_fetch_row_prepared('SELECT *
+		FROM reports_log
+		WHERE id = ?
+		AND source = ?',
+		[$id, 'flowview']);
+
+	$data = [];
 
 	if (is_array($log_data) && cacti_sizeof($log_data)) {
-		$data    = json_decode($log_data['report_raw_data'], true);
-		$columns = array_keys($data[0]);
+		$data = json_decode((string) $log_data['report_raw_data'], true);
+	}
 
-        header('Content-type: application/csv');
-        header('Content-Disposition: attachment; filename=report_log_data.csv');
+	if (is_array($data) && cacti_sizeof($data) && is_array(reset($data))) {
+		$columns = array_keys(reset($data));
 
-        print implode(', ', $columns) . PHP_EOL;
+		header('Content-type: application/csv');
+		header('Content-Disposition: attachment; filename=report_log_data.csv');
 
-        foreach($data as $log) {
-            print implode(', ', array_values($log)) . PHP_EOL;
-        }
+		$out = fopen('php://output', 'w');
+
+		fputcsv($out, $columns, ',', '"', '');
+
+		foreach($data as $log) {
+			fputcsv($out, array_map('flowview_csv_safe', array_values((array) $log)), ',', '"', '');
+		}
+
+		fclose($out);
 	} else {
 		raise_message('no_report_data', __('Unable to find Report Raw Data for Report ID %s', $id, 'flowview'), MESSAGE_LEVEL_ERROR);
 
-		header('Location: flowview_schedules?action=edit&tab=logs&id=' . $id);
+		if (is_array($log_data) && cacti_sizeof($log_data)) {
+			header('Location: flowview_schedules.php?action=edit&tab=logs&id=' . $log_data['source_id']);
+		} else {
+			header('Location: flowview_schedules.php');
+		}
 	}
 
 	exit;
@@ -511,10 +555,18 @@ function edit_schedule(): void {
 			WHERE pfs.id = ?',
 			array(get_request_var('id')));
 
+		if (!is_array($report) || !cacti_sizeof($report)) {
+			flowview_missing_record_box(__('The Schedule %s does not exist.', get_request_var('id'), 'flowview'));
+
+			return;
+		}
+
+		$name = $report['name'] ?? $report['title'];
+
 		if (!isset_request_var('tab') || get_nfilter_request_var('tab') == 'general') {
-			$header_label = __esc('Scheduled Report: [edit: %s]', $report['name'], 'flowview');
+			$header_label = __esc('Scheduled Report: [edit: %s]', $name, 'flowview');
 		} else {
-			$header_label = __esc('Scheduled Report History: [edit: %s]', $report['name'], 'flowview');
+			$header_label = __esc('Scheduled Report History: [edit: %s]', $name, 'flowview');
 		}
 	} else {
 		$header_label = __('Scheduled Report: [new]', 'flowview');
@@ -541,11 +593,13 @@ function edit_log($header_label, $report): void {
     $filters = array(
 		'rows' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
 			'pageset' => true,
 			'default' => '-1'
 		],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 		],
 		'filter' => [
@@ -652,7 +706,7 @@ function edit_log($header_label, $report): void {
 	$sql_params[] = get_request_var('id');
 
 	if (get_request_var('filter') != '') {
-		$sql_where = 'WHERE source = ? AND source_id = ? name LIKE ?';
+		$sql_where = 'WHERE source = ? AND source_id = ? AND name LIKE ?';
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	} else {
 		$sql_where = 'WHERE source = ? AND source_id = ?';
@@ -727,14 +781,14 @@ function edit_log($header_label, $report): void {
 			$cssUrl = '&nbsp;&nbsp;<a id="' . $row['id'] . '" href="#" data-type="css" class="reportClick">' . __(' [View Report with CSS]', 'flowview') . '</a>';
 
 			form_alternate_row('line' . $row['id'], true);
-			form_selectable_cell($row['name'], $row['id']);
+			form_selectable_cell(html_escape($row['name']), $row['id']);
 			form_selectable_cell($row['source_id'], $row['id']);
 			form_selectable_cell(strtoupper($row['report_output_type']) . $rawUrl . $cssUrl, $row['id']);
 			form_selectable_cell($row['sent_by'] == 0 ? __('Scheduled', 'flowview'):__('Manual Send', 'flowview'), $row['id']);
 			form_selectable_cell($row['send_time'], $row['id'], '', 'right');
 			form_selectable_cell(__esc('%s Seconds', number_format_i18n($row['run_time'], 2), 'flowview'), $row['id'], '', 'right');
 			form_selectable_cell($row['sent_by'], $row['id'], '', 'right');
-			form_selectable_cell('<a class="linkEditMain downloader" href="' . html_escape('flowview_schedules.php?action=download&id=' . $row['id']) . '">' . __esc('Download Data', 'flowview') . '</a>', $row['id'], '', 'right');
+			form_selectable_cell('<a class="downloader" href="' . html_escape('flowview_schedules.php?action=download&id=' . $row['id']) . '">' . __esc('Download Data', 'flowview') . '</a>', $row['id'], '', 'right');
 			form_end_row();
 		}
 	}
@@ -748,17 +802,12 @@ function edit_log($header_label, $report): void {
 	?>
 	<div id='reportDiv'></div>
 	<script type='text/javascript' <?php print plugin_flowview_csp_nonce(); ?>>
-	var log_id='<?php print get_filter_request_var('id'); ?>';
-
-	function exportLog() {
-		document.location = 'flowview_schedules.php?action=download&id='+log_id;
-		loadPageNoHeader('flowview_schedules.php?header=false&action=edit&tab=logs&id='+log_id);
-	}
-
 	$(function() {
+		/* the link holds the log entry to download, not the schedule on the page */
 		$('.downloader').on('click', function(event) {
 			event.preventDefault();
-			exportLog();
+			event.stopPropagation();
+			document.location = $(this).attr('href');
 		});
 
 		$('.reportClick').on('click', function(event) {
@@ -848,11 +897,13 @@ function show_schedules(): void {
     $filters = array(
 		'rows' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
 			'pageset' => true,
 			'default' => '-1'
 		],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 		],
 		'filter' => [
@@ -1042,11 +1093,11 @@ function show_schedules(): void {
 			form_alternate_row('line' . $row['id'], true);
 
 			form_selectable_cell('<a class="linkEditMain" href="' . html_escape('flowview_schedules.php?tab=general&action=edit&id=' . $row['id']) . '">' . html_escape($row['title']) . '</a>', $row['id']);
-			form_selectable_cell($row['name'], $row['id']);
+			form_selectable_cell(html_escape($row['name']), $row['id']);
 			form_selectable_cell($sendinterval_arr[$row['sendinterval']] ?? __('%s Seconds', number_format_i18n($row['sendinterval'], 0), 'flowview'), $row['id']);
 			form_selectable_cell($row['start'], $row['id']);
 			form_selectable_cell(date('Y-m-d H:i:00', $row['lastsent']+$row['sendinterval']), $row['id']);
-			form_selectable_cell($row['email'], $row['id']);
+			form_selectable_cell(html_escape($row['email']), $row['id']);
 
 			if (isset($sends[$row['id']])) {
 				form_selectable_cell(number_format_i18n($sends[$row['id']], 0), $row['id'], '', 'right');

@@ -22,6 +22,8 @@ it('loads real DNS constructors without deprecations and preserves nullable opti
 		expect($stdout)->toBe('')->and($stderr)->toBe('');
 		$result = json_decode(file_get_contents($directory . '/result.json'), true, 512, JSON_THROW_ON_ERROR);
 		expect($result['objects'])->toBe(12)->and($result['timeout'])->toBe(2);
+		// an address inet_pton() refuses comes back as it is, instead of a TypeError
+		expect($result['expand'])->toBe(['2001:0db8:0000:0000:0000:0000:0000:0001', 'not-an-address']);
 		expect($result['nullable'])->not->toBeEmpty();
 		foreach ($result['nullable'] as $name => $allowsNull) {
 			expect($allowsNull)->toBeTrue($name);

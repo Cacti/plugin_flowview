@@ -117,8 +117,10 @@ func TestRunQueriesWrapsStats(t *testing.T) {
 const testRange = `["2024-01-01 00:00:00","2024-01-05 00:00:00"]`
 
 func expectSignature(mock sqlmock.Sqlmock, maxDate string, seq int64) {
-	mock.ExpectQuery("SELECT MIN\\(start_time\\) AS min_date, MAX\\(end_time\\) AS max_date, MAX\\(sequence\\) AS max_sequence, COUNT\\(\\*\\) AS row_count FROM `plugin_flowview_raw_2024001`").
-		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence", "row_count"}).AddRow([]byte("2024-01-02 00:00:00.000000"), []byte(maxDate), []byte(strconv.FormatInt(seq, 10)), int64(5)))
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) AS row_count FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"row_count"}).AddRow(int64(5)))
+	mock.ExpectQuery("SELECT MIN\\(start_time\\) AS min_date, MAX\\(end_time\\) AS max_date, MAX\\(sequence\\) AS max_sequence FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow([]byte("2024-01-02 00:00:00.000000"), []byte(maxDate), []byte(strconv.FormatInt(seq, 10))))
 }
 
 func expectSequenceKept(mock sqlmock.Sqlmock) {
@@ -330,14 +332,18 @@ func TestSignatureReadsTheDriversValues(t *testing.T) {
 	eng := NewEngine(flow, nil, nil, defaultSettings())
 
 	// over the binary protocol the counts arrive as int64, and an empty partition has no bounds
-	mock.ExpectQuery("FROM `plugin_flowview_raw_2024001`").
-		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence", "row_count"}).AddRow("2024-01-02 00:00:00", "2024-01-02 23:00:00", int64(7), int64(3)))
+	mock.ExpectQuery("COUNT\\(\\*\\) AS row_count FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"row_count"}).AddRow(int64(3)))
+	mock.ExpectQuery("MAX\\(sequence\\) AS max_sequence FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow("2024-01-02 00:00:00", "2024-01-02 23:00:00", int64(7)))
 	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); !sig.ok || sig.maxSequence != 7 || sig.rowCount != 3 {
 		t.Fatalf("unexpected signature %#v", sig)
 	}
 
-	mock.ExpectQuery("FROM `plugin_flowview_raw_2024001`").
-		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence", "row_count"}).AddRow(nil, nil, nil, int64(0)))
+	mock.ExpectQuery("COUNT\\(\\*\\) AS row_count FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"row_count"}).AddRow(int64(0)))
+	mock.ExpectQuery("MAX\\(sequence\\) AS max_sequence FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow(nil, nil, nil))
 	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); sig.ok {
 		t.Fatalf("an empty partition has no signature")
 	}

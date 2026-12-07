@@ -110,20 +110,26 @@ if ($forcever == '' && $old_version == $current_version && (int) read_config_opt
 	exit(0);
 }
 
-if (!register_process_start('flowview', 'upgrade', 1, 14400)) {
+$registered = register_process_start('flowview', 'upgrade', 1, 14400);
+
+if (!$registered) {
 	if (empty($forcever)) {
 		print 'WARNING: Running process detected.  To override use --forcever' . PHP_EOL;
 		exit(1);
 	}
+
+	print 'WARNING: Running process detected, continuing as --forcever was given' . PHP_EOL;
 }
 
 // a launch registration an earlier build left for a web worker is not needed any more, and must not be signalled
 unregister_process('flowview', 'upgrade_launch', 0);
 
-// release this run however the script ends, including a fatal error
-register_shutdown_function(static function (): void {
-	unregister_process('flowview', 'upgrade', 1);
-});
+// release this run however the script ends, including a fatal error, but never the lock of the run --forcever overrode
+if ($registered) {
+	register_shutdown_function(static function (): void {
+		unregister_process('flowview', 'upgrade', 1);
+	});
+}
 
 cacti_log('Upgrading from v' . $old_version . ' to ' . $current_version, true, 'FLOWVIEW');
 
@@ -265,9 +271,10 @@ function flowview_upgrade($current, $old): void {
 
 			flowview_db_execute('ALTER TABLE plugin_flowview_queries ADD COLUMN template_id int(10) NOT NULL default "-1" AFTER device_id');
 		} else {
-			$col_type = flowview_db_fetch_cell('SELECT COLUMN_TYPE
+			$col_type = (string) flowview_db_fetch_cell('SELECT COLUMN_TYPE
 				FROM information_schema.COLUMNS
-				WHERE TABLE_NAME = "plugin_flowview_queries"
+				WHERE TABLE_SCHEMA = DATABASE()
+				AND TABLE_NAME = "plugin_flowview_queries"
 				AND COLUMN_NAME = "template_id"
 				LIMIT 1');
 
@@ -279,9 +286,10 @@ function flowview_upgrade($current, $old): void {
 		}
 
 		/* check the lastsent default and fix it if required */
-		$col_default = flowview_db_fetch_cell('SELECT COLUMN_DEFAULT
+		$col_default = (string) flowview_db_fetch_cell('SELECT COLUMN_DEFAULT
 			FROM information_schema.COLUMNS
-			WHERE TABLE_NAME = "plugin_flowview_schedules"
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND TABLE_NAME = "plugin_flowview_schedules"
 			AND COLUMN_NAME = "lastsent"
 			LIMIT 1');
 
@@ -622,13 +630,13 @@ function flowview_upgrade($current, $old): void {
 				// the materializer or the poller is altering it, and brings it up to date itself
 				cacti_log('WARNING: Partition ' . $t['TABLE_NAME'] . ' was left as it is, as another process held it for ' . FLOWVIEW_ALTER_LOCK_WAIT . ' seconds', false, 'FLOWVIEW');
 			}
-
-			flowview_db_execute('ALTER TABLE plugin_flowview_arin_information
-				MODIFY COLUMN comments VARCHAR(512) NOT NULL default ""');
-
-			flowview_db_execute('ALTER TABLE plugin_flowview_queries
-				MODIFY COLUMN protocols VARCHAR(255) NOT NULL default ""');
 		}
+
+		flowview_db_execute('ALTER TABLE plugin_flowview_arin_information
+			MODIFY COLUMN comments VARCHAR(512) NOT NULL default ""');
+
+		flowview_db_execute('ALTER TABLE plugin_flowview_queries
+			MODIFY COLUMN protocols VARCHAR(255) NOT NULL default ""');
 
 		if (!flowview_db_column_exists('plugin_flowview_devices', 'bind_address', false)) {
 			flowview_db_execute("ALTER TABLE `plugin_flowview_devices`

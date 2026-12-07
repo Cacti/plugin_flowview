@@ -851,7 +851,13 @@ class Net_DNS2
      */
     public static function expandIPv6($_address)
     {
-        $hex = unpack('H*hex', inet_pton($_address));
+        $packed = inet_pton($_address);
+
+        if ($packed === false) {
+            return $_address;
+        }
+
+        $hex = unpack('H*hex', $packed);
 
         return substr(preg_replace('/([A-f0-9]{4})/', "$1:", $hex['hex']), 0, -1);
     }

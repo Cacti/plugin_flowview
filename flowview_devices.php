@@ -292,7 +292,7 @@ function actions_devices(): void {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			$device_list .= '<li>' . flowview_db_fetch_cell('SELECT name FROM plugin_flowview_devices WHERE id=' . $matches[1]) . '</li>';
+			$device_list .= '<li>' . html_escape((string) flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_devices WHERE id = ?', [$matches[1]])) . '</li>';
 			$device_array[$i] = $matches[1];
 		}
 		$i++;
@@ -318,10 +318,10 @@ function actions_devices(): void {
 				<div><ul class='itemlist'>$device_list</ul></div>
 			</td>
 		</tr>";
-	} elseif (get_nfilter_request_var('drp_action') == '3') { /* Delete */
+	} elseif (get_nfilter_request_var('drp_action') == '3') { /* Disable */
 		print "<tr>
 			<td colspan='2' class='textArea'>
-				<p>" . __('Click \'Continue\' to Delete the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service.', 'flowview') . "</p>
+				<p>" . __('Click \'Continue\' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service.', 'flowview') . "</p>
 				<div><ul class='itemlist'>$device_list</ul></div>
 			</td>
 		</tr>";
@@ -458,9 +458,16 @@ function edit_device(): void {
 	$device = [];
 
 	if (!isempty_request_var('id')) {
-		$device = flowview_db_fetch_row('SELECT *
+		$device = flowview_db_fetch_row_prepared('SELECT *
 			FROM plugin_flowview_devices
-			WHERE id=' . get_request_var('id'), false);
+			WHERE id = ?',
+			[get_request_var('id')]);
+
+		if (!is_array($device) || !cacti_sizeof($device)) {
+			flowview_missing_record_box(__('The Listener %s does not exist.', get_request_var('id'), 'flowview'));
+
+			return;
+		}
 
 		$header_label = __esc('Listener [edit: %s]', $device['name'], 'flowview');
 
@@ -565,10 +572,10 @@ function edit_device(): void {
 					}
 
 					form_alternate_row('line' . $i, true);
-					form_selectable_cell($row['name'], $i);
-					form_selectable_cell($row['ex_addr'], $i);
+					form_selectable_cell(html_escape($row['name']), $i);
+					form_selectable_cell(html_escape($row['ex_addr']), $i);
 					form_selectable_cell(get_colored_device_status($disabled, $status), $i);
-					form_selectable_cell($row['version'], $i, '', 'right');
+					form_selectable_cell(html_escape($row['version']), $i, '', 'right');
 					form_selectable_cell($row['templates'], $i, '', 'right');
 
 					if ($has_profiles) {
@@ -829,7 +836,7 @@ function edit_device(): void {
 					if (cacti_sizeof($items)) {
 						foreach($items as $ti) {
 							print '<tr>';
-							form_selectable_cell($row['ex_addr'], $i);
+							form_selectable_cell(html_escape($row['ex_addr']), $i);
 							form_selectable_cell($row['template_id'], $i);
 							form_selectable_cell($ti['name'], $i);
 							form_selectable_cell(get_colored_field_column($ti['key'] ?? (int) $ti['field_id']), $i);
@@ -891,8 +898,15 @@ function show_devices(): void {
 
 	/* ================= input validation and session storage ================= */
 	$filters = array(
+		'rows' => [
+			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1]],
+			'pageset' => true,
+			'default' => '-1'
+		],
 		'page' => [
 			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => 1]],
 			'default' => '1'
 		],
 		'filter' => [

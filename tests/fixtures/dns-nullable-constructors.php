@@ -37,7 +37,7 @@ $objects = [
 	new Net_DNS2_Header($packet), new Net_DNS2_Question($packet),
 	new Net_DNS2_RR_OPT($packet, null), new Net_DNS2_RR_CERT($packet, null)
 ];
-$result = ['nullable' => $nullable, 'objects' => count($objects), 'timeout' => $objects[2]->timeout, 'coverage' => []];
+$result = ['nullable' => $nullable, 'objects' => count($objects), 'timeout' => $objects[2]->timeout, 'expand' => [Net_DNS2::expandIPv6('2001:db8::1'), Net_DNS2::expandIPv6('not-an-address')], 'coverage' => []];
 if ($driver) {
 	$result['coverage'] = xdebug_get_code_coverage();
 	xdebug_stop_code_coverage();

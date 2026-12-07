@@ -2980,3 +2980,240 @@ describe('finding an alter running on a partition', function () {
 			->and($GLOBALS['__test_config']['flowview_process_privilege_warned'])->toBe(date('Y-m-d'));
 	});
 });
+
+it('only passes a well formed CIDR from an ARIN response to the shell', function () {
+	expect(flowview_is_cidr('192.0.2.0/24'))->toBeTrue()
+		->and(flowview_is_cidr('2001:db8::/32'))->toBeTrue()
+		->and(flowview_is_cidr('192.0.2.0/33'))->toBeFalse()
+		->and(flowview_is_cidr('192.0.2.0/24;id'))->toBeFalse()
+		->and(flowview_is_cidr('$(id)/24'))->toBeFalse()
+		->and(flowview_is_cidr(''))->toBeFalse();
+});
+
+it('neutralizes CSV cells a spreadsheet would run as formulas', function () {
+	expect(flowview_csv_safe('=HYPERLINK("x")'))->toBe("'=HYPERLINK(\"x\")")
+		->and(flowview_csv_safe('@SUM(A1)'))->toBe("'@SUM(A1)")
+		->and(flowview_csv_safe('-5'))->toBe('-5')
+		->and(flowview_csv_safe('host.example.net'))->toBe('host.example.net')
+		->and(flowview_csv_safe(42))->toBe(42);
+});
+
+it('returns a saved Filter only to a FlowView page', function () {
+	expect(flowview_return_page('flowview.php'))->toBe('flowview.php')
+		->and(flowview_return_page('https://evil.example/'))->toBe('flowview.php')
+		->and(flowview_return_page(null))->toBe('flowview.php');
+});
+
+it('cancels only the processes of the query it is given', function () {
+	parallel_database_query_cancel(7);
+
+	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['sql'])->toContain('AND (taskname LIKE ? OR taskname LIKE ?)');
+});
+
+describe('the LIMIT and HAVING of a report', function () {
+	afterEach(function () {
+		$_REQUEST = array();
+	});
+
+	it('takes them from the page, keeping a total equal to the Minimum Bytes', function () {
+		$_REQUEST = array('cutofflines' => '50', 'exclude' => '5', 'cutoffoctets' => '100');
+
+		expect(flowview_query_limits(array('cutofflines' => '30', 'cutoffoctets' => '200')))->toBe(array('LIMIT 5,50', 'HAVING bytes >= 100'));
+
+		$_REQUEST = array('cutofflines' => '999999');
+
+		expect(flowview_query_limits(array()))->toBe(array('LIMIT 9999999999', ''));
+	});
+
+	it('takes them from the saved Filter, only ever as whole numbers', function () {
+		expect(flowview_query_limits(array('cutofflines' => '30', 'cutoffoctets' => '200')))->toBe(array('LIMIT 30', 'HAVING bytes >= 200'))
+			->and(flowview_query_limits(array('cutofflines' => '999999')))->toBe(array('LIMIT 9999999999', ''))
+			->and(flowview_query_limits(array('cutofflines' => '1;DROP', 'cutoffoctets' => '5 OR 1')))->toBe(array('LIMIT 1', 'HAVING bytes >= 5'))
+			->and(flowview_query_limits(array('cutofflines' => '-4')))->toBe(array('LIMIT 1', ''))
+			->and(flowview_query_limits(array()))->toBe(array('LIMIT 20', ''));
+	});
+});
+
+describe('the parallel runner', function () {
+	it('stops the shard workers of a query, and only those', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 3, 'taskname' => 'db_shard_7', 'pid' => 0)));
+
+		parallel_database_shard_cancel(7);
+
+		expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['params'])->toBe(array('flowview', 'db_shard_7'))
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM processes')[0]['params'])->toBe(array(3));
+
+		plugin_test_reset();
+		parallel_database_shard_cancel(8);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM processes'))->toBeEmpty();
+	});
+
+	it('stops waiting on shards that never finish, and stops their workers', function () {
+		if (!function_exists('flowview_launch_workers')) {
+			function flowview_launch_workers($query_id, $threads, $running): void {
+			}
+		}
+
+		$GLOBALS['__test_config']['flowview_parallel_runlimit'] = 1;
+
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 'scheduled');
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('map_range_params' => 'not json', 'finished_shards' => 0, 'total_shards' => 1, 'map_table' => 'map_9', 'md5sum_tables' => 'abc'));
+
+		// the running and unfinished counts never fall to zero
+		for ($i = 0; $i < 5000; $i++) {
+			plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+		}
+
+		$started = microtime(true);
+		$stats   = parallel_database_parent_runner(9);
+
+		expect(microtime(true) - $started)->toBeLessThan(10)
+			->and($stats['shards'])->toBe(0)
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'parallel_database_query_shard_cache')[0]['params'])->toBe(array('abc', 0, 0, 0, 0))
+			->and(implode("\n", $GLOBALS['__test_cacti_log'] ?? array()))->toContain('did not finish its shards within 1 seconds')
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['params'])->toBe(array('flowview', 'db_shard_9'))
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query'))->toBeEmpty();
+	});
+
+	it('has no signature for a partition it can not read', function () {
+		plugin_test_queue_db_result('db_fetch_row', array());
+
+		expect(flowview_partition_signature('plugin_flowview_raw_2024001'))->toBe(array());
+	});
+
+	it('returns empty stats for a query that no longer exists', function () {
+		$GLOBALS['__test_config']['flowview_parallel_runlimit'] = 0;
+
+		expect(parallel_database_parent_runner(9))->toBe(array('threads' => 0, 'shards' => 0, 'cached' => 0, 'total_size' => 0, 'cached_size' => 0))
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'parallel_database_query_shard_cache'))->toBeEmpty();
+	});
+});
+
+it('says that a record being edited does not exist', function () {
+	if (!function_exists('html_start_box')) {
+		function html_start_box($title) {
+			print "<table title='$title'>";
+		}
+
+		function html_end_box() {
+			print '</table>';
+		}
+	}
+
+	ob_start();
+	flowview_missing_record_box('The Schedule <5> does not exist.');
+
+	expect(ob_get_clean())->toContain('<em>The Schedule &lt;5&gt; does not exist.</em>');
+});
+
+describe('the IRR and ARIN downloads', function () {
+	beforeEach(function () {
+		$this->dir = sys_get_temp_dir() . '/fv-test-' . bin2hex(random_bytes(8));
+		mkdir($this->dir, 0700);
+	});
+
+	afterEach(function () {
+		foreach (glob($this->dir . '/*') ?: array() as $file) {
+			unlink($file);
+		}
+
+		rmdir($this->dir);
+	});
+
+	it('downloads a file with the curl handle, and says when it can not', function () {
+		file_put_contents($this->dir . '/remote.db.gz', 'payload');
+
+		$ch = curl_init();
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+		expect(flowview_irr_download($ch, 'file://' . $this->dir . '/remote.db.gz', $this->dir . '/local.db.gz'))->toBe(0)
+			->and(file_get_contents($this->dir . '/local.db.gz'))->toBe('payload')
+			->and(flowview_irr_download($ch, 'file://' . $this->dir . '/missing.db.gz', $this->dir . '/other.db.gz'))->toBe(1)
+			->and(flowview_irr_download($ch, 'file://' . $this->dir . '/remote.db.gz', $this->dir . '/no/such/dir.gz'))->toBe(1);
+
+		// the handle returns bodies again afterwards, for the next serial
+		curl_setopt($ch, CURLOPT_URL, 'file://' . $this->dir . '/remote.db.gz');
+
+		expect(curl_exec($ch))->toBe('payload');
+	});
+
+	it('imports an IRR source from a mirror without a shell', function () {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode("route: 192.0.2.0/24\norigin: AS64500\nsource: ALTDB\n\n"));
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->toBe('42');
+	});
+
+	it('reads the owner of an address from ARIN, and its origin from whois with every argument quoted', function () {
+		$whois = $this->dir . '/whois';
+		file_put_contents($whois, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($this->dir . '/args') . "\necho 'origin:   AS64500'\n");
+		chmod($whois, 0700);
+
+		$GLOBALS['__test_config']['flowview_path_whois']     = $whois;
+		$GLOBALS['__test_config']['flowview_whois_provider'] = 'whois.example;touch ' . $this->dir . '/pwned';
+
+		file_put_contents($this->dir . '/192.0.2.1', json_encode(array('net' => array(
+			'name'      => array('$' => 'EXAMPLE-NET'),
+			'netBlocks' => array('netBlock' => array('startAddress' => array('$' => '192.0.2.0'), 'cidrLength' => array('$' => '24'), 'endAddress' => array('$' => '192.0.2.255'), 'description' => array('$' => 'Direct Allocation'))),
+		))));
+
+		plugin_test_queue_db_result('db_fetch_cell_prepared', '');
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 11);
+
+		$owner = flowview_get_owner_from_arin('192.0.2.1', 'file://' . $this->dir . '/');
+		$saved = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_arin_information')[0]['params'];
+
+		expect($owner)->toBe(array('dns_name' => 'ip-192-0-2-1.example-net.net', 'arin_id' => 11))
+			->and(array_slice($saved, 0, 6))->toBe(array('192.0.2.0/24', '192.0.2.0/24 - 192.0.2.255', 'EXAMPLE-NET', '', 'Direct Allocation', 'AS64500'))
+			->and(array_slice($saved, 6, 5))->toBe(array(0, 0, '', '', ''))
+			->and(file($this->dir . '/args', FILE_IGNORE_NEW_LINES))->toBe(array('-h', 'whois.example;touch ' . $this->dir . '/pwned', '192.0.2.0/24'))
+			->and(file_exists($this->dir . '/pwned'))->toBeFalse();
+	});
+
+	it('reads the first of several ARIN net blocks with every optional key', function () {
+		file_put_contents($this->dir . '/198.51.100.1', json_encode(array('net' => array(
+			'name'             => array('$' => 'LIST-NET'),
+			'registrationDate' => array('$' => '2020-01-02T00:00:00-05:00'),
+			'updateDate'       => array('$' => '2021-01-02T00:00:00-05:00'),
+			'parentNetRef'     => array('@name' => 'PARENT'),
+			'originASes'       => array('originAS' => array('$' => 'AS64501')),
+			'comment'          => array('line' => array('$' => 'BEGIN CERTIFICATE')),
+			'rdapRef'          => array('$' => 'https://rdap.example/1'),
+			'ref'              => array('$' => 'https://whois.example/1'),
+			'netBlocks'        => array('netBlock' => array(
+				array('startAddress' => array('$' => '198.51.100.0'), 'cidrLength' => array('$' => '25'), 'endAddress' => array('$' => '198.51.100.127')),
+				array('startAddress' => array('$' => '198.51.100.128'), 'cidrLength' => array('$' => '25')),
+			)),
+		))));
+
+		flowview_get_owner_from_arin('198.51.100.1', 'file://' . $this->dir . '/');
+
+		$saved = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_arin_information')[0]['params'];
+
+		expect(array_slice($saved, 0, 6))->toBe(array('198.51.100.0/25', '198.51.100.0/25 - 198.51.100.127', 'LIST-NET', 'PARENT', '', 'AS64501'))
+			->and($saved[6])->toBe(strtotime('2020-01-02T00:00:00-05:00'))
+			->and($saved[7])->toBe(strtotime('2021-01-02T00:00:00-05:00'))
+			->and(array_slice($saved, 8, 3))->toBe(array('', 'https://rdap.example/1', 'https://whois.example/1'));
+	});
+});
+
+it('escapes the Filter name in a chart title', function () {
+	if (!function_exists('html_start_box')) {
+		function html_start_box($title) {
+			print "<table title='$title'>";
+		}
+
+		function html_end_box() {
+			print '</table>';
+		}
+	}
+
+	ob_start();
+	flowview_draw_chart('bytes', '<img src=x onerror=alert(1)>');
+	$html = ob_get_clean();
+
+	expect($html)->not->toContain('<img')
+		->and($html)->toContain('&lt;img src=x onerror=alert(1)&gt;');
+});

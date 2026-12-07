@@ -37,9 +37,12 @@ $tables = flowview_db_fetch_assoc('SHOW TABLES');
 
 if (cacti_sizeof($tables)) {
 	foreach($tables as $t) {
-		if (strpos($t['Tables_in_' . $flowviewdb_default], 'plugin_flowview_raw') !== false) {
-			print "Altering Table " . $t['Tables_in_' . $flowviewdb_default] . PHP_EOL;
-			flowview_db_execute("ALTER TABLE " . $t['Tables_in_' . $flowviewdb_default] . "
+		// SHOW TABLES names its one column after the database it lists
+		$table = (string) reset($t);
+
+		if (strpos($table, 'plugin_flowview_raw') !== false) {
+			print "Altering Table " . $table . PHP_EOL;
+			flowview_db_execute("ALTER TABLE " . $table . "
 				MODIFY COLUMN src_domain VARCHAR(256) NOT NULL DEFAULT '',
 				MODIFY COLUMN src_rdomain VARCHAR(40) NOT NULL DEFAULT '',
 				MODIFY COLUMN src_rport VARCHAR(20) NOT NULL DEFAULT '',

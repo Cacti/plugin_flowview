@@ -206,7 +206,7 @@ function sig_handler($signo): void {
 		case SIGINT:
 			cacti_log('WARNING: Flowview Database Parallel Poller terminated by user', false, 'BOOST');
 
-			if ($shard_id) {
+			if ($shard_id !== false) {
 				unregister_process('flowview', "db_shard_{$query_id}", $shard_id, (int) getmypid());
 			} else {
 				unregister_process('flowview', "db_query_{$query_id}", 0, (int) getmypid());

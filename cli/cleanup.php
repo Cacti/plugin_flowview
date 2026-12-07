@@ -47,7 +47,9 @@ if (cacti_sizeof($processes)) {
 	foreach($processes as $p) {
 		print "WARNING: Cleaning Process with Task Name:{$p['taskname']} and PID:{$p['pid']}" . PHP_EOL;
 
-		posix_kill($p['pid'], SIGINT);
+		if ($p['pid'] > 0 && function_exists('posix_kill')) {
+			posix_kill((int) $p['pid'], SIGINT);
+		}
 
 		db_execute_prepared('DELETE FROM processes WHERE id = ?', [$p['id']]);
 	}

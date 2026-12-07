@@ -49,18 +49,10 @@ print 'NOTE: Starting Flow Collection' . PHP_EOL;
 
 flowview_connect();
 
-$devices = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices');
-$legacy  = flowview_db_fetch_cell('SELECT COUNT(*) FROM plugin_flowview_devices WHERE cmethod = 1');
+include_once($cacti_base . '/plugins/flowview/includes/capture.php');
 
-if (!empty($devices)) {
-	foreach ($devices as $device) {
-		$php_binary = read_config_option('path_php_binary');
-		print "NOTE: Launching cacti-flow-capture as '" . $cacti_base . '/plugins/flowview/flow_collector.php --listener-id=' . $device['id'] . "'" . PHP_EOL;
-
-		exec_background($php_binary, ' -q ' . $cacti_base . '/plugins/flowview/flow_collector.php --listener-id=' . $device['id']);
-
-	}
-} else {
+/* as on Linux, only the enabled Listeners are launched */
+if (!flowview_capture_launch_listeners($cacti_base, false)) {
 	print 'NOTE: No Flow Capture Listeners configured' . PHP_EOL;
 }
 

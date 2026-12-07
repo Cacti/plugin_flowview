@@ -5,6 +5,20 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* security: Escape Filter, Schedule, Listener and exporter names where they are shown, so a name, or the reverse DNS name of an exporter, can not run script in another user's browser
+* security: Escape the whois and wget arguments, check the CIDR from the ARIN response before it reaches the shell, and pass the proxy credentials to wget in a private wgetrc rather than on the command line
+* security: Validate the Listener page's rows, the sort field of a printed report, and the Minimum Bytes and Maximum Rows of a saved Filter before they reach the SQL
+* security: Show and download only FlowView's own Scheduled Report logs, write the exports as CSV with formula cells neutralized, and return a saved Filter only to a FlowView page
+* issue: Searching the Schedule Logs no longer fails with an SQL error, and the natural sort of IP and route columns on the Databases page works (#350)
+* issue: A saved Filter's Minimum Bytes keeps totals at or above it in Scheduled Reports, as on the page, and downloading a Schedule Log fetches only that log (#351)
+* issue: An empty or missing Schedule Log, Schedule or Listener no longer raises a TypeError or warnings, the TCP listener reads from the accepted connection and splits IPFIX messages on their length, and unchecked ARIN keys no longer warn (#352)
+* issue: Fix the open ended packet size bucket of the Summary report, the cancel of a parallel query matching other queries' shards, a parent runner that waited forever on a dead shard, negative LIMITs, the Save As of a Filter, and the Databases, Listeners and Filters page bugs (#370)
+* issue: A new exporter no longer clears every exporter's templates, the retention drop works out its cutoff from the calendar, shard 0 releases its own lock, the service only stops its own collectors and checks the web user, and the FreeBSD service only launches enabled Listeners (#371)
+* issue: Fix the PHP 8 TypeErrors and deprecations in Net_DNS2, the upgrade, setup and CLI scripts, and stop --forcever releasing the lock of the upgrade it overrode (#372)
+* issue: Date template flows from their absolute times, or the exporter boot time, before the uptimes, in milliseconds, across an uptime wrap, and never with a start after the end (#367, #328)
+* issue: Read the shard cache's partition count in its own statement, so InnoDB answers the bounds from the index ends instead of scanning the partition (#368)
+* issue: A Scheduled Report whose Filter is disabled is not queued, its skip is logged as a warning, and Send Now says it was not sent (#369)
+
 * issue: Give the Filters the enabled column their Enable and Disable actions set, also on an install already at this version, show whether each Filter is enabled on the Filters page, offer only enabled Filters for reports, new Scheduled Reports and the default Filter, skip the Scheduled Reports of a disabled Filter, and stop materializing a disabled Filter until it is enabled again, when a materialization starts to catch it up (#296)
 * issue: Run the queued FlowView Scheduled Report that Cacti 1.3's reports_run() passes as --queue-id, so Scheduled Reports are sent again on Cacti 1.3, while Cacti 1.2 keeps passing it as --report-id (#296)
 * issue: Remove a FlowView Scheduled Report that a scheduler which ended left running in the queue, as its Schedule was never queued again (#296)
