@@ -3109,8 +3109,8 @@ it('says that a record being edited does not exist', function () {
 
 describe('the IRR and ARIN downloads', function () {
 	beforeEach(function () {
-		$this->dir = sys_get_temp_dir() . '/fv-test-' . getmypid() . '-' . mt_rand();
-		mkdir($this->dir);
+		$this->dir = sys_get_temp_dir() . '/fv-test-' . bin2hex(random_bytes(8));
+		mkdir($this->dir, 0700);
 	});
 
 	afterEach(function () {
@@ -3149,7 +3149,7 @@ describe('the IRR and ARIN downloads', function () {
 	it('reads the owner of an address from ARIN, and its origin from whois with every argument quoted', function () {
 		$whois = $this->dir . '/whois';
 		file_put_contents($whois, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($this->dir . '/args') . "\necho 'origin:   AS64500'\n");
-		chmod($whois, 0755);
+		chmod($whois, 0700);
 
 		$GLOBALS['__test_config']['flowview_path_whois']     = $whois;
 		$GLOBALS['__test_config']['flowview_whois_provider'] = 'whois.example;touch ' . $this->dir . '/pwned';
