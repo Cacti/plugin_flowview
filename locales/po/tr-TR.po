@@ -1647,10 +1647,6 @@ msgstr "Hedef"
 msgid "TOS"
 msgstr "Kullanım Koşulları"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "Hedef Öneki"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "Başlangıç Zamanı"
@@ -2411,8 +2407,9 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "Alt Ağ Filtresi: %s bir değer CIDR biçimi değil"
 
 #: includes/functions.php
@@ -3647,6 +3644,9 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "Hedef Öneki"
 
 #~ msgid "Select a Listener"
 #~ msgstr "Raporları Yazdır"
