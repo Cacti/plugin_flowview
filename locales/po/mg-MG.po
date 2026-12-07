@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-06 22:53-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Malagasy\n"
@@ -941,6 +941,12 @@ msgid "Materialize"
 msgstr "Ampivaingano"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Cancel Materialization"
+msgstr "Fampivainganana"
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr "Tsy azo fantarina ny fanalahidy tahirin'ireo Sivana, ka tsy nisy voafafa."
 
@@ -949,30 +955,49 @@ msgstr "Tsy azo fantarina ny fanalahidy tahirin'ireo Sivana, ka tsy nisy voafafa
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Nanesotra sombiny voatahiry %s izay tsy nifanaraka tamin'ny Sivana."
 
+#: flowview_filters.php includes/materialize_queue.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "The Filter was disabled."
+msgstr "Voafafa ny Sivana"
+
 #: flowview_filters.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Misy fiantraikany amin'ny vokatra voatahiriny ny fanovana natao tamin'ity Sivana ity, ka natomboka any ambadika ny fanatanterahana azy. Aseho ao amin'ny pejy Sivana ny fandrosoany ary taterina ao amin'ny diarin'i Cacti ny vokany."
+
+#: flowview_filters.php
+#, fuzzy, php-format
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr "Misy fiantraikany amin'ny vokatra voatahiriny ny fanovana natao tamin'ity Sivana ity, ka natomboka any ambadika ny fanatanterahana azy. Aseho ao amin'ny pejy Sivana ny fandrosoany ary taterina ao amin'ny diarin'i Cacti ny vokany."
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
-msgstr "Natomboka tany ambadika ny fampivainganana Sivana %d.  Sivana %d no efa eo am-pampivainganana.  Voarakitra ao amin'ny tatitr'asa Cacti ny valiny."
-
-#: flowview_filters.php
-#, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr "Natomboka tany ambadika ny fampivainganana Sivana %d.  Voarakitra ao amin'ny tatitr'asa Cacti ny valiny."
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
-msgstr "Efa ao anatin'ny fanatontosana ny Sivana voafidy. Andramo indray azafady rehefa vita izany."
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
+msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
 msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "None of the selected Filter(s) are queued or being materialized."
+msgstr "Efa ao anatin'ny fanatontosana ny Sivana voafidy. Andramo indray azafady rehefa vita izany."
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -987,7 +1012,15 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "Tsindrio ny 'Tohizo' mba hampavitrika ireto Sivana manaraka ireto."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr "Tsindrio ny 'Tohizo' mba hamokatra mialoha ireto Sivana manaraka ireto any ambadika, miaraka amin'ny NAT mandeha sy maty, ho an'ny angon'ny fikorianana manontolo. Hodiavina ireo fizarazarana efa vita sy marina. Mety haharitra ela izany raha lehibe ny tahirin-kevitra. Hodiavina ny Sivana izay efa eo am-pamokarana mialoha."
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
 msgstr "Tsindrio ny 'Tohizo' mba hamokatra mialoha ireto Sivana manaraka ireto any ambadika, miaraka amin'ny NAT mandeha sy maty, ho an'ny angon'ny fikorianana manontolo. Hodiavina ireo fizarazarana efa vita sy marina. Mety haharitra ela izany raha lehibe ny tahirin-kevitra. Hodiavina ny Sivana izay efa eo am-pamokarana mialoha."
 
 #: flowview_filters.php
@@ -2110,13 +2143,21 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "Ireo fanovana ireo dia misy fiantraikany amin'ny vokatra voatahiry anatin'ny cache ho an'ity Sivana ity. Ny fitahirizana azy dia manomboka fananganana any ambadika hanamboarana azy ireo indray. Tsindrio ny 'Tohizo' hitahirizana ny Sivana, na 'Foano' hanohizana ny fanovana azy."
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Misy fiantraikany amin'ny vokatra voatahiriny ny fanovana natao tamin'ity Sivana ity, ka natomboka any ambadika ny fanatanterahana azy. Aseho ao amin'ny pejy Sivana ny fandrosoany ary taterina ao amin'ny diarin'i Cacti ny vokany."
 
 #: includes/functions.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "Misy fiantraikany amin'ny vokatra voatahiriny ny fanovana natao tamin'ity Sivana ity, ka natomboka any ambadika ny fanatanterahana azy. Aseho ao amin'ny pejy Sivana ny fandrosoany ary taterina ao amin'ny diarin'i Cacti ny vokany."
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Misy fiantraikany amin'ny vokatra voatahiriny ny fanovana natao tamin'ity Sivana ity, ka natomboka any ambadika ny fanatanterahana azy. Aseho ao amin'ny pejy Sivana ny fandrosoany ary taterina ao amin'ny diarin'i Cacti ny vokany."
 
 #: includes/functions.php
@@ -2376,11 +2417,13 @@ msgstr " <new>"
 #: includes/functions.php
 #, fuzzy
 #| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr "Voatahiry ny Fandrindrana Sivana. Natomboka any ambadika ny fanatanterahana ity Sivana ity."
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+#, fuzzy
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr "Voatahiry ny Fandrindrana Sivana. Natomboka any ambadika ny fanatanterahana ity Sivana ity."
 
 #: includes/functions.php
@@ -2491,12 +2534,44 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr "Mbola tsy tanteraka, misy NAT: %s, tsy misy NAT: %s."
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Started at %s."
+msgstr ""
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr "Efa voaavao"
 
 #: includes/functions.php
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
 msgid "Running"
 msgstr "Mandeha"
+
+#: includes/functions.php
+msgid "Restarting"
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Cancel"
+msgid "Cancelling"
+msgstr "Foano"
+
+#: includes/functions.php
+msgid "Failed"
+msgstr ""
 
 #: includes/functions.php
 msgid "Required"
@@ -2690,10 +2765,6 @@ msgid "Not Supported"
 msgstr "Tsy tohanana"
 
 #: includes/functions.php setup.php
-msgid "FlowView"
-msgstr "FlowView"
-
-#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Haingana, tsy voaaro amin'ny fahasimbana)"
 
@@ -2704,6 +2775,14 @@ msgstr "Aria (Haingana, Voaro amin'ny fahasimbana)"
 #: includes/functions.php setup.php
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB (Miadana, Fahafahana mifanindry avo)"
+
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
+msgstr ""
 
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
@@ -3642,6 +3721,14 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+#~ msgstr "Natomboka tany ambadika ny fampivainganana Sivana %d.  Sivana %d no efa eo am-pampivainganana.  Voarakitra ao amin'ny tatitr'asa Cacti ny valiny."
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
+#~ msgstr "Natomboka tany ambadika ny fampivainganana Sivana %d.  Voarakitra ao amin'ny tatitr'asa Cacti ny valiny."
 
 #~ msgid "Destingation Prefix"
 #~ msgstr "Tovona fiafarana"
