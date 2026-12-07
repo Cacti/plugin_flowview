@@ -792,7 +792,7 @@ describe('the Dashboard page timer', function () {
 		expect($guard)->toContain('var timer  = $(grid).data(\'coreTimer\');');
 		expect($guard)->toContain('var observer = new MutationObserver(function() {');
 		expect($guard)->toContain('if ($(gridSelector).length || typeof window.refreshPage !== \'string\' || !match.test(window.refreshPage)) {');
-		expect($guard)->toContain('window.refreshMSeconds = timer.seconds * 1000;');
+		expect($guard)->toContain('window.refreshMSeconds = timer.seconds * 1000 <= 2147483647 ? timer.seconds * 1000 : undefined;');
 		expect($guard)->not->toContain('setInterval');
 		expect($guard)->not->toContain('document.');
 		expect(substr_count($read('includes/dashboard.php'), "data-core-timer=\"' . html_escape((string) json_encode(flowview_dashboard_core_timer())) . '\""))->toBe(1);

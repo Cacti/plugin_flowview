@@ -117,10 +117,12 @@ function flowviewDashGuardPageTimer(grid, gridSelector, match) {
 
 		window.refreshIsLogout = timer.logout === true;
 		window.refreshPage     = timer.page || ((window.urlPath || '/') + 'index.php');
-		window.refreshMSeconds = timer.seconds * 1000;
 
-		// Cacti's "never" timers exceed what setTimeout() accepts and would fire at once.
-		if (window.refreshMSeconds <= 2147483647 && typeof window.setupPageTimeout === 'function') {
+		// Cacti's "never" timers (99999999 s) exceed what setTimeout() accepts and
+		// would fire at once; setupPageTimeout() arms nothing while it is undefined.
+		window.refreshMSeconds = timer.seconds * 1000 <= 2147483647 ? timer.seconds * 1000 : undefined;
+
+		if (typeof window.refreshMSeconds !== 'undefined' && typeof window.setupPageTimeout === 'function') {
 			window.setupPageTimeout();
 		}
 	});
@@ -300,4 +302,9 @@ function initFlowviewDashboard() {
 			});
 		}
 	});
+}
+
+/* Lets the Node regression test (tests/js/page_timer_guard.cjs) load the guard. */
+if (typeof module !== 'undefined' && module.exports) {
+	module.exports = {flowviewDashGuardPageTimer: flowviewDashGuardPageTimer};
 }
