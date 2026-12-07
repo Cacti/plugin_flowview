@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Leaving the Dashboard with Refresh set no longer lets Cacti's page timer load the Dashboard over another page; once the Dashboard leaves the screen the timer is put back to Cacti's default
 * feature: A Dashboard tab, first and the default, of cards built on the shared Card API: Listeners and their collectors, exporters with their record, packet and byte rates, decode errors and unknown templates, flows stored per hour, raw partitions, table sizes, the free space of the database's disk, Filters and their materialization, templates with their fields, and the sampling and interface names exporters report (#344)
 * feature: Key NetFlow v9 and IPFIX templates by exporter, source id or observation domain, and template id, in the collector and in the stored templates, and record options templates too (#338)
 * feature: Learn the sampling rate and interface names exporters send in their options records (#339)
