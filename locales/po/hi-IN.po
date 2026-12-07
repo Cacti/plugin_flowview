@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hindi <https://translate.cacti.net/projects/cacti/flowview/hi/>\n"
@@ -736,6 +736,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "निम्नलिखित NetFlow लिसनर्स को सक्षम करने के लिए 'जारी रखें' पर क्लिक करें। इसके बाद, Cacti आपकी Flow-Capture सेवा को पुनः प्रारंभ करने का प्रयास करेगा।"
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "निम्नलिखित NetFlow लिसनर्स को सक्षम करने के लिए 'जारी रखें' पर क्लिक करें। इसके बाद, Cacti आपकी Flow-Capture सेवा को पुनः प्रारंभ करने का प्रयास करेगा।"
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "आपको कम से कम एक लिसनर चुनना होगा।"
 
@@ -750,6 +756,12 @@ msgstr "सफल सहेजें।  Flowview श्रोता सहे�
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "सफल सहेजें।  फ़्लोव्यू श्रोता सहेजा गया है।  हालाँकि, सेवा प्रवाह कैप्चर नहीं चल रहा है।"
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "फ़िल्टर के लिए उपयोग करने के लिए श्रोता।"
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "यदि Thold प्लगइन स्थापित है, तो आप एक सूचना सूची चुन सकते हैं"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "पूर्ण होने पर रिपोर्ट आ जाएगी।"
 
@@ -1267,6 +1284,11 @@ msgstr "आपको कम से कम एक फ़िल्टर चुन
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "समर्थित नहीं"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (तेज़, क्रैश-सुरक्षित नहीं)"
 
@@ -3224,10 +3250,6 @@ msgstr "फ़िल्टर अद्यतन किया गया है"
 #: setup.php
 msgid "Import/Export"
 msgstr "आयात/निर्यात"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
