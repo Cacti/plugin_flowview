@@ -1651,10 +1651,6 @@ msgstr "יעד"
 msgid "TOS"
 msgstr "תנאי שירות"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "קידומת יעד"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "זמן התחלה"
@@ -2415,8 +2411,9 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "מסנן רשת משנה: %s אינו פורמט CIDR ערכי"
 
 #: includes/functions.php
@@ -3651,6 +3648,9 @@ msgstr "תזרים"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "קידומת יעד"
 
 #~ msgid "Select a Listener"
 #~ msgstr "הדפס דוחות"
