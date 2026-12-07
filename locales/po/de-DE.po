@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: German <https://translate.cacti.net/projects/cacti/flowview/de/>\n"
@@ -736,6 +736,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Klicken Sie auf 'Weiter', um die folgenden NetFlow-Listener zu aktivieren. Danach versucht Cacti, Ihren Flow-Capture-Dienst neu zu starten."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Klicken Sie auf 'Weiter', um die folgenden NetFlow-Listener zu aktivieren. Danach versucht Cacti, Ihren Flow-Capture-Dienst neu zu starten."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Sie müssen mindestens einen Listener auswählen."
 
@@ -750,6 +756,12 @@ msgstr "Speichern erfolgreich.  Der Flowview-Listener wurde gespeichert und der 
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Speichern erfolgreich.  Der Flowview-Listener wurde gespeichert.  Die Ablauferfassung des Diensts wird jedoch nicht ausgeführt."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Der Listener, der für den Filter verwendet werden soll."
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Wenn das Thold-Plugin installiert ist, können Sie eine Benachrichtigungsliste auswählen"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Der Bericht wird nach Fertigstellung zugestellt."
 
@@ -1267,6 +1284,11 @@ msgstr "Sie müssen mindestens einen Filter auswählen."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "Nicht unterstützt"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Schnell, nicht absturzsicher)"
 
@@ -3224,10 +3250,6 @@ msgstr "Der Filter wurde aktualisiert"
 #: setup.php
 msgid "Import/Export"
 msgstr "Import/Export"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
