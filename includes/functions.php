@@ -1066,7 +1066,7 @@ function flowview_delete_filter(): void {
 	raise_message('flow_deleted');
 
 	header('Location: flowview.php?header=false');
-	exit;
+	flowview_exit();
 }
 
 /**

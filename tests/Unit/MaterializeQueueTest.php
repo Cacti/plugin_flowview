@@ -338,3 +338,218 @@ describe('the materialization status on the Filters page', function () {
 			->and($pill)->toContain('Queued at ' . date('Y-m-d H:i:s', 1700000000));
 	});
 });
+describe('the pills of a Filter being worked on', function () {
+	it('says when a running Filter started, and that a changed one restarts or a cancelled one stops', function () {
+		$row = plugin_test_queue_row(array('started' => '1700000000'));
+
+		expect(flowview_get_colored_materialization_status('running', null, $row))->toContain('Started at ' . date('Y-m-d H:i:s', 1700000000))
+			->and(flowview_get_colored_materialization_status('restarting', null, $row))->toContain('Restarting')
+			->and(flowview_get_colored_materialization_status('restarting', null, $row))->toContain('start again under the new settings')
+			->and(flowview_get_colored_materialization_status('cancelling', null, $row))->toContain('Cancelling');
+	});
+});
+describe('the rest of the state machine', function () {
+	it('merges and compares sets of partitions', function () {
+		expect(flowview_mq_merge_set(array('plugin_flowview_raw_2024001'), false))->toBe(array('plugin_flowview_raw_2024001'))
+			->and(flowview_mq_covers(null, array('plugin_flowview_raw_2024001')))->toBeFalse()
+			->and(flowview_mq_state(null))->toBe('');
+	});
+
+	it('keeps the partitions a run works on only for the run that has them', function () {
+		$running = plugin_test_queue_row(array('status' => 'running', 'token' => 'abc'));
+
+		[$row, $outcome] = plugin_test_mq($running, 'resolve', array('token' => 'abc', 'partitions' => array('plugin_flowview_raw_2024001')));
+
+		expect($outcome)->toBe('resolved')
+			->and($row['run_partitions'])->toBe('plugin_flowview_raw_2024001')
+			->and(plugin_test_mq($running, 'resolve', array('token' => 'def'))[1])->toBe('stale')
+			->and(plugin_test_mq(plugin_test_queue_row(), 'finish', array('token' => 'abc'))[1])->toBe('stale')
+			->and(plugin_test_mq($running, 'nothing')[1])->toBe('unknown');
+	});
+
+	it('ends a run as it says, and as failed when it says nothing that is known', function () {
+		$running = plugin_test_queue_row(array('status' => 'running', 'token' => 'abc'));
+
+		[$row, $outcome] = plugin_test_mq($running, 'finish', array('token' => 'abc', 'result' => 'complete'));
+
+		expect($outcome)->toBe('complete')
+			->and($row['status'])->toBe('complete')
+			->and($row['finished'])->toBe(1700000100)
+			->and(plugin_test_mq($running, 'finish', array('token' => 'abc', 'result' => 'bogus'))[1])->toBe('failed');
+	});
+
+	it('still runs the partitions of a run that died along with its follow-up', function () {
+		$running = plugin_test_queue_row(array('status' => 'running', 'token' => 'abc', 'partitions' => 'plugin_flowview_raw_2024001', 'requeue' => '1', 'next_partitions' => 'plugin_flowview_raw_2024002'));
+
+		[$row, $outcome] = plugin_test_mq($running, 'abandon', array('token' => 'abc'));
+
+		expect($outcome)->toBe('requeued')
+			->and($row['partitions'])->toBe('plugin_flowview_raw_2024001,plugin_flowview_raw_2024002');
+	});
+});
+
+describe('the queue in the database', function () {
+	it('writes nothing when a request changes nothing, and gives up when the row keeps changing', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+
+		expect(flowview_mq_apply(4, 'request'))->toBe('already_queued')
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toBeEmpty();
+
+		foreach (range(1, 5) as $try) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+		}
+
+		expect(flowview_mq_apply(4, 'claim', array('token' => 'abc', 'pid' => 1)))->toBe('conflict')
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toHaveCount(5);
+	});
+
+	it('finds only the enabled Filters, and none of no ids', function () {
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => '3')));
+
+		expect(flowview_mq_enabled_filters(array()))->toBe(array())
+			->and(flowview_mq_enabled_filters(array(3, 5)))->toBe(array(3))
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("WHERE id IN (?, ?) AND enabled = 'on'")
+			->and(flowview_materialize_request(array(0, -1)))->toBe(array());
+	});
+
+	it('cancels the Filters it is given', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		expect(flowview_materialize_cancel(array(4, 0, 4), 'why'))->toBe(array(4 => 'cancelled'))
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue')[0]['params'])->toContain('why');
+	});
+
+	it('forgets the Filters that were deleted', function () {
+		flowview_materialize_forget(array(0));
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_materialize_queue'))->toBeEmpty();
+
+		flowview_materialize_forget(array(4, '7', 4));
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_materialize_queue')[0]['params'])->toBe(array(4, 7));
+	});
+
+	it('lists the queue by Filter, and the Filters being worked on', function () {
+		plugin_test_queue_db_result('db_fetch_assoc', array(plugin_test_queue_row(), plugin_test_queue_row(array('query_id' => '7'))));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => '7')));
+
+		expect(array_keys(flowview_mq_rows()))->toBe(array(4, 7))
+			->and(flowview_get_materializing_filters())->toBe(array(7))
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_materialize_queue')[0]['params'])->toBe(array('running', 'cancel'));
+	});
+
+	it('tells a pid that can not be a process as dead, and a process with no command line by whether it can be signalled', function () {
+		expect(flowview_pid_state(0))->toBe('dead');
+
+		if (!function_exists('posix_kill') || !is_dir('/proc/' . getmypid())) {
+			$this->markTestSkipped('procfs and posix are not available.');
+		}
+
+		// a child that has exited and is not reaped yet has no command line, but can still be signalled
+		$child = proc_open(array(PHP_BINARY, '-r', 'usleep(100000);'), array(), $pipes);
+		$pid   = proc_get_status($child)['pid'];
+
+		usleep(600000);
+
+		try {
+			expect(flowview_pid_state($pid, 'materialize_queries.php'))->toBe('alive');
+		} finally {
+			proc_close($child);
+		}
+	});
+});
+
+describe('the runner lease', function () {
+	$idle = array('token' => '', 'pid' => 0, 'host' => '', 'query_id' => 0, 'started' => 0, 'heartbeat' => 0, 'launched' => 0);
+
+	it('is taken when no runner works, kept by the runner that has it, and refused while another works', function () use ($idle) {
+		plugin_test_queue_db_result('db_fetch_row', $idle);
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		expect(flowview_mq_runner_acquire('abc'))->toBeTrue();
+
+		$take = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_runner')[0];
+
+		expect($take['sql'])->toContain('AND token = ?')
+			->and($take['params'][0])->toBe('abc');
+
+		plugin_test_queue_db_result('db_fetch_row', array_merge($idle, array('token' => 'abc', 'heartbeat' => time())));
+		plugin_test_queue_db_result('db_fetch_row', array_merge($idle, array('token' => 'def', 'heartbeat' => time())));
+
+		expect(flowview_mq_runner_acquire('abc'))->toBeTrue()
+			->and(flowview_mq_runner_acquire('abc'))->toBeFalse();
+	});
+
+	it('beats in the lease and in the row of the Filter it works on', function () {
+		flowview_mq_runner_heartbeat('abc', 4);
+		flowview_mq_runner_heartbeat('abc', 0);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_runner'))->toHaveCount(2)
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toHaveCount(1);
+	});
+
+	it('starts no runner when another request started one at the same moment', function () use ($idle) {
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+		plugin_test_queue_db_result('db_fetch_row', $idle);
+		plugin_test_queue_db_result('db_affected_rows', 0);
+
+		expect(flowview_mq_dispatch())->toBeFalse()
+			->and($GLOBALS['__test_exec'])->toBe(array());
+	});
+
+	it('claims the Filter that waited longest, and nothing when none waits or every claim is lost', function () {
+		plugin_test_queue_db_result('db_fetch_cell_prepared', '4');
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+		plugin_test_queue_db_result('db_affected_rows', 1);
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('status' => 'running', 'token' => 'abc')));
+
+		expect(flowview_mq_claim_next('abc')['status'])->toBe('running')
+			->and(flowview_mq_claim_next('abc'))->toBeNull();
+
+		foreach (range(1, 10) as $try) {
+			plugin_test_queue_db_result('db_fetch_cell_prepared', '4');
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('status' => 'running')));
+		}
+
+		expect(flowview_mq_claim_next('abc'))->toBeNull();
+	});
+
+	it('stops a Filter that was cancelled, taken over or deleted', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('status' => 'running', 'token' => 'abc'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('status' => 'cancel', 'token' => 'abc'));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('status' => 'running', 'token' => 'def'));
+
+		expect(flowview_mq_should_stop(4, 'abc'))->toBeFalse()
+			->and(flowview_mq_should_stop(4, 'abc'))->toBeTrue()
+			->and(flowview_mq_should_stop(4, 'abc'))->toBeTrue()
+			->and(flowview_mq_should_stop(4, 'abc'))->toBeTrue();
+	});
+
+	it('cancels a disabled Filter and moves the queue of the earlier releases in, on a poller cycle', function () {
+		// no runner, nothing running, Filter 4 queued but no longer enabled
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => '4')));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+		plugin_test_queue_db_result('db_affected_rows', 1);
+		// the settings queue of an earlier release, and a setting that only looks like it
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('name' => 'FLOWVIEW_REMATERIALIZE_QUEUE_8', 'value' => 'x'),
+			array('name' => 'flowview_rematerialize_queue_9', 'value' => 'tok9'),
+		));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => '9')));
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		expect(flowview_materialize_reap())->toBe(array('reclaimed' => 0, 'cancelled' => 1));
+
+		$deleted = plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings');
+		$queued  = plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue');
+
+		expect(array_column($deleted, 'params'))->toBe(array(array('flowview_rematerialize_queue_9', 'tok9')))
+			->and($queued[0]['params'][0])->toBe(9)
+			->and($queued[0]['params'])->toContain('changed');
+	});
+});

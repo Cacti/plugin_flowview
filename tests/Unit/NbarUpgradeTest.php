@@ -404,6 +404,15 @@ it('creates new raw partitions with the application column', function () {
 	expect(implode(' ', flowview_test_sql('db_execute')))->toContain('`app_id` int(10) unsigned');
 });
 
+it('queues nothing when none of the partitions whose applications changed is cold', function () {
+	$GLOBALS['__test_config']['flowview_parallel_threads'] = '4';
+	$GLOBALS['__test_config']['path_php_binary']           = '/usr/bin/php';
+	plugin_test_queue_db_result('db_fetch_cell', 'parallel_database_query_shard_cache');
+
+	expect(flowview_app_rematerialize(['plugin_flowview_raw_2026065']))->toBe([])
+		->and(flowview_test_sql('db_execute_prepared'))->not->toContain('INSERT IGNORE INTO plugin_flowview_materialize_queue');
+});
+
 it('queues every Filter again for the cold partitions whose applications changed, after a run that has them', function () {
 	$GLOBALS['__test_config']['flowview_parallel_threads'] = '4';
 	$GLOBALS['__test_config']['path_php_binary']           = '/usr/bin/php';
