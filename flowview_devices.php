@@ -779,7 +779,7 @@ function edit_device(): void {
 							</select>
 						</td>
 						<td>
-							<?php print __('Domain', 'flowview');?>
+							<label for='domain'><?php print __('Domain', 'flowview');?></label>
 						</td>
 						<td>
 							<select id='domain'>
