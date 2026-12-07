@@ -64,6 +64,7 @@ if (
 	require_once(__DIR__ . '/functions-pre13.php');
 }
 
+require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
 require_once(__DIR__ . '/geo.php');
@@ -405,6 +406,8 @@ function edit_filter(): void {
 	html_end_box();
 
 	form_save_button($page, 'return');
+
+	print flowview_if_filter_datalist($report);
 
 	$js = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
@@ -3381,7 +3384,7 @@ function flowview_get_chartdata(): void {
 						if (isset($row[$c]) && $c == 'app_id') {
 							$catstring .= ($catstring != '' ? ' / ':'') . flowview_app_name($row[$c]);
 						} elseif (isset($row[$c])) {
-							$catstring .= ($catstring != '' ? ' / ':'') . $row[$c];
+							$catstring .= ($catstring != '' ? ' / ':'') . flowview_if_chart_label($row, $c);
 						} else {
 							cacti_log("ERROR: Unable to process column:$c information for report:$report, type:$type.  Please open a ticket on GitHub", false, 'FLOWVIEW');
 						}
@@ -4321,6 +4324,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 			return true;
 		}
 
+		$span       = (int) $end - (int) $start;
 		$tables     = get_tables_for_query($start, $end);
 		$sql        = '';
 		$all_params = [];
@@ -4382,6 +4386,8 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 				$results = parallel_database_query_run($requests);
 			}
 		}
+
+		$results = flowview_interfaces_decorate($results, $data, $span);
 
 		$output         = $data;
 		$output['data'] = $results;
@@ -4503,6 +4509,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						}
 
 						$table .= '<th class="right">' . __('Bytes/Packet', 'flowview') . '</th>';
+						$table .= flowview_if_utilisation_header($r);
 
 						$table .= '</tr></thead><tbody>';
 					}
@@ -4566,11 +4573,11 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					}
 
 					if (isset($r['src_if'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['src_if']) . '</td>';
+						$table .= flowview_if_cell($r, 'src_if', $data['statistics'] > 0 ? 'left':'right');
 					}
 
 					if (isset($r['dst_if'])) {
-						$table .= '<td class="' . ($data['statistics'] > 0 ? 'left':'right') . '">' . html_escape($r['dst_if']) . '</td>';
+						$table .= flowview_if_cell($r, 'dst_if', $data['statistics'] > 0 ? 'left':'right');
 					}
 
 					if (isset($r['src_as'])) {
@@ -4623,6 +4630,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 						$table .= '<td class="right">0</td>';
 					}
 
+					$table .= flowview_if_utilisation_cell($r);
 					$table .= '</tr>';
 
 					$i++;

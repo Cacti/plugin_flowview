@@ -343,6 +343,31 @@ Filter, or of a report with its settings changed on the report page.  The
 Filter, after you confirm in its dialog.  It keeps everything that matches a Filter, and does nothing when
 the cache keys of a Filter that has a report can not be worked out.
 
+## Interface Names and Utilisation
+
+Flows carry the input and output interfaces as SNMP ifIndex numbers.  FlowView
+shows them by name using the interface data query Cacti already polls.  Each
+Stream (exporter address) is matched to a Cacti Device: the Device chosen for the
+Stream in the 'Cacti Device' column of the Listener's Inbound Streams table, else
+a Device whose hostname is the address, else one whose hostname resolves to it
+(at most 20 DNS lookups a request).  The ifIndex is then looked up in the
+Device's ifName, ifAlias, ifDescr, ifHighSpeed and ifSpeed.  An interface Cacti
+does not know is named from the exporter's own NetFlow/IPFIX options records,
+when FlowView has collected them.
+
+Reports show an interface as `ifName (ifAlias) [ifIndex]`, and the number alone
+when its name is not known.  The rows of a report do not say which exporter they
+came from, so a report of more than one Stream only names an ifIndex that every
+one of its Streams names the same way.  Restrict the Filter to one Stream for
+names on every row.  The CSV export has the names as `src_if_name` and
+`dst_if_name`.
+
+The Input and Output Interface reports of a Filter restricted to one Stream also
+have a Utilisation column: the bytes, in bits, over the timespan of the report,
+as a percentage of the interface speed.  It is N/A for an interface whose speed
+is not known.  The Source and Dest Interface inputs of the Filter page suggest
+the known interfaces of the Filter's Streams.
+
 ## Realms and Menus
 
 The plugin registers two realms, which you grant under Plugin Permissions on the

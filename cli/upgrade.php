@@ -184,6 +184,10 @@ function flowview_upgrade($current, $old): void {
 	// the AS number and country enrichment tables, from any earlier version
 	flowview_geo_create_tables();
 
+	if (!flowview_if_stream_host_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the host_id column to the Streams');
+	}
+
 	global $config, $info;
 
 	if ($current != $old) {

@@ -1324,6 +1324,7 @@ function flowview_setup_table(): void {
 		device_id int(11) unsigned NOT NULL default '0',
 		ex_addr varchar(46) NOT NULL default '',
 		name varchar(64) NOT NULL default '',
+		host_id int(11) unsigned NOT NULL default '0',
 		version varchar(5) NOT NULL default '',
 		app_profile varchar(12) NOT NULL default 'auto',
 		app_profile_detected varchar(12) NOT NULL default '',

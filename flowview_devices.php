@@ -120,6 +120,10 @@ switch (get_request_var('action')) {
 		save_stream_app_profile();
 
 		break;
+	case 'stream_host':
+		save_stream_host();
+
+		break;
 	case 'save':
 		save_device();
 
@@ -173,6 +177,25 @@ function save_stream_app_profile(): void {
 		AND ex_addr = ?
 		AND app_profile = ?',
 		[$device_id, $ex_addr, $profile]) > 0]);
+
+	exit;
+}
+
+/**
+ * Saves the Cacti Device an inbound stream is mapped to, for its interface
+ * names, sent by the Cacti Device selector of the Inbound Streams table.
+ * Called from this script's main request-dispatch switch when
+ * action=stream_host.
+ *
+ * @return void
+ */
+function save_stream_host(): void {
+	header('Content-Type: application/json');
+
+	// Cacti checks the CSRF token of a POST only, so a change of state is never taken from a GET
+	$saved = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && flowview_if_save_stream_host((int) get_filter_request_var('id'), get_nfilter_request_var('ex_addr'), get_nfilter_request_var('host_id'));
+
+	print json_encode(['saved' => $saved]);
 
 	exit;
 }
@@ -536,6 +559,11 @@ function edit_device(): void {
 					'tip'     => __('How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends.', 'flowview')
 				),
 				array(
+					'display' => __('Cacti Device', 'flowview'),
+					'align'   => 'left',
+					'tip'     => __('The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname.', 'flowview')
+				),
+				array(
 					'display' => __('Last Updated', 'flowview'),
 					'align'   => 'right',
 					'tip'     => __('Active Streams update every 5 minutes', 'flowview')
@@ -546,6 +574,8 @@ function edit_device(): void {
 
 			$profiles     = flowview_app_profiles();
 			$has_profiles = flowview_db_column_exists('plugin_flowview_device_streams', 'app_profile', false);
+			$has_hosts    = flowview_db_column_exists('plugin_flowview_device_streams', 'host_id', false);
+			$hosts        = $has_hosts ? flowview_if_host_descriptions() : [];
 
 			if (cacti_sizeof($streams)) {
 				$i = 0;
@@ -597,6 +627,8 @@ function edit_device(): void {
 						form_selectable_cell(__('Upgrade Pending', 'flowview'), $i);
 					}
 
+					form_selectable_cell($has_hosts ? flowview_if_stream_host_select($row, $hosts) : __('Upgrade Pending', 'flowview'), $i);
+
 					form_selectable_cell($row['last_updated'], $i, '', 'right');
 					form_end_row();
 
@@ -617,6 +649,15 @@ function edit_device(): void {
 						id: <?php print (int) $device['id']; ?>,
 						ex_addr: $(this).data('ex-addr'),
 						profile: $(this).val()
+					});
+				});
+
+				$('.fvStreamHost').off('change').on('change', function() {
+					$.post('flowview_devices.php?action=stream_host', {
+						__csrf_magic: csrfMagicToken,
+						id: <?php print (int) $device['id']; ?>,
+						ex_addr: $(this).data('ex-addr'),
+						host_id: $(this).val()
 					});
 				});
 			});
