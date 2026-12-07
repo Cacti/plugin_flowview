@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\n"
@@ -736,6 +736,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "დააჭირეთ ღილაკს 'გაგრძელება' შემდეგი NetFlow მსმენელების ჩასართავად. ამის შემდეგ Cacti შეეცდება გადატვირთოს თქვენი Flow-Capture სერვისი."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "დააჭირეთ ღილაკს 'გაგრძელება' შემდეგი NetFlow მსმენელების ჩასართავად. ამის შემდეგ Cacti შეეცდება გადატვირთოს თქვენი Flow-Capture სერვისი."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "უნდა აირჩიოთ მინიმუმ ერთი მსმენელი."
 
@@ -750,6 +756,12 @@ msgstr "შენახვა წარმატებულია. Flowview მ
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "შენახვა წარმატებულია. Flowview მსმენელი შენახულია. თუმცა, სერვისი flow-capture არ მუშაობს."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "ფილტრისთვის გამოსაყენებელი მსმენელი."
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "თუ Thold მოდული დაინსტალირებულია, შეგიძლიათ აირჩიოთ შეტყობინებების სია"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "ანგარიში დასრულებისთანავე მოვა."
 
@@ -1267,6 +1284,11 @@ msgstr "უნდა აირჩიოთ მინიმუმ ერთი �
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2672,6 +2694,10 @@ msgid "Not Supported"
 msgstr "მხარდაჭერილი არაა"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "Flowview"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (სწრაფი, ავარიისადმი არამდგრადი)"
 
@@ -3223,10 +3249,6 @@ msgstr "ფილტრი განახლდა"
 #: setup.php
 msgid "Import/Export"
 msgstr "შეტანა / გატანა"
-
-#: setup.php
-msgid "FlowView"
-msgstr "Flowview"
 
 #: setup.php
 msgid "Databases"
