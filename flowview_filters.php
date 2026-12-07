@@ -42,7 +42,8 @@ $sched_actions = array(
 	1 => __('Delete', 'flowview'),
 	3 => __('Disable', 'flowview'),
 	4 => __('Enable', 'flowview'),
-	5 => __('Materialize', 'flowview')
+	5 => __('Materialize', 'flowview'),
+	7 => __('Cancel Materialization', 'flowview')
 );
 
 switch (get_request_var('action')) {
@@ -138,37 +139,51 @@ function actions_filters(): void {
 					// as when a single Filter is deleted, its Schedules go with it
 					flowview_db_execute_prepared('DELETE FROM plugin_flowview_schedules WHERE query_id = ?', [$selected_items[$i]]);
 				}
+
+				// a run working on one of them sees its queue row is gone and stops
+				flowview_materialize_forget($selected_items);
 			} elseif (get_nfilter_request_var('drp_action') == '3') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
 					flowview_db_execute_prepared("UPDATE plugin_flowview_queries SET enabled='' WHERE id = ?", [$selected_items[$i]]);
 				}
+
+				flowview_materialize_cancel($selected_items, __('The Filter was disabled.', 'flowview'));
 			} elseif (get_nfilter_request_var('drp_action') == '4') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
 					flowview_db_execute_prepared("UPDATE plugin_flowview_queries SET enabled='on' WHERE id = ?", [$selected_items[$i]]);
 				}
 
 				// a Filter is not materialized while it is disabled, so it catches up now
-				if (cacti_sizeof(flowview_launch_materialize($selected_items))) {
-					raise_message('flowview_materialize', __('The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
+				if (cacti_sizeof(array_intersect(flowview_materialize_request($selected_items, [], 'normal', 'enabled'), ['queued', 'already_queued', 'already_running', 'followup']))) {
+					raise_message('flowview_materialize', __('The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '5') {
-				$enabled_items = array_values(array_filter($selected_items, fn ($id) => flowview_filter_is_enabled((int) $id)));
-				$disabled      = cacti_count($selected_items) - cacti_sizeof($enabled_items);
+				$outcomes = flowview_materialize_request($selected_items, [], 'normal', 'user');
+				$counts   = array_count_values($outcomes);
+				$queued   = $counts['queued'] ?? 0;
+				$waiting  = $counts['already_queued'] ?? 0;
+				$running  = ($counts['already_running'] ?? 0) + ($counts['followup'] ?? 0) + ($counts['restarting'] ?? 0);
+				$disabled = $counts['disabled'] ?? 0;
 
-				// the launch is noted, so the page shows the filters as running before the script registers them
-				$started = cacti_sizeof($enabled_items) ? flowview_launch_materialize($enabled_items) : [];
-				$skipped = cacti_sizeof($enabled_items) - cacti_sizeof($started);
+				if ($queued > 0) {
+					raise_message('flowview_materialize', __('%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log.', $queued, 'flowview'), MESSAGE_LEVEL_INFO);
+				}
 
-				if (cacti_sizeof($started) && $skipped > 0) {
-					raise_message('flowview_materialize', __('Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log.', cacti_sizeof($started), $skipped, 'flowview'), MESSAGE_LEVEL_INFO);
-				} elseif (cacti_sizeof($started)) {
-					raise_message('flowview_materialize', __('Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log.', cacti_sizeof($started), 'flowview'), MESSAGE_LEVEL_INFO);
-				} elseif (cacti_sizeof($enabled_items)) {
-					raise_message('flowview_materialize', __('The selected Filter(s) are already being materialized.  Please try again once that has finished.', 'flowview'), MESSAGE_LEVEL_WARN);
+				// asking again does not start another run of the same Filter
+				if ($waiting + $running > 0) {
+					raise_message('flowview_materialize_busy', __('%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run.', $waiting, $running, 'flowview'), MESSAGE_LEVEL_WARN);
 				}
 
 				if ($disabled > 0) {
 					raise_message('flowview_materialize_disabled', __('%d disabled Filter(s) were not materialized.  Enable them to materialize them.', $disabled, 'flowview'), MESSAGE_LEVEL_WARN);
+				}
+			} elseif (get_nfilter_request_var('drp_action') == '7') {
+				$counts = array_count_values(flowview_materialize_cancel($selected_items, __('Cancelled by %s.', get_username($_SESSION['sess_user_id'] ?? 0), 'flowview')));
+
+				if (($counts['cancelled'] ?? 0) + ($counts['cancelling'] ?? 0) > 0) {
+					raise_message('flowview_materialize_cancel', __('%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept.', $counts['cancelled'] ?? 0, $counts['cancelling'] ?? 0, 'flowview'), MESSAGE_LEVEL_INFO);
+				} else {
+					raise_message('flowview_materialize_cancel', __('None of the selected Filter(s) are queued or being materialized.', 'flowview'), MESSAGE_LEVEL_WARN);
 				}
 /*			} elseif (get_nfilter_request_var('drp_action') == '2') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
@@ -227,7 +242,14 @@ function actions_filters(): void {
 	} elseif (get_nfilter_request_var('drp_action') == '5') { /* Materialize */
 		print "<tr>
 			<td colspan='2' class='textArea'>
-				<p>" . __('Click \'Continue\' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped.', 'flowview') . "</p>
+				<p>" . __('Click \'Continue\' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again.', 'flowview') . "</p>
+				<ul>$filter_list</ul>
+			</td>
+		</tr>";
+	} elseif (get_nfilter_request_var('drp_action') == '7') { /* Cancel Materialization */
+		print "<tr>
+			<td colspan='2' class='textArea'>
+				<p>" . __('Click \'Continue\' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped within a few seconds, or within about 20 seconds when it is waiting on the database.  The partitions that were already materialized are kept.', 'flowview') . "</p>
 				<ul>$filter_list</ul>
 			</td>
 		</tr>";
@@ -502,7 +524,7 @@ function show_filters(): void {
 		$tables     = flowview_get_partition_tables();
 		$cold       = flowview_get_cold_partitions($tables);
 		$partitions = cacti_sizeof($tables);
-		$materializing = flowview_get_materializing_filters();
+		$materializing = flowview_mq_rows();
 		$requests   = flowview_get_running_requests();
 		$md5sums_by = [];
 
@@ -516,10 +538,15 @@ function show_filters(): void {
 			$md5sums = $md5sums_by[(int) $filter['id']];
 			$cached  = $cached_by[(int) $filter['id']];
 			$queries = flowview_count_running_queries($md5sums, $requests);
+			$row     = $materializing[(int) $filter['id']] ?? null;
+			$queue   = flowview_mq_state($row);
 
-			/* only the filters being materialized, or with a query running, are running */
-			$running = in_array((int) $filter['id'], $materializing, true) || $queries > 0;
-			$status  = flowview_materialization_status($cached['nat'], $cached['non_nat'], $cold, $running);
+			/* a query of the filter run from outside the queue, such as from the command line, shows it as running when it is not up to date */
+			if ($row === null || !flowview_mq_is_active((string) $row['status'])) {
+				$queue = $queries > 0 ? true : $queue;
+			}
+
+			$status  = flowview_materialization_status($cached['nat'], $cached['non_nat'], $cold, $queue);
 			$missing = flowview_get_missing_partitions($cached['nat'], $cached['non_nat'], $cold);
 
 			form_alternate_row('line' . $filter['id'], true);
@@ -531,7 +558,7 @@ function show_filters(): void {
 			} else {
 				form_selectable_cell("<span class='deviceDisabled'><b>" . __('No', 'flowview') . '</b></span>', $filter['id'], '', 'right');
 			}
-			form_selectable_cell(trim(flowview_get_colored_materialization_status($status, $missing) . ' ' . flowview_get_colored_running_queries($queries, flowview_count_running_queries_by_mode($md5sums, $requests))), $filter['id'], '', 'center');
+			form_selectable_cell(trim(flowview_get_colored_materialization_status($status, $missing, $row) . ' ' . flowview_get_colored_running_queries($queries, flowview_count_running_queries_by_mode($md5sums, $requests))), $filter['id'], '', 'center');
 
 			if (empty($filter['device'])) {
 				form_selectable_cell(__('All', 'flowview'), $filter['id']);

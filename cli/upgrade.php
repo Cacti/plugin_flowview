@@ -175,6 +175,11 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to add the enabled column to the Filters');
 	}
 
+	// the materialization queue replaces the per-Filter process registrations and the settings queue
+	flowview_mq_ensure();
+	flowview_mq_migrate_settings_queue();
+	set_config_option('flowview_materialize_launched', '');
+
 	global $config, $info;
 
 	if ($current != $old) {

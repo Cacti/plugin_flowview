@@ -5,6 +5,10 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Stop materializations of the same Filter stacking up: the poller deleted the registration of a materialization that was still running, as Cacti's cacti_process_still_running() compares a process with the script that asks, so the next launch started the same Filter again; a running parallel query of another script is no longer taken for gone either (#376)
+* feature: Queue materializations in plugin_flowview_materialize_queue, one entry per Filter that asking again never duplicates, worked through one Filter at a time by a single runner with a heartbeat lease; a changed Filter stops its run and is queued again under its new settings, partitions that rotate while it runs follow it, a disabled Filter is cancelled, a deleted one is dropped, and the Filter of a runner that died is queued again, up to three tries; the Filters page shows Queued, Running, Restarting, Cancelling and Failed (#377)
+* feature: Add a Cancel Materialization action to the Filters page that takes a Filter off the queue or stops its run, keeping what it already cached (#378)
+* feature: Share one scan of a cold partition between parallel query requests that cache it for the same map query, instead of each scanning it (#379)
 * issue: Report the Summary of an empty partition without an SQL error, as its per partition sums are no longer NULL (#231)
 * issue: Name the "Save Flow Filter" translations of he-IL and vi-VN correctly, and drop the obsolete "Destingation Prefix" and "value CIDR" template strings (#313)
 * issue: Date NetFlow v5 flows from their uptimes in milliseconds, across an uptime wrap, with a six digit fraction (#328)

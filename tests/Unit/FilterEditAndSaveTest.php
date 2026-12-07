@@ -101,18 +101,23 @@ describe('saving a Filter from its editor', function () {
 		unset($_REQUEST['panel_bytes'], $_REQUEST['panel_packets'], $_REQUEST['panel_flows'], $_REQUEST['usenat']);
 	});
 
-	it('starts a materialization in the background and says so when the cache is affected', function () {
+	it('queues a materialization in the background and says so when the cache is affected', function () {
 		$_REQUEST['sourceip'] = '10.0.0.2';
 
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 4)));
+		plugin_test_queue_db_result('db_affected_rows', 1);
 
 		expect(fn () => save_filter())->toThrow(FlowviewTestExit::class);
 
-		/* the materialization of the saved Filter was launched */
-		expect($GLOBALS['__test_exec'])->toHaveCount(1)
-			->and($GLOBALS['__test_exec'][0][1])->toContain('--query-id=4')
+		$queued = plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue');
+
+		/* the saved Filter was queued, as a change */
+		expect($queued)->toHaveCount(1)
+			->and($queued[0]['params'][0])->toBe(4)
+			->and($queued[0]['params'])->toContain('changed')
 			->and($GLOBALS['__test_messages'][0][0])->toBe('flowview_materialize_started')
-			->and($GLOBALS['__test_messages'][0][1])->toContain('materialization')
+			->and($GLOBALS['__test_messages'][0][1])->toContain('queued for materialization')
 			->and(isset($_SESSION['flowview_rematerialize_saved']))->toBeFalse();
 	});
 
@@ -132,27 +137,28 @@ describe('saving a Filter from its editor', function () {
 			->and(array_column($GLOBALS['__test_messages'], 0))->not->toContain('flowview_materialize_queued');
 	});
 
-	it('queues a fresh materialization and says so when one is already running for the Filter', function () {
+	it('stops the run of the Filter that is working and queues it again under the new settings', function () {
 		$_REQUEST['sourceip'] = '10.0.0.2';
 
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
-
-		/* the Filter already has a materialization, so launching is left to it */
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 4)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 4)));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('status' => 'running', 'token' => 'abc', 'revision' => 7)));
+		plugin_test_queue_db_result('db_affected_rows', 1);
 
 		$GLOBALS['__test_exec'] = array();
 
 		expect(fn () => save_filter())->toThrow(FlowviewTestExit::class);
 
-		/* nothing was launched, the Filter was queued, and the message says so */
+		$update = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue');
+
+		/* the run is told to stop, it is queued again once it has, and the message says so */
 		expect($GLOBALS['__test_exec'])->toBe(array())
+			->and($update)->toHaveCount(1)
+			->and($update[0]['sql'])->toContain('status = ?, requeue = ?')
+			->and(array_slice($update[0]['params'], 0, 2))->toBe(array('cancel', 1))
+			->and(array_slice($update[0]['params'], -2))->toBe(array(4, 7))
 			->and($GLOBALS['__test_messages'][0][0])->toBe('flowview_materialize_queued')
-			->and($GLOBALS['__test_messages'][0][1])->toContain('queued')
-			->and(array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-				return $call['fn'] === 'db_execute_prepared'
-					&& strpos($call['sql'], 'INSERT INTO settings') === 0
-					&& $call['params'][0] === 'flowview_rematerialize_queue_4';
-			})))->toHaveCount(1);
+			->and($GLOBALS['__test_messages'][0][1])->toContain('being stopped');
 	});
 
 	it('saves the timespan that is picked in the editor', function () {
@@ -261,31 +267,39 @@ describe('saving a Filter from the report page', function () {
 			->and($GLOBALS['__test_exec'])->toBe(array());
 	});
 
-	it('starts a materialization when the printed sort field changes, as it is part of the cache', function () use ($save) {
+	it('queues a materialization when the printed sort field changes, as it is part of the cache', function () use ($save) {
 		$GLOBALS['__test_exec'] = array();
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 4)));
+		plugin_test_queue_db_result('db_affected_rows', 1);
 
 		list($answer) = $save(array('sortfield' => 'packets'), plugin_test_stored_filter(array('statistics' => '0', 'printed' => '1', 'sortfield' => 'bytes')));
 
 		expect($answer)->toBe(array('rematerialize' => true, 'queued' => false))
-			->and($GLOBALS['__test_exec'])->toHaveCount(1)
-			->and($GLOBALS['__test_exec'][0][1])->toContain('--query-id=4');
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue')[0]['params'][0])->toBe(4);
 	});
 
-	it('queues a fresh materialization when one is already running for the Filter', function () use ($save) {
+	it('restarts the run of the Filter when one is already working', function () use ($save) {
 		$GLOBALS['__test_exec'] = array();
 
-		/* the Filter already has a materialization, so launching is left to it */
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 4)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 4)));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter(array('statistics' => '0', 'printed' => '1', 'sortfield' => 'bytes')));
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('status' => 'running', 'token' => 'abc')));
+		plugin_test_queue_db_result('db_affected_rows', 1);
 
-		list($answer) = $save(array('sortfield' => 'packets'), plugin_test_stored_filter(array('statistics' => '0', 'printed' => '1', 'sortfield' => 'bytes')));
+		$_REQUEST = array_merge(array(
+			'query' => '4', 'timespan' => '3', 'device_id' => '0', 'sortfield' => 'packets', 'cutofflines' => '20',
+			'cutoffoctets' => '0', 'graph_type' => 'bar', 'graph_height' => '400',
+			'table' => 'true', 'bytes' => 'false', 'packets' => 'false', 'flows' => 'false', 'usenat' => 'false',
+		));
+
+		ob_start();
+		save_filter_form();
+		$answer = json_decode(ob_get_clean(), true);
 
 		expect($answer)->toBe(array('rematerialize' => true, 'queued' => true))
 			->and($GLOBALS['__test_exec'])->toBe(array())
-			->and(array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-				return $call['fn'] === 'db_execute_prepared'
-					&& strpos($call['sql'], 'INSERT INTO settings') === 0
-					&& $call['params'][0] === 'flowview_rematerialize_queue_4';
-			})))->toHaveCount(1);
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue')[0]['params'][0])->toBe('cancel');
 	});
 
 	it('saves the sort field and never the Listener or Stream, which are not on the page', function () use ($save) {

@@ -42,6 +42,7 @@
             <file>includes/nbar_chart.php</file>
             <file>includes/applications.php</file>
             <file>includes/locks.php</file>
+            <file>includes/materialize_queue.php</file>
             <file>includes/irr_tables.php</file>
             <file>includes/flow_templates.php</file>
             <file>includes/nbar_upgrade.php</file>

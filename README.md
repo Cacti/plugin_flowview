@@ -279,16 +279,40 @@ whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,I
 Partitions that are already cached and still match their data are skipped,
 while partitions that have received more flows since, or have been dropped,
 are rebuilt.  Only the partitions of FlowView's own database are listed, so a
-restored copy of it on the same database server is never mixed in.  Each Filter being materialized is registered in the Cacti process
-table as `materialize`, with the id of the Filter as the task id, for up to 8
-hours, so Filters can be materialized separately and at the same time.  A Filter
-that is already being materialized is skipped, unless `--force` is used.  The
-Filters page shows only those Filters as Running.  `--status` lists the Filters
-being materialized, and the parallel queries that are running now with the
-Filter each one is for, with its progress.  When it is not run from a terminal,
-for instance from the Filters page or by the poller, its progress is written to
-the Cacti log.  Sending it SIGTERM or SIGINT stops its workers and removes
-its registrations from the process table.
+restored copy of it on the same database server is never mixed in.
+
+### The materialization queue
+
+Every request to materialize a Filter, from the script, the Filters page, a
+saved Filter, the poller or the NBAR upgrade, goes through the
+`plugin_flowview_materialize_queue` table, which has one row per Filter.  A
+Filter that is already queued or being materialized is never queued a second
+time: asking again, however often, is merged into the row that is there.  One
+runner at a time, holding the lease in `plugin_flowview_materialize_runner`,
+works through the queue one Filter after another, so materializations can not
+stack up and overload the database.  The script queues the Filters it is given
+and then works through the queue itself, unless another runner already is,
+which then runs them.  `--run-queue` only works through the queue.
+
+* A Filter that is saved with a change to what it caches is restarted: the run
+  working from its old settings is stopped and the Filter is queued again
+  under its new settings.  `--force` does the same from the script.
+* Partitions that go cold while a Filter runs are run for it once that run
+  ends.
+* A Filter that is disabled is cancelled, and a Filter that is deleted is taken
+  off the queue, its run stopping at its next check.
+* The runner keeps a heartbeat.  When it stops beating and its process is gone,
+  the poller takes the lease back and queues its Filter again, and fails the
+  Filter after three tries.  A runner on another host, or one whose process can
+  not be seen, is given a day, as a copying ALTER TABLE can keep it from
+  beating.
+
+`--status` lists the runner, the queue, and the parallel queries that are
+running now with the Filter each one is for, with its progress.  When it is
+not run from a terminal, for instance when it is started by the Filters page or
+the poller, its progress is written to the Cacti log.  Sending the runner
+SIGTERM or SIGINT stops its workers and puts the Filter it was working on back
+in the queue.  To stop a Filter for good use Cancel Materialization.
 
 Only the partitions a Filter does not have cached are run, a batch of them at a
 time, each as its own Parallel Query, as one query for every partition can not
@@ -306,11 +330,13 @@ are not added, as that is a deliberate choice for large installs.  The script
 notes the partitions that do not have them, and they have no NAT data until
 `cli/upgrade_nat_columns.php` is run.
 
-You can also start it from the Filters page by selecting one or more Filters
-and choosing the 'Materialize' action.  It runs in the background after
-you confirm, and the result is written to the Cacti log.  The Filters are shown
-as Running straight away, for up to 30 seconds until the script has registered
-them, so the page does not wait for it.  The 'NAT Shards' and
+You can also queue Filters from the Filters page by selecting one or more of
+them and choosing the 'Materialize' action.  They run in the background after
+you confirm, and the result is written to the Cacti log.  A Filter that is
+already queued or being materialized is not queued again, and the page says so.
+The 'Cancel Materialization' action takes a queued Filter off the queue and
+stops a running one, within a few seconds, or about 20 seconds when it is
+waiting on the database.  What it already cached is kept.  The 'NAT Shards' and
 'Non-NAT Shards' columns on that page show how many partitions of each Filter
 are already cached, with NAT on and with NAT off, out of the total shown in the
 'Partitions' column.
@@ -318,18 +344,20 @@ are already cached, with NAT on and with NAT off, out of the total shown in the
 New partitions are materialized automatically.  Each poller cycle records the
 oldest partition that is not cold yet, and materializes the partitions that
 have gone cold since the previous cycle for every Filter, with NAT on and off,
-in the background.  The first cycle only records it, so run the script once to
-materialize the existing ones.  The
-'Materialization' column on the Filters page shows the result for each Filter,
-as Required, Running or Up to date.  A partition that is not cold yet is not
-materialized automatically, so it does not count.
+in the background, through the queue.  The first cycle only records it, so run
+the script once to materialize the existing ones.  The 'Materialization' column
+on the Filters page shows each Filter as Queued, Running, Restarting (after a
+change), Cancelling, Up to date, Failed or Required, with when it was queued or
+started, and why it failed or who cancelled it, in its tip.  A partition that is
+not cold yet is not materialized automatically, so it does not count.
 
 When you save a
 Filter in a way that changes the data it materializes, such as its report,
 device, exporter, or any address, port, interface, AS, protocol, flag or TOS
 restriction, a dialog warns you first, and you can Cancel to keep editing or
-Continue to save.  Once it is saved, a 'Save Succeeded' dialog reminds you to
-start a materialization of the Filter with the 'Materialize' action.
+Continue to save.  Once it is saved, the Filter is queued for materialization,
+and a run of it that is working from the old settings is stopped and started
+again.
 
 The report of a Filter is part of what is cached for it, so it can not be
 changed on the report page: the Report selector is disabled once the Filter has

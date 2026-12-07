@@ -753,6 +753,24 @@ describe('a shard worker on the live partition', function () {
 			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toHaveCount(1);
 	});
 
+	it('reuses what another request cached while it waited for the partition, rather than scanning it again', function () use ($query, $shard, $inside) {
+		plugin_test_queue_db_result('db_fetch_row', $inside);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
+		// not cached when it looked, cached by the time it held the partition
+		plugin_test_queue_db_result('db_fetch_row_prepared', array());
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($inside, array('results' => json_encode(array(array('src_addr' => '10.0.0.1', 'bytes' => 5))))));
+
+		parallel_database_child_runner(5, 2);
+
+		$task = flowview_lock_task(FLOWVIEW_FULL_SHARD_LOCK . md5('abc|plugin_flowview_raw_2024002|'));
+
+		expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toHaveCount(1)
+			->and(plugin_test_lock_events())->toBe(array('register ' . $task, 'unregister ' . $task));
+	});
+
 	it('caches a shard with the newest flow read before the scan', function () use ($query, $shard) {
 		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
 
