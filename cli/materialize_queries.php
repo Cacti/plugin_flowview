@@ -872,6 +872,11 @@ function materialize_sig_handler($signo): void {
 				cacti_log('WARNING: FlowView Materialization is shutting down by signal!', false, 'FLOWVIEW');
 
 				materialize_stop_child();
+
+				if ($GLOBALS['materialize_current'] > 0) {
+					flowview_mq_stop_filter_requests($GLOBALS['materialize_current']);
+				}
+
 				materialize_release();
 			}
 
@@ -962,6 +967,9 @@ function materialize_run_command(array $command): int {
 
 		if (materialize_poll()) {
 			materialize_stop_child();
+
+			// a worker killed after it did not stop in time leaves its parallel queries running
+			flowview_mq_stop_filter_requests($GLOBALS['materialize_current']);
 
 			$materialize_child = null;
 

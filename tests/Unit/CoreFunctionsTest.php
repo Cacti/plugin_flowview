@@ -862,6 +862,20 @@ describe('materializing the partitions that rotated', function () {
 			->and($inserts[0]['params'])->toContain('rotated');
 	});
 
+	it('leaves the record alone when a Filter did not take the partitions, so the next cycle offers them again', function () {
+		$GLOBALS['__test_config']['flowview_last_hot_partition'] = 'plugin_flowview_raw_2024002';
+		plugin_test_queue_db_result('db_fetch_assoc', $this->tables);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 1)));
+
+		// the row of Filter 1 keeps changing under it
+		foreach (range(1, FLOWVIEW_MQ_CAS_TRIES) as $try) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('query_id' => '1', 'status' => 'complete')));
+		}
+
+		expect(flowview_materialize_rotated_partitions())->toBe(array())
+			->and($GLOBALS['__test_config']['flowview_last_hot_partition'])->toBe('plugin_flowview_raw_2024002');
+	});
+
 	it('leaves the record alone when the parallel query is not enabled', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads']   = 1;
 		$GLOBALS['__test_config']['flowview_last_hot_partition'] = 'plugin_flowview_raw_2024001';

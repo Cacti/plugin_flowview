@@ -249,7 +249,7 @@ function actions_filters(): void {
 	} elseif (get_nfilter_request_var('drp_action') == '7') { /* Cancel Materialization */
 		print "<tr>
 			<td colspan='2' class='textArea'>
-				<p>" . __('Click \'Continue\' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped within a few seconds, or within about 20 seconds when it is waiting on the database.  The partitions that were already materialized are kept.', 'flowview') . "</p>
+				<p>" . __('Click \'Continue\' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept.', 'flowview') . "</p>
 				<ul>$filter_list</ul>
 			</td>
 		</tr>";

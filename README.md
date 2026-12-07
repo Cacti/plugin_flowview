@@ -335,8 +335,10 @@ them and choosing the 'Materialize' action.  They run in the background after
 you confirm, and the result is written to the Cacti log.  A Filter that is
 already queued or being materialized is not queued again, and the page says so.
 The 'Cancel Materialization' action takes a queued Filter off the queue and
-stops a running one, within a few seconds, or about 20 seconds when it is
-waiting on the database.  What it already cached is kept.  The 'NAT Shards' and
+stops a running one at its next check, usually within seconds.  An ALTER TABLE
+it has already started on a partition is left to finish first, as stopping it
+would only roll it back, and no further one is started.  What it already
+cached is kept.  The 'NAT Shards' and
 'Non-NAT Shards' columns on that page show how many partitions of each Filter
 are already cached, with NAT on and with NAT off, out of the total shown in the
 'Partitions' column.

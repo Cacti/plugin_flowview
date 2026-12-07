@@ -259,7 +259,7 @@ describe('asking for Filters to be materialized', function () {
 	it('queues the enabled Filters, skips the disabled ones, and starts one runner', function () {
 		$original_base_path                          = $GLOBALS['config']['base_path'];
 		$GLOBALS['config']['base_path']              = '/var/www/cacti';
-		$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
+		$GLOBALS['__test_config']['path_php_binary'] = PHP_BINARY;
 
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 3)));
 		plugin_test_queue_db_result('db_affected_rows', 1);
@@ -276,7 +276,7 @@ describe('asking for Filters to be materialized', function () {
 
 		expect($outcomes)->toBe(array(3 => 'queued', 5 => 'disabled'))
 			->and($GLOBALS['__test_exec'])->toBe(array(
-				array('/usr/bin/php', "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --run-queue"),
+				array(PHP_BINARY, "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --run-queue"),
 			))
 			->and(plugin_test_db_calls('db_execute_prepared', 'SET launched = ?')[0]['sql'])->toContain('AND launched = ?');
 	});
@@ -395,12 +395,12 @@ describe('the queue in the database', function () {
 		expect(flowview_mq_apply(4, 'request'))->toBe('already_queued')
 			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toBeEmpty();
 
-		foreach (range(1, 5) as $try) {
+		foreach (range(1, FLOWVIEW_MQ_CAS_TRIES) as $try) {
 			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
 		}
 
 		expect(flowview_mq_apply(4, 'claim', array('token' => 'abc', 'pid' => 1)))->toBe('conflict')
-			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toHaveCount(5);
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toHaveCount(FLOWVIEW_MQ_CAS_TRIES);
 	});
 
 	it('finds only the enabled Filters, and none of no ids', function () {
@@ -492,6 +492,8 @@ describe('the runner lease', function () {
 	});
 
 	it('starts no runner when another request started one at the same moment', function () use ($idle) {
+		$GLOBALS['__test_config']['path_php_binary'] = PHP_BINARY;
+
 		plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
 		plugin_test_queue_db_result('db_fetch_row', $idle);
 		plugin_test_queue_db_result('db_affected_rows', 0);
@@ -667,5 +669,116 @@ describe('what the review of the queue found', function () {
 
 		expect(flowview_mq_migrate_settings_queue())->toBe(array())
 			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe(array(array('flowview_rematerialize_queue_0', 'tok0')));
+	});
+});
+
+describe('what the second review of the queue found', function () {
+	$idle = array('token' => '', 'pid' => 0, 'host' => '', 'query_id' => 0, 'started' => 0, 'heartbeat' => 0, 'launched' => 0);
+
+	it('starts no runner, and says why, without the PHP binary, leaving the launch to a later cycle', function () use ($idle) {
+		foreach (array('', '/nonexistent/php') as $php) {
+			$GLOBALS['__test_config']['path_php_binary'] = $php;
+
+			plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+			plugin_test_queue_db_result('db_fetch_row', $idle);
+
+			expect(flowview_mq_dispatch())->toBeFalse();
+		}
+
+		expect($GLOBALS['__test_exec'])->toBe(array())
+			->and(plugin_test_db_calls('db_execute_prepared', 'SET launched = ?'))->toBeEmpty()
+			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('PHP Binary Path');
+	});
+
+	it('leaves a running Filter whose own heartbeat is recent, and counts only what it took back', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('query_id' => 4, 'token' => 'abc', 'pid' => 0, 'host' => '', 'heartbeat' => time() - 5),
+			array('query_id' => 5, 'token' => 'def', 'pid' => 0, 'host' => '', 'heartbeat' => 0),
+		));
+		// Filter 5 was finished by its runner before it could be taken back
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('query_id' => '5', 'status' => 'complete')));
+
+		expect(flowview_materialize_reap()['reclaimed'])->toBe(0)
+			->and(plugin_test_db_calls('db_fetch_row_prepared', 'FROM plugin_flowview_materialize_queue'))->toHaveCount(1);
+	});
+
+	it('tries a change again a little later when other requests keep changing the row', function () {
+		foreach (range(1, FLOWVIEW_MQ_CAS_TRIES - 1) as $try) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+			plugin_test_queue_db_result('db_affected_rows', 0);
+		}
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		expect(flowview_mq_apply(4, 'claim', array('token' => 'abc', 'pid' => 1)))->toBe('claimed');
+	});
+
+	it('stops the parallel queries of a materialization of the Filter that live on, but not the reports of users', function () {
+		$GLOBALS['flowview_filter_md5sums'][4] = array('nat' => array('aaaa'), 'non_nat' => array('bbbb'));
+
+		expect(flowview_mq_stop_filter_requests(4))->toBe(array());
+
+		// the runners of requests 990 to 992, and request 990 is someone else's Filter
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('pid' => 4999999, 'taskname' => 'db_query_990', 'age' => 5),
+			array('pid' => 4999998, 'taskname' => 'db_query_991', 'age' => 5),
+			array('pid' => 4999997, 'taskname' => 'db_query_992', 'age' => 5),
+		));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('id' => 990, 'md5sum_tables' => 'zzzz'),
+			array('id' => 991, 'md5sum_tables' => 'aaaa'),
+			array('id' => 992, 'md5sum_tables' => 'bbbb'),
+		));
+		// only 991 was started by a materialization
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => '991')));
+
+		try {
+			expect(flowview_mq_stop_filter_requests(4))->toBe(array(991));
+		} finally {
+			unset($GLOBALS['flowview_filter_md5sums']);
+		}
+
+		$lookup = plugin_test_db_calls('db_fetch_assoc_prepared', 'WHERE user_id = 0')[0];
+
+		expect($lookup['params'])->toBe(array(991, 992))
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query')[1]['params'])->toBe(array(991));
+
+		$GLOBALS['flowview_filter_md5sums'][4] = array('nat' => array('aaaa'), 'non_nat' => array());
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('pid' => 4999999, 'taskname' => 'db_query_990', 'age' => 5)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 990, 'md5sum_tables' => 'zzzz')));
+
+		try {
+			expect(flowview_mq_stop_filter_requests(4))->toBe(array());
+		} finally {
+			unset($GLOBALS['flowview_filter_md5sums']);
+		}
+	});
+
+	it('stops a materialization of an earlier release on upgrade and queues its Filters again', function () {
+		[$old, $pid] = plugin_test_spawn(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php', '--query-id=15'), 'materialize_queries.php');
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('id' => 10, 'pid' => $pid, 'taskid' => 15),
+			array('id' => 11, 'pid' => 4999999, 'taskid' => 15),
+			array('id' => 12, 'pid' => 4999998, 'taskid' => 0),
+		));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => '15')));
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		try {
+			expect(flowview_mq_retire_legacy_runs())->toBe(array(15));
+
+			usleep(300000);
+
+			expect(proc_get_status($old)['running'])->toBeFalse();
+		} finally {
+			proc_terminate($old, 9);
+			proc_close($old);
+		}
+
+		expect(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM processes'), 'params'))->toBe(array(array(10), array(11), array(12)))
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue')[0]['params'])->toContain('upgrade')
+			->and(flowview_mq_retire_legacy_runs())->toBe(array());
 	});
 });

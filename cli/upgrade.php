@@ -178,6 +178,7 @@ function flowview_upgrade($current, $old): void {
 	// the materialization queue replaces the per-Filter process registrations and the settings queue
 	flowview_mq_ensure();
 	flowview_mq_migrate_settings_queue();
+	flowview_mq_retire_legacy_runs();
 	set_config_option('flowview_materialize_launched', '');
 
 	global $config, $info;

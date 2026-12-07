@@ -6088,7 +6088,10 @@ function flowview_materialize_rotated_partitions(): array {
 		return [];
 	}
 
-	if (!cacti_sizeof(flowview_materialize_request([], $rotated, 'normal', 'rotated'))) {
+	$outcomes = flowview_materialize_request([], $rotated, 'normal', 'rotated');
+
+	// a Filter that did not take the partitions has them offered again by the next cycle
+	if (!cacti_sizeof($outcomes) || in_array('conflict', $outcomes, true)) {
 		return [];
 	}
 
@@ -7537,7 +7540,8 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 
 			if ($cacheable && !cacti_sizeof($exists)) {
 				$full_key    = FLOWVIEW_FULL_SHARD_LOCK . hash('sha256', $query['md5sum_tables'] . '|' . $shard['map_table'] . '|' . $shard['map_partition']);
-				$full_locked = flowview_lock_acquire($full_key, max(600, 2 * (int) read_config_option('flowview_parallel_runlimit')), FLOWVIEW_LIVE_SHARD_LOCK_WAIT);
+				// the parent stops waiting for its shards at the Maximum Run Time, so a scan of the partition by another request is waited for as long
+				$full_locked = flowview_lock_acquire($full_key, max(600, 2 * (int) read_config_option('flowview_parallel_runlimit')), max(FLOWVIEW_LIVE_SHARD_LOCK_WAIT, (int) read_config_option('flowview_parallel_runlimit')));
 
 				if ($full_locked) {
 					// the flows may have changed while it waited, so the partition is read again before it is scanned

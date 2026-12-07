@@ -65,6 +65,8 @@ if (!defined('FLOWVIEW_MQ_HEARTBEAT')) {
 	define('FLOWVIEW_MQ_LAUNCH_GRACE', 60);
 	// a Filter whose runner died this many times is failed rather than retried
 	define('FLOWVIEW_MQ_MAX_ATTEMPTS', 3);
+	// a change of a queue row is read and tried again this often when other requests keep changing it
+	define('FLOWVIEW_MQ_CAS_TRIES', 10);
 }
 
 /**
@@ -526,7 +528,12 @@ function flowview_mq_row(int $query_id): ?array {
 function flowview_mq_apply(int $query_id, string $event, array $args = [], ?array &$before = null): string {
 	flowview_mq_ensure();
 
-	for ($try = 0; $try < 5; $try++) {
+	for ($try = 0; $try < FLOWVIEW_MQ_CAS_TRIES; $try++) {
+		// another request changed the row since it was read, so they are spread apart before it is read again
+		if ($try > 0) {
+			usleep(random_int(1000, 20000));
+		}
+
 		$row = flowview_mq_row($query_id);
 
 		[$fields, $outcome] = flowview_mq_transition($row, $event, $args, time());
@@ -947,6 +954,15 @@ function flowview_mq_dispatch(): bool {
 		return false;
 	}
 
+	$php = trim((string) read_config_option('path_php_binary'));
+
+	// exec_background() starts nothing without the binary, so the queue would never be worked through
+	if ($php == '' || !file_exists($php)) {
+		cacti_log('WARNING: FlowView Filters are queued for materialization, but no runner can be started, as the PHP Binary Path under Settings > Paths is not set or does not exist', false, 'FLOWVIEW');
+
+		return false;
+	}
+
 	flowview_db_execute_prepared('UPDATE plugin_flowview_materialize_runner
 		SET launched = ?
 		WHERE id = 1
@@ -957,9 +973,7 @@ function flowview_mq_dispatch(): bool {
 		return false;
 	}
 
-	$php = trim((string) read_config_option('path_php_binary'));
-
-	exec_background($php != '' ? $php : 'php', cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/materialize_queries.php') . ' --run-queue');
+	exec_background($php, cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/materialize_queries.php') . ' --run-queue');
 
 	return true;
 }
@@ -1052,14 +1066,14 @@ function flowview_materialize_reap(): array {
 		flowview_mq_runner_release((string) $runner['token']);
 	}
 
-	foreach (flowview_db_fetch_assoc_prepared('SELECT query_id, token, pid, host
+	foreach (flowview_db_fetch_assoc_prepared('SELECT query_id, token, pid, host, heartbeat
 		FROM plugin_flowview_materialize_queue
 		WHERE status IN (?, ?)',
 		['running', 'cancel']) as $row) {
 		// read again after the row, as a runner takes the lease before it claims, so a claim made since is never taken for an old one
 		$lease = flowview_mq_runner();
 
-		if (flowview_mq_runner_alive($lease, $now) && (string) $row['token'] === (string) $lease['token']) {
+		if ((flowview_mq_runner_alive($lease, $now) && (string) $row['token'] === (string) $lease['token']) || $now - (int) ($row['heartbeat'] ?? 0) < FLOWVIEW_MQ_STALE) {
 			continue;
 		}
 
@@ -1072,9 +1086,12 @@ function flowview_materialize_reap(): array {
 			continue;
 		}
 
-		flowview_mq_apply((int) $row['query_id'], 'abandon', ['token' => (string) $row['token'], 'message' => __('The materialization stopped without finishing.', 'flowview')]);
+		// the parallel queries of a worker that was killed outright keep running in their own processes
+		flowview_mq_stop_filter_requests((int) $row['query_id']);
 
-		$reclaimed++;
+		$outcome = flowview_mq_apply((int) $row['query_id'], 'abandon', ['token' => (string) $row['token'], 'message' => __('The materialization stopped without finishing.', 'flowview')]);
+
+		$reclaimed += in_array($outcome, ['retry', 'requeued', 'failed', 'cancelled'], true) ? 1 : 0;
 	}
 
 	flowview_db_execute('DELETE FROM plugin_flowview_materialize_queue
@@ -1098,6 +1115,93 @@ function flowview_materialize_reap(): array {
 	flowview_mq_dispatch();
 
 	return ['reclaimed' => $reclaimed, 'cancelled' => $cancelled];
+}
+
+/**
+ * flowview_mq_stop_filter_requests - Stop the parallel queries a
+ * materialization of a Filter left running.  They run in processes of their
+ * own, so they live on when the worker that started them is killed outright.
+ * A materialization runs as no user, so a report a user runs of the same
+ * Filter is left alone.
+ *
+ * @param int $query_id The Filter
+ *
+ * @return array The requests stopped
+ */
+function flowview_mq_stop_filter_requests(int $query_id): array {
+	$running = flowview_get_running_requests();
+
+	if (!cacti_sizeof($running)) {
+		return [];
+	}
+
+	$md5sums = [$query_id => flowview_get_filter_md5sums($query_id)];
+	$mine    = [];
+
+	foreach ($running as $id => $md5sum) {
+		if ($md5sum !== '' && cacti_sizeof(flowview_find_request_filters($md5sums, $md5sum))) {
+			$mine[] = (int) $id;
+		}
+	}
+
+	if (!cacti_sizeof($mine)) {
+		return [];
+	}
+
+	$stopped = array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT id
+		FROM parallel_database_query
+		WHERE user_id = 0
+		AND id IN (' . implode(', ', array_fill(0, cacti_sizeof($mine), '?')) . ')',
+		$mine), 'id'));
+
+	foreach ($stopped as $id) {
+		parallel_database_query_cleanup($id, true);
+	}
+
+	return $stopped;
+}
+
+/**
+ * flowview_mq_retire_legacy_runs - Stop the materializations an earlier
+ * release started, which registered each Filter as materialize in the process
+ * table and know nothing of the queue, and remove their registrations.  Their
+ * SIGTERM handler stops their workers and parallel queries.  The Filters they
+ * had are queued again, so they are run by the queue.
+ *
+ * @return array The Filters they had
+ */
+function flowview_mq_retire_legacy_runs(): array {
+	$rows = db_fetch_assoc_prepared('SELECT id, pid, taskid
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?',
+		['flowview', 'materialize']);
+
+	$filters = [];
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		if (flowview_pid_state((int) $row['pid'], 'materialize_queries.php') == 'alive') {
+			flowview_signal_process((int) $row['pid'], 'SIGTERM');
+		}
+
+		db_execute_prepared('DELETE FROM processes
+			WHERE id = ?',
+			[$row['id']]);
+
+		if ((int) $row['taskid'] > 0) {
+			$filters[] = (int) $row['taskid'];
+		}
+	}
+
+	$filters = array_values(array_unique($filters));
+
+	if (cacti_sizeof($filters)) {
+		cacti_log(sprintf('NOTE: Stopped the materialization of Filter(s) %s an earlier release started, they are queued again', implode(', ', $filters)), false, 'FLOWVIEW');
+
+		flowview_materialize_request($filters, [], 'normal', 'upgrade', null, false);
+	}
+
+	return $filters;
 }
 
 /**
