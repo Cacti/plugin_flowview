@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Kinyarwanda\n"
@@ -735,6 +735,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Kanda 'Komeza' kugira ngo ufungure Abumva ba NetFlow bakurikira.  Nyuma y'ibyo, Cacti izagerageza kongera gutangiza Serivisi yawe ya Flow-Capture."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Kanda 'Komeza' kugira ngo ufungure Abumva ba NetFlow bakurikira.  Nyuma y'ibyo, Cacti izagerageza kongera gutangiza Serivisi yawe ya Flow-Capture."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Ugomba guhitamo nibura Umwumvirizi umwe."
 
@@ -749,6 +755,12 @@ msgstr "Kubika byagenze neza. Icyumviriza cya Flowview cyabitswe, kandi serivisi
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Kubika byagenze neza. Icyumviriza cya Flowview cyabitswe. Ariko, serivisi ya flow-capture ntabwo iri gukora."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Umwumvi wo gukoresha ku Kayunguruzo."
 
 #: flowview_devices.php
 #, php-format
@@ -1226,6 +1238,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Niba Umugereka wa Thold washyizwemo, ushobora guhitamo Urutonde rw'Imenyesha"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Raporo izahagera nimara kurangira."
 
@@ -1266,6 +1283,11 @@ msgstr "Ugomba guhitamo nibura Akayunguruzo kamwe."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "Ntibishyigikiwe"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Byihuta, Ntidakingira ihungabana)"
 
@@ -3222,10 +3248,6 @@ msgstr "Akayunguruzo Kavuguruwe"
 #: setup.php
 msgid "Import/Export"
 msgstr "Kwinjiza/Gusohora"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
