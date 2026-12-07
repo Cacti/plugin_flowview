@@ -3304,6 +3304,15 @@ it('leaves an uncached public address unresolved with Don\'t Resolve DNS', funct
 
 	expect(flowview_get_dns_from_ip('192.0.2.200'))->toBe('192.0.2.200')
 		->and(plugin_test_db_calls('db_execute_prepared', 'plugin_flowview_dnscache'))->toBe([]);
+
+	// a private address is named statically, without asking the resolver
+	expect(flowview_get_dns_from_ip('10.9.8.7'))->toBe('ip-10-9-8-7.private.net');
+});
+
+// #334
+it('charts the Destination IP report by destination only', function () {
+	expect(get_category_columns(8, 'false'))->toBe(['dst_addr'])
+		->and(get_category_columns(8, 'true'))->toBe(['dst_domain']);
 });
 
 // #336
@@ -3343,6 +3352,7 @@ it('judges a partition by its own daily or hourly scheme', function ($suffix, $e
 	'an old hourly table'   => ['202614923', true],
 	'a recent hourly table' => ['202615000', false],
 	'not a partition'       => ['2026149_old', false],
+	'an unknown length'     => ['20261', false],
 ]);
 
 it('lists the partitions of a range, including the one it ends in, once each', function ($tz, $mode, $begin, $end, $expected) {

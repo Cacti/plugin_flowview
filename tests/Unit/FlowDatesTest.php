@@ -155,6 +155,11 @@ it('dates a NetFlow v5 record across a 32 bit uptime wrap', function () {
 		->toBe(['2023-11-14 22:13:18.000000', '2023-11-14 22:13:19.000000']);
 });
 
+it('never dates a NetFlow v5 start after its end', function () {
+	expect(flowview_v5_flow_dates(999000, 998000, 1000000, 1700000000))
+		->toBe(['2023-11-14 22:13:18.000000', '2023-11-14 22:13:18.000000']);
+});
+
 // #329
 it('returns the exporter address without brackets or port', function ($peer, $expected) {
 	expect(get_peer_address($peer))->toBe($expected);
@@ -164,4 +169,5 @@ it('returns the exporter address without brackets or port', function ($peer, $ex
 	['2001:db8::1', '2001:db8::1'],
 	['192.0.2.1:2055', '192.0.2.1'],
 	['192.0.2.1', '192.0.2.1'],
+	['exporter.example.net', 'exporter.example.net'],
 ]);

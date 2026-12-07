@@ -8816,7 +8816,7 @@ function flowview_get_dns_from_ip($ip, int $timeout = 1000) {
 	}
 
 	/* now let's try our specified DNS if this option is selected */
-	if ($dns_method == 1 && ($dns1 != '' || $dns2 != '')) {
+	if (read_config_option('flowview_dns_method') == 1 && ($dns1 != '' || $dns2 != '')) {
 		$nameservers = [];
 
 		if ($dns1 != '') {
