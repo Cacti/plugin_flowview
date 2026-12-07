@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-28 02:00+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Latvian <https://translate.cacti.net/projects/cacti/flowview/lv/>\n"
@@ -737,6 +737,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Noklikšķiniet uz 'Turpināt', lai iespējotu tālāk norādītos NetFlow klausītājus. Pēc tam Cacti mēģinās restartēt jūsu flow-capture pakalpojumu."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Noklikšķiniet uz 'Turpināt', lai iespējotu tālāk norādītos NetFlow klausītājus. Pēc tam Cacti mēģinās restartēt jūsu flow-capture pakalpojumu."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Jāatlasa vismaz viens klausītājs."
 
@@ -751,6 +757,12 @@ msgstr "Saglabāšana veiksmīga. Flowview klausītājs ir saglabāts, un pakalp
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Saglabāšana veiksmīga. Flowview klausītājs ir saglabāts. Tomēr pakalpojums flow-capture nedarbojas."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Klausītājs, ko izmantot šim filtram."
 
 #: flowview_devices.php
 #, php-format
@@ -1227,6 +1239,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Ja ir instalēts spraudnis Thold, varat atlasīt paziņojumu sarakstu"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Atskaite tiks piegādāta, tiklīdz tā būs pabeigta."
 
@@ -1267,6 +1284,11 @@ msgstr "Jāatlasa vismaz viens filtrs."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2668,6 +2690,10 @@ msgid "Not Supported"
 msgstr "Nav atbalstīts"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (ātrs, nav drošs pret avārijām)"
 
@@ -3219,10 +3245,6 @@ msgstr "Filtrs ir atjaunināts"
 #: setup.php
 msgid "Import/Export"
 msgstr "Importēt/Eksportēt"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
