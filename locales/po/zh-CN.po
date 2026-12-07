@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flowview on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/flowview/zh_Hans/>\n"
@@ -734,6 +734,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "点击“继续”以启用以下 NetFlow 监听器。之后，Cacti 将尝试重启您的 Flow-Capture 服务。"
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "点击“继续”以启用以下 NetFlow 监听器。之后，Cacti 将尝试重启您的 Flow-Capture 服务。"
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "您必须至少选择一个监听器。"
 
@@ -748,6 +754,12 @@ msgstr "保存成功。 Flowview 侦听器已保存，服务已重新启动。"
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "保存成功。 Flowview 侦听器已保存。 但是，服务流捕获未运行。"
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "用于过滤器的侦听器。"
 
 #: flowview_devices.php
 #, php-format
@@ -1225,6 +1237,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "如果已安装 Thold 插件，您可以选择一个通知列表"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "报告完成后将会发送。"
 
@@ -1265,6 +1282,11 @@ msgstr "您必须至少选择一个设备。"
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2670,6 +2692,10 @@ msgid "Not Supported"
 msgstr "不支持"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM（快速、非崩溃安全）"
 
@@ -3223,10 +3249,6 @@ msgstr "过滤器已更新"
 #: setup.php
 msgid "Import/Export"
 msgstr "导入/导出"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
