@@ -1785,6 +1785,9 @@ function flowview_dashboard(): void {
 
 	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . $config['url_path'] . 'plugins/flowview/js/flowview_dashboard.js?v=' . filemtime($config['base_path'] . '/plugins/flowview/js/flowview_dashboard.js') . '"></script>';
 
+	// Cacti's footer turns this into the page timer globals, which outlive its
+	// ajax navigation; flowviewDashGuardPageTimer() resets them once the
+	// Dashboard has left the screen.
 	if ($current > 0 && function_exists('set_page_refresh')) {
 		set_page_refresh(['seconds' => $current, 'page' => $page, 'logout' => 'false']);
 	}
@@ -1815,7 +1818,7 @@ function flowview_dashboard(): void {
 	print '<span class="flowviewDashSaveStatus" role="status" aria-live="polite" hidden></span>';
 	print '</div>';
 
-	print '<div id="flowview_dashboard" class="ccGrid" data-page="flowview.php" data-reload="flowview.php?action=dashboard">';
+	print '<div id="flowview_dashboard" class="ccGrid" data-page="flowview.php" data-reload="flowview.php?action=dashboard" data-session-timeout="' . max(60, (int) ini_get('session.gc_maxlifetime')) . '">';
 
 	foreach ($layout['order'] as $key) {
 		print flowview_dashboard_render_card($key, !empty($layout['expanded'][$key]));

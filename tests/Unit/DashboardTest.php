@@ -763,6 +763,7 @@ describe('the card chrome, layout and endpoints', function () {
 			->toContain('<option value="60" selected>1 Minute</option>')->not->toContain('Never')
 			->toContain('id="flowview_dashboard" class="ccGrid"')->toContain('data-card="options"')
 			->toContain('"listeners":"Collection \/ Listeners"')->toContain('initFlowviewDashboard();')
+			->toMatch('/id="flowview_dashboard" class="ccGrid"[^>]* data-session-timeout="\\d+"/')
 			->and($GLOBALS['__test_page_refresh'])->toBe(['seconds' => 60, 'page' => '/cacti/plugins/flowview/flowview.php?action=dashboard&header=false', 'logout' => 'false']);
 
 		unset($GLOBALS['__test_page_refresh']);
@@ -773,6 +774,22 @@ describe('the card chrome, layout and endpoints', function () {
 		ob_end_clean();
 
 		expect($GLOBALS)->not->toHaveKey('__test_page_refresh');
+	});
+});
+
+describe('the Dashboard page timer', function () {
+	it('resets Cacti\'s page timer once the Dashboard has left the screen', function () {
+		$js    = (string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js');
+		$start = strpos($js, 'function flowviewDashGuardPageTimer(grid) {');
+		$guard = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
+
+		expect($start)->toBeGreaterThan(0)
+			->and($js)->toContain('flowviewDashGuardPageTimer(grid);')
+			->and($guard)->toContain("if ($('#flowview_dashboard').length) {")
+			->and($guard)->toContain("window.refreshPage.indexOf('plugins/flowview/flowview.php?action=dashboard') === -1")
+			->and($guard)->toContain('clearTimeout(window.myRefresh);')
+			->and($guard)->toContain("window.refreshPage     = (window.urlPath || '/') + 'logout.php?action=timeout';")
+			->and($guard)->toContain('window.setupPageTimeout();');
 	});
 });
 

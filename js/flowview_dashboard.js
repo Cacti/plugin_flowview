@@ -73,6 +73,44 @@ function flowviewDashShowSaveStatus(message) {
 	}
 }
 
+/* Cacti's page timer reads the refreshPage, refreshMSeconds and refreshIsLogout
+ * globals, which outlive its ajax navigation. While the Dashboard is shown
+ * with Refresh set they point at it; once it has left the screen, put them
+ * back to Cacti's default, log out after the session lifetime, so the timer
+ * cannot load the Dashboard over whichever page is shown now. */
+function flowviewDashGuardPageTimer(grid) {
+	var seconds = parseInt($(grid).attr('data-session-timeout'), 10) || 1440;
+
+	if (window.flowviewDashTimerGuard) {
+		clearInterval(window.flowviewDashTimerGuard);
+	}
+
+	window.flowviewDashTimerGuard = setInterval(function() {
+		if ($('#flowview_dashboard').length) {
+			return;
+		}
+
+		clearInterval(window.flowviewDashTimerGuard);
+		window.flowviewDashTimerGuard = null;
+
+		if (typeof window.refreshPage !== 'string' || window.refreshPage.indexOf('plugins/flowview/flowview.php?action=dashboard') === -1) {
+			return;
+		}
+
+		if (typeof window.myRefresh !== 'undefined') {
+			clearTimeout(window.myRefresh);
+		}
+
+		window.refreshIsLogout = true;
+		window.refreshPage     = (window.urlPath || '/') + 'logout.php?action=timeout';
+		window.refreshMSeconds = seconds * 1000;
+
+		if (typeof window.setupPageTimeout === 'function') {
+			window.setupPageTimeout();
+		}
+	}, 500);
+}
+
 /* Wire the dashboard grid to the shared card chrome. */
 function initFlowviewDashboard() {
 	$(function() {
@@ -83,6 +121,8 @@ function initFlowviewDashboard() {
 		}
 
 		var cfg = flowviewDashCfg(grid);
+
+		flowviewDashGuardPageTimer(grid);
 
 		function catalogue() {
 			return typeof flowviewDashCatalog !== 'undefined' ? flowviewDashCatalog : null;
