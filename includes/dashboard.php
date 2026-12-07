@@ -1754,16 +1754,18 @@ function flowview_dashboard_card_ajax(): string {
 }
 
 /**
- * The page timer Cacti's footer (include/global_session.php) arms when no page
- * refresh is set: remembered sessions, the guest user and Basic authentication
- * never time out, a console user's own auto logout time applies, and otherwise
- * the session lifetime. The dashboard script restores it once the dashboard
- * has left the screen, so its refresh cannot outlive it.
+ * Return the page timer Cacti's footer arms when no page refresh is set.
  *
  * @return array{seconds: int, page: string, logout: bool}
  */
 function flowview_dashboard_core_timer(): array {
 	global $config;
+
+	// Mirrors include/global_session.php: remembered sessions, the guest user
+	// and Basic authentication never time out, a console user's own auto
+	// logout time applies, and otherwise the session lifetime.
+	// flowviewDashGuardPageTimer() restores it once the Dashboard has left the
+	// screen, so the Dashboard's refresh cannot outlive it.
 
 	$never  = ['seconds' => 99999999, 'page' => '', 'logout' => false];
 	$logout = $config['url_path'] . 'logout.php?action=timeout';
