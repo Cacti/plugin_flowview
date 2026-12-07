@@ -7540,7 +7540,11 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				$full_locked = flowview_lock_acquire($full_key, max(600, 2 * (int) read_config_option('flowview_parallel_runlimit')), FLOWVIEW_LIVE_SHARD_LOCK_WAIT);
 
 				if ($full_locked) {
-					$exists = flowview_db_fetch_row_prepared('SELECT *
+					// the flows may have changed while it waited, so the partition is read again before it is scanned
+					$signature = flowview_partition_signature($shard['map_table']);
+					$cacheable = flowview_partition_within_range($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
+
+					$exists = $cacheable ? flowview_db_fetch_row_prepared('SELECT *
 						FROM parallel_database_query_shard_cache
 						WHERE md5sum = ?
 						AND map_table = ?
@@ -7550,9 +7554,16 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 							$shard['map_table'],
 							$shard['map_partition']
 						]
-					);
+					) : [];
 
-					if (!cacti_sizeof($exists) || !flowview_shard_cache_is_current($exists, $signature)) {
+					// what the other request cached is out of date, so it is removed, as the scan below takes its place
+					if (cacti_sizeof($exists) && !flowview_shard_cache_is_current($exists, $signature)) {
+						flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
+							WHERE md5sum = ?
+							AND map_table = ?
+							AND map_partition = ?',
+							[$query['md5sum_tables'], $shard['map_table'], $shard['map_partition']]);
+
 						$exists = [];
 					}
 				}

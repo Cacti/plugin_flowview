@@ -496,6 +496,20 @@ function materialize_run_filter(array $row, int $threads, bool $debug): array {
 		return ['cancelled', 'The Filter no longer exists.'];
 	}
 
+	// a run before a restart cached under the settings the Filter had then
+	flowview_forget_filter_md5sums($id);
+
+	/* what a run before this one may still have cached after the data of these partitions changed is removed, now that it has stopped */
+	$purge = array_values(array_filter(explode(',', (string) ($row['purge_partitions'] ?? '')), 'strlen'));
+
+	if (cacti_sizeof($purge)) {
+		flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
+			WHERE map_table IN (' . implode(', ', array_fill(0, cacti_sizeof($purge), '?')) . ')',
+			$purge);
+
+		materialize_say(sprintf('Query:%d Removed the cache of %d partition(s) whose data changed', $id, cacti_sizeof($purge)));
+	}
+
 	/* the live partition is still receiving flows, so it is never materialized */
 	$cold = flowview_get_cold_partitions(flowview_get_partition_tables());
 
@@ -526,7 +540,9 @@ function materialize_run_filter(array $row, int $threads, bool $debug): array {
 	 * query waits for an alter running on the partition it scans, and a long one
 	 * ends the query at the Maximum Run Time.
 	 */
-	materialize_prepare_partitions($cold, $modes, false);
+	if (materialize_prepare_partitions($cold, $modes, false)) {
+		return ['cancelled', ''];
+	}
 
 	if (materialize_poll(true)) {
 		return ['cancelled', ''];
@@ -601,9 +617,9 @@ function materialize_poll(bool $now = false): bool {
  *
  * @param array $tables The partitions to wait for
  *
- * @return void
+ * @return bool Whether the Filter was cancelled, changed or deleted while it waited
  */
-function materialize_wait_for_alters(array $tables): void {
+function materialize_wait_for_alters(array $tables): bool {
 	$last_report = 0;
 
 	while (cacti_sizeof($running = flowview_get_running_partition_alters($tables))) {
@@ -619,9 +635,11 @@ function materialize_wait_for_alters(array $tables): void {
 
 		// a Filter cancelled while it waits does not wait any longer
 		if (materialize_poll()) {
-			return;
+			return true;
 		}
 	}
+
+	return false;
 }
 
 /**
@@ -739,17 +757,21 @@ function materialize_query_mode(array $query, string $mode, array $cold, int $th
  * @param array $modes   The NAT modes being materialized, on and off
  * @param bool  $dry_run Only say what would be done
  *
- * @return void
+ * An alter that has started is left to finish, as stopping it would only
+ * roll it back, but the Filter being cancelled, changed or deleted is checked
+ * before each one, so no further alter is started for it.
+ *
+ * @return bool Whether the Filter was cancelled, changed or deleted
  */
-function materialize_prepare_partitions(array $cold, array $modes, bool $dry_run): void {
+function materialize_prepare_partitions(array $cold, array $modes, bool $dry_run): bool {
 	if (!cacti_sizeof($cold)) {
-		return;
+		return false;
 	}
 
 	$raw_engine = get_set_default_fast_engine();
 
-	if (!$dry_run) {
-		materialize_wait_for_alters($cold);
+	if (!$dry_run && materialize_wait_for_alters($cold)) {
+		return true;
 	}
 
 	$pending = flowview_get_pending_partition_alters($cold, $raw_engine);
@@ -766,6 +788,12 @@ function materialize_prepare_partitions(array $cold, array $modes, bool $dry_run
 				materialize_say(sprintf('DRY RUN: Would alter Table %s (%d of %d): %s', $table, $i, cacti_sizeof($pending), trim($plan['alter'])));
 
 				continue;
+			}
+
+			if (materialize_poll(true)) {
+				materialize_say(sprintf('Query:%d was cancelled, changed or deleted, so the %d partition(s) still to alter are left', $GLOBALS['materialize_current'], cacti_sizeof($pending) - $i + 1));
+
+				return true;
 			}
 
 			$began = microtime(true);
@@ -791,6 +819,8 @@ function materialize_prepare_partitions(array $cold, array $modes, bool $dry_run
 	if (cacti_sizeof($no_nat)) {
 		materialize_say(sprintf('NOTE: %d partition(s) have no NAT columns, so they have no NAT data.  Run cli/upgrade_nat_columns.php before materializing if they should.', cacti_sizeof($no_nat)));
 	}
+
+	return false;
 }
 
 /**
@@ -914,6 +944,11 @@ function materialize_run_command(array $command): int {
 
 	$materialize_child = $process;
 	$status            = 1;
+
+	// kept with the Filter, so the worker can be stopped should this runner be killed outright
+	if ($GLOBALS['materialize_current'] > 0) {
+		flowview_mq_record_worker($GLOBALS['materialize_current'], $GLOBALS['materialize_token'], (int) proc_get_status($process)['pid']);
+	}
 
 	while (true) {
 		$info = proc_get_status($process);

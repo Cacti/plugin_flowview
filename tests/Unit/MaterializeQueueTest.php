@@ -295,7 +295,7 @@ describe('asking for Filters to be materialized', function () {
 		$dead = array('token' => 'abc', 'pid' => 4999999, 'host' => flowview_mq_host(), 'heartbeat' => time() - FLOWVIEW_MQ_STALE - 1, 'launched' => 0);
 
 		plugin_test_queue_db_result('db_fetch_row', $dead);
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => 4, 'token' => 'abc')));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => 4, 'token' => 'abc', 'pid' => 4999999, 'host' => flowview_mq_host())));
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('status' => 'running', 'token' => 'abc', 'attempts' => '1')));
 		plugin_test_queue_db_result('db_affected_rows', 1);
 
@@ -551,5 +551,123 @@ describe('the runner lease', function () {
 		expect(array_column($deleted, 'params'))->toBe(array(array('flowview_rematerialize_queue_9', 'tok9')))
 			->and($queued[0]['params'][0])->toBe(9)
 			->and($queued[0]['params'])->toContain('changed');
+	});
+});
+describe('what the review of the queue found', function () {
+	it('still runs the partitions of a run that failed along with its follow-up', function () {
+		$running = plugin_test_queue_row(array('status' => 'running', 'token' => 'abc', 'partitions' => '', 'requeue' => '1', 'next_partitions' => 'plugin_flowview_raw_2024002'));
+
+		[$row, $outcome] = plugin_test_mq($running, 'finish', array('token' => 'abc', 'result' => 'failed'));
+
+		// every partition, as the run that failed was for every partition
+		expect($outcome)->toBe('requeued')
+			->and($row['partitions'])->toBe('');
+
+		[$row] = plugin_test_mq(array_merge($running, array('partitions' => 'plugin_flowview_raw_2024001')), 'finish', array('token' => 'abc', 'result' => 'complete'));
+
+		expect($row['partitions'])->toBe('plugin_flowview_raw_2024002');
+	});
+
+	it('keeps the lease of a runner on this host whose process lives, however long it has not beaten', function () {
+		if (!is_dir('/proc/' . getmypid())) {
+			$this->markTestSkipped('procfs is not available.');
+		}
+
+		$runner = proc_open(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php'), array(), $pipes);
+		$pid    = proc_get_status($runner)['pid'];
+		$now    = 1700001000;
+
+		try {
+			expect(flowview_mq_runner_alive(array('token' => 'abc', 'pid' => $pid, 'host' => flowview_mq_host(), 'heartbeat' => $now - FLOWVIEW_MQ_REMOTE_STALE - 1), $now))->toBeTrue();
+		} finally {
+			proc_terminate($runner, 9);
+			proc_close($runner);
+		}
+	});
+
+	it('leaves a Filter a runner claimed after the lease was first read to that runner', function () {
+		// the lease was free when the poller looked, then a runner took it and claimed Filter 4
+		plugin_test_queue_db_result('db_fetch_row', array('token' => '', 'pid' => 0, 'host' => '', 'heartbeat' => 0, 'launched' => 0));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => 4, 'token' => 'new', 'pid' => getmypid(), 'host' => flowview_mq_host())));
+		plugin_test_queue_db_result('db_fetch_row', array('token' => 'new', 'pid' => getmypid(), 'host' => flowview_mq_host(), 'heartbeat' => time(), 'launched' => 0));
+
+		expect(flowview_materialize_reap()['reclaimed'])->toBe(0)
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toBeEmpty();
+	});
+
+	it('stops the worker of a runner that was killed outright before it runs the Filter again', function () {
+		if (!function_exists('posix_kill') || !is_dir('/proc/' . getmypid())) {
+			$this->markTestSkipped('procfs and posix are not available.');
+		}
+
+		$worker = proc_open(array(PHP_BINARY, '-r', 'sleep(30);', 'materialize_queries.php', '--worker'), array(), $pipes);
+		$pid    = proc_get_status($worker)['pid'];
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => 4, 'token' => 'old', 'pid' => $pid, 'host' => flowview_mq_host())));
+
+		try {
+			expect(flowview_materialize_reap()['reclaimed'])->toBe(0)
+				->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toBeEmpty()
+				->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('outlived its runner');
+
+			usleep(300000);
+
+			expect(proc_get_status($worker)['running'])->toBeFalse();
+		} finally {
+			proc_terminate($worker, 9);
+			proc_close($worker);
+		}
+	});
+
+	it('keeps the partitions whose cache is to be removed until the next run claims the Filter', function () {
+		[$row, $outcome] = plugin_test_mq(null, 'request', array('purge' => array('plugin_flowview_raw_2024002')));
+
+		expect($outcome)->toBe('queued')
+			->and($row['purge_partitions'])->toBe('plugin_flowview_raw_2024002');
+
+		[$running] = plugin_test_mq($row, 'claim', array('token' => 'abc', 'pid' => 1));
+
+		expect($running['purge_partitions'])->toBe('');
+
+		[$row, $outcome] = plugin_test_mq($running, 'request', array('mode' => 'followup', 'partitions' => array('plugin_flowview_raw_2024001'), 'purge' => array('plugin_flowview_raw_2024001')));
+
+		expect($outcome)->toBe('followup')
+			->and($row['purge_partitions'])->toBe('plugin_flowview_raw_2024001');
+
+		// a request that changes nothing else still keeps them
+		[$row] = plugin_test_mq(plugin_test_queue_row(), 'request', array('purge' => array('plugin_flowview_raw_2024003')));
+
+		expect($row['purge_partitions'])->toBe('plugin_flowview_raw_2024003');
+	});
+
+	it('hands the partitions to remove to the runner that claims the Filter', function () {
+		plugin_test_queue_db_result('db_fetch_cell_prepared', '4');
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('purge_partitions' => 'plugin_flowview_raw_2024002')));
+		plugin_test_queue_db_result('db_affected_rows', 1);
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('status' => 'running', 'token' => 'abc')));
+
+		expect(flowview_mq_claim_next('abc')['purge_partitions'])->toBe('plugin_flowview_raw_2024002');
+	});
+
+	it('keeps the process of the worker with the Filter', function () {
+		flowview_mq_record_worker(4, 'abc', 77);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'SET pid = ?')[0]['params'])->toBe(array(77, 4, 'abc'));
+	});
+
+	it('removes an entry of the earlier queue only once the queue has it', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+			array('name' => 'flowview_rematerialize_queue_9', 'value' => 'tok9'),
+			array('name' => 'flowview_rematerialize_queue_0', 'value' => 'tok0'),
+		));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => '9')));
+
+		// the row of Filter 9 keeps changing
+		foreach (range(1, 5) as $try) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('query_id' => '9', 'status' => 'complete')));
+		}
+
+		expect(flowview_mq_migrate_settings_queue())->toBe(array())
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe(array(array('flowview_rematerialize_queue_0', 'tok0')));
 	});
 });

@@ -93,6 +93,7 @@ function flowview_mq_ensure(): void {
 		`requeue` tinyint(3) unsigned NOT NULL default '0',
 		`next_partitions` mediumtext NOT NULL,
 		`next_modes` varchar(10) NOT NULL default '',
+		`purge_partitions` mediumtext NOT NULL,
 		`reason` varchar(20) NOT NULL default '',
 		`requested_by` int(10) unsigned NOT NULL default '0',
 		`requested` int(10) unsigned NOT NULL default '0',
@@ -230,7 +231,8 @@ function flowview_mq_is_active(string $status): bool {
  *
  * Events and their arguments:
  *   request  partitions (array|null), modes (array|null), mode (normal,
- *            followup or restart), reason, user
+ *            followup or restart), reason, user, purge (array): the
+ *            partitions whose cache is removed before its next run
  *            normal   queue it, or leave it to a run that covers it
  *            followup also run it again once the current run ends
  *            restart  stop the current run and queue it again, as the
@@ -253,83 +255,7 @@ function flowview_mq_transition(?array $row, string $event, array $args, int $no
 
 	switch ($event) {
 		case 'request':
-			$want_p = $args['partitions'] ?? null;
-			$want_m = $args['modes'] ?? null;
-			$mode   = $args['mode'] ?? 'normal';
-			$reason = substr((string) ($args['reason'] ?? ''), 0, 20);
-
-			if (!flowview_mq_is_active($status)) {
-				return [[
-					'status'          => 'queued',
-					'partitions'      => flowview_mq_encode_set($want_p),
-					'run_partitions'  => '',
-					'modes'           => flowview_mq_encode_set($want_m),
-					'requeue'         => 0,
-					'next_partitions' => '',
-					'next_modes'      => '',
-					'reason'          => $reason,
-					'requested_by'    => (int) ($args['user'] ?? 0),
-					'requested'       => $now,
-					'started'         => 0,
-					'finished'        => 0,
-					'heartbeat'       => 0,
-					'token'           => '',
-					'pid'             => 0,
-					'host'            => '',
-					'attempts'        => 0,
-					'message'         => '',
-				], 'queued'];
-			}
-
-			$run_p = flowview_mq_decode_set((string) $row['partitions']);
-			$run_m = flowview_mq_decode_set((string) $row['modes']);
-
-			if ($status == 'queued') {
-				// it has not started, so it runs with the settings of the Filter as they are when it does
-				$fields = [
-					'partitions' => flowview_mq_encode_set(flowview_mq_merge_set($run_p, $want_p)),
-					'modes'      => flowview_mq_encode_set(flowview_mq_merge_set($run_m, $want_m)),
-				];
-
-				if ($fields['partitions'] === (string) $row['partitions'] && $fields['modes'] === (string) $row['modes']) {
-					return [null, 'already_queued'];
-				}
-
-				return [$fields, 'already_queued'];
-			}
-
-			$prior_p = $row['requeue'] ? flowview_mq_decode_set((string) $row['next_partitions']) : false;
-			$prior_m = $row['requeue'] ? flowview_mq_decode_set((string) $row['next_modes']) : false;
-
-			if ($mode == 'restart' || $status == 'cancel') {
-				// a run that is stopped for a change has to be done again, one cancelled by a user does not
-				$carry = $mode == 'restart' && $status == 'running';
-
-				$next_p = flowview_mq_merge_set(flowview_mq_merge_set($prior_p, $carry ? $run_p : false), $want_p);
-				$next_m = flowview_mq_merge_set(flowview_mq_merge_set($prior_m, $carry ? $run_m : false), $want_m);
-
-				return [[
-					'status'          => 'cancel',
-					'requeue'         => 1,
-					'next_partitions' => flowview_mq_encode_set($next_p),
-					'next_modes'      => flowview_mq_encode_set($next_m),
-					'reason'          => $reason,
-				], 'restarting'];
-			}
-
-			// a run asked for every partition works on those that were cold when it started, kept in run_partitions
-			$resolved = (string) ($row['run_partitions'] ?? '') !== '' ? flowview_mq_decode_set((string) $row['run_partitions']) : $run_p;
-			$covered  = $want_p === null ? $run_p === null : flowview_mq_covers($want_p, $resolved);
-
-			if ($mode == 'normal' && $covered && flowview_mq_covers($want_m, $run_m)) {
-				return [null, 'already_running'];
-			}
-
-			return [[
-				'requeue'         => 1,
-				'next_partitions' => flowview_mq_encode_set(flowview_mq_merge_set($prior_p, $want_p)),
-				'next_modes'      => flowview_mq_encode_set(flowview_mq_merge_set($prior_m, $want_m)),
-			], 'followup'];
+			return flowview_mq_with_purge($row, $args, flowview_mq_request_transition($row, $args, $now));
 		case 'cancel':
 			$message = substr((string) ($args['message'] ?? ''), 0, 255);
 
@@ -358,16 +284,17 @@ function flowview_mq_transition(?array $row, string $event, array $args, int $no
 			}
 
 			return [[
-				'status'         => 'running',
-				'run_partitions' => '',
-				'token'          => (string) $args['token'],
-				'pid'            => (int) $args['pid'],
-				'host'           => substr((string) ($args['host'] ?? ''), 0, 64),
-				'started'        => $now,
-				'heartbeat'      => $now,
-				'finished'       => 0,
-				'attempts'       => (int) $row['attempts'] + 1,
-				'message'        => '',
+				'status'           => 'running',
+				'run_partitions'   => '',
+				'purge_partitions' => '',
+				'token'            => (string) $args['token'],
+				'pid'              => (int) $args['pid'],
+				'host'             => substr((string) ($args['host'] ?? ''), 0, 64),
+				'started'          => $now,
+				'heartbeat'        => $now,
+				'finished'         => 0,
+				'attempts'         => (int) $row['attempts'] + 1,
+				'message'          => '',
 			], 'claimed'];
 		case 'resolve':
 			if (($status != 'running' && $status != 'cancel') || (string) $row['token'] !== (string) $args['token']) {
@@ -402,8 +329,8 @@ function flowview_mq_transition(?array $row, string $event, array $args, int $no
 				$next_p = flowview_mq_decode_set((string) $row['next_partitions']);
 				$next_m = flowview_mq_decode_set((string) $row['next_modes']);
 
-				// a run that did not end on its own still has its own partitions to do
-				if ($event == 'abandon') {
+				// a run that did not end on its own, or failed, still has its own partitions to do
+				if ($event == 'abandon' || ($args['result'] ?? '') == 'failed') {
 					$next_p = flowview_mq_merge_set($next_p, flowview_mq_decode_set((string) $row['partitions']));
 					$next_m = flowview_mq_merge_set($next_m, flowview_mq_decode_set((string) $row['modes']));
 				}
@@ -452,6 +379,123 @@ function flowview_mq_transition(?array $row, string $event, array $args, int $no
 }
 
 /**
+ * flowview_mq_request_transition - The change a request makes to the queue
+ * row of a Filter, see flowview_mq_transition().
+ *
+ * @param array|null $row
+ * @param array      $args
+ * @param int        $now
+ *
+ * @return array The fields to change, or null for none, and the outcome
+ */
+function flowview_mq_request_transition(?array $row, array $args, int $now): array {
+	$status = $row === null ? '' : (string) $row['status'];
+
+		$want_p = $args['partitions'] ?? null;
+		$want_m = $args['modes'] ?? null;
+		$mode   = $args['mode'] ?? 'normal';
+		$reason = substr((string) ($args['reason'] ?? ''), 0, 20);
+
+		if (!flowview_mq_is_active($status)) {
+			return [[
+				'status'          => 'queued',
+				'partitions'      => flowview_mq_encode_set($want_p),
+				'run_partitions'  => '',
+				'modes'           => flowview_mq_encode_set($want_m),
+				'requeue'         => 0,
+				'next_partitions' => '',
+				'next_modes'      => '',
+				'reason'          => $reason,
+				'requested_by'    => (int) ($args['user'] ?? 0),
+				'requested'       => $now,
+				'started'         => 0,
+				'finished'        => 0,
+				'heartbeat'       => 0,
+				'token'           => '',
+				'pid'             => 0,
+				'host'            => '',
+				'attempts'        => 0,
+				'message'         => '',
+			], 'queued'];
+		}
+
+		$run_p = flowview_mq_decode_set((string) $row['partitions']);
+		$run_m = flowview_mq_decode_set((string) $row['modes']);
+
+		if ($status == 'queued') {
+			// it has not started, so it runs with the settings of the Filter as they are when it does
+			$fields = [
+				'partitions' => flowview_mq_encode_set(flowview_mq_merge_set($run_p, $want_p)),
+				'modes'      => flowview_mq_encode_set(flowview_mq_merge_set($run_m, $want_m)),
+			];
+
+			if ($fields['partitions'] === (string) $row['partitions'] && $fields['modes'] === (string) $row['modes']) {
+				return [null, 'already_queued'];
+			}
+
+			return [$fields, 'already_queued'];
+		}
+
+		$prior_p = $row['requeue'] ? flowview_mq_decode_set((string) $row['next_partitions']) : false;
+		$prior_m = $row['requeue'] ? flowview_mq_decode_set((string) $row['next_modes']) : false;
+
+		if ($mode == 'restart' || $status == 'cancel') {
+			// a run that is stopped for a change has to be done again, one cancelled by a user does not
+			$carry = $mode == 'restart' && $status == 'running';
+
+			$next_p = flowview_mq_merge_set(flowview_mq_merge_set($prior_p, $carry ? $run_p : false), $want_p);
+			$next_m = flowview_mq_merge_set(flowview_mq_merge_set($prior_m, $carry ? $run_m : false), $want_m);
+
+			return [[
+				'status'          => 'cancel',
+				'requeue'         => 1,
+				'next_partitions' => flowview_mq_encode_set($next_p),
+				'next_modes'      => flowview_mq_encode_set($next_m),
+				'reason'          => $reason,
+			], 'restarting'];
+		}
+
+		// a run asked for every partition works on those that were cold when it started, kept in run_partitions
+		$resolved = (string) ($row['run_partitions'] ?? '') !== '' ? flowview_mq_decode_set((string) $row['run_partitions']) : $run_p;
+		$covered  = $want_p === null ? $run_p === null : flowview_mq_covers($want_p, $resolved);
+
+		if ($mode == 'normal' && $covered && flowview_mq_covers($want_m, $run_m)) {
+			return [null, 'already_running'];
+		}
+
+		return [[
+			'requeue'         => 1,
+			'next_partitions' => flowview_mq_encode_set(flowview_mq_merge_set($prior_p, $want_p)),
+			'next_modes'      => flowview_mq_encode_set(flowview_mq_merge_set($prior_m, $want_m)),
+		], 'followup'];
+}
+
+/**
+ * flowview_mq_with_purge - Add the partitions whose cache a request wants
+ * removed to the row of a Filter.  They are removed when the next run of it
+ * starts, once a run that may still be caching them has stopped.
+ *
+ * @param array|null $row
+ * @param array      $args   purge: the partitions
+ * @param array      $result The change and outcome of the request
+ *
+ * @return array The change, with the partitions to remove, and the outcome
+ */
+function flowview_mq_with_purge(?array $row, array $args, array $result): array {
+	[$fields, $outcome] = $result;
+
+	$current = array_filter(explode(',', (string) ($row['purge_partitions'] ?? '')), 'strlen');
+	$merged  = implode(',', flowview_mq_merge_set(array_values($current), array_values($args['purge'] ?? [])));
+
+	// a new row is written whole
+	if ($row === null || $merged !== implode(',', $current)) {
+		$fields = ($fields ?? []) + ['purge_partitions' => $merged];
+	}
+
+	return [$fields, $outcome];
+}
+
+/**
  * flowview_mq_row - The queue row of a Filter.
  *
  * @param int $query_id
@@ -472,13 +516,14 @@ function flowview_mq_row(int $query_id): ?array {
  * flowview_mq_transition().  The row is changed only if no one else changed it
  * since it was read, and read again and retried when someone did.
  *
- * @param int    $query_id
- * @param string $event
- * @param array  $args
+ * @param int        $query_id
+ * @param string     $event
+ * @param array      $args
+ * @param array|null $before   Set to the row as it was when it was changed
  *
  * @return string The outcome, or conflict when the row kept changing
  */
-function flowview_mq_apply(int $query_id, string $event, array $args = []): string {
+function flowview_mq_apply(int $query_id, string $event, array $args = [], ?array &$before = null): string {
 	flowview_mq_ensure();
 
 	for ($try = 0; $try < 5; $try++) {
@@ -512,6 +557,8 @@ function flowview_mq_apply(int $query_id, string $event, array $args = []): stri
 		}
 
 		if ((int) flowview_db_affected_rows() == 1) {
+			$before = $row;
+
 			return $outcome;
 		}
 	}
@@ -565,12 +612,15 @@ function flowview_mq_enabled_filters(?array $ids = null): array {
  * @param string     $reason     Why, as shown on the Filters page
  * @param array|null $modes      The NAT modes, on and off, or null for both
  * @param bool       $dispatch   Whether to start a runner
+ * @param array      $purge      The partitions whose cache is removed before
+ *                               the next run of each Filter, once a run that
+ *                               may still be caching them has stopped
  *
  * @return array The outcome of each Filter, by id: queued, already_queued,
  *               already_running, followup, restarting, or disabled for one
  *               that does not exist or is disabled
  */
-function flowview_materialize_request(array $query_ids = [], array $partitions = [], string $mode = 'normal', string $reason = 'user', ?array $modes = null, bool $dispatch = true): array {
+function flowview_materialize_request(array $query_ids = [], array $partitions = [], string $mode = 'normal', string $reason = 'user', ?array $modes = null, bool $dispatch = true, array $purge = []): array {
 	$ids = array_values(array_unique(array_filter(array_map('intval', $query_ids), fn ($id) => $id > 0)));
 
 	if (cacti_sizeof($query_ids) && !cacti_sizeof($ids)) {
@@ -594,6 +644,7 @@ function flowview_materialize_request(array $query_ids = [], array $partitions =
 		'mode'       => $mode,
 		'reason'     => $reason,
 		'user'       => (int) ($_SESSION['sess_user_id'] ?? 0),
+		'purge'      => array_values(array_filter($purge, fn ($table) => flowview_partition_sort_key((string) $table) !== '')),
 	];
 
 	foreach ($enabled as $id) {
@@ -741,8 +792,9 @@ function flowview_mq_runner(): array {
 /**
  * flowview_mq_runner_alive - Whether the runner of a lease is still working.
  * A recent heartbeat says so.  Without one, a runner on this host is alive while
- * its process is, and one whose process can not be seen is given
- * FLOWVIEW_MQ_REMOTE_STALE, as a long ALTER TABLE keeps it from beating.
+ * its process is, however long it has not beaten, as a long ALTER TABLE keeps it
+ * from beating.  One whose process can not be seen, as it is on another host or
+ * can not be told, is given FLOWVIEW_MQ_REMOTE_STALE.
  *
  * @param array $runner The lease
  * @param int   $now
@@ -760,15 +812,13 @@ function flowview_mq_runner_alive(array $runner, int $now): bool {
 		return true;
 	}
 
-	if ($age >= FLOWVIEW_MQ_REMOTE_STALE) {
-		return false;
+	$state = (string) $runner['host'] === flowview_mq_host() ? flowview_pid_state((int) $runner['pid'], 'materialize_queries.php') : 'unknown';
+
+	if ($state != 'unknown') {
+		return $state == 'alive';
 	}
 
-	if ((string) $runner['host'] === flowview_mq_host()) {
-		return flowview_pid_state((int) $runner['pid'], 'materialize_queries.php') !== 'dead';
-	}
-
-	return true;
+	return $age < FLOWVIEW_MQ_REMOTE_STALE;
 }
 
 /**
@@ -826,6 +876,25 @@ function flowview_mq_runner_heartbeat(string $token, int $query_id): void {
 			AND token = ?',
 			[$now, $query_id, $token]);
 	}
+}
+
+/**
+ * flowview_mq_record_worker - Keep the process of the worker the runner
+ * started for a Filter, so the worker can be stopped when the runner is killed
+ * outright and it lives on.
+ *
+ * @param int    $query_id
+ * @param string $token    The runner
+ * @param int    $pid      The worker
+ *
+ * @return void
+ */
+function flowview_mq_record_worker(int $query_id, string $token, int $pid): void {
+	flowview_db_execute_prepared('UPDATE plugin_flowview_materialize_queue
+		SET pid = ?
+		WHERE query_id = ?
+		AND token = ?',
+		[$pid, $query_id, $token]);
 }
 
 /**
@@ -900,7 +969,8 @@ function flowview_mq_dispatch(): bool {
  *
  * @param string $token The runner
  *
- * @return array|null Its row, or null when nothing is queued
+ * @return array|null Its row, with the partitions whose cache it has to remove
+ *                    before it runs, or null when nothing is queued
  */
 function flowview_mq_claim_next(string $token): ?array {
 	for ($try = 0; $try < 10; $try++) {
@@ -915,8 +985,10 @@ function flowview_mq_claim_next(string $token): ?array {
 			return null;
 		}
 
-		if (flowview_mq_apply($id, 'claim', ['token' => $token, 'pid' => (int) getmypid(), 'host' => flowview_mq_host()]) == 'claimed') {
-			return flowview_mq_row($id);
+		$before = null;
+
+		if (flowview_mq_apply($id, 'claim', ['token' => $token, 'pid' => (int) getmypid(), 'host' => flowview_mq_host()], $before) == 'claimed') {
+			return array_merge((array) flowview_mq_row($id), ['purge_partitions' => (string) ($before['purge_partitions'] ?? '')]);
 		}
 	}
 
@@ -980,15 +1052,29 @@ function flowview_materialize_reap(): array {
 		flowview_mq_runner_release((string) $runner['token']);
 	}
 
-	foreach (flowview_db_fetch_assoc_prepared('SELECT query_id, token
+	foreach (flowview_db_fetch_assoc_prepared('SELECT query_id, token, pid, host
 		FROM plugin_flowview_materialize_queue
 		WHERE status IN (?, ?)',
 		['running', 'cancel']) as $row) {
-		if (!$alive || (string) $row['token'] !== (string) $runner['token']) {
-			flowview_mq_apply((int) $row['query_id'], 'abandon', ['token' => (string) $row['token'], 'message' => __('The materialization stopped without finishing.', 'flowview')]);
+		// read again after the row, as a runner takes the lease before it claims, so a claim made since is never taken for an old one
+		$lease = flowview_mq_runner();
 
-			$reclaimed++;
+		if (flowview_mq_runner_alive($lease, $now) && (string) $row['token'] === (string) $lease['token']) {
+			continue;
 		}
+
+		// the worker of a runner that was killed outright lives on, so it is stopped before the Filter is run again
+		if ((string) $row['host'] === flowview_mq_host() && flowview_pid_state((int) $row['pid'], "materialize_queries.php\0--worker") == 'alive') {
+			cacti_log(sprintf('WARNING: FlowView materialization worker PID %d of Query %d outlived its runner, stopping it', $row['pid'], $row['query_id']), false, 'FLOWVIEW');
+
+			flowview_signal_process((int) $row['pid'], 'SIGTERM');
+
+			continue;
+		}
+
+		flowview_mq_apply((int) $row['query_id'], 'abandon', ['token' => (string) $row['token'], 'message' => __('The materialization stopped without finishing.', 'flowview')]);
+
+		$reclaimed++;
 	}
 
 	flowview_db_execute('DELETE FROM plugin_flowview_materialize_queue
@@ -1035,18 +1121,23 @@ function flowview_mq_migrate_settings_queue(): array {
 			continue;
 		}
 
-		if ((int) substr($row['name'], 29) > 0) {
-			$ids[] = (int) substr($row['name'], 29);
+		$id = (int) substr($row['name'], 29);
+
+		// the entry is removed only once the queue has it, so a failure keeps it for the next cycle
+		$outcome = $id > 0 ? (flowview_materialize_request([$id], [], 'restart', 'changed', null, false)[$id] ?? 'disabled') : 'disabled';
+
+		if ($outcome == 'conflict') {
+			continue;
+		}
+
+		if ($outcome != 'disabled') {
+			$ids[] = $id;
 		}
 
 		db_execute_prepared('DELETE FROM settings
 			WHERE name = ?
 			AND value = ?',
 			[$row['name'], $row['value']]);
-	}
-
-	if (cacti_sizeof($ids)) {
-		flowview_materialize_request($ids, [], 'restart', 'changed', null, false);
 	}
 
 	return $ids;

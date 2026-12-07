@@ -576,8 +576,8 @@ function flowview_app_rematerialize(array $partitions): array {
 			return [];
 		}
 
-		// a run may already have cached these partitions before they changed, so they are done again after it
-		return array_keys(array_intersect(flowview_materialize_request([], $cold, 'followup', 'nbar'), ['queued', 'already_queued', 'followup']));
+		// a run may already have cached these partitions before they changed, so they are done again after it, and what it cached is removed first
+		return array_keys(array_intersect(flowview_materialize_request([], $cold, 'followup', 'nbar', null, true, $cold), ['queued', 'already_queued', 'followup']));
 	}
 
 	return [];
