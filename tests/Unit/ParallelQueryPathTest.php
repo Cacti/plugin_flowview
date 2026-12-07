@@ -763,7 +763,7 @@ describe('a shard worker on the live partition', function () {
 
 		parallel_database_child_runner(5, 2);
 
-		$task = flowview_lock_task(FLOWVIEW_FULL_SHARD_LOCK . md5('abc|plugin_flowview_raw_2024002|'));
+		$task = flowview_lock_task(FLOWVIEW_FULL_SHARD_LOCK . hash('sha256', 'abc|plugin_flowview_raw_2024002|'));
 
 		expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toBeEmpty()
 			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toBeEmpty()

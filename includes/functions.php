@@ -7536,7 +7536,7 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 			$full_locked = false;
 
 			if ($cacheable && !cacti_sizeof($exists)) {
-				$full_key    = FLOWVIEW_FULL_SHARD_LOCK . md5($query['md5sum_tables'] . '|' . $shard['map_table'] . '|' . $shard['map_partition']);
+				$full_key    = FLOWVIEW_FULL_SHARD_LOCK . hash('sha256', $query['md5sum_tables'] . '|' . $shard['map_table'] . '|' . $shard['map_partition']);
 				$full_locked = flowview_lock_acquire($full_key, max(600, 2 * (int) read_config_option('flowview_parallel_runlimit')), FLOWVIEW_LIVE_SHARD_LOCK_WAIT);
 
 				if ($full_locked) {
