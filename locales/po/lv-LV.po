@@ -1647,10 +1647,6 @@ msgstr "Galamērķa saskarne"
 msgid "TOS"
 msgstr "TOS"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "Galamērķa prefikss"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "Sākuma laiks"
@@ -2408,8 +2404,9 @@ msgid "Netflow - %s"
 msgstr "NetFlow - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "Apakštīkla filtrs: %s nav derīgs CIDR formāts"
 
 #: includes/functions.php
@@ -3642,3 +3639,6 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "Galamērķa prefikss"
