@@ -1,0 +1,858 @@
+<?php
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * The FlowView Dashboard (includes/dashboard.php): its cards, the guards that
+ * keep a missing table or column from breaking them, the layout and refresh
+ * preferences, its CSRF checked endpoints and the Dashboard section tab.
+ */
+
+if (!function_exists('api_user_realm_auth')) {
+	function api_user_realm_auth($file) {
+		return !empty($GLOBALS['__test_realm_admin']);
+	}
+}
+
+if (!function_exists('get_md5_include_css')) {
+	function get_md5_include_css($path) {
+		return '<link href="' . $path . '">';
+	}
+}
+
+if (!function_exists('set_page_refresh')) {
+	function set_page_refresh($refresh) {
+		$GLOBALS['__test_page_refresh'] = $refresh;
+	}
+}
+
+beforeAll(function () {
+	require_once dirname(__DIR__, 2) . '/setup.php';
+	require_once dirname(__DIR__, 2) . '/includes/dashboard.php';
+	require_once dirname(__DIR__, 2) . '/flowview_sections.php';
+});
+
+beforeEach(function () {
+	plugin_test_reset();
+	flowview_dashboard_reset();
+
+	$GLOBALS['__test_realm_admin'] = false;
+	$_SERVER['REQUEST_METHOD']     = 'POST';
+
+	unset($GLOBALS['__test_page_refresh'], $GLOBALS['page_refresh_interval'], $GLOBALS['flowviewdb_hostname'], $GLOBALS['database_hostname']);
+});
+
+/* a row of information_schema.TABLES as flowview_dashboard_tables() reads it */
+function fv_dash_table(string $name, int $rows = 0, int $data = 0, int $index = 0, int $free = 0, string $engine = 'InnoDB'): array {
+	return ['name' => $name, 'engine' => $engine, 'rows' => $rows, 'data_length' => $data, 'index_length' => $index, 'data_free' => $free];
+}
+
+/* the tables the Dashboard sees, as if read from information_schema */
+function fv_dash_tables(array $names): void {
+	$tables = [];
+
+	foreach ($names as $name => $row) {
+		$tables[is_int($name) ? $row : $name] = is_array($row) ? $row : fv_dash_table($row);
+	}
+
+	$GLOBALS['flowview_dashboard_cache']['tables'] = $tables;
+}
+
+/* a stream row as flowview_dashboard_streams() returns it */
+function fv_dash_stream(array $values = []): array {
+	return $values + [
+		'device_id' => 1, 'ex_addr' => '192.0.2.1', 'name' => 'router', 'version' => 'v9', 'last_updated' => time() - 30,
+		'packets' => 100, 'octets' => 150000, 'records' => 1000, 'decode_errors' => 0, 'unknown_templates' => 2,
+		'last_packet' => time() - 10, 'pps' => 10.0, 'rps' => 100.0, 'has_stats' => true,
+	];
+}
+
+describe('reading what the cards show', function () {
+	it('reads the FlowView tables once, and copes with information_schema failing', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [fv_dash_table('plugin_flowview_devices', 3)]);
+
+		expect(flowview_dashboard_has_table('plugin_flowview_devices'))->toBeTrue()
+			->and(flowview_dashboard_has_table('plugin_flowview_queries'))->toBeFalse()
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'information_schema.TABLES'))->toHaveCount(1);
+
+		$call = plugin_test_db_calls('db_fetch_assoc_prepared', 'information_schema.TABLES')[0];
+
+		expect($call['sql'])->toContain('TABLE_SCHEMA = DATABASE()')
+			->and($call['params'])->toBe(['plugin\_flowview\_%', 'parallel\_database\_query%']);
+
+		flowview_dashboard_reset();
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		expect(flowview_dashboard_tables())->toBeNull()
+			->and(flowview_dashboard_has_table('plugin_flowview_devices'))->toBeFalse();
+	});
+
+	it('reads the Listeners only when their table exists', function () {
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_listeners())->toBeNull();
+
+		flowview_dashboard_reset();
+		fv_dash_tables(['plugin_flowview_devices']);
+		plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1, 'name' => 'Edge', 'enabled' => 'on', 'protocol' => 'udp', 'port' => 2055]]);
+
+		expect(flowview_dashboard_listeners())->toHaveCount(1);
+
+		flowview_dashboard_reset();
+		fv_dash_tables(['plugin_flowview_devices']);
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		expect(flowview_dashboard_listeners())->toBeNull();
+	});
+
+	it('reads the counters of the Streams only once the upgrade has added them', function () {
+		fv_dash_tables(['plugin_flowview_device_streams']);
+		plugin_test_queue_db_result('db_fetch_assoc', [['device_id' => 1, 'ex_addr' => '192.0.2.1', 'name' => 'r', 'version' => 'v9', 'last_updated' => 5]]);
+
+		$streams = flowview_dashboard_streams();
+
+		expect($streams[0]['has_stats'])->toBeFalse()
+			->and($streams[0]['pps'])->toBeNull()
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_streams')[0]['sql'])->not->toContain('pps');
+
+		flowview_dashboard_reset();
+		fv_dash_tables(['plugin_flowview_device_streams']);
+		$GLOBALS['__test_columns']['plugin_flowview_device_streams']['rps'] = true;
+		plugin_test_queue_db_result('db_fetch_assoc', [fv_dash_stream()]);
+
+		expect(flowview_dashboard_streams()[0]['has_stats'])->toBeTrue()
+			->and(end($GLOBALS['__test_db_calls'])['sql'])->toContain('decode_errors, unknown_templates');
+
+		flowview_dashboard_reset();
+		fv_dash_tables(['plugin_flowview_device_streams']);
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		expect(flowview_dashboard_streams())->toBeNull();
+
+		flowview_dashboard_reset();
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_streams())->toBeNull();
+	});
+
+	it('lists the FlowView processes that are running', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['taskname' => 'child_1'], ['taskname' => 'master']]);
+
+		expect(flowview_dashboard_collectors())->toBe(['child_1', 'master'])
+			->and(end($GLOBALS['__test_db_calls'])['params'])->toBe(['flowview']);
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		expect(flowview_dashboard_collectors())->toBe([]);
+	});
+});
+
+describe('the severity rules', function () {
+	it('rates a Listener by its data, its collector and its decode errors', function () {
+		$now = time();
+		$row = ['enabled' => true, 'last_data' => $now - 60, 'running' => true, 'errors' => 0, 'records' => 1000];
+
+		expect(flowview_dashboard_listener_severity($row, $now))->toBe('up')
+			->and(flowview_dashboard_listener_severity(['enabled' => false] + $row, $now))->toBe('none')
+			->and(flowview_dashboard_listener_severity(['last_data' => 0] + $row, $now))->toBe('down')
+			->and(flowview_dashboard_listener_severity(['last_data' => $now - 901] + $row, $now))->toBe('down')
+			->and(flowview_dashboard_listener_severity(['last_data' => $now - 900] + $row, $now))->toBe('up')
+			->and(flowview_dashboard_listener_severity(['running' => false] + $row, $now))->toBe('warn')
+			->and(flowview_dashboard_listener_severity(['errors' => 11] + $row, $now))->toBe('warn')
+			->and(flowview_dashboard_listener_severity(['errors' => 10] + $row, $now))->toBe('up');
+	});
+
+	it('warns on decode errors above 1% of the records', function () {
+		expect(flowview_dashboard_error_severity(0, 0))->toBe('up')
+			->and(flowview_dashboard_error_severity(1, 0))->toBe('warn')
+			->and(flowview_dashboard_error_severity(1, 100))->toBe('up')
+			->and(flowview_dashboard_error_severity(2, 100))->toBe('warn');
+	});
+
+	it('takes the worst severity', function () {
+		expect(flowview_dashboard_worst(['up', 'down', 'warn']))->toBe('down')
+			->and(flowview_dashboard_worst(['up', 'warn']))->toBe('warn')
+			->and(flowview_dashboard_worst(['none', 'up']))->toBe('up')
+			->and(flowview_dashboard_worst([]))->toBe('none');
+	});
+
+	it('rates a disk by how full it is', function () {
+		expect(flowview_dashboard_disk_severity(80.0))->toBe('up')
+			->and(flowview_dashboard_disk_severity(80.1))->toBe('warn')
+			->and(flowview_dashboard_disk_severity(90.0))->toBe('warn')
+			->and(flowview_dashboard_disk_severity(90.1))->toBe('down');
+	});
+
+	it('gives a stale exporter no rate, and works out its bytes from the packet size', function () {
+		$now = time();
+
+		expect(flowview_dashboard_stream_rates(fv_dash_stream(), $now))->toBe(['pps' => 10.0, 'rps' => 100.0, 'bps' => 15000.0])
+			->and(flowview_dashboard_stream_rates(fv_dash_stream(['packets' => 0]), $now)['bps'])->toBe(0.0)
+			->and(flowview_dashboard_stream_rates(fv_dash_stream(['last_packet' => 0, 'last_updated' => $now - 1000]), $now))->toBe(['pps' => 0.0, 'rps' => 0.0, 'bps' => 0.0])
+			->and(flowview_dashboard_is_fresh(['last_packet' => null, 'last_updated' => 0], $now))->toBeFalse();
+	});
+
+	it('adds up the exporters of each Listener', function () {
+		$now       = time();
+		$listeners = [
+			['id' => 1, 'name' => 'Edge', 'enabled' => 'on', 'protocol' => 'udp', 'port' => 2055],
+			['id' => 2, 'name' => 'Lab', 'enabled' => '', 'protocol' => 'tcp', 'port' => 4739],
+		];
+		$streams = [fv_dash_stream(), fv_dash_stream(['ex_addr' => '192.0.2.2', 'decode_errors' => 3]), fv_dash_stream(['device_id' => 3])];
+
+		$rows = flowview_dashboard_listener_rows($listeners, $streams, ['child_1'], $now);
+
+		expect($rows[0])->toMatchArray(['protocol' => 'UDP', 'running' => true, 'exporters' => 2, 'pps' => 20.0, 'rps' => 200.0, 'records' => 2000, 'errors' => 3, 'unknown' => 4, 'has_stats' => true, 'severity' => 'up'])
+			->and($rows[1])->toMatchArray(['enabled' => false, 'running' => false, 'exporters' => 0, 'severity' => 'none']);
+	});
+});
+
+describe('formatting and widgets', function () {
+	it('formats sizes, rates and ages', function () {
+		$now = time();
+
+		expect(flowview_dashboard_bytes(512))->toBe('512 B')
+			->and(flowview_dashboard_bytes(1536))->toBe('1.5 KB')
+			->and(flowview_dashboard_bytes(3 * 1024 ** 3))->toBe('3.0 GB')
+			->and(flowview_dashboard_rate(2.5))->toBe('2.50')
+			->and(flowview_dashboard_rate(1234.4))->toBe('1,234')
+			->and(flowview_dashboard_age(0, $now))->toBe('Never')
+			->and(flowview_dashboard_age($now - 5, $now))->toBe('5 sec ago')
+			->and(flowview_dashboard_age($now - 120, $now))->toBe('2 min ago')
+			->and(flowview_dashboard_age($now - 7200, $now))->toBe('2 hours ago')
+			->and(flowview_dashboard_age($now - 3 * 86400, $now))->toBe('3 days ago');
+	});
+
+	it('renders the card widgets with known severities only', function () {
+		expect(flowview_dashboard_pill('<b>', 'bogus'))->toBe('<span class="ccPill ccPill--none">&lt;b&gt;</span>')
+			->and(flowview_dashboard_bar(150, 'full', 'down'))->toContain('width:100.00%')->toContain('ccBarFill--down')
+			->and(flowview_dashboard_cols([], 'none'))->toContain('ccCols--empty')
+			->and(flowview_dashboard_cols([0, 0], 'zero'))->toContain('ccCols--empty')
+			->and(flowview_dashboard_cols([1, 2], 'two'))->toContain('height="27.00"')->toContain('aria-label="two"')
+			->and(flowview_dashboard_dist([['label' => 'a', 'value' => 2.0, 'display' => '2'], ['label' => 'b', 'value' => 1.0, 'display' => '1']]))->toContain('width:50.00%')
+			->and(flowview_dashboard_table(['x'], [], 'Nothing'))->toBe('<div class="ccEmpty">Nothing</div>')
+			->and(flowview_dashboard_table(['x', '>y'], [['1', '2'], ['3', '4']], ''))->toContain('<th class="right">y</th>')->toContain('<tr class="odd">');
+	});
+
+	it('links to the management pages only for those who may manage FlowView', function () {
+		expect(flowview_dashboard_admin_link('Edge', 'flowview_devices.php?action=edit&id=1'))->toBe('Edge');
+
+		$GLOBALS['__test_realm_admin'] = true;
+
+		expect(flowview_dashboard_admin_link('Edge', 'flowview_devices.php?action=edit&id=1'))->toContain('href="flowview_devices.php?action=edit&amp;id=1"');
+	});
+});
+
+describe('the cards', function () {
+	it('says what is not available yet rather than failing', function () {
+		fv_dash_tables([]);
+
+		foreach (['listeners', 'streams', 'partitions', 'tables', 'filters', 'templates', 'options'] as $card) {
+			$GLOBALS['flowview_dashboard_cache']['tables'] = $card == 'partitions' || $card == 'tables' ? null : [];
+
+			expect(call_user_func('flowview_dashboard_card_' . $card, false))->toMatchArray(['state' => 'none'])
+				->and(call_user_func('flowview_dashboard_card_' . $card, false)['body'])->toContain('is not available yet');
+		}
+
+		flowview_dashboard_reset();
+		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
+
+		expect(flowview_dashboard_card_rates(false)['body'])->toContain('Rate information is not available yet');
+	});
+
+	it('shows each Listener with its collector and exporters', function () {
+		fv_dash_tables(['plugin_flowview_devices', 'plugin_flowview_device_streams']);
+		$GLOBALS['__test_columns']['plugin_flowview_device_streams']['rps'] = true;
+		$GLOBALS['__test_realm_admin'] = true;
+
+		plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1, 'name' => 'Edge', 'enabled' => 'on', 'protocol' => 'udp', 'port' => 2055], ['id' => 2, 'name' => 'Quiet', 'enabled' => 'on', 'protocol' => 'udp', 'port' => 2056]]);
+		plugin_test_queue_db_result('db_fetch_assoc', [fv_dash_stream()]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['taskname' => 'child_1']]);
+
+		$card = flowview_dashboard_card_listeners(false);
+
+		expect($card['state'])->toBe('down')
+			->and($card['body'])->toContain('flowview_devices.php?action=edit&amp;id=1')
+			->toContain('Receiving')->toContain('No Data')->toContain('Stopped')->toContain('UDP/2055')->toContain('2 / 2');
+
+		expect(flowview_dashboard_listeners_html([], time()))->toContain('No Listeners are defined yet.');
+
+		$row = flowview_dashboard_listener_rows([['id' => 1, 'name' => 'Old', 'enabled' => 'on', 'protocol' => 'udp', 'port' => 1]], [fv_dash_stream(['has_stats' => false])], ['child_1'], time());
+
+		expect(flowview_dashboard_listeners_html($row, time()))->toContain('<td class="right">-</td>');
+	});
+
+	it('shows each exporter with its rates, and warns of stale ones', function () {
+		fv_dash_tables(['plugin_flowview_devices', 'plugin_flowview_device_streams']);
+		$GLOBALS['flowview_dashboard_cache']['listeners'] = [['id' => 1, 'name' => 'Edge']];
+		$GLOBALS['flowview_dashboard_cache']['streams']   = [
+			fv_dash_stream(),
+			fv_dash_stream(['device_id' => 9, 'name' => '', 'ex_addr' => '192.0.2.9', 'last_packet' => 0, 'last_updated' => time() - 3600]),
+			fv_dash_stream(['ex_addr' => '192.0.2.3', 'has_stats' => false]),
+		];
+
+		$card = flowview_dashboard_card_streams(true);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('router<br><small>192.0.2.1</small>')->toContain('192.0.2.9<br>')
+			->toContain('#9')->toContain('Edge')->toContain('Stale')->toContain('14.6 KB/s');
+
+		$GLOBALS['flowview_dashboard_cache']['streams'] = [];
+
+		expect(flowview_dashboard_card_streams(false))->toBe(['state' => 'none', 'body' => '<div class="ccEmpty">No Exporters have sent flows yet.</div>']);
+	});
+
+	it('adds up the rates of every exporter, and charts the flows stored per hour or day', function () {
+		$now = time();
+
+		fv_dash_tables([flowview_dashboard_partition_name($now, true) => fv_dash_table(flowview_dashboard_partition_name($now, true), 500)]);
+		$GLOBALS['flowview_dashboard_cache']['streams'] = [fv_dash_stream(), fv_dash_stream(['last_packet' => 0, 'last_updated' => 0])];
+
+		$card = flowview_dashboard_card_rates(false);
+
+		expect($card['body'])->toContain('100')->toContain('Flows/s')->toContain('Active Exporters')->toContain('per hour, last 24 hours')->toContain('<rect');
+
+		expect(flowview_dashboard_partition_series([], true, $now))->toHaveCount(24)
+			->and(flowview_dashboard_partition_series([], false, $now))->toHaveCount(7);
+
+		$GLOBALS['__test_config']['flowview_partition']   = '0';
+		$GLOBALS['flowview_dashboard_cache']['streams'] = [fv_dash_stream(['has_stats' => false])];
+
+		expect(flowview_dashboard_card_rates(false)['body'])->toContain('not available until the FlowView upgrade')->toContain('per day, last 7 days');
+	});
+
+	it('names the partitions as the collector does', function () {
+		$time = mktime(13, 0, 0, 2, 3, 2026);
+
+		expect(flowview_dashboard_partition_name($time, true))->toBe('plugin_flowview_raw_202603313')
+			->and(flowview_dashboard_partition_name($time, false))->toBe('plugin_flowview_raw_2026033');
+	});
+
+	it('shows the raw partitions, and warns when they outlive the retention', function () {
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_card_partitions(false)['body'])->toContain('no raw flow partitions');
+
+		$recent = flowview_dashboard_partition_name(time(), true);
+
+		fv_dash_tables([
+			'plugin_flowview_raw_202000101' => fv_dash_table('plugin_flowview_raw_202000101', 10, 1000, 0),
+			$recent                         => fv_dash_table($recent, 20, 4096, 1024),
+			'plugin_flowview_queries'       => fv_dash_table('plugin_flowview_queries'),
+		]);
+
+		$card = flowview_dashboard_card_partitions(true);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('plugin_flowview_raw_202000101 (2020-01-02 01:00)')->toContain('30 Days')->toContain('Hourly')->toContain('5.0 KB')
+			->and(strpos($card['body'], $recent . '</td>'))->toBeLessThan(strpos($card['body'], 'plugin_flowview_raw_202000101</td>'));
+
+		fv_dash_tables([$recent => fv_dash_table($recent)]);
+		$GLOBALS['__test_config']['flowview_retention'] = '7';
+		$GLOBALS['__test_config']['flowview_partition'] = '0';
+
+		expect(flowview_dashboard_card_partitions(false))->toMatchArray(['state' => 'up'])
+			->and(flowview_dashboard_card_partitions(false)['body'])->toContain('7 Days')->toContain('Daily');
+	});
+
+	it('groups the table sizes', function () {
+		expect(flowview_dashboard_table_group('plugin_flowview_raw_2026001'))->toBe('raw')
+			->and(flowview_dashboard_table_group('parallel_database_query_shard_cache'))->toBe('cache')
+			->and(flowview_dashboard_table_group('plugin_flowview_nbar_hours'))->toBe('cache')
+			->and(flowview_dashboard_table_group('plugin_flowview_dnscache'))->toBe('cache')
+			->and(flowview_dashboard_table_group('plugin_flowview_irr_route'))->toBe('registry')
+			->and(flowview_dashboard_table_group('plugin_flowview_arin_information'))->toBe('registry')
+			->and(flowview_dashboard_table_group('plugin_flowview_ports'))->toBe('registry')
+			->and(flowview_dashboard_table_group('plugin_flowview_raw_abc'))->toBe('other')
+			->and(flowview_dashboard_table_group('plugin_flowview_queries'))->toBe('other');
+
+		$tables = [
+			'plugin_flowview_raw_2026001' => fv_dash_table('plugin_flowview_raw_2026001', 5, 2048, 2048),
+			'plugin_flowview_irr_route'   => fv_dash_table('plugin_flowview_irr_route', 1, 1024),
+		];
+
+		expect(flowview_dashboard_table_groups($tables))->toBe([
+			'raw'      => ['size' => 4096.0, 'count' => 1],
+			'cache'    => ['size' => 0.0, 'count' => 0],
+			'registry' => ['size' => 1024.0, 'count' => 1],
+			'other'    => ['size' => 0.0, 'count' => 0],
+		]);
+
+		fv_dash_tables($tables);
+
+		$body = flowview_dashboard_card_tables(true)['body'];
+
+		expect($body)->toContain('Raw Partitions (1)')->toContain('4.0 KB')
+			->and(strpos($body, 'plugin_flowview_raw_2026001</td>'))->toBeLessThan(strpos($body, 'plugin_flowview_irr_route</td>'));
+	});
+});
+
+describe('the free space of the database', function () {
+	it('tells a local database server from a remote one', function () {
+		expect(flowview_dashboard_host_is_local(''))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('LocalHost'))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('127.0.0.1'))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('::1'))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('/var/lib/mysql/mysql.sock'))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('localhost:/run/mysqld.sock'))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('db.example.net'))->toBeFalse()
+			->and(flowview_dashboard_host_is_local('db.example.net', 'web1', 'WEB1'))->toBeTrue()
+			->and(flowview_dashboard_host_is_local('db.example.net', 'db1', 'web1'))->toBeFalse();
+	});
+
+	it('prefers the DISKS table, then the local file system', function () {
+		expect(flowview_dashboard_disk_strategy(true, true))->toBe('disks')
+			->and(flowview_dashboard_disk_strategy(true, false))->toBe('disks')
+			->and(flowview_dashboard_disk_strategy(false, true))->toBe('local')
+			->and(flowview_dashboard_disk_strategy(false, false))->toBe('none');
+	});
+
+	it('picks the disk the data directory is on', function () {
+		$disks = [
+			['Disk' => '/dev/sda1', 'Path' => '/', 'Total' => 100, 'Used' => 50, 'Available' => 50],
+			['Disk' => '/dev/sdb1', 'Path' => '/var/lib/mysql', 'Total' => 1000, 'Used' => 950, 'Available' => 50],
+			['Disk' => '/dev/sdc1', 'Path' => '/var/lib/mysql2', 'Total' => 10, 'Used' => 5, 'Available' => 5],
+		];
+
+		expect(flowview_dashboard_pick_disk($disks, '/var/lib/mysql/'))->toBe(['source' => 'disks', 'path' => '/var/lib/mysql', 'total' => 1024000.0, 'free' => 51200.0])
+			->and(flowview_dashboard_pick_disk($disks, '/data/mysql')['path'])->toBe('/')
+			->and(flowview_dashboard_pick_disk(array_slice($disks, 1), '/data/mysql'))->toBeNull()
+			->and(flowview_dashboard_pick_disk([['Path' => '/', 'Total' => 0, 'Available' => 0]], '/data'))->toBeNull();
+	});
+
+	it('only looks at paths open_basedir allows', function () {
+		expect(flowview_dashboard_path_allowed('/var/lib/mysql', ''))->toBeTrue()
+			->and(flowview_dashboard_path_allowed('/var/lib/mysql', '/srv' . PATH_SEPARATOR . '/var/lib'))->toBeTrue()
+			->and(flowview_dashboard_path_allowed('/var/lib/mysql', '/srv' . PATH_SEPARATOR))->toBeFalse()
+			->and(flowview_dashboard_path_allowed('/tmp'))->toBe(ini_get('open_basedir') == '' || str_starts_with('/tmp', (string) ini_get('open_basedir')));
+	});
+
+	it('reads the local file system quietly', function () {
+		expect(flowview_dashboard_local_disk(''))->toBeNull()
+			->and(flowview_dashboard_local_disk('/no/such/flowview/dir'))->toBeNull()
+			->and(flowview_dashboard_local_disk('/'))->toMatchArray(['source' => 'local', 'path' => '/']);
+	});
+
+	it('reads the DISKS table when MariaDB has it', function () {
+		plugin_test_queue_db_result('db_fetch_row', ['datadir' => '/var/lib/mysql/', 'hostname' => 'db1']);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+		plugin_test_queue_db_result('db_fetch_assoc', [['Disk' => 'sdb', 'Path' => '/var/lib/mysql', 'Total' => 100, 'Used' => 95, 'Available' => 5]]);
+		$GLOBALS['flowviewdb_hostname'] = 'db.example.net';
+
+		expect(flowview_dashboard_disk())->toMatchArray(['source' => 'disks', 'total' => 102400.0])
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'information_schema.TABLES')[0]['params'])->toBe(['information_schema', 'DISKS']);
+	});
+
+	it('falls back to the local file system, and to nothing for a remote server', function () {
+		plugin_test_queue_db_result('db_fetch_row', ['datadir' => '/', 'hostname' => 'db1']);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+		$GLOBALS['database_hostname'] = 'localhost';
+
+		expect(flowview_dashboard_disk()['source'])->toBe('local');
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_fetch_row', ['datadir' => '/no/such/flowview/dir', 'hostname' => 'db1']);
+		$GLOBALS['database_hostname'] = 'localhost';
+
+		expect(flowview_dashboard_disk())->toBe(['source' => 'none', 'path' => '/no/such/flowview/dir', 'total' => 0.0, 'free' => 0.0]);
+
+		plugin_test_reset();
+		$GLOBALS['flowviewdb_hostname'] = 'db.example.net';
+
+		expect(flowview_dashboard_disk()['source'])->toBe('none')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'DISKS'))->toBeEmpty();
+	});
+
+	it('shows how full the disk is and the space FlowView takes', function () {
+		fv_dash_tables(['plugin_flowview_queries' => fv_dash_table('plugin_flowview_queries', 1, 1024, 1024, 4096), 'plugin_flowview_irr_route' => fv_dash_table('plugin_flowview_irr_route', 1, 1024, 0, 2048, 'Aria')]);
+		plugin_test_queue_db_result('db_fetch_row', ['datadir' => '/var/lib/mysql/', 'hostname' => 'db1']);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 1);
+		plugin_test_queue_db_result('db_fetch_assoc', [['Disk' => 'sdb', 'Path' => '/var/lib/mysql', 'Total' => 100, 'Used' => 95, 'Available' => 5]]);
+		$GLOBALS['__test_realm_admin'] = true;
+
+		$card = flowview_dashboard_card_storage(false);
+
+		expect($card['state'])->toBe('down')
+			->and($card['body'])->toContain('95.0% used of 100.0 KB, 5.0 KB free')->toContain('3.0 KB')->toContain('4.0 KB')
+			->toContain('information_schema.DISKS')->toContain('/var/lib/mysql');
+
+		plugin_test_reset();
+		flowview_dashboard_reset();
+		$GLOBALS['__test_realm_admin'] = false;
+		$GLOBALS['flowviewdb_hostname'] = 'db.example.net';
+		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
+
+		$card = flowview_dashboard_card_storage(false);
+
+		expect($card['state'])->toBe('none')
+			->and($card['body'])->toContain('is not available')->toContain('None');
+
+		plugin_test_queue_db_result('db_fetch_row', ['datadir' => '/', 'hostname' => 'db1']);
+		$GLOBALS['flowviewdb_hostname'] = 'localhost';
+
+		expect(flowview_dashboard_card_storage(false)['body'])->toContain('Local file system');
+	});
+});
+
+describe('the Filters card', function () {
+	it('counts the Filters and their materialization', function () {
+		fv_dash_tables(['plugin_flowview_queries', 'plugin_flowview_schedules', 'parallel_database_query_shard_cache']);
+		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
+		$GLOBALS['flowview_filter_md5sums'] = [1 => ['nat' => ['a'], 'non_nat' => ['b']], 2 => ['nat' => [], 'non_nat' => []], 4 => ['nat' => [], 'non_nat' => []], 5 => ['nat' => [], 'non_nat' => []]];
+		$GLOBALS['__test_realm_admin'] = true;
+
+		plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1, 'enabled' => 'on'], ['id' => 2, 'enabled' => 'on'], ['id' => 3, 'enabled' => ''], ['id' => 4, 'enabled' => 'on'], ['id' => 5, 'enabled' => 'on']]);
+		plugin_test_queue_db_result('db_fetch_row', ['total' => 2, 'enabled' => 1]);
+		plugin_test_queue_db_result('db_fetch_row', ['title' => 'Daily', 'lastsent' => time() - 120, 'name' => 'Top Talkers']);
+		plugin_test_queue_db_result('db_fetch_assoc', [['table' => 'plugin_flowview_raw_2020001'], ['table' => 'plugin_flowview_raw_2020002']]);
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			plugin_test_queue_row(['query_id' => '2', 'status' => 'queued']),
+			plugin_test_queue_row(['query_id' => '4', 'status' => 'cancel', 'requeue' => '1']),
+			plugin_test_queue_row(['query_id' => '5', 'status' => 'failed']),
+		]);
+
+		$card = flowview_dashboard_card_filters(false);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('1 / 2')->toContain('Daily (Top Talkers), 2 min ago')
+			->toContain('Up to date: 0')->toContain('Queued: 1')->toContain('Running: 1')->toContain('Failed: 1')->toContain('Required: 1')
+			->toContain('href="flowview_filters.php"');
+	});
+
+	it('counts every Filter as enabled before the upgrade, without schedules or a cache', function () {
+		fv_dash_tables(['plugin_flowview_queries']);
+		plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1]]);
+
+		$card = flowview_dashboard_card_filters(false);
+
+		expect($card['state'])->toBe('up')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_queries')[0]['sql'])->not->toContain('enabled')
+			->and($card['body'])->not->toContain('Scheduled Reports')->not->toContain('Materialization');
+
+		fv_dash_tables(['plugin_flowview_queries', 'plugin_flowview_schedules', 'parallel_database_query_shard_cache']);
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		$card = flowview_dashboard_card_filters(false);
+
+		expect($card['state'])->toBe('none')
+			->and($card['body'])->toContain('0 / 0')->toContain('Never')->toContain('Up to date: 0');
+	});
+});
+
+describe('the Templates and Exporter Options cards', function () {
+	it('lists the templates with their fields, reading the new columns only when they exist', function () {
+		fv_dash_tables(['plugin_flowview_device_templates']);
+		$spec = json_encode([['field_id' => 8, 'key' => 8, 'name' => 'sourceIPv4Address', 'length' => 4, 'enterprise_number' => 0], ['field_id' => 151, 'key' => '5951:151', 'name' => 'appName', 'length' => 4, 'enterprise_number' => 5951]]);
+
+		plugin_test_queue_db_result('db_fetch_assoc', [['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 256, 'supported' => 0, 'column_spec' => $spec, 'last_updated' => time() - 60]]);
+		unset($GLOBALS['flow_fieldids']);
+
+		$card = flowview_dashboard_card_templates(true);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('Not Supported')->toContain('<details><summary>2</summary>')->toContain('sourceIPv4Address')->toContain('5951')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->not->toContain('domain_id')
+			->and($GLOBALS['flow_fieldids'])->toBeArray();
+
+		plugin_test_reset();
+		flowview_dashboard_reset();
+		fv_dash_tables(['plugin_flowview_device_templates']);
+
+		foreach (['has_app', 'domain_id', 'options'] as $column) {
+			$GLOBALS['__test_columns']['plugin_flowview_device_templates'][$column] = true;
+		}
+
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 256, 'supported' => 1, 'column_spec' => '[]', 'last_updated' => 0, 'has_app' => 1, 'domain_id' => 7, 'options' => 0],
+			['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 257, 'supported' => 0, 'column_spec' => 'bad', 'last_updated' => 0, 'has_app' => 0, 'domain_id' => 7, 'options' => 1],
+		]);
+
+		$card = flowview_dashboard_card_templates(false);
+
+		expect($card['state'])->toBe('up')
+			->and($card['body'])->toContain('Options')->toContain('Not Used')->toContain('Yes')->toContain('No fields')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->toContain('ORDER BY ex_addr, domain_id, template_id');
+
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		expect(flowview_dashboard_card_templates(false)['body'])->toContain('No templates have been received yet.');
+	});
+
+	it('lists the first templates only, and still warns of an unsupported one past them', function () {
+		fv_dash_tables(['plugin_flowview_device_templates']);
+
+		foreach (['has_app', 'domain_id', 'options'] as $column) {
+			$GLOBALS['__test_columns']['plugin_flowview_device_templates'][$column] = true;
+		}
+
+		$GLOBALS['flowview_dashboard_template_rows'] = 2;
+
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 256, 'supported' => 1, 'column_spec' => '[]', 'last_updated' => 0, 'has_app' => 0, 'domain_id' => 0, 'options' => 0],
+			['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 257, 'supported' => 1, 'column_spec' => '[]', 'last_updated' => 0, 'has_app' => 0, 'domain_id' => 0, 'options' => 0],
+		]);
+		plugin_test_queue_db_result('db_fetch_row', ['total' => 1500, 'unsupported' => 3]);
+
+		$card = flowview_dashboard_card_templates(false);
+
+		unset($GLOBALS['flowview_dashboard_template_rows']);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('Showing the first 2 of 1,500 templates.')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->toContain('LIMIT 2')
+			->and(plugin_test_db_calls('db_fetch_row', 'COUNT(*) AS total')[0]['sql'])->toContain('SUM(supported = 0 AND options = 0)')
+			->and(flowview_dashboard_template_rows())->toBe(200);
+	});
+	it('shows an options template FlowView learns from as Learned, and one it does not use as Not Used', function () {
+		expect(flowview_dashboard_template_status(true, true))->toContain('Learned')->toContain('up')
+			->and(flowview_dashboard_template_status(true, false))->toContain('Not Used')->toContain('none')
+			->and(flowview_dashboard_template_status(false, true))->toContain('Supported')
+			->and(flowview_dashboard_template_status(false, false))->toContain('Not Supported')->toContain('warn');
+	});
+
+	it('merges the sampling and interface names each exporter told about', function () {
+		$rows = flowview_dashboard_options_rows(
+			[
+				['device_id' => 1, 'ex_addr' => '192.0.2.1', 'sampling_interval' => 100, 'sampling_algorithm' => 1, 'last_seen' => 5],
+				['device_id' => 1, 'ex_addr' => '192.0.2.1', 'sampling_interval' => 10, 'sampling_algorithm' => 2, 'last_seen' => 9],
+				['device_id' => 2, 'ex_addr' => '192.0.2.2', 'sampling_interval' => 1, 'sampling_algorithm' => 0, 'last_seen' => 1],
+			],
+			[['device_id' => 1, 'ex_addr' => '192.0.2.1', 'interfaces' => 12, 'last_seen' => 7], ['device_id' => 3, 'ex_addr' => '192.0.2.3', 'interfaces' => 4, 'last_seen' => 3]]
+		);
+
+		expect($rows)->toBe([
+			['ex_addr' => '192.0.2.1', 'sampling' => ['1:100 deterministic', '1:10 random'], 'interfaces' => 12, 'last_seen' => 9],
+			['ex_addr' => '192.0.2.2', 'sampling' => ['1:1'], 'interfaces' => 0, 'last_seen' => 1],
+			['ex_addr' => '192.0.2.3', 'sampling' => [], 'interfaces' => 4, 'last_seen' => 3],
+		]);
+	});
+
+	it('shows the exporter options from whichever table exists', function () {
+		fv_dash_tables(['plugin_flowview_exporter_sampling', 'plugin_flowview_exporter_interfaces']);
+		plugin_test_queue_db_result('db_fetch_assoc', [['device_id' => 1, 'ex_addr' => '192.0.2.1', 'sampling_interval' => 100, 'sampling_algorithm' => 1, 'last_seen' => time()]]);
+		plugin_test_queue_db_result('db_fetch_assoc', [['device_id' => 2, 'ex_addr' => '192.0.2.2', 'interfaces' => 3, 'last_seen' => time()]]);
+
+		expect(flowview_dashboard_card_options(false)['body'])->toContain('1:100 deterministic')->toContain('Unsampled');
+
+		fv_dash_tables(['plugin_flowview_exporter_interfaces']);
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		expect(flowview_dashboard_card_options(false)['body'])->toContain('No exporter options have been learned yet.')
+			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_exporter_sampling'))->toHaveCount(1);
+	});
+});
+
+describe('the card chrome, layout and endpoints', function () {
+	it('renders the shared card chrome', function () {
+		$html = flowview_dashboard_card_chrome('tables', 'Table <Sizes>', 4, true, true, 'recovering', '<p>x</p>');
+
+		expect($html)->toStartWith('<section class="ccCard ccW4 ccCardExpandable ccCardExpanded" data-card="tables" data-severity="none" data-expandable="1" data-expanded="1">')
+			->toContain('data-tool="expand"')->toContain('data-tool="maximize"')->toContain('Table &lt;Sizes&gt;')->toContain('<div class="ccCardBody"><p>x</p></div>');
+
+		expect(flowview_dashboard_card_chrome('rates', 'Rates', 4, false, false, 'down', ''))->not->toContain('data-tool="expand"')->toContain('data-severity="down"');
+
+		expect(flowview_dashboard_render_card('bogus'))->toBe('');
+
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_render_card('options', true))->toContain('data-card="options"')->toContain('ccW4');
+	});
+
+	it('keeps a layout to the known cards, each once', function () {
+		expect(flowview_dashboard_layout_normalize('x'))->toBeNull()
+			->and(flowview_dashboard_layout_normalize(['order' => 'x']))->toBeNull()
+			->and(flowview_dashboard_layout_normalize(['order' => ['rates', 'bogus', 'rates', 7, 'tables'], 'expanded' => ['tables' => true, 'rates' => false, 'bogus' => true, 3 => true]]))
+			->toBe(['order' => ['rates', 'tables'], 'expanded' => ['tables' => true]])
+			->and(flowview_dashboard_layout_normalize(['order' => [], 'expanded' => 'x']))->toBe(['order' => [], 'expanded' => []]);
+
+		expect(flowview_dashboard_layout()['order'])->toBe(flowview_dashboard_available_cards());
+
+		$GLOBALS['__test_user_settings']['flowview_dashboard_layout'] = json_encode(['order' => ['storage']]);
+
+		expect(flowview_dashboard_layout())->toBe(['order' => ['storage'], 'expanded' => []]);
+	});
+
+	it('saves the layout only from a POST with a valid CSRF token', function () {
+		$_REQUEST['layout'] = json_encode(['order' => ['tables', 'bogus'], 'expanded' => ['tables' => true]]);
+		$GLOBALS['__test_csrf_valid'] = false;
+
+		expect(json_decode(flowview_dashboard_layout_save(), true))->toHaveKey('error')
+			->and($GLOBALS['__test_user_settings'])->not->toHaveKey('flowview_dashboard_layout');
+
+		$GLOBALS['__test_csrf_valid'] = true;
+		$_SERVER['REQUEST_METHOD']    = 'GET';
+
+		expect(json_decode(flowview_dashboard_layout_save(), true))->toHaveKey('error');
+
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+
+		expect(json_decode(flowview_dashboard_layout_save(), true))->toBe(['ok' => true])
+			->and($GLOBALS['__test_user_settings']['flowview_dashboard_layout'])->toBe('{"order":["tables"],"expanded":{"tables":true}}');
+
+		$_REQUEST['layout'] = str_repeat('x', 4097);
+
+		expect(json_decode(flowview_dashboard_layout_save(), true)['error'])->toContain('too large');
+
+		$_REQUEST['layout'] = 'not json';
+
+		flowview_dashboard_layout_save();
+
+		expect($GLOBALS['__test_user_settings']['flowview_dashboard_layout'])->toBe('{"order":[],"expanded":[]}');
+	});
+
+	it('saves only an offered refresh interval', function () {
+		$_REQUEST['refresh'] = '60';
+		$GLOBALS['__test_csrf_valid'] = false;
+
+		expect(json_decode(flowview_dashboard_refresh_save(), true))->toHaveKey('error');
+
+		$GLOBALS['__test_csrf_valid'] = true;
+
+		expect(json_decode(flowview_dashboard_refresh_save(), true))->toBe(['ok' => true])
+			->and($GLOBALS['__test_user_settings']['flowview_dashboard_refresh'])->toBe(60);
+
+		foreach (['61', '-1', 'x', ''] as $bad) {
+			$_REQUEST['refresh'] = $bad;
+
+			expect(json_decode(flowview_dashboard_refresh_save(), true)['error'])->toBe('Invalid refresh interval.');
+		}
+
+		$GLOBALS['page_refresh_interval'] = [5 => '5 Seconds'];
+		$_REQUEST['refresh']              = '5';
+
+		expect(json_decode(flowview_dashboard_refresh_save(), true))->toBe(['ok' => true]);
+
+		$_REQUEST['refresh'] = '0';
+
+		expect(json_decode(flowview_dashboard_refresh_save(), true))->toBe(['ok' => true]);
+	});
+
+	it('renders one card for a POST with a valid CSRF token', function () {
+		$_REQUEST = ['card' => 'options', 'expanded' => '1'];
+		$GLOBALS['__test_csrf_valid'] = false;
+
+		expect(json_decode(flowview_dashboard_card_ajax(), true))->toBe(['error' => 'Invalid request. Please try again.'])
+			->and($GLOBALS['__test_db_calls'])->toBeEmpty();
+
+		$GLOBALS['__test_csrf_valid'] = true;
+		$_SERVER['REQUEST_METHOD']    = 'GET';
+
+		expect(json_decode(flowview_dashboard_card_ajax(), true))->toHaveKey('error');
+
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_REQUEST['card']          = 'bogus';
+
+		expect(json_decode(flowview_dashboard_card_ajax(), true))->toBe(['error' => 'Unknown card.']);
+
+		$_REQUEST['card'] = 'options';
+		fv_dash_tables([]);
+
+		$reply = json_decode(flowview_dashboard_card_ajax(), true);
+
+		expect($reply['card'])->toBe('options')
+			->and($reply['html'])->toContain('ccCardExpanded');
+	});
+
+	it('renders the Dashboard page with the cards of the layout', function () {
+		$GLOBALS['__test_user_settings']['flowview_dashboard_layout']  = json_encode(['order' => ['options'], 'expanded' => ['options' => true]]);
+		$GLOBALS['__test_user_settings']['flowview_dashboard_refresh'] = 60;
+		$GLOBALS['page_refresh_interval'] = [0 => 'Never', 60 => '1 Minute'];
+		fv_dash_tables([]);
+
+		ob_start();
+		flowview_dashboard();
+		$html = ob_get_clean();
+
+		expect($html)->toContain('js/flowview_dashboard.js?v=')
+			->toContain('<option value="tables">Table Sizes</option>')->not->toContain('<option value="options">')
+			->toContain('<option value="60" selected>1 Minute</option>')->not->toContain('Never')
+			->toContain('id="flowview_dashboard" class="ccGrid"')->toContain('data-card="options"')
+			->toContain('"listeners":"Collection \/ Listeners"')->toContain('initFlowviewDashboard();')
+			->toMatch('/id="flowview_dashboard" class="ccGrid"[^>]* data-core-timer="\\{&quot;seconds&quot;:\\d+,/')
+			->and($GLOBALS['__test_page_refresh'])->toBe(['seconds' => 60, 'page' => '/cacti/plugins/flowview/flowview.php?action=dashboard&header=false', 'logout' => 'false']);
+
+		unset($GLOBALS['__test_page_refresh']);
+		$GLOBALS['__test_user_settings']['flowview_dashboard_refresh'] = 0;
+
+		ob_start();
+		flowview_dashboard();
+		ob_end_clean();
+
+		expect($GLOBALS)->not->toHaveKey('__test_page_refresh');
+	});
+});
+
+describe('the Dashboard page timer', function () {
+	$read = function (string $relative): string {
+		return (string) file_get_contents(dirname(__DIR__, 2) . '/' . $relative);
+	};
+
+	it('watches for the grid leaving with an observer and restores Cacti\'s timer policy', function () use ($read) {
+		$js    = $read('js/flowview_dashboard.js');
+		$start = strpos($js, 'function flowviewDashGuardPageTimer(grid, gridSelector, match) {');
+		$guard = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
+
+		expect($start)->toBeGreaterThan(0);
+		expect($js)->toContain("flowviewDashGuardPageTimer(grid, '#flowview_dashboard', /plugins\\/flowview\\/flowview\\.php\\?action=dashboard\\b/);");
+		expect($guard)->toContain('var timer  = $(grid).data(\'coreTimer\');');
+		expect($guard)->toContain('var observer = new MutationObserver(function() {');
+		expect($guard)->toContain('if ($(gridSelector).length || typeof window.refreshPage !== \'string\' || !match.test(window.refreshPage)) {');
+		expect($guard)->toContain('window.refreshMSeconds = timer.seconds * 1000 <= 2147483647 ? timer.seconds * 1000 : undefined;');
+		expect($guard)->not->toContain('setInterval');
+		expect($guard)->not->toContain('document.');
+		expect(substr_count($read('includes/dashboard.php'), "data-core-timer=\"' . html_escape((string) json_encode(flowview_dashboard_core_timer())) . '\""))->toBe(1);
+	});
+
+	it('computes the timer Cacti\'s footer arms without a page refresh', function () use ($read) {
+		$php = $read('includes/dashboard.php');
+
+		expect($php)->toContain('function flowview_dashboard_core_timer(): array {');
+		expect($php)->toContain('read_config_option(\'auth_cache_enabled\') == \'on\' && !empty($_SESSION[\'cacti_remembers\'])');
+		expect($php)->toContain("read_user_setting('user_auto_logout_time') > 0 && is_realm_allowed(8)");
+		expect($php)->toContain("(int) ini_get('session.gc_maxlifetime')");
+		expect($php)->toContain('if ($guest || read_config_option(\'auth_method\') == 2) {');
+	});
+
+	it('restores Cacti\'s own page timer after ajax navigation clears every timer', function () {
+		$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+		if ($node === '') {
+			$this->markTestSkipped('Node.js is not installed');
+		}
+
+		exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../js/page_timer_guard.cjs') . ' 2>&1', $output, $status);
+
+		expect($status)->toBe(0, implode("\n", $output));
+	});
+});
+
+describe('the Dashboard section', function () {
+	it('puts the Dashboard tab first', function () {
+		ob_start();
+		fv_section_navigation('dashboard');
+		$html = ob_get_clean();
+
+		expect($html)->toContain('<li><a class="selected" aria-current="page" href="flowview.php?action=dashboard">Dashboard</a></li>')
+			->and(strpos($html, 'Dashboard'))->toBeLessThan(strpos($html, 'Flow Reports'))
+			->and(strpos($html, 'Flow Reports'))->toBeLessThan(strpos($html, 'Cisco Apps'));
+
+		expect(fv_section_url('dashboard'))->toBe('flowview.php?action=dashboard');
+	});
+
+	it('opens the Dashboard on a bare entry, and restores a report section for action=view', function () {
+		expect(fv_section_entry([], 'GET', 'nbar'))->toBe('dashboard')
+			->and(fv_section_entry([], 'GET', ''))->toBe('dashboard')
+			->and(fv_section_entry([], 'POST', 'nbar'))->toBe('')
+			->and(fv_section_entry(['action' => 'view'], 'GET', 'flows'))->toBe('flows')
+			->and(fv_section_entry(['action' => 'view'], 'GET', 'dashboard'))->toBe('')
+			->and(fv_section_entry(['action' => 'view'], 'GET', ''))->toBe('')
+			->and(fv_section_entry(['action' => 'view', 'query' => '3'], 'GET', 'flows'))->toBe('');
+	});
+
+	it('gives the Dashboard a breadcrumb', function () {
+		$nav = flowview_draw_navigation_text([]);
+
+		expect($nav['flowview.php:dashboard']['url'])->toBe('flowview.php?action=dashboard')
+			->and($nav['flowview.php:view']['title'])->toBe('Flow Reports');
+	});
+});

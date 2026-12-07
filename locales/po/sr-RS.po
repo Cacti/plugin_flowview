@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-07 09:53-0500\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -67,7 +67,7 @@ msgstr "AS скуп"
 msgid "Route Set"
 msgstr "Скуп рута"
 
-#: flowview_databases.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Domain"
 msgstr "Домен"
 
@@ -119,7 +119,7 @@ msgstr "Напомене"
 msgid "Last Modified"
 msgstr "Последња измена"
 
-#: flowview_databases.php includes/arrays.php
+#: flowview_databases.php includes/arrays.php includes/dashboard.php
 msgid "Source"
 msgstr "Извор"
 
@@ -179,7 +179,7 @@ msgstr "Е-пошта"
 msgid "Address"
 msgstr "Адреса"
 
-#: flowview_databases.php flowview_devices.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Status"
 msgstr "Статус"
 
@@ -715,6 +715,7 @@ msgid "UDP Protocol"
 msgstr "UDP протокол"
 
 #: flowview_devices.php flowview_filters.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Enabled"
 msgstr "Омогућено"
 
@@ -772,15 +773,15 @@ msgstr "Ослушкивач [уређивање: %s]"
 msgid "Listener [new]"
 msgstr "Ослушкивач [нови]"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Name"
 msgstr "Назив"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Version"
 msgstr "Верзија"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
 msgstr "Шаблони"
 
@@ -790,6 +791,16 @@ msgstr ""
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy
+#| msgid "Cacti %s"
+msgid "Cacti Device"
+msgstr "Cacti %s"
+
+#: flowview_devices.php
+msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
 msgstr ""
 
 #: flowview_devices.php
@@ -825,7 +836,7 @@ msgstr "Адр. извозника"
 msgid "All"
 msgstr "Све"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Template"
 msgstr "Шаблон"
 
@@ -833,15 +844,21 @@ msgstr "Шаблон"
 msgid "Template ID"
 msgstr "ID шаблона"
 
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "AS Type"
+msgid "Type"
+msgstr "AS тип"
+
 #: flowview_devices.php
 msgid "Field Name"
 msgstr "Назив поља"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
 msgstr "Подржано"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
 msgstr "ID поља"
 
@@ -849,13 +866,26 @@ msgstr "ID поља"
 msgid "Field Type"
 msgstr "Тип поља"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Length"
 msgstr "Дужина"
 
 #: flowview_devices.php
 msgid "Unpack"
 msgstr "Распакивање"
+
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data"
+msgstr "Базе података"
+
+#: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
+#: nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "(радње)"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -917,7 +947,8 @@ msgstr "Верзије тока саобраћаја које се прате."
 msgid "The maximum update time from all streams being collected.  This value is updated every 5 minutes."
 msgstr "Највеће време ажурирања међу свим токовима који се прикупљају. Ова вредност се ажурира сваких 5 минута."
 
-#: flowview_devices.php flowview_schedules.php includes/functions.php
+#: flowview_devices.php flowview_schedules.php includes/dashboard.php
+#: includes/functions.php
 msgid "None"
 msgstr "Ниједан"
 
@@ -926,6 +957,7 @@ msgid "No Connections"
 msgstr "Нема веза"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: includes/interfaces.php
 msgid "N/A"
 msgstr "Н/Д"
 
@@ -942,6 +974,12 @@ msgid "Materialize"
 msgstr "Материјализуј"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Cancel Materialization"
+msgstr "Материјализација"
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr "Кључеви кеша за филтере нису могли бити одређени, тако да ништа није уклоњено."
 
@@ -950,30 +988,49 @@ msgstr "Кључеви кеша за филтере нису могли бити
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Уклоњено %s кешираних сегмената који се нису поклапали ни са једним филтером."
 
+#: flowview_filters.php includes/materialize_queue.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "The Filter was disabled."
+msgstr "Филтер је обрисан"
+
 #: flowview_filters.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Измене овог филтера утичу на његове кеширане резултате, тако да је материјализација покренута у позадини. Њен напредак је приказан на страници Филтери, а резултати се бележе у Cacti дневнику."
+
+#: flowview_filters.php
+#, fuzzy, php-format
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr "Измене овог филтера утичу на његове кеширане резултате, тако да је материјализација покренута у позадини. Њен напредак је приказан на страници Филтери, а резултати се бележе у Cacti дневнику."
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
-msgstr "Материјализација %d филтера је покренута у позадини. %d филтера се већ материјализује. Резултати се бележе у Cacti дневнику."
-
-#: flowview_filters.php
-#, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr "Материјализација %d филтера је покренута у позадини. Резултати се бележе у Cacti дневнику."
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
-msgstr "Изабрани филтери се већ материјализују. Покушајте поново када се то заврши."
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
+msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
 msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "None of the selected Filter(s) are queued or being materialized."
+msgstr "Изабрани филтери се већ материјализују. Покушајте поново када се то заврши."
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -988,7 +1045,15 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "Кликните на „Настави“ да омогућите следеће филтере."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr "Кликните на „Настави“ да материјализујете следеће филтере у позадини, са укљученим и искљученим NAT-ом, за цео опсег података тока. Партиције које су већ материјализоване и тачне биће прескочене. Ово може потрајати дуго код великих скупова података. Филтер који се већ материјализује биће прескочен."
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
 msgstr "Кликните на „Настави“ да материјализујете следеће филтере у позадини, са укљученим и искљученим NAT-ом, за цео опсег података тока. Партиције које су већ материјализоване и тачне биће прескочене. Ово може потрајати дуго код великих скупова података. Филтер који се већ материјализује биће прескочен."
 
 #: flowview_filters.php
@@ -1003,7 +1068,7 @@ msgstr "FlowView филтери"
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "FlowView филтери [ Додајте уређаје пре филтера ]"
 
-#: flowview_filters.php setup.php
+#: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
 msgstr "Филтери"
 
@@ -1027,7 +1092,7 @@ msgstr "ID"
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
 msgstr "Материјализација"
 
@@ -1035,7 +1100,7 @@ msgstr "Материјализација"
 msgid "Materialization pre-computes the results of a Filter for each flow partition, with NAT on and off, and stores them in the Parallel Query cache, so reports over older data open quickly.  New partitions are materialized automatically once they stop receiving flows.  Required means partitions that have rotated are not materialized yet, Running means a materialization is in progress, and Up to date means every rotated partition is materialized.  Running: N is how many queries of the Filter are working now.  The partition still receiving flows is not materialized, so it does not count."
 msgstr "Материјализација унапред израчунава резултате филтера за сваку партицију токова, са укљученим и искљученим NAT-ом, и чува их у кешу паралелних упита, тако да се извештаји над старијим подацима брзо отварају. Нове партиције се аутоматски материјализују чим престану да примају токове. Потребно значи да ротиране партиције још нису материјализоване, У току значи да се материјализација тренутно извршава, а Ажурно значи да је свака ротирана партиција материјализована. У току: N означава колико упита филтера тренутно ради. Партиција која још увек прима токове се не материјализује, па се не рачуна."
 
-#: flowview_filters.php includes/arrays.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Listener"
 msgstr "Слушач"
 
@@ -1059,7 +1124,7 @@ msgstr "Сегменти без NAT-а"
 msgid "The number of partitions of this Filter that are stored in the Parallel Query cache with NAT off."
 msgstr "Број партиција овог филтера које су сачуване у кешу паралелних упита са искљученим NAT-ом."
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Partitions"
 msgstr "Партиције"
 
@@ -1076,10 +1141,12 @@ msgid "Resolution"
 msgstr "Резолуција"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "Yes"
 msgstr "Да"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "No"
 msgstr "Не"
 
@@ -1404,7 +1471,11 @@ msgstr "FlowView ослушкивачи"
 msgid "Cisco Apps (NBAR)"
 msgstr ""
 
-#: flowview_sections.php
+#: flowview_sections.php setup.php
+msgid "Dashboard"
+msgstr "Контролна табла"
+
+#: flowview_sections.php setup.php
 #, fuzzy
 #| msgid "Report"
 msgid "Flow Reports"
@@ -1544,8 +1615,8 @@ msgstr "Одредишни префикс"
 msgid "Source/Destination Prefix"
 msgstr "Изворни/одредишни префикс"
 
-#: includes/arrays.php includes/functions.php nbar_conversations.php
-#: nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
+#: nbar_conversations.php nbar_report.php
 msgid "Application"
 msgstr ""
 
@@ -1655,7 +1726,7 @@ msgstr "Време почетка"
 msgid "End Time"
 msgstr "Време завршетка"
 
-#: includes/arrays.php
+#: includes/arrays.php includes/dashboard.php
 msgid "Active"
 msgstr "Активан"
 
@@ -1881,11 +1952,23 @@ msgid "All Protocols"
 msgstr "Сви протоколи"
 
 #: includes/arrays.php
+#, fuzzy
+#| msgid "All Protocols"
+msgid "Exclude Protocols"
+msgstr "Сви протоколи"
+
+#: includes/arrays.php
+msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
+msgstr ""
+
+#: includes/arrays.php
 msgid "TCP Flags"
 msgstr "TCP заставице"
 
 #: includes/arrays.php
-msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+#, fuzzy
+#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
 msgstr "TCP заставице за претрагу у филтеру. Ово може бити листа TCP заставица раздвојених зарезом"
 
 #: includes/arrays.php
@@ -1893,11 +1976,15 @@ msgid "TOS Fields"
 msgstr "TOS поља"
 
 #: includes/arrays.php
-msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+#, fuzzy
+#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
 msgstr "TOS поља за претрагу у филтеру. Ово може бити листа TOS поља раздвојених зарезом"
 
 #: includes/arrays.php
-msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
 msgstr "Филтрирај по изабраној изворној IP адреси у филтеру. Ово може бити листа IPv4 или IPv6 адреса раздвојених зарезом, или листа опсега IPv4 или IPv6 адреса раздвојених зарезом у CIDR формату (нпр. 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1905,7 +1992,9 @@ msgid "Source Ports"
 msgstr "Изворни портови"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+#, fuzzy
+#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Филтрирај по изабраним изворним портовима у филтеру. Ово може бити листа изворних портова раздвојених зарезом."
 
 #: includes/arrays.php
@@ -1913,15 +2002,21 @@ msgid "Source Interface"
 msgstr "Изворни интерфејс"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+#, fuzzy
+#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Филтрирај по изабраном изворном интерфејсу у филтеру. Ово може бити листа изворних интерфејса раздвојених зарезом"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Филтрирај по изабраном одредишном AS-у у филтеру. Ово може бити листа изворних AS-ова раздвојених зарезом"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
 msgstr "Филтрирај по изабраној одредишној IP адреси у филтеру. Ово може бити листа IPv4 или IPv6 адреса раздвојених зарезом, или листа опсега IPv4 или IPv6 адреса раздвојених зарезом у CIDR формату (нпр. 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1929,7 +2024,9 @@ msgid "Dest Ports"
 msgstr "Одредишни портови"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+#, fuzzy
+#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Филтрирај по изабраним одредишним портовима у филтеру. Ово може бити листа одредишних портова раздвојених зарезом."
 
 #: includes/arrays.php
@@ -1937,7 +2034,9 @@ msgid "Dest Interface"
 msgstr "Одредишни интерфејс"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+#, fuzzy
+#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Филтрирај по изабраном одредишном интерфејсу у филтеру. Ово може бити листа одредишних интерфејса раздвојених зарезом."
 
 #: includes/arrays.php includes/functions.php
@@ -1945,7 +2044,9 @@ msgid "Dest AS"
 msgstr "Одредишни AS"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Филтрирај по изабраном одредишном AS-у у филтеру. Ово може бити листа одредишних AS-ова раздвојених зарезом"
 
 #: includes/arrays.php
@@ -2048,6 +2149,555 @@ msgstr "Улоге"
 msgid "Persons"
 msgstr "Особе"
 
+#: includes/dashboard.php
+msgid "Never"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d sec ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours ago"
+msgstr "%d сати"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d days ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s is not available yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Listener information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Degraded"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Use NAT Data"
+msgid "No Data"
+msgstr "Користи NAT податке"
+
+#: includes/dashboard.php setup.php
+msgid "Disabled"
+msgstr "Онемогућено"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Running"
+msgstr "У току"
+
+#: includes/dashboard.php
+msgid "Stopped"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Listener Name"
+msgid "Listeners Enabled"
+msgstr "Назив ослушкивача"
+
+#: includes/dashboard.php
+msgid "Collectors Running"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporters"
+msgstr "Извези"
+
+#: includes/dashboard.php
+msgid "Records/s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collector"
+msgstr "Метод прикупљања"
+
+#: includes/dashboard.php
+msgid "Decode Errors"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Data"
+msgstr "Последње ажурирање"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Packets"
+msgid "Packets/s"
+msgstr "Пакети"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Protocol"
+msgid "Protocol/Port"
+msgstr "Протокол"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Templates"
+msgid "Unknown Templates"
+msgstr "Шаблони"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No Listeners are defined yet."
+msgstr "Слушач који се користи за филтер."
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Bytes"
+msgid "Bytes/s"
+msgstr "Бајтови"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporter"
+msgstr "Извези"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Seen"
+msgstr "Последње слање"
+
+#: includes/dashboard.php
+msgid "No Exporters have sent flows yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Rate information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+msgid "Flows stored per day, last 7 days (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Flows stored per hour, last 24 hours (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows"
+msgid "Flows/s"
+msgstr "Токови"
+
+#: includes/dashboard.php
+msgid "Active Exporters"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The collector statistics are not available until the FlowView upgrade has added them."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Partition information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+msgid "There are no raw flow partitions yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Rows (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Oldest"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Newest"
+msgstr ""
+
+#: includes/dashboard.php setup.php
+#, php-format
+msgid "%d Days"
+msgstr "%d дана"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Retention"
+msgstr "Одредиште"
+
+#: includes/dashboard.php setup.php
+msgid "Daily"
+msgstr "Дневно"
+
+#: includes/dashboard.php setup.php
+msgid "Hourly"
+msgstr "На сваки сат"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Partitioning"
+msgstr "Партиције"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Largest Partitions"
+msgstr "Партиције"
+
+#: includes/dashboard.php
+msgid "Rows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Table information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Raw Partitions"
+msgstr "Партиције"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Materialize"
+msgid "Materialized and Cache"
+msgstr "Материјализуј"
+
+#: includes/dashboard.php
+msgid "IRR and Registries"
+msgstr ""
+
+#: includes/dashboard.php includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Largest Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no FlowView tables yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "FlowView Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "InnoDB Free (data_free)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Local file system"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data Directory"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Filter information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "Scheduled Reports"
+msgstr "Заказани извештај: [нови]"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Report Sent"
+msgstr "Последње слање"
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Up to date"
+msgid "Up to date: %d"
+msgstr "Ажурно"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Queued: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Running: %s"
+msgid "Running: %d"
+msgstr "Извршава се: %s"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Failed: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Required"
+msgid "Required: %d"
+msgstr "Обавезно"
+
+#: includes/dashboard.php
+msgid "Manage"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Enterprise"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "No fields"
+msgstr "TOS поља"
+
+#: includes/dashboard.php
+msgid "Learned"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Used"
+msgstr "неразрешено"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Not Supported"
+msgstr "Није подржано"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Template information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "Fields"
+msgstr "TOS поља"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Updated"
+msgstr "Време ажурирања"
+
+#: includes/dashboard.php
+msgid "No templates have been received yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "deterministic"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "random"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter options information"
+msgstr "Одредиште"
+
+#: includes/dashboard.php
+msgid "Unsampled"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Interface"
+msgid "Interface Names"
+msgstr "Интерфејс"
+
+#: includes/dashboard.php
+msgid "No exporter options have been learned yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collection / Listeners"
+msgstr "Метод прикупљања"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data Rates"
+msgstr "Базе података"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Database Storage"
+msgstr "Базе података"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Table Sizes"
+msgstr "Панел табеле"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Exporter Options"
+msgstr "Опције графикона"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show more"
+msgstr "Прикажи/Сакриј"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show less"
+msgstr "Прикажи/Сакриј"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The layout is too large to save."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minute"
+msgid "1 Minute"
+msgstr "%d минут"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%s Seconds"
+msgid "30 Seconds"
+msgstr "%s секунди"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minutes"
+msgid "5 Minutes"
+msgstr "%d минута"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Invalid value for Source Interface!"
+msgid "Invalid refresh interval."
+msgstr "Неважећа вредност за изворишни интерфејс!"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown card."
+msgstr "Непознато (%s)"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "MNT Reference"
+msgid "No Refresh"
+msgstr "MNT референца"
+
 #: includes/database.php
 #, fuzzy, php-format
 #| msgid "Disabled"
@@ -2111,13 +2761,21 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "Ове измене утичу на кеширане резултате овог филтера. Чување покреће материјализацију у позадини ради њихове поновне изградње. Притисните 'Настави' да сачувате филтер, или 'Откажи' да наставите са изменама."
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Измене овог филтера утичу на његове кеширане резултате, тако да је материјализација покренута у позадини. Њен напредак је приказан на страници Филтери, а резултати се бележе у Cacti дневнику."
 
 #: includes/functions.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "Измене овог филтера утичу на његове кеширане резултате, тако да је материјализација покренута у позадини. Њен напредак је приказан на страници Филтери, а резултати се бележе у Cacti дневнику."
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Измене овог филтера утичу на његове кеширане резултате, тако да је материјализација покренута у позадини. Њен напредак је приказан на страници Филтери, а резултати се бележе у Cacti дневнику."
 
 #: includes/functions.php
@@ -2377,11 +3035,13 @@ msgstr " <new>"
 #: includes/functions.php
 #, fuzzy
 #| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr "Подешавања филтера су сачувана. Материјализација овог филтера је покренута у позадини."
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+#, fuzzy
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr "Подешавања филтера су сачувана. Материјализација овог филтера је покренута у позадини."
 
 #: includes/functions.php
@@ -2492,12 +3152,40 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr "Још није материјализовано, са NAT-ом: %s, без NAT-а: %s."
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Started at %s."
+msgstr ""
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr "Ажурно"
 
 #: includes/functions.php
-msgid "Running"
-msgstr "У току"
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
+msgid "Restarting"
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Cancel"
+msgid "Cancelling"
+msgstr "Откажи"
+
+#: includes/functions.php
+msgid "Failed"
+msgstr ""
 
 #: includes/functions.php
 msgid "Required"
@@ -2686,14 +3374,6 @@ msgstr "Подржано (NAT)"
 msgid "Supported (Application)"
 msgstr "Подржано (NAT)"
 
-#: includes/functions.php
-msgid "Not Supported"
-msgstr "Није подржано"
-
-#: includes/functions.php setup.php
-msgid "FlowView"
-msgstr "FlowView"
-
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (брзо, без заштите од пада)"
@@ -2706,6 +3386,42 @@ msgstr "Aria (брзо, са заштитом од пада)"
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB (споро, висока конкурентност)"
 
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/interfaces.php
+#, php-format
+msgid "ifIndex %s"
+msgstr ""
+
+#: includes/interfaces.php
+msgid "The share of the interface speed the bytes used over the timespan of the report."
+msgstr ""
+
+#: includes/interfaces.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Utilisation"
+msgstr "Материјализација"
+
+#: includes/interfaces.php
+msgid "Known interfaces of the Stream are suggested as you type."
+msgstr ""
+
+#: includes/interfaces.php
+msgid "Automatic"
+msgstr ""
+
+#: includes/interfaces.php
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
 msgstr ""
@@ -2713,10 +3429,6 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
-
-#: includes/nbar_chart.php
-msgid "Other"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2755,10 +3467,6 @@ msgstr ""
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
-
-#: includes/nbar_feed_status.php
-msgid "Receiving"
 msgstr ""
 
 #: includes/nbar_feed_status.php
@@ -2817,12 +3525,6 @@ msgstr ""
 #| msgid "Charting Options"
 msgid "Combine Options"
 msgstr "Опције графикона"
-
-#: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
-msgid "Options"
-msgstr "(радње)"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
@@ -3264,10 +3966,6 @@ msgid "Flow Viewer"
 msgstr "Прегледач токова"
 
 #: setup.php
-msgid "Dashboard"
-msgstr "Контролна табла"
-
-#: setup.php
 msgid "(save)"
 msgstr "(сачувај)"
 
@@ -3410,6 +4108,44 @@ msgid "Enter binary path"
 msgstr "Унесите путању до бинарне датотеке"
 
 #: setup.php
+msgid "AS Number and Country Enrichment"
+msgstr ""
+
+#: setup.php
+msgid "Fill in Missing AS Numbers"
+msgstr ""
+
+#: setup.php
+msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
+msgstr ""
+
+#: setup.php
+msgid "Show the Country of Addresses"
+msgstr ""
+
+#: setup.php
+msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Databases"
+msgid "AS Database File"
+msgstr "Базе података"
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
+msgid "Country Database File"
+msgstr ""
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
 msgid "Graph Drilldown Settings"
 msgstr "Подешавања детаљне анализе графикона"
 
@@ -3505,14 +4241,6 @@ msgid "Depending on the number of flows per minute, you may require more tables 
 msgstr "У зависности од броја токова у минуту, можда ће вам бити потребно више табела дневно."
 
 #: setup.php
-msgid "Daily"
-msgstr "Дневно"
-
-#: setup.php
-msgid "Hourly"
-msgstr "На сваки сат"
-
-#: setup.php
 msgid "Storage Engine for Raw Tables"
 msgstr "Механизам складиштења за сирове табеле"
 
@@ -3573,10 +4301,6 @@ msgid "The maximum number of threads that will be dispatched to run the FlowView
 msgstr "Максималан број нити које ће бити покренуте за извршавање FlowView упита. Имајте у виду да можете имати највише 1 нит по партицији базе података и треба да пазите да не преоптеретите сервер базе података са превише истовремено покренутих нити."
 
 #: setup.php
-msgid "Disabled"
-msgstr "Онемогућено"
-
-#: setup.php
 #, php-format
 msgid "%d Threads"
 msgstr "%d нити"
@@ -3606,11 +4330,6 @@ msgstr "%d сати"
 #, php-format
 msgid "%d Day"
 msgstr "%d дан"
-
-#: setup.php
-#, php-format
-msgid "%d Days"
-msgstr "%d дана"
 
 #: setup.php
 msgid "MaxScale Sharding"
@@ -3643,6 +4362,14 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+#~ msgstr "Материјализација %d филтера је покренута у позадини. %d филтера се већ материјализује. Резултати се бележе у Cacti дневнику."
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
+#~ msgstr "Материјализација %d филтера је покренута у позадини. Резултати се бележе у Cacti дневнику."
 
 #~ msgid "Destingation Prefix"
 #~ msgstr "Одредишни префикс"

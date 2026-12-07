@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-07 09:53-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -68,7 +68,7 @@ msgstr "Saitin AS"
 msgid "Route Set"
 msgstr "Rukunin Hanya"
 
-#: flowview_databases.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Domain"
 msgstr "Yanki"
 
@@ -120,7 +120,7 @@ msgstr "Tsokaci"
 msgid "Last Modified"
 msgstr "Gyara na Ƙarshe"
 
-#: flowview_databases.php includes/arrays.php
+#: flowview_databases.php includes/arrays.php includes/dashboard.php
 msgid "Source"
 msgstr "Tushe"
 
@@ -180,7 +180,7 @@ msgstr "Imel"
 msgid "Address"
 msgstr "Adireshi"
 
-#: flowview_databases.php flowview_devices.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Status"
 msgstr "Matsayi"
 
@@ -714,6 +714,7 @@ msgid "UDP Protocol"
 msgstr "Ƙa'idar UDP"
 
 #: flowview_devices.php flowview_filters.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Enabled"
 msgstr "An kunna"
 
@@ -771,15 +772,15 @@ msgstr "Mai Sauraro [gyara: %s]"
 msgid "Listener [new]"
 msgstr "Mai Sauraro [sabo]"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Name"
 msgstr "Suna"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Version"
 msgstr "Siga"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
 msgstr "Samfura"
 
@@ -789,6 +790,16 @@ msgstr ""
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy
+#| msgid "Cacti %s"
+msgid "Cacti Device"
+msgstr "Cacti %s"
+
+#: flowview_devices.php
+msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
 msgstr ""
 
 #: flowview_devices.php
@@ -824,7 +835,7 @@ msgstr "Adireshin Ex"
 msgid "All"
 msgstr "Duka"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Template"
 msgstr "Samfuri"
 
@@ -832,15 +843,21 @@ msgstr "Samfuri"
 msgid "Template ID"
 msgstr "ID na Samfuri"
 
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "AS Type"
+msgid "Type"
+msgstr "Nau'in AS"
+
 #: flowview_devices.php
 msgid "Field Name"
 msgstr "Sunan Fili"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
 msgstr "Ana goyon baya"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
 msgstr "ID na Filin Bayani"
 
@@ -848,13 +865,26 @@ msgstr "ID na Filin Bayani"
 msgid "Field Type"
 msgstr "Nau'in Fage"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Length"
 msgstr "Tsawo"
 
 #: flowview_devices.php
 msgid "Unpack"
 msgstr "Buɗe Kunshi"
+
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data"
+msgstr "Rumbunan Bayanai"
+
+#: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
+#: nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "(ayyuka)"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -916,7 +946,8 @@ msgstr "Sigogin Traffic Flow da ake lura da su."
 msgid "The maximum update time from all streams being collected.  This value is updated every 5 minutes."
 msgstr "Mafi girman lokacin sabuntawa daga dukkan magudanan bayanai da ake tattarawa. Ana sabunta wannan ƙimar duk minti 5."
 
-#: flowview_devices.php flowview_schedules.php includes/functions.php
+#: flowview_devices.php flowview_schedules.php includes/dashboard.php
+#: includes/functions.php
 msgid "None"
 msgstr "Babu"
 
@@ -925,6 +956,7 @@ msgid "No Connections"
 msgstr "Babu Haɗi"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: includes/interfaces.php
 msgid "N/A"
 msgstr "Babu"
 
@@ -941,6 +973,12 @@ msgid "Materialize"
 msgstr "Shirya Sakamako"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Cancel Materialization"
+msgstr "Shirye-shiryen Sakamako"
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr "Ba a iya gano maɓallan cache na Tacewa ba, don haka ba a datse komai ba."
 
@@ -949,30 +987,49 @@ msgstr "Ba a iya gano maɓallan cache na Tacewa ba, don haka ba a datse komai ba
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "An yanke sashi/sassan cache %s waɗanda ba su dace da kowace Tacewa ba."
 
+#: flowview_filters.php includes/materialize_queue.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "The Filter was disabled."
+msgstr "An Share Tacewa"
+
 #: flowview_filters.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Canje-canjen da aka yi wa wannan Tacewa sun shafi sakamakonsa na cache, don haka an fara tabbatar da shi a baya.  Ana nuna ci gabansa a shafin Tacewa kuma ana ba da rahoton sakamakonsa a cikin rajistar Cacti."
+
+#: flowview_filters.php
+#, fuzzy, php-format
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr "Canje-canjen da aka yi wa wannan Tacewa sun shafi sakamakonsa na cache, don haka an fara tabbatar da shi a baya.  Ana nuna ci gabansa a shafin Tacewa kuma ana ba da rahoton sakamakonsa a cikin rajistar Cacti."
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
-msgstr "An fara shirya sakamakon Tacewa %d a ɓoye.  Ana cikin shirya sakamakon Tacewa %d tuni.  Ana bayar da rahoton sakamakonsu a cikin rajistar Cacti."
-
-#: flowview_filters.php
-#, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr "An fara shirya sakamakon Tacewa %d a ɓoye.  Ana bayar da rahoton sakamakonsu a cikin rajistar Cacti."
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
-msgstr "Tacewar da aka zaɓa an riga ana aiwatar da su.  Da fatan za a sake gwadawa da zarar hakan ya ƙare."
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
+msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
 msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "None of the selected Filter(s) are queued or being materialized."
+msgstr "Tacewar da aka zaɓa an riga ana aiwatar da su.  Da fatan za a sake gwadawa da zarar hakan ya ƙare."
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -987,7 +1044,15 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "Danna 'Ci gaba' don Kunna waɗannan Tacewa na gaba."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr "Danna 'Ci gaba' don Tabbatar da Tacewa masu zuwa a bayan fage, tare da kunna da kashe NAT, don dukkan kewayon bayanan kwarara. Za a tsallake ɓangarorin da aka riga aka tabbatar kuma suke daidai. Wannan na iya ɗaukar dogon lokaci kan manyan tarin bayanai. Za a tsallake Tacewar da ake kan tabbatarwa tuni."
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
 msgstr "Danna 'Ci gaba' don Tabbatar da Tacewa masu zuwa a bayan fage, tare da kunna da kashe NAT, don dukkan kewayon bayanan kwarara. Za a tsallake ɓangarorin da aka riga aka tabbatar kuma suke daidai. Wannan na iya ɗaukar dogon lokaci kan manyan tarin bayanai. Za a tsallake Tacewar da ake kan tabbatarwa tuni."
 
 #: flowview_filters.php
@@ -1002,7 +1067,7 @@ msgstr "Abubuwan Tacewa na FlowView"
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Abubuwan Tacewa na FlowView [ Ƙara Na'urori kafin Abubuwan Tacewa ]"
 
-#: flowview_filters.php setup.php
+#: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
 msgstr "Abubuwan Tacewa"
 
@@ -1026,7 +1091,7 @@ msgstr "Lambar ID"
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
 msgstr "Shirye-shiryen Sakamako"
 
@@ -1034,7 +1099,7 @@ msgstr "Shirye-shiryen Sakamako"
 msgid "Materialization pre-computes the results of a Filter for each flow partition, with NAT on and off, and stores them in the Parallel Query cache, so reports over older data open quickly.  New partitions are materialized automatically once they stop receiving flows.  Required means partitions that have rotated are not materialized yet, Running means a materialization is in progress, and Up to date means every rotated partition is materialized.  Running: N is how many queries of the Filter are working now.  The partition still receiving flows is not materialized, so it does not count."
 msgstr "Shirye-shiryen sakamako yana fara lissafa sakamakon Tacewa na kowane ɓangaren kwararar bayanai, tare da NAT a kunne da a kashe, sannan ya adana su a cikin ma'ajiyar Parallel Query, domin rahotanni kan tsofaffin bayanai su buɗe da sauri.  Sabbin ɓangarori ana shirya musu sakamako ta atomatik da zarar sun daina karɓar kwararar bayanai.  Ana buƙata yana nufin ɓangarorin da suka juya ba a shirya musu sakamako ba tukuna, Yana aiki yana nufin ana kan aikin shirya sakamako, kuma Sabuntacce yana nufin kowane ɓangare da ya juya an shirya masa sakamako.  Yana aiki: N yana nuna adadin tambayoyin Tacewa da ke aiki a yanzu.  Ɓangaren da har yanzu ke karɓar kwararar bayanai ba a shirya masa sakamako ba, don haka ba ya cikin lissafi."
 
-#: flowview_filters.php includes/arrays.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Listener"
 msgstr "Mai Sauraro"
 
@@ -1058,7 +1123,7 @@ msgstr "Rabe-raben Da Ba NAT Ba"
 msgid "The number of partitions of this Filter that are stored in the Parallel Query cache with NAT off."
 msgstr "Adadin sassan wannan Tacewa waɗanda aka adana a cikin rumbun wucin gadi na Parallel Query tare da kashe NAT."
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Partitions"
 msgstr "Ɓangarori"
 
@@ -1075,10 +1140,12 @@ msgid "Resolution"
 msgstr "Ƙuduri"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "Yes"
 msgstr "Eh"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "No"
 msgstr "A'a"
 
@@ -1403,7 +1470,11 @@ msgstr "Masu Sauraro na FlowView"
 msgid "Cisco Apps (NBAR)"
 msgstr ""
 
-#: flowview_sections.php
+#: flowview_sections.php setup.php
+msgid "Dashboard"
+msgstr "Allon Kulawa"
+
+#: flowview_sections.php setup.php
 #, fuzzy
 #| msgid "Report"
 msgid "Flow Reports"
@@ -1543,8 +1614,8 @@ msgstr "Prefix na Makoma"
 msgid "Source/Destination Prefix"
 msgstr "Prefix na Tushe/Makoma"
 
-#: includes/arrays.php includes/functions.php nbar_conversations.php
-#: nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
+#: nbar_conversations.php nbar_report.php
 msgid "Application"
 msgstr ""
 
@@ -1654,7 +1725,7 @@ msgstr "Lokacin Farawa"
 msgid "End Time"
 msgstr "Lokacin Ƙarewa"
 
-#: includes/arrays.php
+#: includes/arrays.php includes/dashboard.php
 msgid "Active"
 msgstr "Yana Aiki"
 
@@ -1880,11 +1951,23 @@ msgid "All Protocols"
 msgstr "Dukkan Ka'idojin Sadarwa"
 
 #: includes/arrays.php
+#, fuzzy
+#| msgid "All Protocols"
+msgid "Exclude Protocols"
+msgstr "Dukkan Ka'idojin Sadarwa"
+
+#: includes/arrays.php
+msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
+msgstr ""
+
+#: includes/arrays.php
 msgid "TCP Flags"
 msgstr "Tutocin TCP"
 
 #: includes/arrays.php
-msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+#, fuzzy
+#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tutocin TCP da za a bincika a cikin Tacewa.  Wannan zai iya zama jerin Tutocin TCP da aka raba da waƙafi"
 
 #: includes/arrays.php
@@ -1892,11 +1975,15 @@ msgid "TOS Fields"
 msgstr "Filayen TOS"
 
 #: includes/arrays.php
-msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+#, fuzzy
+#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Filayen TOS da za a bincika a cikin Tacewa.  Wannan zai iya zama jerin Filayen TOS da aka raba da waƙafi"
 
 #: includes/arrays.php
-msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
 msgstr "Tacewa a kan zaɓaɓɓen IP na Tushe a cikin Tacewa.  Wannan yana iya zama jerin adiresoshin IPv4 ko IPv6 da aka raba da waƙafi, ko jerin zangon adiresoshin IPv4 ko IPv6 da aka raba da waƙafi a tsarin CIDR (misali 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1904,7 +1991,9 @@ msgid "Source Ports"
 msgstr "Ports na Tushe"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+#, fuzzy
+#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tacewa a kan zaɓaɓɓun Tashoshin Tushe a cikin Tacewa.  Wannan yana iya zama jerin Tashoshin Tushe da aka raba da waƙafi."
 
 #: includes/arrays.php
@@ -1912,15 +2001,21 @@ msgid "Source Interface"
 msgstr "Interface na Tushe"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+#, fuzzy
+#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tacewa a kan zaɓaɓɓiyar Mahaɗar Tushe a cikin Tacewa.  Wannan yana iya zama jerin Mahaɗan Tushe da aka raba da waƙafi"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tacewa a kan zaɓaɓɓen AS na Makoma a cikin Tacewa.  Wannan yana iya zama jerin AS na Tushe da aka raba da waƙafi"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
 msgstr "Tacewa a kan zaɓaɓɓen IP na Makoma a cikin Tacewa.  Wannan yana iya zama jerin adiresoshin IPv4 ko IPv6 da aka raba da waƙafi, ko jerin zangon adiresoshin IPv4 ko IPv6 da aka raba da waƙafi a tsarin CIDR (misali 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1928,7 +2023,9 @@ msgid "Dest Ports"
 msgstr "Ports na Makoma"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+#, fuzzy
+#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tacewa a kan zaɓaɓɓun Tashoshin Makoma a cikin Tacewa.  Wannan yana iya zama jerin Tashoshin Makoma da aka raba da waƙafi."
 
 #: includes/arrays.php
@@ -1936,7 +2033,9 @@ msgid "Dest Interface"
 msgstr "Interface na Makoma"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+#, fuzzy
+#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tacewa a kan zaɓaɓɓiyar Mahaɗar Makoma a cikin Tacewa.  Wannan yana iya zama jerin Mahaɗan Makoma da aka raba da waƙafi."
 
 #: includes/arrays.php includes/functions.php
@@ -1944,7 +2043,9 @@ msgid "Dest AS"
 msgstr "AS na Makoma"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Tacewa a kan zaɓaɓɓen AS na Makoma a cikin Tacewa.  Wannan yana iya zama jerin AS na Makoma da aka raba da waƙafi"
 
 #: includes/arrays.php
@@ -2047,6 +2148,555 @@ msgstr "Matsayoyin aiki"
 msgid "Persons"
 msgstr "Mutane"
 
+#: includes/dashboard.php
+msgid "Never"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d sec ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours ago"
+msgstr "Sa'o'i %d"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d days ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s is not available yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Listener information"
+msgstr "Makoma"
+
+#: includes/dashboard.php includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Degraded"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Use NAT Data"
+msgid "No Data"
+msgstr "Yi amfani da Bayanan NAT"
+
+#: includes/dashboard.php setup.php
+msgid "Disabled"
+msgstr "An kashe"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Running"
+msgstr "Ana Gudanarwa"
+
+#: includes/dashboard.php
+msgid "Stopped"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Listener Name"
+msgid "Listeners Enabled"
+msgstr "Sunan Mai Sauraro"
+
+#: includes/dashboard.php
+msgid "Collectors Running"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporters"
+msgstr "Fitarwa"
+
+#: includes/dashboard.php
+msgid "Records/s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collector"
+msgstr "Hanyar Tattarawa"
+
+#: includes/dashboard.php
+msgid "Decode Errors"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Data"
+msgstr "Sabuntawa ta Ƙarshe"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Packets"
+msgid "Packets/s"
+msgstr "Fakitoci"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Protocol"
+msgid "Protocol/Port"
+msgstr "Ka'ida"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Templates"
+msgid "Unknown Templates"
+msgstr "Samfura"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No Listeners are defined yet."
+msgstr "Mai Sauraro da za a yi amfani da shi don Tacewa."
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Bytes"
+msgid "Bytes/s"
+msgstr "Baitoci"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporter"
+msgstr "Fitarwa"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Seen"
+msgstr "Aikawa Ta Ƙarshe"
+
+#: includes/dashboard.php
+msgid "No Exporters have sent flows yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Rate information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+msgid "Flows stored per day, last 7 days (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Flows stored per hour, last 24 hours (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows"
+msgid "Flows/s"
+msgstr "Kwararori"
+
+#: includes/dashboard.php
+msgid "Active Exporters"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The collector statistics are not available until the FlowView upgrade has added them."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Partition information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+msgid "There are no raw flow partitions yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Rows (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Oldest"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Newest"
+msgstr ""
+
+#: includes/dashboard.php setup.php
+#, php-format
+msgid "%d Days"
+msgstr "Kwanaki %d"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Retention"
+msgstr "Makoma"
+
+#: includes/dashboard.php setup.php
+msgid "Daily"
+msgstr "Kullum"
+
+#: includes/dashboard.php setup.php
+msgid "Hourly"
+msgstr "Kowace Sa'a"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Partitioning"
+msgstr "Ɓangarori"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Largest Partitions"
+msgstr "Ɓangarori"
+
+#: includes/dashboard.php
+msgid "Rows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Table information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Raw Partitions"
+msgstr "Ɓangarori"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Materialize"
+msgid "Materialized and Cache"
+msgstr "Shirya Sakamako"
+
+#: includes/dashboard.php
+msgid "IRR and Registries"
+msgstr ""
+
+#: includes/dashboard.php includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Largest Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no FlowView tables yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "FlowView Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "InnoDB Free (data_free)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Local file system"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data Directory"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Filter information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "Scheduled Reports"
+msgstr "Rahoton da aka Tsara: [sabo]"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Report Sent"
+msgstr "Aikawa Ta Ƙarshe"
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Up to date"
+msgid "Up to date: %d"
+msgstr "An sabunta"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Queued: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Running: %s"
+msgid "Running: %d"
+msgstr "Yana gudana: %s"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Failed: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Required"
+msgid "Required: %d"
+msgstr "Ana Buƙata"
+
+#: includes/dashboard.php
+msgid "Manage"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Enterprise"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "No fields"
+msgstr "Filayen TOS"
+
+#: includes/dashboard.php
+msgid "Learned"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Used"
+msgstr "ba a warware ba"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Not Supported"
+msgstr "Ba a Goyan Baya Ba"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Template information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "Fields"
+msgstr "Filayen TOS"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Updated"
+msgstr "Lokacin da aka Sabunta"
+
+#: includes/dashboard.php
+msgid "No templates have been received yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "deterministic"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "random"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter options information"
+msgstr "Makoma"
+
+#: includes/dashboard.php
+msgid "Unsampled"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Interface"
+msgid "Interface Names"
+msgstr "Mahaɗa"
+
+#: includes/dashboard.php
+msgid "No exporter options have been learned yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collection / Listeners"
+msgstr "Hanyar Tattarawa"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data Rates"
+msgstr "Rumbunan Bayanai"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Database Storage"
+msgstr "Rumbunan Bayanai"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Table Sizes"
+msgstr "Fanel ɗin Tebur"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Exporter Options"
+msgstr "Zaɓuɓɓukan Zana Ginshiƙi"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show more"
+msgstr "Nuna/Ɓoye"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show less"
+msgstr "Nuna/Ɓoye"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The layout is too large to save."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minute"
+msgid "1 Minute"
+msgstr "Minti %d"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%s Seconds"
+msgid "30 Seconds"
+msgstr "Daƙiƙa %s"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minutes"
+msgid "5 Minutes"
+msgstr "Mintuna %d"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Invalid value for Source Interface!"
+msgid "Invalid refresh interval."
+msgstr "Ƙima ba daidai ba ce don Mahaɗar Tushe!"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown card."
+msgstr "Ba a sani ba (%s)"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "MNT Reference"
+msgid "No Refresh"
+msgstr "Bayanan Tunani na MNT"
+
 #: includes/database.php
 #, fuzzy, php-format
 #| msgid "Disabled"
@@ -2110,13 +2760,21 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "Waɗannan canje-canjen suna shafar sakamakon da aka adana a cache na wannan Tacewa. Ajiye shi zai fara aikin sake gina su a baya. Danna 'Ci gaba' don ajiye Tacewa, ko 'Soke' don ci gaba da gyara shi."
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Canje-canjen da aka yi wa wannan Tacewa sun shafi sakamakonsa na cache, don haka an fara tabbatar da shi a baya.  Ana nuna ci gabansa a shafin Tacewa kuma ana ba da rahoton sakamakonsa a cikin rajistar Cacti."
 
 #: includes/functions.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "Canje-canjen da aka yi wa wannan Tacewa sun shafi sakamakonsa na cache, don haka an fara tabbatar da shi a baya.  Ana nuna ci gabansa a shafin Tacewa kuma ana ba da rahoton sakamakonsa a cikin rajistar Cacti."
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Canje-canjen da aka yi wa wannan Tacewa sun shafi sakamakonsa na cache, don haka an fara tabbatar da shi a baya.  Ana nuna ci gabansa a shafin Tacewa kuma ana ba da rahoton sakamakonsa a cikin rajistar Cacti."
 
 #: includes/functions.php
@@ -2376,11 +3034,13 @@ msgstr " <new>"
 #: includes/functions.php
 #, fuzzy
 #| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr "An Ajiye Saitunan Tacewa.  An fara aiwatar da wannan Tacewa a bango."
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+#, fuzzy
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr "An Ajiye Saitunan Tacewa.  An fara aiwatar da wannan Tacewa a bango."
 
 #: includes/functions.php
@@ -2491,12 +3151,40 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr "Ba a samar ba tukuna, tare da NAT: %s, ba tare da NAT ba: %s."
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Started at %s."
+msgstr ""
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr "An sabunta"
 
 #: includes/functions.php
-msgid "Running"
-msgstr "Ana Gudanarwa"
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
+msgid "Restarting"
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Cancel"
+msgid "Cancelling"
+msgstr "Soke"
+
+#: includes/functions.php
+msgid "Failed"
+msgstr ""
 
 #: includes/functions.php
 msgid "Required"
@@ -2685,14 +3373,6 @@ msgstr "An goyi baya (NAT)"
 msgid "Supported (Application)"
 msgstr "An goyi baya (NAT)"
 
-#: includes/functions.php
-msgid "Not Supported"
-msgstr "Ba a Goyan Baya Ba"
-
-#: includes/functions.php setup.php
-msgid "FlowView"
-msgstr "FlowView"
-
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Mai Sauri, Ba Mai Kariya Daga Lalacewa ba)"
@@ -2705,6 +3385,42 @@ msgstr "Aria (Mai Sauri, Mai Tsaro Daga Faɗuwa)"
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB (Mai Jinkiri, Yawan Aiki Lokaci Ɗaya)"
 
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/interfaces.php
+#, php-format
+msgid "ifIndex %s"
+msgstr ""
+
+#: includes/interfaces.php
+msgid "The share of the interface speed the bytes used over the timespan of the report."
+msgstr ""
+
+#: includes/interfaces.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Utilisation"
+msgstr "Shirye-shiryen Sakamako"
+
+#: includes/interfaces.php
+msgid "Known interfaces of the Stream are suggested as you type."
+msgstr ""
+
+#: includes/interfaces.php
+msgid "Automatic"
+msgstr ""
+
+#: includes/interfaces.php
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
 msgstr ""
@@ -2712,10 +3428,6 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
-
-#: includes/nbar_chart.php
-msgid "Other"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2754,10 +3466,6 @@ msgstr ""
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
-
-#: includes/nbar_feed_status.php
-msgid "Receiving"
 msgstr ""
 
 #: includes/nbar_feed_status.php
@@ -2816,12 +3524,6 @@ msgstr ""
 #| msgid "Charting Options"
 msgid "Combine Options"
 msgstr "Zaɓuɓɓukan Zana Ginshiƙi"
-
-#: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
-msgid "Options"
-msgstr "(ayyuka)"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
@@ -3263,10 +3965,6 @@ msgid "Flow Viewer"
 msgstr "Mai Kallon Kwarara"
 
 #: setup.php
-msgid "Dashboard"
-msgstr "Allon Kulawa"
-
-#: setup.php
 msgid "(save)"
 msgstr "(ajiye)"
 
@@ -3409,6 +4107,44 @@ msgid "Enter binary path"
 msgstr "Shigar da hanyar fayil ɗin binary"
 
 #: setup.php
+msgid "AS Number and Country Enrichment"
+msgstr ""
+
+#: setup.php
+msgid "Fill in Missing AS Numbers"
+msgstr ""
+
+#: setup.php
+msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
+msgstr ""
+
+#: setup.php
+msgid "Show the Country of Addresses"
+msgstr ""
+
+#: setup.php
+msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Databases"
+msgid "AS Database File"
+msgstr "Rumbunan Bayanai"
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
+msgid "Country Database File"
+msgstr ""
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
 msgid "Graph Drilldown Settings"
 msgstr "Saitunan Binciken Jadawali Mai Zurfi"
 
@@ -3504,14 +4240,6 @@ msgid "Depending on the number of flows per minute, you may require more tables 
 msgstr "Dangane da adadin flows a kowane minti, ƙila za ka buƙaci ƙarin tebura a kowace rana."
 
 #: setup.php
-msgid "Daily"
-msgstr "Kullum"
-
-#: setup.php
-msgid "Hourly"
-msgstr "Kowace Sa'a"
-
-#: setup.php
 msgid "Storage Engine for Raw Tables"
 msgstr "Injin Ma'ajiya don Teburan Ɗanyun Bayanai"
 
@@ -3572,10 +4300,6 @@ msgid "The maximum number of threads that will be dispatched to run the FlowView
 msgstr "Mafi yawan adadin zaren aiki (threads) da za a tura don gudanar da tambayoyin FlowView. Ka lura cewa za ka iya samun mafi yawa zaren aiki 1 a kowane ɓangaren rumbun adana bayanai, kuma ka yi hattara kada ka ɗorawa sabar rumbun adana bayananka nauyi ta hanyar barin zaren aiki masu yawa suna gudu a lokaci guda."
 
 #: setup.php
-msgid "Disabled"
-msgstr "An kashe"
-
-#: setup.php
 #, php-format
 msgid "%d Threads"
 msgstr "Zare-zare %d"
@@ -3605,11 +4329,6 @@ msgstr "Sa'o'i %d"
 #, php-format
 msgid "%d Day"
 msgstr "Kwana %d"
-
-#: setup.php
-#, php-format
-msgid "%d Days"
-msgstr "Kwanaki %d"
 
 #: setup.php
 msgid "MaxScale Sharding"
@@ -3642,6 +4361,14 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+#~ msgstr "An fara shirya sakamakon Tacewa %d a ɓoye.  Ana cikin shirya sakamakon Tacewa %d tuni.  Ana bayar da rahoton sakamakonsu a cikin rajistar Cacti."
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
+#~ msgstr "An fara shirya sakamakon Tacewa %d a ɓoye.  Ana bayar da rahoton sakamakonsu a cikin rajistar Cacti."
 
 #~ msgid "Destingation Prefix"
 #~ msgstr "Prefix na Makoma"

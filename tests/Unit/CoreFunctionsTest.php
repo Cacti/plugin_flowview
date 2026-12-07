@@ -430,69 +430,6 @@ describe('warning before a Filter is saved with a change to what is cached', fun
 	});
 });
 
-it('starts the materialization in the background for the given queries', function () {
-	if (!function_exists('exec_background')) {
-		function exec_background($filename, $args = '', $redirect_args = '') {
-			$GLOBALS['__test_exec'][] = array($filename, $args);
-		}
-	}
-
-	if (!function_exists('cacti_escapeshellarg')) {
-		function cacti_escapeshellarg($string) {
-			return escapeshellarg($string);
-		}
-	}
-
-	$GLOBALS['__test_exec']             = array();
-	$original_base_path                = $GLOBALS['config']['base_path'];
-	$GLOBALS['config']['base_path']     = '/var/www/cacti';
-	$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
-
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 4)));
-
-	try {
-		$started = flowview_launch_materialize(array('3', 5, '7; rm -rf /', 4, 0, 5));
-	} finally {
-		$GLOBALS['config']['base_path'] = $original_base_path;
-	}
-
-	expect($started)->toBe(array(3, 5, 7))
-		->and($GLOBALS['__test_exec'])->toBe(array(
-			array('/usr/bin/php', "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --query-id=3,5,7"),
-		))
-		->and($GLOBALS['__test_db_calls'][0]['params'])->toBe(array('flowview', 'materialize'));
-});
-
-it('does not start a materialization for filters that are already being materialized', function () {
-	$GLOBALS['__test_exec'] = array();
-
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 3)));
-
-	expect(flowview_launch_materialize(array(3)))->toBe(array())
-		->and($GLOBALS['__test_exec'])->toBe(array());
-});
-
-it('materializes every filter that is not already being materialized when none are given', function () {
-	$GLOBALS['__test_exec']                      = array();
-	$original_base_path                          = $GLOBALS['config']['base_path'];
-	$GLOBALS['config']['base_path']              = '/var/www/cacti';
-	$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
-
-	plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 1), array('id' => 4), array('id' => 9)));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 4)));
-
-	try {
-		$started = flowview_launch_materialize();
-	} finally {
-		$GLOBALS['config']['base_path'] = $original_base_path;
-	}
-
-	expect($started)->toBe(array(1, 9))
-		->and($GLOBALS['__test_exec'])->toBe(array(
-			array('/usr/bin/php', "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --query-id=1,9"),
-		));
-});
-
 it('scopes the graph drilldown Filter to both the listener and the exporter', function () {
 	plugin_test_queue_db_result('db_fetch_row_prepared', array('id' => 9, 'device_id' => 3, 'ex_addr' => '10.1.1.1'));
 
@@ -532,174 +469,6 @@ it('leaves a disabled Filter out of the graph drilldown, keeping its scoping', f
 		->and($call['params'])->toBe(array(3, '10.1.1.1', '-1', '', '0', 3, '10.1.1.1'));
 });
 
-it('queues a Filter for a fresh materialization under its own settings row', function () {
-	flowview_queue_rematerialize(4);
-	flowview_queue_rematerialize(7);
-
-	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'INSERT INTO settings') === 0;
-	}));
-
-	expect($inserts)->toHaveCount(2)
-		->and($inserts[0]['sql'])->toContain('ON DUPLICATE KEY UPDATE')
-		->and($inserts[0]['params'][0])->toBe('flowview_rematerialize_queue_4')
-		->and($inserts[1]['params'][0])->toBe('flowview_rematerialize_queue_7')
-		->and($inserts[0]['params'][1])->not->toBe($inserts[1]['params'][1]);
-});
-
-it('lists each queued Filter once, in id order, from its settings rows', function () {
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'flowview_rematerialize_queue_7', 'value' => 'tok7'),
-		array('name' => 'flowview_rematerialize_queue_4', 'value' => 'tok4'),
-	));
-
-	expect(flowview_get_queued_rematerializations())->toBe(array(4, 7));
-});
-
-it('skips a settings row that matches the case-insensitive query but not the exact prefix', function () {
-	/* the SQL LIKE can match case-insensitively, so a row whose name only
-	 * differs in case passes the query but must be rejected by the stricter
-	 * case-sensitive prefix guard rather than being treated as a queue entry */
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'FLOWVIEW_REMATERIALIZE_QUEUE_9', 'value' => 'tok9'),
-		array('name' => 'flowview_rematerialize_queue_4', 'value' => 'tok4'),
-	));
-
-	expect(flowview_get_queued_rematerializations())->toBe(array(4));
-});
-
-it('starts the queued Filters once no materialization is running, and clears their entries', function () {
-	$original_base_path                          = $GLOBALS['config']['base_path'];
-	$GLOBALS['config']['base_path']              = '/var/www/cacti';
-	$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
-	$GLOBALS['__test_exec']                      = array();
-
-	/* the queued entries, then: nothing materializing (filters, then running
-	 * requests), the queued Filters still exist, and the launch finds nothing
-	 * materializing either */
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'flowview_rematerialize_queue_4', 'value' => 'tok4'),
-		array('name' => 'flowview_rematerialize_queue_7', 'value' => 'tok7'),
-	));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 4), array('id' => 7)));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-
-	try {
-		$started = flowview_launch_queued_rematerializations();
-	} finally {
-		$GLOBALS['config']['base_path'] = $original_base_path;
-	}
-
-	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'DELETE FROM settings') === 0;
-	}));
-
-	expect($started)->toBe(array(4, 7))
-		->and($GLOBALS['__test_exec'])->toBe(array(
-			array('/usr/bin/php', "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --query-id=4,7"),
-		))
-		->and($deletes)->toHaveCount(2)
-		->and($deletes[0]['params'])->toBe(array('flowview_rematerialize_queue_4', 'tok4'))
-		->and($deletes[1]['params'])->toBe(array('flowview_rematerialize_queue_7', 'tok7'));
-});
-
-it('clears started entries with a compare-and-delete so a re-queue after the read survives', function () {
-	$original_base_path                          = $GLOBALS['config']['base_path'];
-	$GLOBALS['config']['base_path']              = '/var/www/cacti';
-	$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
-	$GLOBALS['__test_exec']                      = array();
-
-	/* the poller reads Filter 4 holding the token tok4-old; a concurrent save
-	 * that re-queues 4 after this read writes a new token, so the delete keyed
-	 * on tok4-old no longer matches and the rebuild is kept for the next cycle */
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'flowview_rematerialize_queue_4', 'value' => 'tok4-old'),
-	));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 4)));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-
-	try {
-		$started = flowview_launch_queued_rematerializations();
-	} finally {
-		$GLOBALS['config']['base_path'] = $original_base_path;
-	}
-
-	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'DELETE FROM settings') === 0;
-	}));
-
-	expect($started)->toBe(array(4))
-		->and($deletes)->toHaveCount(1)
-		->and($deletes[0]['sql'])->toContain('AND value = ?')
-		->and($deletes[0]['params'])->toBe(array('flowview_rematerialize_queue_4', 'tok4-old'));
-});
-
-it('leaves the queue alone while a materialization is still running', function () {
-	$GLOBALS['__test_exec'] = array();
-
-	/* the queued entry, then a materialization is registered, so the rebuild waits */
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'flowview_rematerialize_queue_4', 'value' => 'tok4'),
-	));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 4)));
-
-	$started = flowview_launch_queued_rematerializations();
-
-	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'DELETE FROM settings') === 0;
-	}));
-
-	expect($started)->toBe(array())
-		->and($GLOBALS['__test_exec'])->toBe(array())
-		->and($deletes)->toBe(array());
-});
-
-it('drops a queued Filter that was deleted rather than retrying it forever', function () {
-	$GLOBALS['__test_exec'] = array();
-
-	/* the queued entry, then nothing materializing (filters, then running
-	 * requests), and the Filter is gone, so the existence lookup returns nothing */
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'flowview_rematerialize_queue_8', 'value' => 'tok8'),
-	));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-
-	$started = flowview_launch_queued_rematerializations();
-
-	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'DELETE FROM settings') === 0;
-	}));
-
-	expect($started)->toBe(array())
-		->and($GLOBALS['__test_exec'])->toBe(array())
-		->and($deletes)->toHaveCount(1)
-		->and($deletes[0]['params'])->toBe(array('flowview_rematerialize_queue_8', 'tok8'));
-});
-
-it('drops a queued Filter that was disabled, as it is not materialized until it is enabled', function () {
-	$GLOBALS['__test_exec'] = array();
-	$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
-
-	/* the queued entry, nothing materializing, and the Filter is not among the enabled ones */
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-		array('name' => 'flowview_rematerialize_queue_8', 'value' => 'tok8'),
-	));
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-
-	expect(flowview_launch_queued_rematerializations())->toBe(array())
-		->and($GLOBALS['__test_exec'])->toBe(array())
-		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("AND enabled = 'on'")
-		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe(array(array('flowview_rematerialize_queue_8', 'tok8')));
-});
-
 it('tells whether a Filter is enabled, and takes every Filter as enabled before the upgrade', function () {
 	expect(flowview_filter_is_enabled(4))->toBeTrue()
 		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_flowview_queries'))->toBeEmpty();
@@ -712,26 +481,6 @@ it('tells whether a Filter is enabled, and takes every Filter as enabled before 
 	expect(flowview_filter_is_enabled(4))->toBeFalse()
 		->and(flowview_filter_is_enabled(5))->toBeTrue()
 		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_flowview_queries')[0]['params'])->toBe(array(4));
-});
-
-it('ignores a non-positive id when queueing a rematerialization', function () {
-	flowview_queue_rematerialize(0);
-
-	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'INSERT INTO settings') === 0;
-	}));
-
-	expect($inserts)->toBe(array())
-		->and(flowview_get_queued_rematerializations())->toBe(array());
-});
-
-it('does nothing when no Filter is queued for rematerialization', function () {
-	$GLOBALS['__test_exec'] = array();
-
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-
-	expect(flowview_launch_queued_rematerializations())->toBe(array())
-		->and($GLOBALS['__test_exec'])->toBe(array());
 });
 
 it('keys the cached shards on the map query without the time range', function () {
@@ -1034,38 +783,6 @@ it('words the parallel query timeout for the log and a script, not the browser',
 		->and($message)->not->toContain('DOMPurify');
 });
 
-it('starts a materialization for only the partitions it is given', function () {
-	if (!function_exists('exec_background')) {
-		function exec_background($filename, $args = '', $redirect_args = '') {
-			$GLOBALS['__test_exec'][] = array($filename, $args);
-		}
-	}
-
-	if (!function_exists('cacti_escapeshellarg')) {
-		function cacti_escapeshellarg($string) {
-			return escapeshellarg($string);
-		}
-	}
-
-	$GLOBALS['__test_exec']                      = array();
-	$original_base_path                          = $GLOBALS['config']['base_path'];
-	$GLOBALS['config']['base_path']              = '/var/www/cacti';
-	$GLOBALS['__test_config']['path_php_binary'] = '/usr/bin/php';
-
-	plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 1), array('id' => 2)));
-
-	try {
-		$started = flowview_launch_materialize(array(), array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024001; rm', 'plugin_flowview_raw_2024002'));
-	} finally {
-		$GLOBALS['config']['base_path'] = $original_base_path;
-	}
-
-	expect($started)->toBe(array(1, 2))
-		->and($GLOBALS['__test_exec'])->toBe(array(
-			array('/usr/bin/php', "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --query-id=1,2 --partitions=plugin_flowview_raw_2024001,plugin_flowview_raw_2024002"),
-		));
-});
-
 it('only checks the cache of the partitions it is limited to', function () {
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
 		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'),
@@ -1125,35 +842,38 @@ describe('materializing the partitions that rotated', function () {
 			->and($GLOBALS['__test_exec'])->toBe(array());
 	});
 
-	it('starts a materialization for the partitions that rotated and records the newest', function () {
+	it('queues every filter for the partitions that rotated and records the newest', function () {
 		$GLOBALS['__test_config']['flowview_last_hot_partition'] = 'plugin_flowview_raw_2024002';
 		plugin_test_queue_db_result('db_fetch_assoc', $this->tables);
-		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 1), array('id' => 2)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 1), array('id' => 2)));
+		plugin_test_queue_db_result('db_affected_rows', 1);
+		plugin_test_queue_db_result('db_affected_rows', 1);
 
-		$original_base_path             = $GLOBALS['config']['base_path'];
-		$GLOBALS['config']['base_path'] = '/var/www/cacti';
+		$queued = flowview_materialize_rotated_partitions();
 
-		try {
-			$started = flowview_materialize_rotated_partitions();
-		} finally {
-			$GLOBALS['config']['base_path'] = $original_base_path;
-		}
+		$inserts = plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue');
 
-		expect($started)->toBe(array('plugin_flowview_raw_2024002'))
+		expect($queued)->toBe(array('plugin_flowview_raw_2024002'))
 			->and($GLOBALS['__test_config']['flowview_last_hot_partition'])->toBe('plugin_flowview_raw_2024003')
-			->and($GLOBALS['__test_exec'])->toBe(array(
-				array('/usr/bin/php', "'/var/www/cacti/plugins/flowview/cli/materialize_queries.php' --query-id=1,2 --partitions=plugin_flowview_raw_2024002"),
-			));
+			->and(array_column($inserts, 'params'))->toHaveCount(2)
+			->and($inserts[0]['params'][0])->toBe(1)
+			->and($inserts[1]['params'][0])->toBe(2)
+			->and($inserts[0]['params'])->toContain('plugin_flowview_raw_2024002')
+			->and($inserts[0]['params'])->toContain('rotated');
 	});
 
-	it('leaves the record alone while a materialization is running so it is caught up later', function () {
-		$GLOBALS['__test_config']['flowview_last_hot_partition'] = 'plugin_flowview_raw_2024001';
+	it('leaves the record alone when a Filter did not take the partitions, so the next cycle offers them again', function () {
+		$GLOBALS['__test_config']['flowview_last_hot_partition'] = 'plugin_flowview_raw_2024002';
 		plugin_test_queue_db_result('db_fetch_assoc', $this->tables);
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 3)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 1)));
+
+		// the row of Filter 1 keeps changing under it
+		foreach (range(1, FLOWVIEW_MQ_CAS_TRIES) as $try) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row(array('query_id' => '1', 'status' => 'complete')));
+		}
 
 		expect(flowview_materialize_rotated_partitions())->toBe(array())
-			->and($GLOBALS['__test_config']['flowview_last_hot_partition'])->toBe('plugin_flowview_raw_2024001')
-			->and($GLOBALS['__test_exec'])->toBe(array());
+			->and($GLOBALS['__test_config']['flowview_last_hot_partition'])->toBe('plugin_flowview_raw_2024002');
 	});
 
 	it('leaves the record alone when the parallel query is not enabled', function () {
@@ -1457,24 +1177,33 @@ describe('finding a materialization that is still running', function () {
 	});
 
 	it('finds the running requests from the process table', function () {
-		$GLOBALS['__test_live_pids'] = array(222);
+		// a live process whose command line names the runner, as cacti_process_still_running() would call it gone from another script
+		[$runner, $pid] = plugin_test_spawn(array(PHP_BINARY, '-r', 'sleep(30);', 'flowview_runner.php'), 'flowview_runner.php');
 
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
 			// old, and the process is gone
-			array('pid' => 111, 'taskname' => 'db_query_990', 'age' => 5000),
+			array('pid' => 4999999, 'taskname' => 'db_query_990', 'age' => 5000),
 			// old, but the process is alive
-			array('pid' => 222, 'taskname' => 'db_shard_991', 'age' => 5000),
-			array('pid' => 223, 'taskname' => 'db_shard_991', 'age' => 5000),
+			array('pid' => $pid, 'taskname' => 'db_shard_991', 'age' => 5000),
+			// old, and the pid is now another program
+			array('pid' => getmypid(), 'taskname' => 'db_shard_993', 'age' => 5000),
 			// recent, so it is trusted even though the process cannot be seen
-			array('pid' => 333, 'taskname' => 'db_shard_992', 'age' => 10),
-			array('pid' => 444, 'taskname' => 'db_shard_abc', 'age' => 10),
+			array('pid' => 4999998, 'taskname' => 'db_shard_992', 'age' => 10),
+			array('pid' => 4999997, 'taskname' => 'db_shard_abc', 'age' => 10),
 		));
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
 			array('id' => 991, 'md5sum_tables' => 'aaaa'),
 			array('id' => 992, 'md5sum_tables' => 'bbbb'),
 		));
 
-		expect(flowview_get_running_requests())->toBe(array(991 => 'aaaa', 992 => 'bbbb'));
+		try {
+			$running = flowview_get_running_requests();
+		} finally {
+			proc_terminate($runner, 9);
+			proc_close($runner);
+		}
+
+		expect($running)->toBe(array(991 => 'aaaa', 992 => 'bbbb'));
 
 		$lookup = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 			return strpos($call['sql'], 'FROM parallel_database_query') !== false;
@@ -1494,8 +1223,8 @@ describe('finding a materialization that is still running', function () {
 
 	it('ignores the rows left behind by processes that are gone', function () {
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-			array('pid' => 111, 'taskname' => 'db_query_991', 'age' => 9000),
-			array('pid' => 222, 'taskname' => 'db_shard_991', 'age' => 9000),
+			array('pid' => 4999999, 'taskname' => 'db_query_991', 'age' => 9000),
+			array('pid' => 4999998, 'taskname' => 'db_shard_991', 'age' => 9000),
 		));
 
 		expect(flowview_get_running_requests())->toBe(array())
@@ -1522,26 +1251,6 @@ describe('finding a materialization that is still running', function () {
 			->and($lookup[0]['params'])->toBe(array('flowview', 'db\_query\_%', 'db\_shard\_%'));
 	});
 
-	it('is running while a filter is registered as being materialized', function () {
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 3)));
-
-		expect(flowview_materialization_running())->toBeTrue()
-			->and(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-				return strpos($call['sql'], 'FROM processes') !== false && ($call['params'][1] ?? '') === 'db\_query\_%';
-			}))->toBeEmpty();
-	});
-
-	it('is still running after the script that started it has ended', function () {
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('pid' => 222, 'taskname' => 'db_shard_991', 'age' => 12)));
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 991, 'md5sum_tables' => 'aaaa')));
-
-		expect(flowview_materialization_running())->toBeTrue();
-	});
-
-	it('is not running when nothing is registered and no runner is registered', function () {
-		expect(flowview_materialization_running())->toBeFalse();
-	});
 });
 
 describe('showing the queries of a filter that are running', function () {
@@ -2095,63 +1804,6 @@ describe('materializing only the partitions of a batch', function () {
 describe('showing a printed report as a table', function () {
 	it('makes the saved panels agree before they are merged into the request', function () {
 		expect(plugin_test_read_source('flowview.php'))->toMatch("/set_request_var\('flows', 'false'\);\s*\n(\s*\/\*[^\n]*\*\/\n)?\s*\\\$query\['panel_table'\]\s*= 'on';\s*\n\s*\\\$query\['panel_bytes'\]\s*= '';\s*\n\s*\\\$query\['panel_packets'\] = '';\s*\n\s*\\\$query\['panel_flows'\]\s*= '';/");
-	});
-});
-
-describe('showing only the filters being materialized as running', function () {
-	beforeEach(function () {
-		plugin_test_reset();
-
-		if (!function_exists('cacti_process_still_running')) {
-			function cacti_process_still_running($pid) {
-				return in_array($pid, $GLOBALS['__test_live_pids'], true);
-			}
-		}
-
-		$GLOBALS['__test_live_pids'] = array();
-	});
-
-	it('finds the filters being materialized from their task ids', function () {
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-			array('taskid' => 3),
-			array('taskid' => '7'),
-			array('taskid' => 3),
-		));
-
-		expect(flowview_get_materializing_filters())->toBe(array(3, 7));
-
-		$lookup = $GLOBALS['__test_db_calls'][0];
-
-		expect($lookup['params'])->toBe(array('flowview', 'materialize'))
-			->and($lookup['sql'])->toContain('taskid > 0');
-	});
-
-	it('finds no filter being materialized when none is registered', function () {
-		expect(flowview_get_materializing_filters())->toBe(array());
-	});
-
-	it('removes the registrations of a materialization whose process is gone', function () {
-		$GLOBALS['__test_live_pids'] = array(222);
-
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
-			array('id' => 10, 'pid' => 111),
-			array('id' => 11, 'pid' => 222),
-			array('id' => 12, 'pid' => '333'),
-		));
-
-		expect(flowview_purge_dead_materializations())->toBe(2);
-
-		$deleted = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return $call['fn'] == 'db_execute_prepared' && strpos($call['sql'], 'DELETE FROM processes') === 0;
-		}));
-
-		expect(array_column($deleted, 'params'))->toBe(array(array(10), array(12)));
-	});
-
-	it('is not running for a filter that is not registered, while another is', function () {
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('taskid' => 3)));
-
-		expect(in_array(1, flowview_get_materializing_filters(), true))->toBeFalse();
 	});
 });
 
@@ -2871,23 +2523,6 @@ describe('working out the cache state of the Filters page', function () {
 			->and($GLOBALS['__test_db_calls'])->toBe(array());
 	});
 
-	it('shows a launched materialization as running until it registers, or for a short while', function () {
-		flowview_note_launched_materializations(array(3, 5));
-
-		expect(flowview_get_materializing_filters())->toBe(array(3, 5));
-
-		flowview_note_launched_materializations(array(), array(3));
-
-		expect(flowview_get_materializing_filters())->toBe(array(5));
-
-		$GLOBALS['__test_config']['flowview_materialize_launched'] = json_encode(array(5 => time() - FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW - 1));
-
-		expect(flowview_get_materializing_filters())->toBe(array());
-
-		flowview_note_launched_materializations(array());
-
-		expect($GLOBALS['__test_config']['flowview_materialize_launched'])->toBe('');
-	});
 });
 
 it('sizes the partitions of a parallel query from its own database alone', function () {
@@ -3338,9 +2973,10 @@ it('accepts IPv6 source and destination addresses in a Filter', function ($field
 	['destip', 'fe80::1/64', true],
 	['sourceip', '2001:db8::1/129', false],
 	['sourceip', 'not-an-address', false],
-	// get_ip_filter() has no exclusions, so a dashed address is refused rather than ignored
-	['sourceip', '-2001:db8::/32', false],
-	['destip', '-192.0.2.1', false],
+	// a dash excludes the address, which get_ip_filter() builds a NOT from
+	['sourceip', '-2001:db8::/32', true],
+	['destip', '-192.0.2.1', true],
+	['destip', '-not-an-address', false],
 ]);
 
 // #332

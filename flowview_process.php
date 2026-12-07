@@ -144,7 +144,7 @@ if (cacti_sizeof($schedules)) {
 }
 
 /* run all scheduled reports */
-exec_background($php, $config['base_path'] . '/plugins/flowview/run_schedule.php --scheduled');
+exec_background($php, cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/run_schedule.php') . ' --scheduled');
 
 $total = flowview_db_fetch_cell('SELECT COUNT(*) FROM plugin_flowview_devices');
 
@@ -190,8 +190,10 @@ $raw_engine = get_set_default_fast_engine();
 /*
  * A materialization gets the partitions ready itself, and waits for any alter
  * that is running on them, so it is left to do that, rather than starting more.
+ * A runner that stopped without finishing is taken back first, and its Filter
+ * queued again.
  */
-flowview_purge_dead_materializations();
+flowview_materialize_reap();
 
 if (!cacti_sizeof(flowview_get_materializing_filters())) {
 	/* every partition that has rotated, so ones missed while the poller was not running are caught up */
@@ -206,11 +208,8 @@ set_config_option('flowview_last_table', $nlast_table);
 /* prune expired query results */
 parallel_database_query_expire();
 
-/* partitions that went cold this cycle are materialized for every filter */
+/* partitions that went cold this cycle are queued for every filter */
 flowview_materialize_rotated_partitions();
-
-/* Filters saved while a materialization had them are rebuilt now the queue is quiet */
-flowview_launch_queued_rematerializations();
 
 if ($maint) {
 	flowview_debug('Performing Table Maintenance');

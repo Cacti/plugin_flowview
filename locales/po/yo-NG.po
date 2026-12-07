@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-07 09:53-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Yoruba\n"
@@ -68,7 +68,7 @@ msgstr "Àpapọ̀ AS"
 msgid "Route Set"
 msgstr "Àkójọ Ọ̀nà"
 
-#: flowview_databases.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Domain"
 msgstr "Dòméènì"
 
@@ -120,7 +120,7 @@ msgstr "Àwọn Àkíyèsí"
 msgid "Last Modified"
 msgstr "Àtúnṣe Tí Ó Kẹ́yìn"
 
-#: flowview_databases.php includes/arrays.php
+#: flowview_databases.php includes/arrays.php includes/dashboard.php
 msgid "Source"
 msgstr "Orísun"
 
@@ -180,7 +180,7 @@ msgstr "Ímeèlì"
 msgid "Address"
 msgstr "Àdírẹ́sì"
 
-#: flowview_databases.php flowview_devices.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Status"
 msgstr "Ipò"
 
@@ -712,6 +712,7 @@ msgid "UDP Protocol"
 msgstr "Ìlànà UDP"
 
 #: flowview_devices.php flowview_filters.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Enabled"
 msgstr "Ṣiṣẹ́"
 
@@ -769,15 +770,15 @@ msgstr "Olùgbọ́ [ṣàtúnṣe: %s]"
 msgid "Listener [new]"
 msgstr "Olùgbọ́ [tuntun]"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Name"
 msgstr "Orúkọ"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Version"
 msgstr "Ẹ̀yà"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
 msgstr "Àwọn Àdàkọ"
 
@@ -787,6 +788,16 @@ msgstr ""
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy
+#| msgid "Cacti %s"
+msgid "Cacti Device"
+msgstr "Cacti %s"
+
+#: flowview_devices.php
+msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
 msgstr ""
 
 #: flowview_devices.php
@@ -822,7 +833,7 @@ msgstr "Àdírẹ́sì Olùkójáde"
 msgid "All"
 msgstr "Gbogbo"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Template"
 msgstr "Àdàkọ"
 
@@ -830,15 +841,21 @@ msgstr "Àdàkọ"
 msgid "Template ID"
 msgstr "Ìdánimọ̀ Àdàkọ"
 
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "AS Type"
+msgid "Type"
+msgstr "Irú AS"
+
 #: flowview_devices.php
 msgid "Field Name"
 msgstr "Orúkọ Pápá"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
 msgstr "Ní àtìlẹ́yìn"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
 msgstr "ID Pápá"
 
@@ -846,13 +863,26 @@ msgstr "ID Pápá"
 msgid "Field Type"
 msgstr "Irú Ààyè"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Length"
 msgstr "Gígùn"
 
 #: flowview_devices.php
 msgid "Unpack"
 msgstr "Tú jáde"
+
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data"
+msgstr "Àwọn Dátàbẹ́ẹ̀sì"
+
+#: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
+#: nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "(àwọn ìgbésẹ̀)"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -914,7 +944,8 @@ msgstr "Àwọn ẹ̀yà Ìṣàn Ìrìnàjò tí a ń ṣàkíyèsí."
 msgid "The maximum update time from all streams being collected.  This value is updated every 5 minutes."
 msgstr "Àkókò ìmúdójúìwọ̀n tó pọ̀ jùlọ láti gbogbo àwọn ìṣàn tí a ń kó jọ.  A máa ń mú iye yìí dójúìwọ̀n ní ìṣẹ́jú 5 kọ̀ọ̀kan."
 
-#: flowview_devices.php flowview_schedules.php includes/functions.php
+#: flowview_devices.php flowview_schedules.php includes/dashboard.php
+#: includes/functions.php
 msgid "None"
 msgstr "Kò Sí"
 
@@ -923,6 +954,7 @@ msgid "No Connections"
 msgstr "Kò Sí Àwọn Àsopọ̀"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: includes/interfaces.php
 msgid "N/A"
 msgstr "Kò Sí"
 
@@ -939,6 +971,12 @@ msgid "Materialize"
 msgstr "Mú ṣẹ"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Cancel Materialization"
+msgstr "Ìmúṣẹ"
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr "A kò lè rí àwọn bọ́tìnì ìpamọ́ ìgbà díẹ̀ ti Àwọn Àlẹ̀mọ́ jáde, nítorí náà kò sí ohun tí a gé kúrò."
 
@@ -947,30 +985,49 @@ msgstr "A kò lè rí àwọn bọ́tìnì ìpamọ́ ìgbà díẹ̀ ti Àwọn
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Ti rẹ́ %s shard tí a fipamọ́ tí kò bá Àlẹ̀mọ́ kankan mu kúrò."
 
+#: flowview_filters.php includes/materialize_queue.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "The Filter was disabled."
+msgstr "A ti Pa Àlẹ̀mọ́ rẹ́"
+
 #: flowview_filters.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "Àwọn àyípadà sí Àlẹ̀mọ́ yìí ní ipa lórí àwọn èsì rẹ̀ tí a fi pamọ́ sí ìpamọ́ ìgbà díẹ̀, nítorí náà a ti bẹ̀rẹ̀ ìṣe rẹ̀ ní ẹ̀yìn. Ìlọsíwájú rẹ̀ hàn lórí ojú-ewé Àwọn Àlẹ̀mọ́, a sì ròyìn àwọn èsì rẹ̀ nínú àkọọ́lẹ̀ Cacti."
+
+#: flowview_filters.php
+#, fuzzy, php-format
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr "Àwọn àyípadà sí Àlẹ̀mọ́ yìí ní ipa lórí àwọn èsì rẹ̀ tí a fi pamọ́ sí ìpamọ́ ìgbà díẹ̀, nítorí náà a ti bẹ̀rẹ̀ ìṣe rẹ̀ ní ẹ̀yìn. Ìlọsíwájú rẹ̀ hàn lórí ojú-ewé Àwọn Àlẹ̀mọ́, a sì ròyìn àwọn èsì rẹ̀ nínú àkọọ́lẹ̀ Cacti."
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
-msgstr "Ìmúṣẹ Àlẹ̀mọ́ %d ti bẹ̀rẹ̀ ní abẹ́lẹ̀.  Àlẹ̀mọ́ %d ti wà lọ́wọ́ ìṣiṣẹ́ ìmúṣẹ tẹ́lẹ̀.  Àwọn èsì rẹ̀ wà nínú àkọsílẹ̀ Cacti."
-
-#: flowview_filters.php
-#, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr "Ìmúṣẹ Àlẹ̀mọ́ %d ti bẹ̀rẹ̀ ní abẹ́lẹ̀.  Àwọn èsì rẹ̀ wà nínú àkọsílẹ̀ Cacti."
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
-msgstr "Àwọn Àlẹ̀mọ́ tí a yàn ti ń wáyé ní ìṣẹ̀lẹ̀ lọ́wọ́lọ́wọ́.  Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i nígbà tí ìyẹn bá parí."
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
+msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
 msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "None of the selected Filter(s) are queued or being materialized."
+msgstr "Àwọn Àlẹ̀mọ́ tí a yàn ti ń wáyé ní ìṣẹ̀lẹ̀ lọ́wọ́lọ́wọ́.  Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i nígbà tí ìyẹn bá parí."
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -985,7 +1042,15 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "Tẹ 'Tẹ̀síwájú' láti Mú Àlẹ̀mọ́ wọ̀nyí ṣiṣẹ́."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr "Tẹ 'Tẹ̀síwájú' láti ṣàkójọ Àlẹ̀mọ́ wọ̀nyí ní abẹ́lẹ̀, pẹ̀lú NAT ní títàn àti pípa, fún gbogbo àkójọ dátà ìṣàn.  Àwọn ìpín tí a ti ṣàkójọ tẹ́lẹ̀ tí ó sì péye ni a ó fo.  Èyí lè gba àkókò pípẹ́ lórí àwọn àkójọ dátà ńlá.  Àlẹ̀mọ́ tí a ń ṣàkójọ lọ́wọ́lọ́wọ́ ni a ó fo."
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
 msgstr "Tẹ 'Tẹ̀síwájú' láti ṣàkójọ Àlẹ̀mọ́ wọ̀nyí ní abẹ́lẹ̀, pẹ̀lú NAT ní títàn àti pípa, fún gbogbo àkójọ dátà ìṣàn.  Àwọn ìpín tí a ti ṣàkójọ tẹ́lẹ̀ tí ó sì péye ni a ó fo.  Èyí lè gba àkókò pípẹ́ lórí àwọn àkójọ dátà ńlá.  Àlẹ̀mọ́ tí a ń ṣàkójọ lọ́wọ́lọ́wọ́ ni a ó fo."
 
 #: flowview_filters.php
@@ -1000,7 +1065,7 @@ msgstr "Àwọn Àlẹ̀mọ́ FlowView"
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Àwọn Àlẹ̀mọ́ FlowView [ Fi Àwọn Ẹ̀rọ kún un ṣáájú Àwọn Àlẹ̀mọ́ ]"
 
-#: flowview_filters.php setup.php
+#: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
 msgstr "Àwọn Àlẹ̀mọ́"
 
@@ -1024,7 +1089,7 @@ msgstr "ID"
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
 msgstr "Ìmúṣẹ"
 
@@ -1032,7 +1097,7 @@ msgstr "Ìmúṣẹ"
 msgid "Materialization pre-computes the results of a Filter for each flow partition, with NAT on and off, and stores them in the Parallel Query cache, so reports over older data open quickly.  New partitions are materialized automatically once they stop receiving flows.  Required means partitions that have rotated are not materialized yet, Running means a materialization is in progress, and Up to date means every rotated partition is materialized.  Running: N is how many queries of the Filter are working now.  The partition still receiving flows is not materialized, so it does not count."
 msgstr "Ìmúṣẹ máa ń ṣírò àwọn èsì Àlẹ̀mọ́ tẹ́lẹ̀ fún apá ìṣàn kọ̀ọ̀kan, pẹ̀lú NAT ní ṣíṣí àti pípa, ó sì ń fi wọ́n pamọ́ sínú àpótí ìpamọ́ Parallel Query, kí àwọn ìjábọ̀ lórí dátà àtijọ́ lè ṣí kíákíá.  Àwọn apá tuntun máa ń gba ìmúṣẹ fúnra wọn nígbà tí wọ́n bá dáwọ́ gbígba ìṣàn dúró.  Dandan túmọ̀ sí pé àwọn apá tí ó ti yí padà kò tíì gba ìmúṣẹ, Ń ṣiṣẹ́ túmọ̀ sí pé ìmúṣẹ kan ń lọ lọ́wọ́, àti Títí di òní túmọ̀ sí pé gbogbo apá tí ó ti yí padà ni ó ti gba ìmúṣẹ.  Ń ṣiṣẹ́: N ni iye àwọn ìbéèrè Àlẹ̀mọ́ tí ó ń ṣiṣẹ́ báyìí.  Apá tí ó ṣì ń gba ìṣàn kò gba ìmúṣẹ, nítorí náà kò sí lára ìṣirò."
 
-#: flowview_filters.php includes/arrays.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Listener"
 msgstr "Olùgbọ́"
 
@@ -1056,7 +1121,7 @@ msgstr "Àwọn Ìpín Tí Kì Í Ṣe NAT"
 msgid "The number of partitions of this Filter that are stored in the Parallel Query cache with NAT off."
 msgstr "Iye àwọn ìpín Àlẹ̀mọ́ yìí tí a tọ́jú sínú àpamọ́ Ìbéèrè Lẹ́ẹ̀kan náà (Parallel Query) pẹ̀lú NAT ní pípa."
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Partitions"
 msgstr "Àwọn Ìpín"
 
@@ -1073,10 +1138,12 @@ msgid "Resolution"
 msgstr "Ìpinnu"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "Yes"
 msgstr "Bẹ́ẹ̀ Ni"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "No"
 msgstr "Rárá"
 
@@ -1401,7 +1468,11 @@ msgstr "Àwọn Olùtẹ́tísílẹ̀ FlowView"
 msgid "Cisco Apps (NBAR)"
 msgstr ""
 
-#: flowview_sections.php
+#: flowview_sections.php setup.php
+msgid "Dashboard"
+msgstr "Pátákó Àkóso"
+
+#: flowview_sections.php setup.php
 #, fuzzy
 #| msgid "Report"
 msgid "Flow Reports"
@@ -1541,8 +1612,8 @@ msgstr "Ìṣáájú Àfojúsùn"
 msgid "Source/Destination Prefix"
 msgstr "Ìbẹ̀rẹ̀ Orísun/Àfojúsùn"
 
-#: includes/arrays.php includes/functions.php nbar_conversations.php
-#: nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
+#: nbar_conversations.php nbar_report.php
 msgid "Application"
 msgstr ""
 
@@ -1652,7 +1723,7 @@ msgstr "Àkókò Ìbẹ̀rẹ̀"
 msgid "End Time"
 msgstr "Àkókò Òpin"
 
-#: includes/arrays.php
+#: includes/arrays.php includes/dashboard.php
 msgid "Active"
 msgstr "Ń ṣiṣẹ́"
 
@@ -1878,11 +1949,23 @@ msgid "All Protocols"
 msgstr "Gbogbo Àwọn Ìlànà Ìbánisọ̀rọ̀"
 
 #: includes/arrays.php
+#, fuzzy
+#| msgid "All Protocols"
+msgid "Exclude Protocols"
+msgstr "Gbogbo Àwọn Ìlànà Ìbánisọ̀rọ̀"
+
+#: includes/arrays.php
+msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
+msgstr ""
+
+#: includes/arrays.php
 msgid "TCP Flags"
 msgstr "Àwọn Àmì TCP"
 
 #: includes/arrays.php
-msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+#, fuzzy
+#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Àwọn Àmì TCP láti wá nínú Àlẹ̀mọ́. Èyí lè jẹ́ àtòjọ Àwọn Àmì TCP tí a fi àmì ìdánudúró pín"
 
 #: includes/arrays.php
@@ -1890,11 +1973,15 @@ msgid "TOS Fields"
 msgstr "Àwọn Ààyè TOS"
 
 #: includes/arrays.php
-msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+#, fuzzy
+#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Àwọn Pápá TOS láti wá nínú Àlẹ̀mọ́. Èyí lè jẹ́ àtòjọ Àwọn Pápá TOS tí a fi àmì ìdánudúró pín"
 
 #: includes/arrays.php
-msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
 msgstr "Ṣe àlẹ̀mọ́ lórí IP Orísun tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn àdírẹ́sì IPv4 tàbí IPv6 tí a fi kọ́mà pín, tàbí àkójọ àwọn ibi-ààlà àdírẹ́sì IPv4 tàbí IPv6 tí a fi kọ́mà pín ní ìlànà CIDR (fún àpẹẹrẹ 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1902,7 +1989,9 @@ msgid "Source Ports"
 msgstr "Àwọn Èbúté Orísun"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+#, fuzzy
+#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Ṣe àlẹ̀mọ́ lórí àwọn Pọ́ọ̀tì Orísun tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn Pọ́ọ̀tì Orísun tí a fi kọ́mà pín."
 
 #: includes/arrays.php
@@ -1910,15 +1999,21 @@ msgid "Source Interface"
 msgstr "Ìsopọ̀ Orísun"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+#, fuzzy
+#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Ṣe àlẹ̀mọ́ lórí Ojú-ìsopọ̀ Orísun tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn Ojú-ìsopọ̀ Orísun tí a fi kọ́mà pín"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Ṣe àlẹ̀mọ́ lórí Destination AS tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn Source AS tí a fi kọ́mà pín"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
 msgstr "Ṣe àlẹ̀mọ́ lórí IP Àfojúsùn tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn àdírẹ́sì IPv4 tàbí IPv6 tí a fi kọ́mà pín, tàbí àkójọ àwọn ibi-ààlà àdírẹ́sì IPv4 tàbí IPv6 tí a fi kọ́mà pín ní ìlànà CIDR (fún àpẹẹrẹ 192.168.1.0/24)."
 
 #: includes/arrays.php
@@ -1926,7 +2021,9 @@ msgid "Dest Ports"
 msgstr "Àwọn Pọ́ọ̀tì Àfoj."
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+#, fuzzy
+#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Ṣe àlẹ̀mọ́ lórí àwọn Pọ́ọ̀tì Àfojúsùn tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn Pọ́ọ̀tì Àfojúsùn tí a fi kọ́mà pín."
 
 #: includes/arrays.php
@@ -1934,7 +2031,9 @@ msgid "Dest Interface"
 msgstr "Ojú-ìsopọ̀ Àfoj."
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+#, fuzzy
+#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Ṣe àlẹ̀mọ́ lórí Ojú-ìsopọ̀ Àfojúsùn tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn Ojú-ìsopọ̀ Àfojúsùn tí a fi kọ́mà pín."
 
 #: includes/arrays.php includes/functions.php
@@ -1942,7 +2041,9 @@ msgid "Dest AS"
 msgstr "AS Àfoj."
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "Ṣe àlẹ̀mọ́ lórí Destination AS tí a yàn nínú Àlẹ̀mọ́. Èyí lè jẹ́ àkójọ àwọn Destination AS tí a fi kọ́mà pín"
 
 #: includes/arrays.php
@@ -2045,6 +2146,555 @@ msgstr "Àwọn Ipa"
 msgid "Persons"
 msgstr "Àwọn Ènìyàn"
 
+#: includes/dashboard.php
+msgid "Never"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d sec ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours ago"
+msgstr "Wákàtí %d"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d days ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s is not available yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Listener information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Degraded"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Use NAT Data"
+msgid "No Data"
+msgstr "Lo Dátà NAT"
+
+#: includes/dashboard.php setup.php
+msgid "Disabled"
+msgstr "Àìṣiṣẹ́"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Running"
+msgstr "Ń ṣiṣẹ́"
+
+#: includes/dashboard.php
+msgid "Stopped"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Listener Name"
+msgid "Listeners Enabled"
+msgstr "Orúkọ Olùgbọ́"
+
+#: includes/dashboard.php
+msgid "Collectors Running"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporters"
+msgstr "Kó Jáde"
+
+#: includes/dashboard.php
+msgid "Records/s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collector"
+msgstr "Ọ̀nà Àkójọ"
+
+#: includes/dashboard.php
+msgid "Decode Errors"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Data"
+msgstr "Ìmúdójúìwọ̀n Ìkẹyìn"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Packets"
+msgid "Packets/s"
+msgstr "Àwọn Pákẹ́ẹ̀tì"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Protocol"
+msgid "Protocol/Port"
+msgstr "Ìlànà"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Templates"
+msgid "Unknown Templates"
+msgstr "Àwọn Àdàkọ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No Listeners are defined yet."
+msgstr "Olùfetísílẹ̀ láti lò fún Àlẹ̀mọ́."
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Bytes"
+msgid "Bytes/s"
+msgstr "Àwọn Báìtì"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporter"
+msgstr "Kó Jáde"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Seen"
+msgstr "Ìfìránṣẹ́ Tó Kẹ́yìn"
+
+#: includes/dashboard.php
+msgid "No Exporters have sent flows yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Rate information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+msgid "Flows stored per day, last 7 days (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Flows stored per hour, last 24 hours (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows"
+msgid "Flows/s"
+msgstr "Àwọn Ìṣàn"
+
+#: includes/dashboard.php
+msgid "Active Exporters"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The collector statistics are not available until the FlowView upgrade has added them."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Partition information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+msgid "There are no raw flow partitions yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Rows (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Oldest"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Newest"
+msgstr ""
+
+#: includes/dashboard.php setup.php
+#, php-format
+msgid "%d Days"
+msgstr "Ọjọ́ %d"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Retention"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php setup.php
+msgid "Daily"
+msgstr "Ojoojúmọ́"
+
+#: includes/dashboard.php setup.php
+msgid "Hourly"
+msgstr "Wákàtí Kọ̀ọ̀kan"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Partitioning"
+msgstr "Àwọn Ìpín"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Largest Partitions"
+msgstr "Àwọn Ìpín"
+
+#: includes/dashboard.php
+msgid "Rows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Table information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Raw Partitions"
+msgstr "Àwọn Ìpín"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Materialize"
+msgid "Materialized and Cache"
+msgstr "Mú ṣẹ"
+
+#: includes/dashboard.php
+msgid "IRR and Registries"
+msgstr ""
+
+#: includes/dashboard.php includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Largest Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no FlowView tables yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "FlowView Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "InnoDB Free (data_free)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Local file system"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data Directory"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Filter information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "Scheduled Reports"
+msgstr "Ìròyìn Tí A Ṣètò: [tuntun]"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Report Sent"
+msgstr "Ìfìránṣẹ́ Tó Kẹ́yìn"
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Up to date"
+msgid "Up to date: %d"
+msgstr "Ti di tuntun"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Queued: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Running: %s"
+msgid "Running: %d"
+msgstr "Ń ṣiṣẹ́: %s"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Failed: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Required"
+msgid "Required: %d"
+msgstr "Ó Pọn Dandan"
+
+#: includes/dashboard.php
+msgid "Manage"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Enterprise"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "No fields"
+msgstr "Àwọn Ààyè TOS"
+
+#: includes/dashboard.php
+msgid "Learned"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Used"
+msgstr "àìyanjú"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Not Supported"
+msgstr "Kò ní àtìlẹ́yìn"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Template information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "Fields"
+msgstr "Àwọn Ààyè TOS"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Updated"
+msgstr "Àkókò Tí A Sọ Di Tuntun"
+
+#: includes/dashboard.php
+msgid "No templates have been received yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "deterministic"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "random"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter options information"
+msgstr "Àfojúsùn"
+
+#: includes/dashboard.php
+msgid "Unsampled"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Interface"
+msgid "Interface Names"
+msgstr "Ìsopọ̀"
+
+#: includes/dashboard.php
+msgid "No exporter options have been learned yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collection / Listeners"
+msgstr "Ọ̀nà Àkójọ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data Rates"
+msgstr "Àwọn Dátàbẹ́ẹ̀sì"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Database Storage"
+msgstr "Àwọn Dátàbẹ́ẹ̀sì"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Table Sizes"
+msgstr "Pánẹ́lì Tábìlì"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Exporter Options"
+msgstr "Àwọn Àṣàyàn Àtẹ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show more"
+msgstr "Ṣàfihàn/Fi pamọ́"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show less"
+msgstr "Ṣàfihàn/Fi pamọ́"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The layout is too large to save."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minute"
+msgid "1 Minute"
+msgstr "Ìṣẹ́jú %d"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%s Seconds"
+msgid "30 Seconds"
+msgstr "Ìṣẹ́jú-àáyá %s"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minutes"
+msgid "5 Minutes"
+msgstr "Ìṣẹ́jú %d"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Invalid value for Source Interface!"
+msgid "Invalid refresh interval."
+msgstr "Ìwọ̀n tí kò tọ́ fún Ìsopọ̀ Orísun!"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown card."
+msgstr "Àìmọ̀ (%s)"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "MNT Reference"
+msgid "No Refresh"
+msgstr "Ìtọ́kasí MNT"
+
 #: includes/database.php
 #, fuzzy, php-format
 #| msgid "Disabled"
@@ -2108,13 +2758,21 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "Àwọn àyípadà wọ̀nyí kan àwọn èsì tí a fi pamọ́ sí cache ti Àlẹ̀mọ́ yìí. Fífipamọ́ rẹ̀ ń bẹ̀rẹ̀ ìṣẹ̀dá ní abẹ́lẹ̀ láti tún wọn kọ́. Tẹ 'Tẹ̀síwájú' láti fipamọ́ Àlẹ̀mọ́ náà, tàbí 'Fagilé' láti máa ṣàtúnṣe rẹ̀ lọ."
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Àwọn àyípadà sí Àlẹ̀mọ́ yìí ní ipa lórí àwọn èsì rẹ̀ tí a fi pamọ́ sí ìpamọ́ ìgbà díẹ̀, nítorí náà a ti bẹ̀rẹ̀ ìṣe rẹ̀ ní ẹ̀yìn. Ìlọsíwájú rẹ̀ hàn lórí ojú-ewé Àwọn Àlẹ̀mọ́, a sì ròyìn àwọn èsì rẹ̀ nínú àkọọ́lẹ̀ Cacti."
 
 #: includes/functions.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "Àwọn àyípadà sí Àlẹ̀mọ́ yìí ní ipa lórí àwọn èsì rẹ̀ tí a fi pamọ́ sí ìpamọ́ ìgbà díẹ̀, nítorí náà a ti bẹ̀rẹ̀ ìṣe rẹ̀ ní ẹ̀yìn. Ìlọsíwájú rẹ̀ hàn lórí ojú-ewé Àwọn Àlẹ̀mọ́, a sì ròyìn àwọn èsì rẹ̀ nínú àkọọ́lẹ̀ Cacti."
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "Àwọn àyípadà sí Àlẹ̀mọ́ yìí ní ipa lórí àwọn èsì rẹ̀ tí a fi pamọ́ sí ìpamọ́ ìgbà díẹ̀, nítorí náà a ti bẹ̀rẹ̀ ìṣe rẹ̀ ní ẹ̀yìn. Ìlọsíwájú rẹ̀ hàn lórí ojú-ewé Àwọn Àlẹ̀mọ́, a sì ròyìn àwọn èsì rẹ̀ nínú àkọọ́lẹ̀ Cacti."
 
 #: includes/functions.php
@@ -2374,11 +3032,13 @@ msgstr " <new>"
 #: includes/functions.php
 #, fuzzy
 #| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr "A ti Fipamọ́ Àwọn Ètò Àlẹ̀mọ́.  Ìṣàfihàn Àlẹ̀mọ́ yìí ti bẹ̀rẹ̀ ní abẹ́lẹ̀."
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+#, fuzzy
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr "A ti Fipamọ́ Àwọn Ètò Àlẹ̀mọ́.  Ìṣàfihàn Àlẹ̀mọ́ yìí ti bẹ̀rẹ̀ ní abẹ́lẹ̀."
 
 #: includes/functions.php
@@ -2489,12 +3149,40 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr "Kò tíì di mímúṣẹ síbẹ̀, pẹ̀lú NAT: %s, láìsí NAT: %s."
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Started at %s."
+msgstr ""
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr "Ti di tuntun"
 
 #: includes/functions.php
-msgid "Running"
-msgstr "Ń ṣiṣẹ́"
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
+msgid "Restarting"
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Cancel"
+msgid "Cancelling"
+msgstr "Fagilé"
+
+#: includes/functions.php
+msgid "Failed"
+msgstr ""
 
 #: includes/functions.php
 msgid "Required"
@@ -2683,14 +3371,6 @@ msgstr "Ní Àtìlẹ́yìn (NAT)"
 msgid "Supported (Application)"
 msgstr "Ní Àtìlẹ́yìn (NAT)"
 
-#: includes/functions.php
-msgid "Not Supported"
-msgstr "Kò ní àtìlẹ́yìn"
-
-#: includes/functions.php setup.php
-msgid "FlowView"
-msgstr "FlowView"
-
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Yára, Kò Ní Ààbò Ìjàmbá)"
@@ -2703,6 +3383,42 @@ msgstr "Aria (Ó yára, Ó ní ààbò lọ́wọ́ ìparun)"
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB (Ó lọ́ra, Ìṣiṣẹ́pọ̀ Gíga)"
 
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/interfaces.php
+#, php-format
+msgid "ifIndex %s"
+msgstr ""
+
+#: includes/interfaces.php
+msgid "The share of the interface speed the bytes used over the timespan of the report."
+msgstr ""
+
+#: includes/interfaces.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Utilisation"
+msgstr "Ìmúṣẹ"
+
+#: includes/interfaces.php
+msgid "Known interfaces of the Stream are suggested as you type."
+msgstr ""
+
+#: includes/interfaces.php
+msgid "Automatic"
+msgstr ""
+
+#: includes/interfaces.php
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
 msgstr ""
@@ -2710,10 +3426,6 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
-
-#: includes/nbar_chart.php
-msgid "Other"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2752,10 +3464,6 @@ msgstr ""
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
-
-#: includes/nbar_feed_status.php
-msgid "Receiving"
 msgstr ""
 
 #: includes/nbar_feed_status.php
@@ -2814,12 +3522,6 @@ msgstr ""
 #| msgid "Charting Options"
 msgid "Combine Options"
 msgstr "Àwọn Àṣàyàn Àtẹ"
-
-#: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
-msgid "Options"
-msgstr "(àwọn ìgbésẹ̀)"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
@@ -3261,10 +3963,6 @@ msgid "Flow Viewer"
 msgstr "Olùwo Ìṣàn"
 
 #: setup.php
-msgid "Dashboard"
-msgstr "Pátákó Àkóso"
-
-#: setup.php
 msgid "(save)"
 msgstr "(fipamọ́)"
 
@@ -3407,6 +4105,44 @@ msgid "Enter binary path"
 msgstr "Tẹ ọ̀nà fáìlì binary"
 
 #: setup.php
+msgid "AS Number and Country Enrichment"
+msgstr ""
+
+#: setup.php
+msgid "Fill in Missing AS Numbers"
+msgstr ""
+
+#: setup.php
+msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
+msgstr ""
+
+#: setup.php
+msgid "Show the Country of Addresses"
+msgstr ""
+
+#: setup.php
+msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Databases"
+msgid "AS Database File"
+msgstr "Àwọn Dátàbẹ́ẹ̀sì"
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
+msgid "Country Database File"
+msgstr ""
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
 msgid "Graph Drilldown Settings"
 msgstr "Àwọn Ètò Ìṣàyẹ̀wò Kíkún Gíráfù"
 
@@ -3502,14 +4238,6 @@ msgid "Depending on the number of flows per minute, you may require more tables 
 msgstr "Ní ìbámu pẹ̀lú iye àwọn ìṣàn ní ìṣẹ́jú kan, o lè nílò àwọn tábìlì púpọ̀ sí i lójúmọ́."
 
 #: setup.php
-msgid "Daily"
-msgstr "Ojoojúmọ́"
-
-#: setup.php
-msgid "Hourly"
-msgstr "Wákàtí Kọ̀ọ̀kan"
-
-#: setup.php
 msgid "Storage Engine for Raw Tables"
 msgstr "Ẹ̀rọ Ìpamọ́ fún Àwọn Tábìlì Àìtúnṣe"
 
@@ -3570,10 +4298,6 @@ msgid "The maximum number of threads that will be dispatched to run the FlowView
 msgstr "Iye tó pọ̀ jùlọ ti àwọn okùn ìṣiṣẹ́ (threads) tí a ó fi ránṣẹ́ láti ṣe àwọn ìbéèrè FlowView.  Kíyèsí pé o lè ní okùn ìṣiṣẹ́ 1 ní púpọ̀ jùlọ fún ìpín ibi ìpamọ́ dátà kọ̀ọ̀kan, ó sì yẹ kí o ṣọ́ra kí o má baà fi ẹrù pa sẹ́fà ibi ìpamọ́ dátà rẹ pẹ̀lú àwọn okùn ìṣiṣẹ́ púpọ̀ tí ń ṣiṣẹ́ lẹ́ẹ̀kan náà."
 
 #: setup.php
-msgid "Disabled"
-msgstr "Àìṣiṣẹ́"
-
-#: setup.php
 #, php-format
 msgid "%d Threads"
 msgstr "Àwọn Òwú %d"
@@ -3602,11 +4326,6 @@ msgstr "Wákàtí %d"
 #: setup.php
 #, php-format
 msgid "%d Day"
-msgstr "Ọjọ́ %d"
-
-#: setup.php
-#, php-format
-msgid "%d Days"
 msgstr "Ọjọ́ %d"
 
 #: setup.php
@@ -3640,6 +4359,14 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+#~ msgstr "Ìmúṣẹ Àlẹ̀mọ́ %d ti bẹ̀rẹ̀ ní abẹ́lẹ̀.  Àlẹ̀mọ́ %d ti wà lọ́wọ́ ìṣiṣẹ́ ìmúṣẹ tẹ́lẹ̀.  Àwọn èsì rẹ̀ wà nínú àkọsílẹ̀ Cacti."
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
+#~ msgstr "Ìmúṣẹ Àlẹ̀mọ́ %d ti bẹ̀rẹ̀ ní abẹ́lẹ̀.  Àwọn èsì rẹ̀ wà nínú àkọsílẹ̀ Cacti."
 
 #~ msgid "Destingation Prefix"
 #~ msgstr "Ìṣáájú Àfojúsùn"

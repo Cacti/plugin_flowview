@@ -31,6 +31,8 @@ require_once('./plugins/flowview/setup.php');
 require_once('./plugins/flowview/includes/database.php');
 require_once('./plugins/flowview/includes/nbar_common.php');
 require_once('./plugins/flowview/includes/nbar_upgrade.php');
+require_once('./plugins/flowview/includes/flow_templates.php');
+require_once('./plugins/flowview/includes/collector_stats.php');
 
 flowview_connect();
 
@@ -174,6 +176,12 @@ function flowview_upgrade($current, $old): void {
 	if (!flowview_filter_state_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the enabled column to the Filters');
 	}
+
+	// the materialization queue replaces the per-Filter process registrations and the settings queue
+	flowview_mq_ensure();
+	flowview_mq_migrate_settings_queue();
+	flowview_mq_retire_legacy_runs();
+	set_config_option('flowview_materialize_launched', '');
 
 	global $config, $info;
 
@@ -457,22 +465,6 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC,
 			COMMENT='Plugin Flowview - List of Streams coming into each of the listeners'");
 
-		flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_templates` (
-			device_id int(11) unsigned NOT NULL default '0',
-			ex_addr varchar(46) NOT NULL default '',
-			template_id int(10) NOT NULL default '0',
-			supported tinyint unsigned NOT NULL default '0',
-			column_spec blob default '',
-			last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-			PRIMARY KEY (device_id, ex_addr, template_id))
-			ENGINE=InnoDB,
-			ROW_FORMAT=DYNAMIC,
-			COMMENT='Plugin Flowview - List of Stream Templates coming into each of the listeners'");
-
-		if (!flowview_db_column_exists('plugin_flowview_device_templates', 'supported', false)) {
-			flowview_db_execute('ALTER TABLE plugin_flowview_device_templates
-				ADD COLUMN supported tinyint unsigned NOT NULL default "0" AFTER template_id');
-		}
 
 		if (!flowview_db_column_exists('plugin_flowview_device_streams', 'version', false)) {
 			flowview_db_execute('ALTER TABLE plugin_flowview_device_streams
@@ -492,14 +484,6 @@ function flowview_upgrade($current, $old): void {
 				ADD PRIMARY KEY (device_id, ex_addr)');
 		}
 
-		if (flowview_db_column_exists('plugin_flowview_device_templates', 'ext_addr', false)) {
-			flowview_db_execute('TRUNCATE plugin_flowview_device_templates');
-
-			flowview_db_execute('ALTER TABLE plugin_flowview_device_templates
-				DROP PRIMARY KEY,
-				CHANGE COLUMN ext_addr ex_addr varchar(46) NOT NULL default "",
-				ADD PRIMARY KEY (device_id, ex_addr, template_id)');
-		}
 
 		flowview_db_execute("CREATE TABLE IF NOT EXISTS `parallel_database_query` (
 			`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -689,6 +673,22 @@ function flowview_upgrade($current, $old): void {
 	// only counts as done once every one of them has them, so a failed step makes the next page load run it again
 	if (!flowview_app_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the application columns, the upgrade will run again');
+	}
+	// after the steps above, which create the streams table of an older install without these columns
+	if (!flowview_template_schema_upgrade()) {
+		throw new RuntimeException('Unable to upgrade the template schema, the upgrade will run again');
+	}
+
+	if (!flowview_geo_schema_upgrade()) {
+		throw new RuntimeException('Unable to upgrade the AS number and country tables, the upgrade will run again');
+	}
+
+	if (!flowview_if_stream_host_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the host_id column to the Streams, the upgrade will run again');
+	}
+
+	if (!flowview_stream_stats_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the collector counter columns to the Streams, the upgrade will run again');
 	}
 
 	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);

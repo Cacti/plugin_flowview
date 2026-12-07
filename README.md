@@ -201,6 +201,41 @@ time.  However, we recommend you have you watch the CPU utilization of the
 flow collector processes, and if they start consuming near 100% utilization,
 you should add more listeners to spread the load.
 
+## Templates, Observation Domains and Options Data
+
+NetFlow v9 and IPFIX template ids are only unique within an exporter's source
+id (v9) or observation domain (IPFIX), so several line cards or VRFs behind one
+address may each use template 256 for a different layout.  FlowView keeps every
+template by exporter, domain and template id, and the Templates tab of a
+Listener and the Dashboard's Templates card show the domain of each.
+
+Options templates are recorded as well.  From their records FlowView learns:
+
+* the names of applications, for application reports,
+* the sampling rate, as one in N packets (IEs 34 and 35, the v9 sampler IEs 48
+  to 50, or the IPFIX IEs 302 and 304 to 306), kept in
+  `plugin_flowview_exporter_sampling`, and
+* the names and descriptions of interfaces (IEs 82 and 83, for an ingress or
+  egress interface or a v9 interface scope), kept in
+  `plugin_flowview_exporter_interfaces` and used when Cacti does not poll the
+  exporter.
+
+Exporters resend this data every few minutes; a row is only written when it
+changes, or once an hour to show it is still sent, and a row not resent for a
+week is removed.  The tables of templates
+recorded before this change are replaced on upgrade, and exporters send their
+templates again within minutes.
+
+## Excluding Entries from a Filter
+
+Every comma delimited field of a Filter (addresses and ranges, ports,
+interfaces, AS numbers, TOS and TCP flags) takes a leading dash to exclude an
+entry.  `192.168.1.0/24,-192.168.1.10` matches the network but not one host,
+`-53` matches every port but 53, and `-203.0.113.0/24` leaves out a CDN.  The
+entries to match are combined with OR, and the excluded ones are removed from
+what is left.  Protocols are chosen from a list, so check Exclude Protocols to
+match every protocol except the selected ones.
+
 ## Automatic Domain Resolution:
 
 The flow-capture script will receive the flow data, and attempt to resolve the
@@ -279,16 +314,40 @@ whose result is reused for 60 seconds and then discarded.  Use `--query-id=ID[,I
 Partitions that are already cached and still match their data are skipped,
 while partitions that have received more flows since, or have been dropped,
 are rebuilt.  Only the partitions of FlowView's own database are listed, so a
-restored copy of it on the same database server is never mixed in.  Each Filter being materialized is registered in the Cacti process
-table as `materialize`, with the id of the Filter as the task id, for up to 8
-hours, so Filters can be materialized separately and at the same time.  A Filter
-that is already being materialized is skipped, unless `--force` is used.  The
-Filters page shows only those Filters as Running.  `--status` lists the Filters
-being materialized, and the parallel queries that are running now with the
-Filter each one is for, with its progress.  When it is not run from a terminal,
-for instance from the Filters page or by the poller, its progress is written to
-the Cacti log.  Sending it SIGTERM or SIGINT stops its workers and removes
-its registrations from the process table.
+restored copy of it on the same database server is never mixed in.
+
+### The materialization queue
+
+Every request to materialize a Filter, from the script, the Filters page, a
+saved Filter, the poller or the NBAR upgrade, goes through the
+`plugin_flowview_materialize_queue` table, which has one row per Filter.  A
+Filter that is already queued or being materialized is never queued a second
+time: asking again, however often, is merged into the row that is there.  One
+runner at a time, holding the lease in `plugin_flowview_materialize_runner`,
+works through the queue one Filter after another, so materializations can not
+stack up and overload the database.  The script queues the Filters it is given
+and then works through the queue itself, unless another runner already is,
+which then runs them.  `--run-queue` only works through the queue.
+
+* A Filter that is saved with a change to what it caches is restarted: the run
+  working from its old settings is stopped and the Filter is queued again
+  under its new settings.  `--force` does the same from the script.
+* Partitions that go cold while a Filter runs are run for it once that run
+  ends.
+* A Filter that is disabled is cancelled, and a Filter that is deleted is taken
+  off the queue, its run stopping at its next check.
+* The runner keeps a heartbeat.  When it stops beating and its process is gone,
+  the poller takes the lease back and queues its Filter again, and fails the
+  Filter after three tries.  A runner on another host, or one whose process can
+  not be seen, is given a day, as a copying ALTER TABLE can keep it from
+  beating.
+
+`--status` lists the runner, the queue, and the parallel queries that are
+running now with the Filter each one is for, with its progress.  When it is
+not run from a terminal, for instance when it is started by the Filters page or
+the poller, its progress is written to the Cacti log.  Sending the runner
+SIGTERM or SIGINT stops its workers and puts the Filter it was working on back
+in the queue.  To stop a Filter for good use Cancel Materialization.
 
 Only the partitions a Filter does not have cached are run, a batch of them at a
 time, each as its own Parallel Query, as one query for every partition can not
@@ -306,11 +365,15 @@ are not added, as that is a deliberate choice for large installs.  The script
 notes the partitions that do not have them, and they have no NAT data until
 `cli/upgrade_nat_columns.php` is run.
 
-You can also start it from the Filters page by selecting one or more Filters
-and choosing the 'Materialize' action.  It runs in the background after
-you confirm, and the result is written to the Cacti log.  The Filters are shown
-as Running straight away, for up to 30 seconds until the script has registered
-them, so the page does not wait for it.  The 'NAT Shards' and
+You can also queue Filters from the Filters page by selecting one or more of
+them and choosing the 'Materialize' action.  They run in the background after
+you confirm, and the result is written to the Cacti log.  A Filter that is
+already queued or being materialized is not queued again, and the page says so.
+The 'Cancel Materialization' action takes a queued Filter off the queue and
+stops a running one at its next check, usually within seconds.  An ALTER TABLE
+it has already started on a partition is left to finish first, as stopping it
+would only roll it back, and no further one is started.  What it already
+cached is kept.  The 'NAT Shards' and
 'Non-NAT Shards' columns on that page show how many partitions of each Filter
 are already cached, with NAT on and with NAT off, out of the total shown in the
 'Partitions' column.
@@ -318,18 +381,20 @@ are already cached, with NAT on and with NAT off, out of the total shown in the
 New partitions are materialized automatically.  Each poller cycle records the
 oldest partition that is not cold yet, and materializes the partitions that
 have gone cold since the previous cycle for every Filter, with NAT on and off,
-in the background.  The first cycle only records it, so run the script once to
-materialize the existing ones.  The
-'Materialization' column on the Filters page shows the result for each Filter,
-as Required, Running or Up to date.  A partition that is not cold yet is not
-materialized automatically, so it does not count.
+in the background, through the queue.  The first cycle only records it, so run
+the script once to materialize the existing ones.  The 'Materialization' column
+on the Filters page shows each Filter as Queued, Running, Restarting (after a
+change), Cancelling, Up to date, Failed or Required, with when it was queued or
+started, and why it failed or who cancelled it, in its tip.  A partition that is
+not cold yet is not materialized automatically, so it does not count.
 
 When you save a
 Filter in a way that changes the data it materializes, such as its report,
 device, exporter, or any address, port, interface, AS, protocol, flag or TOS
 restriction, a dialog warns you first, and you can Cancel to keep editing or
-Continue to save.  Once it is saved, a 'Save Succeeded' dialog reminds you to
-start a materialization of the Filter with the 'Materialize' action.
+Continue to save.  Once it is saved, the Filter is queued for materialization,
+and a run of it that is working from the old settings is stopped and started
+again.
 
 The report of a Filter is part of what is cached for it, so it can not be
 changed on the report page: the Report selector is disabled once the Filter has
@@ -342,6 +407,88 @@ Filter, or of a report with its settings changed on the report page.  The
 'Prune' button on the Filters page, after Clear, removes the ones that match no
 Filter, after you confirm in its dialog.  It keeps everything that matches a Filter, and does nothing when
 the cache keys of a Filter that has a report can not be worked out.
+
+## Interface Names and Utilisation
+
+Flows carry the input and output interfaces as SNMP ifIndex numbers.  FlowView
+shows them by name using the interface data query Cacti already polls.  Each
+Stream (exporter address) is matched to a Cacti Device: the Device chosen for the
+Stream in the 'Cacti Device' column of the Listener's Inbound Streams table, else
+a Device whose hostname is the address, else one whose hostname resolves to it
+(at most 20 DNS lookups a request).  The ifIndex is then looked up in the
+Device's ifName, ifAlias, ifDescr, ifHighSpeed and ifSpeed.  An interface Cacti
+does not know is named from the exporter's own NetFlow/IPFIX options records,
+when FlowView has collected them.
+
+A Stream that sends nothing for a day is removed from the Inbound Streams
+table, unless a Cacti Device was chosen for it, so the choice survives a quiet
+exporter.  Interface names and aliases are shown to every user with the
+NetFlow User realm, as FlowView has no per Device permissions.
+
+Reports show an interface as `ifName (ifAlias) [ifIndex]`, and the number alone
+when its name is not known.  The rows of a report do not say which exporter they
+came from, so a report of more than one Stream only names an ifIndex that every
+one of its Streams names the same way.  Restrict the Filter to one Stream for
+names on every row.  The CSV export has the names as `src_if_name` and
+`dst_if_name`.
+
+The Input and Output Interface reports of a Filter restricted to one Stream also
+have a Utilisation column: the bytes, in bits, over the timespan of the report,
+as a percentage of the interface speed.  It is N/A for an interface whose speed
+is not known.  The Source and Dest Interface inputs of the Filter page suggest
+the known interfaces of the Filter's Streams.
+
+## Dashboard
+
+The FlowView tab opens on the **Dashboard**, the first of its section tabs
+(Dashboard, Flow Reports, Cisco Apps (NBAR)).  Flow Reports and Cisco Apps
+still reopen with the settings they were last used with when their tab is
+clicked.  The Dashboard is a grid of cards that can be dragged into any order,
+removed, added back from the 'Add card' list, expanded, refreshed or opened in
+a dialog.  The card order, which cards are expanded and the auto-refresh
+interval are kept for each user.  It needs the NetFlow User realm; links to the
+management pages are shown only to users who also have NetFlow Admin.
+
+* **Collection / Listeners** - each Listener, whether it is enabled, its
+  protocol and port, whether its collector process is running, its exporters,
+  when it last received data, and its records and packets per second, decode
+  errors and data sets of templates not known yet.  A Listener that is enabled
+  but has had no data for 15 minutes is shown as down; one whose collector is
+  not running, or with decode errors above 1% of its records, as degraded.
+* **Exporters** - every exporter (stream) with its version, rates and when it
+  was last seen.  An exporter silent for 15 minutes is stale.
+* **Data Rates** - the flows, packets and bytes per second of all exporters
+  together, and the flows stored per hour over the last 24 hours (per day over
+  the last 7 days with daily partitions), estimated from the row counts the
+  database keeps for the raw partitions.
+* **Raw Partitions** - the number, size, rows and the oldest and newest raw
+  partition, the retention and partitioning settings, and the largest
+  partitions.  It warns when partitions are older than the retention allows,
+  which means the cleanup is not running.
+* **Table Sizes** - the largest FlowView tables, and the space taken by the
+  raw partitions, the materialized and cache tables, the IRR and registry
+  tables and the rest.
+* **Database Storage** - how full the disk holding the database is, from
+  `information_schema.DISKS` (the MariaDB Disks plugin) when it is installed,
+  or from the file system when the database runs on the Cacti host.  It warns
+  above 80% used and is down above 90%.  It also shows the space FlowView takes
+  and the free space inside its InnoDB tables.
+* **Filters** - the Filters and how many are enabled, the Scheduled Reports
+  and the last one sent, and how many Filters are materialized up to date,
+  being materialized or need it.
+* **Templates** - the templates each exporter sent: their observation domain,
+  whether they are options or data templates, whether FlowView supports them
+  and whether they carry an application, with each field's id, enterprise
+  number, length and support.
+* **Exporter Options** - the sampling rate and the interface names each
+  exporter told about in its options records.
+
+The collector counts the packets, bytes, records, decode errors and data sets
+of unknown templates of each exporter in memory, and writes them, with the
+packets and records per second since the last write, to
+`plugin_flowview_device_streams` when it refreshes the stream, every 5 minutes.
+The upgrade adds the columns for them; until it has run, the cards show what
+they can without them.
 
 ## Realms and Menus
 
@@ -385,9 +532,111 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/upgrade.php [--forcever=VERSION]` - the background schema upgrade, which
   FlowView starts by itself when the plugin is upgraded.  Run it by hand only to
   repeat an upgrade from `VERSION`.
+* `cli/geo_import.php --type=asn|country --file=FILE` - loads the AS number or
+  country database used to enrich addresses; see AS Number and Country
+  Enrichment below.
 
 All of these change to the Cacti directory themselves, so they can be run from
 anywhere, for example `php /var/www/html/cacti/plugins/flowview/cli/cleanup.php --proceed`.
+
+## AS Number and Country Enrichment
+
+Many exporters send no source or destination AS number, which leaves the AS
+reports with nothing but AS 0.  FlowView can fill these in, and show the AS
+name and the country of the addresses in its reports, from local databases
+that you provide.  Nothing is looked up on the Internet.
+
+Two tables in the FlowView database hold the data: `plugin_flowview_geo_asn`
+(address range, AS number and AS name) and `plugin_flowview_geo_country`
+(address range, country code and country name).  The ranges are stored in
+`INET6_ATON()` form, as the raw flow tables store addresses, so IPv4 and IPv6
+are both supported.  The address family leads their key, so looking up an
+IPv6 address only reads IPv6 ranges.  `plugin_flowview_geo_as_names` holds
+the name of each AS number once, for the reports and the auto-complete, and is
+rebuilt with each AS import.
+
+### Getting the databases
+
+The free IP2Location LITE databases work as they are downloaded, after
+registering at <https://lite.ip2location.com>:
+
+* **IP2Location LITE ASN** (`IP2LOCATION-LITE-ASN.CSV` or the IPv6 file
+  `IP2LOCATION-LITE-ASN.IPV6.CSV`) for the AS numbers and names.
+* **IP2Location LITE DB1** (`IP2LOCATION-LITE-DB1.CSV` or
+  `IP2LOCATION-LITE-DB1.IPV6.CSV`) for the countries.
+
+The IPv6 files hold the IPv4 ranges as well, as IPv4-mapped addresses
+(`::ffff:0:0/96`), which are stored as IPv4, so use those when your flows have
+IPv6 addresses.  IP2Location LITE data is licensed under CC BY-SA 4.0 and
+requires attribution; see their site.
+
+Any other source, such as a routing table dump, can be converted to a CSV file
+of networks in CIDR notation, one per line:
+
+```
+# AS numbers: network/length,asn,as_name
+192.0.2.0/24,64500,EXAMPLE-NET
+2001:db8::/32,AS64501,EXAMPLE6-NET
+
+# countries: network/length,country_code[,country_name]
+198.51.100.0/24,NL,Netherlands
+```
+
+Lines that can not be read, such as a header line or a comment, and the ranges
+IP2Location has no data for (`-`), are skipped.
+
+Networks may overlap, as they do in a routing table dump, and may come in any
+order.  Overlapping networks are flattened when they are loaded, so each
+address gets the data of the most specific network that holds it: with
+10.0.0.0/8 and 10.1.0.0/16 loaded, 10.1.2.3 gets the /16 and 10.2.3.4 the /8.
+The Cacti log says how many networks overlapped.  A file in order without
+overlaps, as the IP2Location files are, is loaded as it is read; any other is
+read into memory first.
+
+### Loading them
+
+```
+php plugins/flowview/cli/geo_import.php --type=asn --file=/path/IP2LOCATION-LITE-ASN.IPV6.CSV
+php plugins/flowview/cli/geo_import.php --type=country --file=/path/IP2LOCATION-LITE-DB1.IPV6.CSV
+```
+
+The file is loaded into a staging table, which then replaces the loaded data
+with one `RENAME TABLE`, so the collector and the reports never see a half
+loaded table.  A file without any usable line leaves the loaded data as it
+is.  Only one import runs at a time; another waits for it to finish.
+
+To keep the data current without a cron job, enter the paths of the files
+under Settings > Flowview > AS Number and Country Enrichment (AS Database File
+and Country Database File).  The poller loads a file again whenever it
+changes, so replacing the file with a newer download is enough.  It starts
+`cli/geo_import.php --reload`, which loads the changed files one after the
+other, and only marks a file loaded once it loaded, so a file that failed is
+tried again by the next poller run.
+
+### What gets enriched
+
+* **Fill in Missing AS Numbers** (off by default): when the exporter sends 0
+  as the source or destination AS number, the collector looks the address up
+  and stores the AS number it finds.  AS numbers the exporter sends are always
+  kept.  The collector keeps the answers for the 50,000 most recently seen
+  addresses, so it does not query the database for every flow.  Flows already
+  stored are not changed.
+* **AS names**: the reports show the name of each AS number they list, from
+  the AS database, or else the `aut-num` objects of the Internet Registry when
+  it is downloaded.
+* **Show the Country of Addresses** (off by default): reports that list IP
+  addresses show the country code of each address, with the country name as
+  its tooltip.
+* **AS auto-complete**: the Source AS and Dest AS fields of the Filter editor
+  suggest AS numbers by number prefix or by name, from the AS names and the
+  Internet Registry, once at least 2 characters are typed.  A chosen AS number
+  is added to the comma separated list.
+
+There are no Source Country or Destination Country reports.  Grouping flows by
+country would need the country of every flow in the raw flow tables, which
+store no such column, or a range lookup per flow inside the query of every
+partition, which the parallel query and its cache of partition results are
+not built for.
 
 ## Application Visibility (Cisco NBAR2 and vendor equivalents)
 

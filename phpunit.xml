@@ -42,8 +42,13 @@
             <file>includes/nbar_chart.php</file>
             <file>includes/applications.php</file>
             <file>includes/locks.php</file>
+            <file>includes/geo.php</file>
+            <file>includes/materialize_queue.php</file>
             <file>includes/irr_tables.php</file>
             <file>includes/flow_templates.php</file>
+            <file>includes/capture.php</file>
+            <file>includes/collector_stats.php</file>
+            <file>includes/dashboard.php</file>
             <file>includes/nbar_upgrade.php</file>
             <file>includes/nbar_common.php</file>
             <file>includes/nbar_connections.php</file>
@@ -63,6 +68,7 @@
             <file>flowview_sections.php</file>
             <file>includes/database_details.php</file>
             <file>includes/arrays.php</file>
+            <file>includes/interfaces.php</file>
         </include>
     </source>
 </phpunit>

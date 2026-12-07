@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-07 09:53-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Amharic\n"
@@ -68,7 +68,7 @@ msgstr "AS ስብስብ"
 msgid "Route Set"
 msgstr "የመስመር ስብስብ"
 
-#: flowview_databases.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Domain"
 msgstr "ዶሜይን"
 
@@ -120,7 +120,7 @@ msgstr "አስተያየቶች"
 msgid "Last Modified"
 msgstr "መጨረሻ የተሻሻለው"
 
-#: flowview_databases.php includes/arrays.php
+#: flowview_databases.php includes/arrays.php includes/dashboard.php
 msgid "Source"
 msgstr "ምንጭ"
 
@@ -180,7 +180,7 @@ msgstr "ኢሜይል"
 msgid "Address"
 msgstr "አድራሻ"
 
-#: flowview_databases.php flowview_devices.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Status"
 msgstr "ሁኔታ"
 
@@ -714,6 +714,7 @@ msgid "UDP Protocol"
 msgstr "የUDP ፕሮቶኮል"
 
 #: flowview_devices.php flowview_filters.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Enabled"
 msgstr "ነቅቷል"
 
@@ -771,15 +772,15 @@ msgstr "አዳማጭ [አርትዕ: %s]"
 msgid "Listener [new]"
 msgstr "አዳማጭ [አዲስ]"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Name"
 msgstr "ስም"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Version"
 msgstr "ስሪት"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
 msgstr "አብነቶች"
 
@@ -789,6 +790,16 @@ msgstr ""
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy
+#| msgid "Cacti %s"
+msgid "Cacti Device"
+msgstr "Cacti %s"
+
+#: flowview_devices.php
+msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
 msgstr ""
 
 #: flowview_devices.php
@@ -824,7 +835,7 @@ msgstr "Ex አድራሻ"
 msgid "All"
 msgstr "ሁሉም"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Template"
 msgstr "አብነት"
 
@@ -832,15 +843,21 @@ msgstr "አብነት"
 msgid "Template ID"
 msgstr "የአብነት መታወቂያ"
 
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "AS Type"
+msgid "Type"
+msgstr "የAS ዓይነት"
+
 #: flowview_devices.php
 msgid "Field Name"
 msgstr "የመስክ ስም"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
 msgstr "የሚደገፍ"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
 msgstr "የመስክ መታወቂያ"
 
@@ -848,13 +865,26 @@ msgstr "የመስክ መታወቂያ"
 msgid "Field Type"
 msgstr "የመስክ ዓይነት"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Length"
 msgstr "ርዝመት"
 
 #: flowview_devices.php
 msgid "Unpack"
 msgstr "ፍታ"
+
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data"
+msgstr "የውሂብ ጎታዎች"
+
+#: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
+#: nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "(ተግባራት)"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -916,7 +946,8 @@ msgstr "እየተከታተሉ ያሉት የትራፊክ ፍሰት (Traffic Flow)
 msgid "The maximum update time from all streams being collected.  This value is updated every 5 minutes."
 msgstr "እየተሰበሰቡ ካሉ ሁሉም ዥረቶች ከፍተኛው የማዘመኛ ጊዜ። ይህ እሴት በየ 5 ደቂቃው ይዘምናል።"
 
-#: flowview_devices.php flowview_schedules.php includes/functions.php
+#: flowview_devices.php flowview_schedules.php includes/dashboard.php
+#: includes/functions.php
 msgid "None"
 msgstr "ምንም"
 
@@ -925,6 +956,7 @@ msgid "No Connections"
 msgstr "ምንም ግንኙነቶች የሉም"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: includes/interfaces.php
 msgid "N/A"
 msgstr "አይመለከትም"
 
@@ -941,6 +973,12 @@ msgid "Materialize"
 msgstr "ቁሳዊ አድርግ"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Cancel Materialization"
+msgstr "ቁሳዊ ማድረግ"
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr "የማጣሪያዎቹ የመሸጎጫ ቁልፎች (cache keys) ሊሰሉ ስላልቻሉ ምንም ነገር አልጸዳም።"
 
@@ -949,30 +987,49 @@ msgstr "የማጣሪያዎቹ የመሸጎጫ ቁልፎች (cache keys) ሊሰ�
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "ከማንኛውም ማጣሪያ ጋር የማይዛመዱ %s የተሸጎጡ ሻርድ(ዶች) ጸድተዋል።"
 
+#: flowview_filters.php includes/materialize_queue.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "The Filter was disabled."
+msgstr "ማጣሪያው ተሰርዟል"
+
 #: flowview_filters.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
+
+#: flowview_filters.php
+#, fuzzy, php-format
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
-msgstr "የ%d ማጣሪያ(ዎች) ቁሳዊ ማድረግ ከበስተጀርባ ተጀምሯል።  %d ማጣሪያ(ዎች) አስቀድመው ቁሳዊ እየተደረጉ ናቸው።  ውጤቶቹ በCacti ምዝግብ ማስታወሻ ውስጥ ሪፖርት ተደርገዋል።"
-
-#: flowview_filters.php
-#, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr "የ%d ማጣሪያ(ዎች) ቁሳዊ ማድረግ ከበስተጀርባ ተጀምሯል።  ውጤቶቹ በCacti ምዝግብ ማስታወሻ ውስጥ ሪፖርት ተደርገዋል።"
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
-msgstr "የተመረጠው ማጣሪያ(ዎች) ቀድሞውኑ እየተተገበሩ ነው።  ያ ካለቀ በኋላ እባክዎ እንደገና ይሞክሩ።"
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
+msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
 msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "None of the selected Filter(s) are queued or being materialized."
+msgstr "የተመረጠው ማጣሪያ(ዎች) ቀድሞውኑ እየተተገበሩ ነው።  ያ ካለቀ በኋላ እባክዎ እንደገና ይሞክሩ።"
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -987,7 +1044,15 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "የሚከተሉትን ማጣሪያ(ዎች) ለማንቃት 'ቀጥል' የሚለውን ጠቅ ያድርጉ።"
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr "ለሙሉው የፍሰት ውሂብ ክልል፣ NAT በርቶ እና ጠፍቶ፣ የሚከተሉትን ማጣሪያ(ዎች) ከበስተጀርባ ለማዘጋጀት 'ቀጥል' የሚለውን ጠቅ ያድርጉ። አስቀድመው የተዘጋጁ እና ትክክለኛ የሆኑ ክፍልፋዮች ይዘለላሉ። ይህ በትላልቅ የውሂብ ስብስቦች ላይ ረጅም ጊዜ ሊወስድ ይችላል። አስቀድሞ በመዘጋጀት ላይ ያለ ማጣሪያ ይዘለላል።"
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
 msgstr "ለሙሉው የፍሰት ውሂብ ክልል፣ NAT በርቶ እና ጠፍቶ፣ የሚከተሉትን ማጣሪያ(ዎች) ከበስተጀርባ ለማዘጋጀት 'ቀጥል' የሚለውን ጠቅ ያድርጉ። አስቀድመው የተዘጋጁ እና ትክክለኛ የሆኑ ክፍልፋዮች ይዘለላሉ። ይህ በትላልቅ የውሂብ ስብስቦች ላይ ረጅም ጊዜ ሊወስድ ይችላል። አስቀድሞ በመዘጋጀት ላይ ያለ ማጣሪያ ይዘለላል።"
 
 #: flowview_filters.php
@@ -1002,7 +1067,7 @@ msgstr "የFlowView ማጣሪያዎች"
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "የFlowView ማጣሪያዎች [ ከማጣሪያዎች በፊት መሳሪያዎችን ያክሉ ]"
 
-#: flowview_filters.php setup.php
+#: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
 msgstr "ማጣሪያዎች"
 
@@ -1026,7 +1091,7 @@ msgstr "መለያ"
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
 msgstr "ቁሳዊ ማድረግ"
 
@@ -1034,7 +1099,7 @@ msgstr "ቁሳዊ ማድረግ"
 msgid "Materialization pre-computes the results of a Filter for each flow partition, with NAT on and off, and stores them in the Parallel Query cache, so reports over older data open quickly.  New partitions are materialized automatically once they stop receiving flows.  Required means partitions that have rotated are not materialized yet, Running means a materialization is in progress, and Up to date means every rotated partition is materialized.  Running: N is how many queries of the Filter are working now.  The partition still receiving flows is not materialized, so it does not count."
 msgstr "ቁሳዊ ማድረግ ለእያንዳንዱ የፍሰት ክፍልፋይ፣ NAT በርቶ እና ጠፍቶ የማጣሪያ ውጤቶችን አስቀድሞ ያሰላል እና በትይዩ መጠይቅ መሸጎጫ ውስጥ ያከማቻቸዋል፣ ስለዚህ በአሮጌ ውሂብ ላይ ያሉ ሪፖርቶች በፍጥነት ይከፈታሉ።  አዳዲስ ክፍልፋዮች ፍሰቶችን መቀበል ሲያቆሙ በራስ-ሰር ቁሳዊ ይደረጋሉ።  ያስፈልጋል ማለት የዞሩ ክፍልፋዮች ገና ቁሳዊ አልተደረጉም ማለት ነው፣ በሂደት ላይ ማለት ቁሳዊ ማድረግ በመካሄድ ላይ ነው ማለት ነው፣ እና የዘመነ ማለት እያንዳንዱ የዞረ ክፍልፋይ ቁሳዊ ተደርጓል ማለት ነው።  በሂደት ላይ: N ማለት አሁን ስንት የማጣሪያ መጠይቆች እየሰሩ እንዳሉ ነው።  አሁንም ፍሰቶችን እየተቀበለ ያለው ክፍልፋይ ቁሳዊ አይደረግም፣ ስለዚህ አይቆጠርም።"
 
-#: flowview_filters.php includes/arrays.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Listener"
 msgstr "አዳማጭ"
 
@@ -1058,7 +1123,7 @@ msgstr "NAT-ያልሆኑ ሻርዶች"
 msgid "The number of partitions of this Filter that are stored in the Parallel Query cache with NAT off."
 msgstr "NAT ጠፍቶ በትይዩ መጠይቅ መሸጎጫ ውስጥ የተከማቹ የዚህ ማጣሪያ ክፍልፋዮች ብዛት።"
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Partitions"
 msgstr "ክፍልፋዮች"
 
@@ -1075,10 +1140,12 @@ msgid "Resolution"
 msgstr "ጥራት"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "Yes"
 msgstr "አዎ"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "No"
 msgstr "አይ"
 
@@ -1403,7 +1470,11 @@ msgstr "የFlowView አድማጮች"
 msgid "Cisco Apps (NBAR)"
 msgstr ""
 
-#: flowview_sections.php
+#: flowview_sections.php setup.php
+msgid "Dashboard"
+msgstr "ዳሽቦርድ"
+
+#: flowview_sections.php setup.php
 #, fuzzy
 #| msgid "Report"
 msgid "Flow Reports"
@@ -1543,8 +1614,8 @@ msgstr "መድረሻ ቅድመ-ቅጥያ"
 msgid "Source/Destination Prefix"
 msgstr "የምንጭ/መድረሻ ቅድመ-ቅጥያ"
 
-#: includes/arrays.php includes/functions.php nbar_conversations.php
-#: nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
+#: nbar_conversations.php nbar_report.php
 msgid "Application"
 msgstr ""
 
@@ -1654,7 +1725,7 @@ msgstr "የመጀመሪያ ጊዜ"
 msgid "End Time"
 msgstr "የመጨረሻ ሰዓት"
 
-#: includes/arrays.php
+#: includes/arrays.php includes/dashboard.php
 msgid "Active"
 msgstr "ንቁ"
 
@@ -1880,11 +1951,23 @@ msgid "All Protocols"
 msgstr "ሁሉም ፕሮቶኮሎች"
 
 #: includes/arrays.php
+#, fuzzy
+#| msgid "All Protocols"
+msgid "Exclude Protocols"
+msgstr "ሁሉም ፕሮቶኮሎች"
+
+#: includes/arrays.php
+msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
+msgstr ""
+
+#: includes/arrays.php
 msgid "TCP Flags"
 msgstr "የTCP ባንዲራዎች"
 
 #: includes/arrays.php
-msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+#, fuzzy
+#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ የሚፈለጉት የTCP Flags። ይህ በኮማ የተለየ የTCP Flags ዝርዝር ሊሆን ይችላል"
 
 #: includes/arrays.php
@@ -1892,11 +1975,15 @@ msgid "TOS Fields"
 msgstr "የTOS መስኮች"
 
 #: includes/arrays.php
-msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+#, fuzzy
+#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ የሚፈለጉት የTOS መስኮች። ይህ በኮማ የተለየ የTOS መስኮች ዝርዝር ሊሆን ይችላል"
 
 #: includes/arrays.php
-msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
 msgstr "በማጣሪያው ውስጥ በተመረጠው ምንጭ IP ላይ ያጣሩ። ይህ በኮማ የተለየ የIPv4 ወይም IPv6 አድራሻዎች ዝርዝር፣ ወይም በCIDR ቅርጸት (ለምሳሌ 192.168.1.0/24) በኮማ የተለየ የIPv4 ወይም IPv6 አድራሻ ክልሎች ዝርዝር ሊሆን ይችላል።"
 
 #: includes/arrays.php
@@ -1904,7 +1991,9 @@ msgid "Source Ports"
 msgstr "የምንጭ ወደቦች"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+#, fuzzy
+#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ በተመረጠው ምንጭ ወደቦች ላይ ያጣሩ። ይህ በኮማ የተለየ የምንጭ ወደቦች ዝርዝር ሊሆን ይችላል።"
 
 #: includes/arrays.php
@@ -1912,15 +2001,21 @@ msgid "Source Interface"
 msgstr "የምንጭ በይነገጽ"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+#, fuzzy
+#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ በተመረጠው ምንጭ በይነገጽ ላይ ያጣሩ። ይህ በኮማ የተለየ የምንጭ በይነገጾች ዝርዝር ሊሆን ይችላል"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ በተመረጠው መድረሻ AS ላይ ያጣሩ። ይህ በኮማ የተለየ የምንጭ ASዎች ዝርዝር ሊሆን ይችላል"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
 msgstr "በማጣሪያው ውስጥ በተመረጠው መድረሻ IP ላይ ያጣሩ። ይህ በኮማ የተለየ የIPv4 ወይም IPv6 አድራሻዎች ዝርዝር፣ ወይም በCIDR ቅርጸት (ለምሳሌ 192.168.1.0/24) በኮማ የተለየ የIPv4 ወይም IPv6 አድራሻ ክልሎች ዝርዝር ሊሆን ይችላል።"
 
 #: includes/arrays.php
@@ -1928,7 +2023,9 @@ msgid "Dest Ports"
 msgstr "መድረሻ ወደቦች"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+#, fuzzy
+#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ በተመረጠው መድረሻ ወደቦች ላይ ያጣሩ። ይህ በኮማ የተለየ የመድረሻ ወደቦች ዝርዝር ሊሆን ይችላል።"
 
 #: includes/arrays.php
@@ -1936,7 +2033,9 @@ msgid "Dest Interface"
 msgstr "መድረሻ በይነገጽ"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+#, fuzzy
+#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ በተመረጠው መድረሻ በይነገጽ ላይ ያጣሩ። ይህ በኮማ የተለየ የመድረሻ በይነገጾች ዝርዝር ሊሆን ይችላል።"
 
 #: includes/arrays.php includes/functions.php
@@ -1944,7 +2043,9 @@ msgid "Dest AS"
 msgstr "መድረሻ AS"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "በማጣሪያው ውስጥ በተመረጠው መድረሻ AS ላይ ያጣሩ። ይህ በኮማ የተለየ የመድረሻ ASዎች ዝርዝር ሊሆን ይችላል"
 
 #: includes/arrays.php
@@ -2047,6 +2148,555 @@ msgstr "ሚናዎች"
 msgid "Persons"
 msgstr "ሰዎች"
 
+#: includes/dashboard.php
+msgid "Never"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d sec ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours ago"
+msgstr "%d ሰዓታት"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d days ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s is not available yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Listener information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Degraded"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Use NAT Data"
+msgid "No Data"
+msgstr "የ NAT ውሂብ ይጠቀሙ"
+
+#: includes/dashboard.php setup.php
+msgid "Disabled"
+msgstr "ተሰናክሏል"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Running"
+msgstr "በመካሄድ ላይ"
+
+#: includes/dashboard.php
+msgid "Stopped"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Listener Name"
+msgid "Listeners Enabled"
+msgstr "የአዳማጭ ስም"
+
+#: includes/dashboard.php
+msgid "Collectors Running"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporters"
+msgstr "ወደ ውጭ ላክ"
+
+#: includes/dashboard.php
+msgid "Records/s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collector"
+msgstr "የስብስብ ዘዴ"
+
+#: includes/dashboard.php
+msgid "Decode Errors"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Data"
+msgstr "መጨረሻ የዘመነው"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Packets"
+msgid "Packets/s"
+msgstr "ፓኬቶች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Protocol"
+msgid "Protocol/Port"
+msgstr "ፕሮቶኮል"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Templates"
+msgid "Unknown Templates"
+msgstr "አብነቶች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No Listeners are defined yet."
+msgstr "ለማጣሪያው የሚያገለግል አድማጭ።"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Bytes"
+msgid "Bytes/s"
+msgstr "ባይቶች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporter"
+msgstr "ወደ ውጭ ላክ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Seen"
+msgstr "መጨረሻ የተላከበት"
+
+#: includes/dashboard.php
+msgid "No Exporters have sent flows yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Rate information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+msgid "Flows stored per day, last 7 days (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Flows stored per hour, last 24 hours (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows"
+msgid "Flows/s"
+msgstr "ፍሰቶች"
+
+#: includes/dashboard.php
+msgid "Active Exporters"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The collector statistics are not available until the FlowView upgrade has added them."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Partition information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+msgid "There are no raw flow partitions yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Rows (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Oldest"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Newest"
+msgstr ""
+
+#: includes/dashboard.php setup.php
+#, php-format
+msgid "%d Days"
+msgstr "%d ቀናት"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Retention"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php setup.php
+msgid "Daily"
+msgstr "ዕለታዊ"
+
+#: includes/dashboard.php setup.php
+msgid "Hourly"
+msgstr "በየሰዓቱ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Partitioning"
+msgstr "ክፍልፋዮች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Largest Partitions"
+msgstr "ክፍልፋዮች"
+
+#: includes/dashboard.php
+msgid "Rows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Table information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Raw Partitions"
+msgstr "ክፍልፋዮች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Materialize"
+msgid "Materialized and Cache"
+msgstr "ቁሳዊ አድርግ"
+
+#: includes/dashboard.php
+msgid "IRR and Registries"
+msgstr ""
+
+#: includes/dashboard.php includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Largest Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no FlowView tables yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "FlowView Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "InnoDB Free (data_free)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Local file system"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data Directory"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Filter information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "Scheduled Reports"
+msgstr "በመርሐግብር የተያዘ ሪፖርት፦ [አዲስ]"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Report Sent"
+msgstr "መጨረሻ የተላከበት"
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Up to date"
+msgid "Up to date: %d"
+msgstr "ወቅታዊ"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Queued: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Running: %s"
+msgid "Running: %d"
+msgstr "እየሄደ ነው: %s"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Failed: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Required"
+msgid "Required: %d"
+msgstr "አስፈላጊ"
+
+#: includes/dashboard.php
+msgid "Manage"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Enterprise"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "No fields"
+msgstr "የTOS መስኮች"
+
+#: includes/dashboard.php
+msgid "Learned"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Used"
+msgstr "ያልተፈታ"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Not Supported"
+msgstr "የማይደገፍ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Template information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "Fields"
+msgstr "የTOS መስኮች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Updated"
+msgstr "የዘመነበት ጊዜ"
+
+#: includes/dashboard.php
+msgid "No templates have been received yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "deterministic"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "random"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter options information"
+msgstr "መድረሻ"
+
+#: includes/dashboard.php
+msgid "Unsampled"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Interface"
+msgid "Interface Names"
+msgstr "በይነገጽ"
+
+#: includes/dashboard.php
+msgid "No exporter options have been learned yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collection / Listeners"
+msgstr "የስብስብ ዘዴ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data Rates"
+msgstr "የውሂብ ጎታዎች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Database Storage"
+msgstr "የውሂብ ጎታዎች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Table Sizes"
+msgstr "የሠንጠረዥ ፓነል"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Exporter Options"
+msgstr "የቻርት አማራጮች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show more"
+msgstr "አሳይ/ደብቅ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show less"
+msgstr "አሳይ/ደብቅ"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The layout is too large to save."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minute"
+msgid "1 Minute"
+msgstr "%d ደቂቃ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%s Seconds"
+msgid "30 Seconds"
+msgstr "%s ሰከንዶች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minutes"
+msgid "5 Minutes"
+msgstr "%d ደቂቃዎች"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Invalid value for Source Interface!"
+msgid "Invalid refresh interval."
+msgstr "ለምንጭ በይነገጽ ልክ ያልሆነ ዋጋ!"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown card."
+msgstr "ያልታወቀ (%s)"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "MNT Reference"
+msgid "No Refresh"
+msgstr "MNT ማጣቀሻ"
+
 #: includes/database.php
 #, fuzzy, php-format
 #| msgid "Disabled"
@@ -2110,13 +2760,21 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "እነዚህ ለውጦች የዚህን ማጣሪያ በመሸጎጫ የተቀመጡ ውጤቶች ይነካሉ። ማስቀመጡ እነሱን እንደገና ለመገንባት ከበስተጀርባ ቁሳቁሳዊ ሂደትን ይጀምራል። ማጣሪያውን ለማስቀመጥ 'ቀጥል'ን ይጫኑ፣ ወይም አርትዖቱን ለመቀጠል 'ይቅር'ን ይጫኑ።"
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
 
 #: includes/functions.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
 
 #: includes/functions.php
@@ -2376,11 +3034,13 @@ msgstr " <new>"
 #: includes/functions.php
 #, fuzzy
 #| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr "የማጣሪያ ቅንብሮች ተቀምጠዋል።  የዚህ ማጣሪያ ግንባታ ከበስተጀርባ ተጀምሯል።"
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+#, fuzzy
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr "የማጣሪያ ቅንብሮች ተቀምጠዋል።  የዚህ ማጣሪያ ግንባታ ከበስተጀርባ ተጀምሯል።"
 
 #: includes/functions.php
@@ -2491,12 +3151,40 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr "ገና አልተፈጠረም፣ ከ NAT ጋር: %s፣ ያለ NAT: %s።"
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Started at %s."
+msgstr ""
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr "ወቅታዊ"
 
 #: includes/functions.php
-msgid "Running"
-msgstr "በመካሄድ ላይ"
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
+msgid "Restarting"
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Cancel"
+msgid "Cancelling"
+msgstr "ይቅር"
+
+#: includes/functions.php
+msgid "Failed"
+msgstr ""
 
 #: includes/functions.php
 msgid "Required"
@@ -2685,14 +3373,6 @@ msgstr "የሚደገፍ (NAT)"
 msgid "Supported (Application)"
 msgstr "የሚደገፍ (NAT)"
 
-#: includes/functions.php
-msgid "Not Supported"
-msgstr "የማይደገፍ"
-
-#: includes/functions.php setup.php
-msgid "FlowView"
-msgstr "FlowView"
-
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (ፈጣን፣ ከብልሽት ያልተጠበቀ)"
@@ -2705,6 +3385,42 @@ msgstr "Aria (ፈጣን፣ ከብልሽት የተጠበቀ)"
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB (ቀርፋፋ፣ ከፍተኛ ተመሳሳይ አፈጻጸም)"
 
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/interfaces.php
+#, php-format
+msgid "ifIndex %s"
+msgstr ""
+
+#: includes/interfaces.php
+msgid "The share of the interface speed the bytes used over the timespan of the report."
+msgstr ""
+
+#: includes/interfaces.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Utilisation"
+msgstr "ቁሳዊ ማድረግ"
+
+#: includes/interfaces.php
+msgid "Known interfaces of the Stream are suggested as you type."
+msgstr ""
+
+#: includes/interfaces.php
+msgid "Automatic"
+msgstr ""
+
+#: includes/interfaces.php
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
+msgstr ""
+
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
 msgstr ""
@@ -2712,10 +3428,6 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
-
-#: includes/nbar_chart.php
-msgid "Other"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2754,10 +3466,6 @@ msgstr ""
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
-
-#: includes/nbar_feed_status.php
-msgid "Receiving"
 msgstr ""
 
 #: includes/nbar_feed_status.php
@@ -2816,12 +3524,6 @@ msgstr ""
 #| msgid "Charting Options"
 msgid "Combine Options"
 msgstr "የቻርት አማራጮች"
-
-#: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
-msgid "Options"
-msgstr "(ተግባራት)"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
@@ -3263,10 +3965,6 @@ msgid "Flow Viewer"
 msgstr "የፍሰት መመልከቻ"
 
 #: setup.php
-msgid "Dashboard"
-msgstr "ዳሽቦርድ"
-
-#: setup.php
 msgid "(save)"
 msgstr "(አስቀምጥ)"
 
@@ -3409,6 +4107,44 @@ msgid "Enter binary path"
 msgstr "የሁለትዮሽ (binary) ዱካ ያስገቡ"
 
 #: setup.php
+msgid "AS Number and Country Enrichment"
+msgstr ""
+
+#: setup.php
+msgid "Fill in Missing AS Numbers"
+msgstr ""
+
+#: setup.php
+msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
+msgstr ""
+
+#: setup.php
+msgid "Show the Country of Addresses"
+msgstr ""
+
+#: setup.php
+msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Databases"
+msgid "AS Database File"
+msgstr "የውሂብ ጎታዎች"
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
+msgid "Country Database File"
+msgstr ""
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
 msgid "Graph Drilldown Settings"
 msgstr "የግራፍ ዝርዝር እይታ ቅንብሮች"
 
@@ -3504,14 +4240,6 @@ msgid "Depending on the number of flows per minute, you may require more tables 
 msgstr "በደቂቃ ባሉት የፍሰቶች ብዛት ላይ በመመስረት፣ በቀን ተጨማሪ ሠንጠረዦች ሊያስፈልጉዎት ይችላሉ።"
 
 #: setup.php
-msgid "Daily"
-msgstr "ዕለታዊ"
-
-#: setup.php
-msgid "Hourly"
-msgstr "በየሰዓቱ"
-
-#: setup.php
 msgid "Storage Engine for Raw Tables"
 msgstr "ለጥሬ ሠንጠረዦች የማከማቻ ሞተር"
 
@@ -3572,10 +4300,6 @@ msgid "The maximum number of threads that will be dispatched to run the FlowView
 msgstr "የ FlowView መጠይቆችን ለማስኬድ የሚላኩ ከፍተኛው የክሮች ብዛት። በአንድ የውሂብ ጎታ ክፍልፋይ ቢበዛ 1 ክር ብቻ ሊኖርዎት እንደሚችል ልብ ይበሉ፤ እንዲሁም በተመሳሳይ ጊዜ ብዙ ክሮች በማስኬድ የውሂብ ጎታ አገልጋይዎን እንዳይጫኑ መጠንቀቅ አለብዎት።"
 
 #: setup.php
-msgid "Disabled"
-msgstr "ተሰናክሏል"
-
-#: setup.php
 #, php-format
 msgid "%d Threads"
 msgstr "%d ክሮች"
@@ -3605,11 +4329,6 @@ msgstr "%d ሰዓታት"
 #, php-format
 msgid "%d Day"
 msgstr "%d ቀን"
-
-#: setup.php
-#, php-format
-msgid "%d Days"
-msgstr "%d ቀናት"
 
 #: setup.php
 msgid "MaxScale Sharding"
@@ -3642,6 +4361,14 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+#~ msgstr "የ%d ማጣሪያ(ዎች) ቁሳዊ ማድረግ ከበስተጀርባ ተጀምሯል።  %d ማጣሪያ(ዎች) አስቀድመው ቁሳዊ እየተደረጉ ናቸው።  ውጤቶቹ በCacti ምዝግብ ማስታወሻ ውስጥ ሪፖርት ተደርገዋል።"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
+#~ msgstr "የ%d ማጣሪያ(ዎች) ቁሳዊ ማድረግ ከበስተጀርባ ተጀምሯል።  ውጤቶቹ በCacti ምዝግብ ማስታወሻ ውስጥ ሪፖርት ተደርገዋል።"
 
 #~ msgid "Destingation Prefix"
 #~ msgstr "መድረሻ ቅድመ-ቅጥያ"
