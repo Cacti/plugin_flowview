@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Xhosa\n"
@@ -735,6 +735,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Cofa u-'Qhubeka' ukuze uVule aba Phulaphuli be-NetFlow balandelayo.  Emva koko, i-Cacti iya kuzama ukuphinda iqalise iNkonzo yakho ye-Flow-Capture."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Cofa u-'Qhubeka' ukuze uVule aba Phulaphuli be-NetFlow balandelayo.  Emva koko, i-Cacti iya kuzama ukuphinda iqalise iNkonzo yakho ye-Flow-Capture."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Kufuneka ukhethe ubuncinane uMphulaphuli omnye."
 
@@ -749,6 +755,12 @@ msgstr "Ukugcina kuphumelele.  Umphulaphuli we-Flowview ugciniwe, kwaye inkonzo 
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Ukugcina kuphumelele.  Umphulaphuli we-Flowview ugciniwe.  Noko ke, inkonzo ye-flow-capture ayisebenzi."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "UMmameli oza kusetyenziswa kwiSihluzi."
 
 #: flowview_devices.php
 #, php-format
@@ -1226,6 +1238,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Ukuba i-Thold Plugin ifakiwe, unokukhetha uLuhlu lweZaziso"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Ingxelo iya kufika xa igqityiwe."
 
@@ -1266,6 +1283,11 @@ msgstr "Kufuneka ukhethe ubuncinane iSihluzi esinye."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2671,6 +2693,10 @@ msgid "Not Supported"
 msgstr "Ayixhaswa"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Ikhawuleza, Ayikhuselekanga xa Kuwa iNkqubo)"
 
@@ -3222,10 +3248,6 @@ msgstr "Isihluzi Sihlaziyiwe"
 #: setup.php
 msgid "Import/Export"
 msgstr "Ukungenisa/Ukukhupha"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
