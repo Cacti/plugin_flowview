@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Arabic (Egypt)\n"
@@ -743,6 +743,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "انقر على 'إستمرار' لتفعيل مستمعي NetFlow التاليين. بعد ذلك، سيحاول Cacti إعادة تشغيل خدمة Flow-Capture لديك."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "انقر على 'إستمرار' لتفعيل مستمعي NetFlow التاليين. بعد ذلك، سيحاول Cacti إعادة تشغيل خدمة Flow-Capture لديك."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "يجب تحديد مستمع واحد على الأقل."
 
@@ -757,6 +763,12 @@ msgstr "حفظ ناجح.  تم حفظ مستمع Flowview، وإعادة تشغ�
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "حفظ ناجح.  تم حفظ مستمع Flowview.  ومع ذلك، لا يتم تشغيل التقاط تدفق الخدمة."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "المستمع المراد استخدامه للتصفية."
 
 #: flowview_devices.php
 #, php-format
@@ -1234,6 +1246,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "إذا كانت إضافة Thold مثبتة، يمكنك اختيار قائمة إشعارات"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "سيصل التقرير بمجرد اكتماله."
 
@@ -1274,6 +1291,11 @@ msgstr "يجب عليك اختيار جهاز واحد على الأقل."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2679,6 +2701,10 @@ msgid "Not Supported"
 msgstr "تشفير يدعم الخادم. لا يتم دعم TLS إلا من خلال بروتوكول الإصدار 3."
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (سريع، غير آمن ضد الأعطال)"
 
@@ -3230,10 +3256,6 @@ msgstr "تم تحديث الفلتر"
 #: setup.php
 msgid "Import/Export"
 msgstr "استيراد و تصدير"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
