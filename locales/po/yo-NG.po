@@ -1644,10 +1644,6 @@ msgstr "IF Àfojúsùn"
 msgid "TOS"
 msgstr "TOS"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "Ìṣáájú Àfojúsùn"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "Àkókò Ìbẹ̀rẹ̀"
@@ -2409,8 +2405,9 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "Àlẹ̀mọ́ Subnet: %s kì í ṣe ìṣètò CIDR tó tọ́"
 
 #: includes/functions.php
@@ -3643,3 +3640,6 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "Ìṣáájú Àfojúsùn"
