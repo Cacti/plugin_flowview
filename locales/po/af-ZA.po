@@ -1646,10 +1646,6 @@ msgstr "Bestemmings-IF"
 msgid "TOS"
 msgstr "TOS"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "Bestemmingsvoorvoegsel"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "Begintyd"
@@ -2411,8 +2407,9 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "Subnetfilter: %s is nie 'n geldige CIDR-formaat nie"
 
 #: includes/functions.php
@@ -3645,3 +3642,6 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "Bestemmingsvoorvoegsel"
