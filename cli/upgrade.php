@@ -32,6 +32,7 @@ require_once('./plugins/flowview/includes/database.php');
 require_once('./plugins/flowview/includes/nbar_common.php');
 require_once('./plugins/flowview/includes/nbar_upgrade.php');
 require_once('./plugins/flowview/includes/flow_templates.php');
+require_once('./plugins/flowview/includes/collector_stats.php');
 
 flowview_connect();
 
@@ -186,6 +187,10 @@ function flowview_upgrade($current, $old): void {
 
 	if (!flowview_if_stream_host_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the host_id column to the Streams');
+	}
+
+	if (!flowview_stream_stats_schema_upgrade()) {
+		throw new RuntimeException('Unable to add the collector counter columns to the Streams');
 	}
 
 	global $config, $info;

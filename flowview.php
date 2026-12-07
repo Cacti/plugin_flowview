@@ -35,9 +35,32 @@ require_once($config['base_path'] . '/plugins/flowview/includes/nbar_common.php'
 require_once($config['base_path'] . '/plugins/flowview/includes/nbar_count.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/nbar_timespan.php');
 require_once($config['base_path'] . '/plugins/flowview/flowview_sections.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/dashboard.php');
 require_once($config['base_path'] . '/lib/time.php');
 
 flowview_connect();
+
+$dashboard_actions = [
+	'dashboard_card'    => 'flowview_dashboard_card_ajax',
+	'dashboard_layout'  => 'flowview_dashboard_layout_save',
+	'dashboard_refresh' => 'flowview_dashboard_refresh_save',
+];
+
+$dashboard_action = get_nfilter_request_var('action');
+
+if (is_string($dashboard_action) && isset($dashboard_actions[$dashboard_action])) {
+	header('Content-Type: application/json; charset=UTF-8');
+	print $dashboard_actions[$dashboard_action]();
+	exit;
+}
+
+if ($dashboard_action === 'dashboard') {
+	general_header();
+	fv_section_navigation('dashboard');
+	flowview_dashboard();
+	bottom_footer();
+	exit;
+}
 
 if (get_nfilter_request_var('action') === 'nbar_count') {
 	fv_nbar_count_request();

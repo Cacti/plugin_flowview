@@ -359,9 +359,16 @@ function flowview_draw_navigation_text($nav) {
 	$nav['flowview.php:applications'] = $nav['flowview.php:'];
 
 	$nav['flowview.php:view'] = array(
-		'title' => __('Dashboard', 'flowview'),
+		'title' => __('Flow Reports', 'flowview'),
 		'mapping' => 'flowview.php:',
 		'url' => 'flowview.php',
+		'level' => '1'
+	);
+
+	$nav['flowview.php:dashboard'] = array(
+		'title' => __('Dashboard', 'flowview'),
+		'mapping' => 'flowview.php:',
+		'url' => 'flowview.php?action=dashboard',
 		'level' => '1'
 	);
 
@@ -1329,6 +1336,14 @@ function flowview_setup_table(): void {
 		app_profile varchar(12) NOT NULL default 'auto',
 		app_profile_detected varchar(12) NOT NULL default '',
 		last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+		packets bigint unsigned NOT NULL default '0',
+		octets bigint unsigned NOT NULL default '0',
+		records bigint unsigned NOT NULL default '0',
+		decode_errors bigint unsigned NOT NULL default '0',
+		unknown_templates bigint unsigned NOT NULL default '0',
+		last_packet timestamp NULL default NULL,
+		pps float NOT NULL default '0',
+		rps float NOT NULL default '0',
 		PRIMARY KEY (device_id, ex_addr))
 		ENGINE=InnoDB,
 		ROW_FORMAT=DYNAMIC,

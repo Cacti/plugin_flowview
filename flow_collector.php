@@ -44,6 +44,7 @@ require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/flow_templates.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
 chdir(__DIR__);
 
 ini_set('max_execution_time', '-1');
@@ -667,6 +668,14 @@ flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_device_streams`
 	app_profile varchar(12) NOT NULL default 'auto',
 	app_profile_detected varchar(12) NOT NULL default '',
 	last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+	packets bigint unsigned NOT NULL default '0',
+	octets bigint unsigned NOT NULL default '0',
+	records bigint unsigned NOT NULL default '0',
+	decode_errors bigint unsigned NOT NULL default '0',
+	unknown_templates bigint unsigned NOT NULL default '0',
+	last_packet timestamp NULL default NULL,
+	pps float NOT NULL default '0',
+	rps float NOT NULL default '0',
 	PRIMARY KEY (device_id, ex_addr))
 	ENGINE=InnoDB,
 	ROW_FORMAT=DYNAMIC,
@@ -835,6 +844,8 @@ if ($socket !== false) {
 			if ($p !== false && empty($GLOBALS['reload'])) {
 				$version = unpack('n', substr($p, 0, 2)) ?: [];
 
+				flowview_stream_stats_packet($ex_addr, strlen($p));
+
 				update_stream_stats($listener['id'], $ex_addr, $version[1], $tmpl_refreshed, $templates, $refresh_seconds);
 
 				debug("Flow: Packet from: $peer v" . $version[1] . " - Len: " . strlen($p));
@@ -854,6 +865,8 @@ if ($socket !== false) {
 
 					$previous_version = 10;
 				} else {
+					flowview_stream_stats_count($ex_addr, 'decode_errors');
+
 					$previous_version = -1;
 				}
 
@@ -1096,6 +1109,8 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 				last_updated = VALUES(last_updated)",
 			[$listener_id, $ex_addr, $name, $db_version, $update_time]);
 
+		flowview_stream_stats_flush((int) $listener_id, $ex_addr);
+
 		flowview_db_execute_prepared("DELETE FROM `plugin_flowview_device_streams`
 			WHERE device_id = ? AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP()-86400)",
 			[$listener_id]);
@@ -1227,6 +1242,8 @@ function process_fv5($p, $ex_addr): void {
 	$sql_prefix  = '';
 
 	debug('Flow: Processing v5 Data, Records: ' . $records);
+
+	flowview_stream_stats_count($ex_addr, 'records', (int) $records);
 
 	for ($i = 0; $i < $records; $i++) {
 		$flowrec = substr($p, $header_len + ($i * $flowrec_len), $flowrec_len);
@@ -1411,6 +1428,8 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 		if ($fslen < 4 || $set_end > $end) {
 			debug("Flow: ERROR: Bad Set with FSId:$fsid Length:$fslen");
 
+			flowview_stream_stats_count($ex_addr, 'decode_errors');
+
 			break;
 		}
 
@@ -1426,6 +1445,8 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 				$records = flowview_decode_data_set($p, $i + 4, $set_end, $templates[$tkey][$fsid], $tlengths[$tkey][$fsid], $version);
 
 				debug(sprintf('Flow: Template %d, Records: %d', $fsid, cacti_sizeof($records)));
+
+				flowview_stream_stats_count($ex_addr, 'records', $meta['flow'] ? cacti_sizeof($records) : 0);
 
 				foreach ($records as $data) {
 					if (!$meta['flow']) {
@@ -1445,10 +1466,14 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 						$sql[] = $result;
 					} else {
 						debug("Flow: ERROR: Bad Record with FSId:$fsid");
+
+						flowview_stream_stats_count($ex_addr, 'decode_errors');
 					}
 				}
 			} else {
 				debug("Flow: Template $fsid Not Found, Skipping");
+
+				flowview_stream_stats_count($ex_addr, 'unknown_templates');
 			}
 		} else {
 			debug("Flow: Skipping Set with FSId:$fsid");

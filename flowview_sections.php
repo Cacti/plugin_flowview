@@ -90,6 +90,10 @@ function fv_section_params(string $section): array {
  * @return string
  */
 function fv_section_url(string $section): string {
+	if ($section === 'dashboard') {
+		return 'flowview.php?action=dashboard';
+	}
+
 	return 'flowview.php?' . http_build_query(fv_section_params($section));
 }
 /**
@@ -113,7 +117,8 @@ function fv_section_save(string $section, array $params): void {
 	}
 }
 /**
- * Render theme-aware navigation between Flow Reports and Cisco Apps.
+ * Render theme-aware navigation between the Dashboard, Flow Reports and
+ * Cisco Apps.  The Dashboard comes first, as it is where FlowView opens.
  *
  * @param string $selected Currently selected report section.
  *
@@ -124,29 +129,54 @@ function fv_section_navigation(string $selected): void {
 	print '<link rel="stylesheet" href="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/css/nbar.css') . '">';
 	print '<nav id="fv_section_tabs" class="tabs" aria-label="' . plugin_flowview_escape_attr(__('FlowView sections', 'flowview')) . '" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;border:0;background:none"><ul style="display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;border:0">';
 
-	foreach (['flows' => __('Flow Reports', 'flowview'), 'nbar' => __('Cisco Apps (NBAR)', 'flowview')] as $key => $label) {
+	foreach (['dashboard' => __('Dashboard', 'flowview'), 'flows' => __('Flow Reports', 'flowview'), 'nbar' => __('Cisco Apps (NBAR)', 'flowview')] as $key => $label) {
 		print '<li><a class="' . ($key === $selected ? 'selected' : '') . '"' . ($key === $selected ? ' aria-current="page"' : '') . ' href="' . htmlspecialchars(fv_section_url($key), ENT_QUOTES, 'UTF-8') . '">' . html_escape($label) . '</a></li>';
 	}
 	print '</ul></nav>';
 }
-$section_entry = array_diff_key(fv_section_request_params(), array_flip(['headercontent']));
-
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && (!$section_entry || (cacti_sizeof($section_entry) === 1 && ($section_entry['action'] ?? '') === 'view'))) {
-	$last = read_user_setting('flowview_last_section', '', true);
-
-	if (in_array($last, ['flows', 'nbar'], true)) {
-		$restore = fv_section_url($last);
-
-		if (get_nfilter_request_var('header') === 'false') {
-			$restore .= '&header=false';
-		}
-
-		if (isset_request_var('headercontent')) {
-			$restore .= '&headercontent=true';
-		}
-		header('Location: ' . $restore);
-		exit;
+/**
+ * Where a request without report fields goes: a bare GET, as from the
+ * FlowView tab, opens the Dashboard, and a GET of only action=view restores
+ * the report section used last.
+ *
+ * @param array<string, mixed> $entry The navigation fields of the request, from fv_section_request_params()
+ * @param string $method The request method
+ * @param string $last   The report section used last
+ *
+ * @return string dashboard, the section to restore, or '' to carry on
+ */
+function fv_section_entry(array $entry, string $method, string $last): string {
+	if ($method !== 'GET') {
+		return '';
 	}
+
+	if (!$entry) {
+		return 'dashboard';
+	}
+
+	if (cacti_sizeof($entry) === 1 && ($entry['action'] ?? '') === 'view' && in_array($last, ['flows', 'nbar'], true)) {
+		return $last;
+	}
+
+	return '';
+}
+$section_entry = array_diff_key(fv_section_request_params(), array_flip(['headercontent']));
+$section_route = fv_section_entry($section_entry, (string) ($_SERVER['REQUEST_METHOD'] ?? ''), (string) read_user_setting('flowview_last_section', '', true));
+
+if ($section_route === 'dashboard' || get_nfilter_request_var('section') === 'dashboard') {
+	set_request_var('action', 'dashboard');
+} elseif ($section_route !== '') {
+	$restore = fv_section_url($section_route);
+
+	if (get_nfilter_request_var('header') === 'false') {
+		$restore .= '&header=false';
+	}
+
+	if (isset_request_var('headercontent')) {
+		$restore .= '&headercontent=true';
+	}
+	header('Location: ' . $restore);
+	exit;
 }
 
 if (get_nfilter_request_var('section') === 'nbar') {

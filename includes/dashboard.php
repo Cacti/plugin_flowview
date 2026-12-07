@@ -1,0 +1,1786 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * FlowView Dashboard: a draggable grid of cards showing the state of the
+ * collectors, the exporters and their templates, the data rates and the
+ * storage the flows take.  It uses the shared card API (js/cards.js,
+ * css/cards.css and css/card-widgets.css, which Cacti ships from 1.2.32 and
+ * this plugin bundles for older releases).  Card order, expanded state and
+ * the auto-refresh interval persist per user.
+ *
+ * The FlowView tables may live in a database of their own, which may be
+ * remote, and may be older than this release, so every card checks that what
+ * it reads exists and says so when it does not.
+ */
+
+/* An exporter that has sent nothing for this long is stale, and so is a listener without data */
+if (!defined('FLOWVIEW_DASHBOARD_STALE')) {
+	define('FLOWVIEW_DASHBOARD_STALE', 900);
+}
+
+/* the largest layout a user can save */
+if (!defined('FLOWVIEW_DASHBOARD_LAYOUT_MAX')) {
+	define('FLOWVIEW_DASHBOARD_LAYOUT_MAX', 4096);
+}
+
+/**
+ * Forget what this request read for the Dashboard.
+ *
+ * @return void
+ */
+function flowview_dashboard_reset(): void {
+	unset($GLOBALS['flowview_dashboard_cache']);
+}
+
+/**
+ * The FlowView tables with their sizes, read once per request from
+ * information_schema of the FlowView database.
+ *
+ * @return array<mixed>|null The tables by name, or null when they can not be read
+ */
+function flowview_dashboard_tables(): ?array {
+	if (!array_key_exists('tables', $GLOBALS['flowview_dashboard_cache'] ?? [])) {
+		$rows = flowview_db_fetch_assoc_prepared('SELECT TABLE_NAME AS name, ENGINE AS engine, TABLE_ROWS AS `rows`,
+			DATA_LENGTH AS data_length, INDEX_LENGTH AS index_length, DATA_FREE AS data_free
+			FROM information_schema.TABLES
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND (TABLE_NAME LIKE ? OR TABLE_NAME LIKE ?)',
+			['plugin\_flowview\_%', 'parallel\_database\_query%'], false);
+
+		$GLOBALS['flowview_dashboard_cache']['tables'] = is_array($rows) ? array_column($rows, null, 'name') : null;
+	}
+
+	return $GLOBALS['flowview_dashboard_cache']['tables'];
+}
+
+/**
+ * Whether a FlowView table exists.
+ *
+ * @param string $table
+ *
+ * @return bool
+ */
+function flowview_dashboard_has_table(string $table): bool {
+	return isset(flowview_dashboard_tables()[$table]);
+}
+
+/**
+ * Whether the user may manage FlowView, and so gets links to its pages.
+ *
+ * @return bool
+ */
+function flowview_dashboard_is_admin(): bool {
+	return function_exists('api_user_realm_auth') && api_user_realm_auth('flowview_devices.php');
+}
+
+/**
+ * The Listeners, read once per request.
+ *
+ * @return array<mixed>|null null when the table does not exist
+ */
+function flowview_dashboard_listeners(): ?array {
+	if (!array_key_exists('listeners', $GLOBALS['flowview_dashboard_cache'] ?? [])) {
+		$listeners = null;
+
+		if (flowview_dashboard_has_table('plugin_flowview_devices')) {
+			$listeners = flowview_db_fetch_assoc('SELECT id, name, enabled, protocol, port
+				FROM plugin_flowview_devices
+				ORDER BY name');
+
+			$listeners = is_array($listeners) ? $listeners : null;
+		}
+
+		$GLOBALS['flowview_dashboard_cache']['listeners'] = $listeners;
+	}
+
+	return $GLOBALS['flowview_dashboard_cache']['listeners'];
+}
+
+/**
+ * The Streams (exporters) of every Listener with their counters, read once
+ * per request.  The counters are null until the upgrade has added them.
+ *
+ * @return array<mixed>|null null when the table does not exist
+ */
+function flowview_dashboard_streams(): ?array {
+	if (!array_key_exists('streams', $GLOBALS['flowview_dashboard_cache'] ?? [])) {
+		$streams = null;
+
+		if (flowview_dashboard_has_table('plugin_flowview_device_streams')) {
+			$stats = (bool) flowview_db_column_exists('plugin_flowview_device_streams', 'rps', false);
+
+			$streams = flowview_db_fetch_assoc('SELECT device_id, ex_addr, name, version, UNIX_TIMESTAMP(last_updated) AS last_updated' .
+				($stats ? ', packets, octets, records, decode_errors, unknown_templates, UNIX_TIMESTAMP(last_packet) AS last_packet, pps, rps' : '') . '
+				FROM plugin_flowview_device_streams
+				ORDER BY device_id, ex_addr');
+
+			if (is_array($streams)) {
+				foreach ($streams as &$stream) {
+					$stream += array_fill_keys(['packets', 'octets', 'records', 'decode_errors', 'unknown_templates', 'last_packet', 'pps', 'rps'], null);
+					$stream['has_stats'] = $stats;
+				}
+
+				unset($stream);
+			} else {
+				$streams = null;
+			}
+		}
+
+		$GLOBALS['flowview_dashboard_cache']['streams'] = $streams;
+	}
+
+	return $GLOBALS['flowview_dashboard_cache']['streams'];
+}
+
+/**
+ * The FlowView processes that are running, by task name.
+ *
+ * @return array<int, string>
+ */
+function flowview_dashboard_collectors(): array {
+	$rows = db_fetch_assoc_prepared('SELECT taskname
+		FROM processes
+		WHERE tasktype = ?',
+		['flowview'], false);
+
+	return is_array($rows) ? array_map('strval', array_column($rows, 'taskname')) : [];
+}
+
+/**
+ * When an exporter last sent something.
+ *
+ * @param array<mixed> $stream
+ *
+ * @return int
+ */
+function flowview_dashboard_last_seen(array $stream): int {
+	return max((int) ($stream['last_packet'] ?? 0), (int) ($stream['last_updated'] ?? 0));
+}
+
+/**
+ * Whether an exporter sent something recently.
+ *
+ * @param array<mixed> $stream
+ * @param int   $now
+ *
+ * @return bool
+ */
+function flowview_dashboard_is_fresh(array $stream, int $now): bool {
+	$last = flowview_dashboard_last_seen($stream);
+
+	return $last > 0 && $now - $last <= FLOWVIEW_DASHBOARD_STALE;
+}
+
+/**
+ * The rates of an exporter now: none once it went stale.
+ *
+ * @param array<mixed> $stream
+ * @param int   $now
+ *
+ * @return array{pps: float, rps: float, bps: float}
+ */
+function flowview_dashboard_stream_rates(array $stream, int $now): array {
+	if (!flowview_dashboard_is_fresh($stream, $now)) {
+		return ['pps' => 0.0, 'rps' => 0.0, 'bps' => 0.0];
+	}
+
+	$pps     = (float) ($stream['pps'] ?? 0);
+	$packets = (float) ($stream['packets'] ?? 0);
+
+	// the bytes per second follow from the average packet size
+	$bps = $packets > 0 ? $pps * (float) $stream['octets'] / $packets : 0.0;
+
+	return ['pps' => $pps, 'rps' => (float) ($stream['rps'] ?? 0), 'bps' => $bps];
+}
+
+/**
+ * Warn when the decode errors are more than 1% of the records decoded.
+ *
+ * @param int $errors
+ * @param int $records
+ *
+ * @return string up or warn
+ */
+function flowview_dashboard_error_severity(int $errors, int $records): string {
+	return $errors > 0 && $errors * 100 > $records ? 'warn' : 'up';
+}
+
+/**
+ * The severity of a Listener: none while disabled, down when it has had no
+ * data for 15 minutes, warn when its collector is not running or too many
+ * records fail to decode, and up otherwise.
+ *
+ * @param array<mixed> $row From flowview_dashboard_listener_rows()
+ * @param int   $now
+ *
+ * @return string
+ */
+function flowview_dashboard_listener_severity(array $row, int $now): string {
+	if (!$row['enabled']) {
+		return 'none';
+	}
+
+	if ($row['last_data'] <= 0 || $now - $row['last_data'] > FLOWVIEW_DASHBOARD_STALE) {
+		return 'down';
+	}
+
+	if (!$row['running'] || flowview_dashboard_error_severity($row['errors'], $row['records']) === 'warn') {
+		return 'warn';
+	}
+
+	return 'up';
+}
+
+/**
+ * The worst of several severities.
+ *
+ * @param array<mixed> $severities
+ *
+ * @return string down, warn, up or none
+ */
+function flowview_dashboard_worst(array $severities): string {
+	foreach (['down', 'warn', 'up'] as $severity) {
+		if (in_array($severity, $severities, true)) {
+			return $severity;
+		}
+	}
+
+	return 'none';
+}
+
+/**
+ * Each Listener with its exporters, collector process and counters.
+ *
+ * @param array<mixed> $listeners From flowview_dashboard_listeners()
+ * @param array<mixed> $streams   From flowview_dashboard_streams()
+ * @param array<mixed> $tasks     From flowview_dashboard_collectors()
+ * @param int   $now
+ *
+ * @return array<mixed>
+ */
+function flowview_dashboard_listener_rows(array $listeners, array $streams, array $tasks, int $now): array {
+	$rows = [];
+
+	foreach ($listeners as $listener) {
+		$row = [
+			'id'        => (int) $listener['id'],
+			'name'      => (string) $listener['name'],
+			'enabled'   => $listener['enabled'] == 'on',
+			'protocol'  => strtoupper((string) $listener['protocol']),
+			'port'      => (int) $listener['port'],
+			'running'   => in_array('child_' . $listener['id'], $tasks, true),
+			'exporters' => 0,
+			'last_data' => 0,
+			'pps'       => 0.0,
+			'rps'       => 0.0,
+			'records'   => 0,
+			'errors'    => 0,
+			'unknown'   => 0,
+			'has_stats' => false,
+		];
+
+		foreach ($streams as $stream) {
+			if ((int) $stream['device_id'] !== $row['id']) {
+				continue;
+			}
+
+			$rates = flowview_dashboard_stream_rates($stream, $now);
+
+			$row['exporters']++;
+			$row['last_data']  = max($row['last_data'], flowview_dashboard_last_seen($stream));
+			$row['pps']       += $rates['pps'];
+			$row['rps']       += $rates['rps'];
+			$row['records']   += (int) $stream['records'];
+			$row['errors']    += (int) $stream['decode_errors'];
+			$row['unknown']   += (int) $stream['unknown_templates'];
+			$row['has_stats']  = $stream['has_stats'];
+		}
+
+		$row['severity'] = flowview_dashboard_listener_severity($row, $now);
+
+		$rows[] = $row;
+	}
+
+	return $rows;
+}
+
+/* ---- formatting and widgets ---- */
+
+/**
+ * A number, localized when Cacti can.
+ *
+ * @param float|int $value
+ * @param int       $decimals
+ *
+ * @return string
+ */
+function flowview_dashboard_num($value, int $decimals = 0): string {
+	return function_exists('number_format_i18n') ? (string) number_format_i18n($value, $decimals) : number_format((float) $value, $decimals);
+}
+
+/**
+ * A rate, with decimals only while it is small.
+ *
+ * @param float $value
+ *
+ * @return string
+ */
+function flowview_dashboard_rate(float $value): string {
+	return flowview_dashboard_num($value, $value < 10 ? 2 : 0);
+}
+
+/**
+ * A size in bytes, in the largest unit it fills.
+ *
+ * @param float $bytes
+ *
+ * @return string
+ */
+function flowview_dashboard_bytes(float $bytes): string {
+	$units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+	$unit  = 0;
+
+	while ($bytes >= 1024 && $unit < cacti_sizeof($units) - 1) {
+		$bytes /= 1024;
+		$unit++;
+	}
+
+	return flowview_dashboard_num($bytes, $unit == 0 ? 0 : 1) . ' ' . $units[$unit];
+}
+
+/**
+ * How long ago something happened.
+ *
+ * @param int $time
+ * @param int $now
+ *
+ * @return string
+ */
+function flowview_dashboard_age(int $time, int $now): string {
+	if ($time <= 0) {
+		return __('Never', 'flowview');
+	}
+
+	$age = max(0, $now - $time);
+
+	if ($age < 60) {
+		return __('%d sec ago', $age, 'flowview');
+	} elseif ($age < 3600) {
+		return __('%d min ago', intdiv($age, 60), 'flowview');
+	} elseif ($age < 86400) {
+		return __('%d hours ago', intdiv($age, 3600), 'flowview');
+	}
+
+	return __('%d days ago', intdiv($age, 86400), 'flowview');
+}
+
+/**
+ * A severity the card widgets know.
+ *
+ * @param string $severity
+ *
+ * @return string
+ */
+function flowview_dashboard_severity(string $severity): string {
+	return in_array($severity, ['up', 'warn', 'down'], true) ? $severity : 'none';
+}
+
+/**
+ * A status pill.
+ *
+ * @param string $text
+ * @param string $severity
+ *
+ * @return string
+ */
+function flowview_dashboard_pill(string $text, string $severity): string {
+	return '<span class="ccPill ccPill--' . flowview_dashboard_severity($severity) . '">' . html_escape($text) . '</span>';
+}
+
+/**
+ * A grid of stat tiles, each of value, label and an optional severity.
+ *
+ * @param array<mixed> $tiles
+ *
+ * @return string
+ */
+function flowview_dashboard_tiles(array $tiles): string {
+	$html = '<div class="ccTiles">';
+
+	foreach ($tiles as $tile) {
+		$html .= '<div class="ccTile ccTile--' . flowview_dashboard_severity($tile['severity'] ?? 'none') . '">'
+			. '<span class="ccTileValue">' . html_escape((string) $tile['value']) . '</span>'
+			. '<span class="ccTileLabel">' . html_escape((string) $tile['label']) . '</span>'
+			. '</div>';
+	}
+
+	return $html . '</div>';
+}
+
+/**
+ * A horizontal usage bar with a caption.
+ *
+ * @param float  $percent
+ * @param string $label
+ * @param string $severity
+ *
+ * @return string
+ */
+function flowview_dashboard_bar(float $percent, string $label, string $severity): string {
+	$percent = max(0.0, min(100.0, $percent));
+
+	return '<div class="ccBar"><span class="ccBarFill ccBarFill--' . flowview_dashboard_severity($severity) . '" style="width:' . number_format($percent, 2, '.', '') . '%"></span></div>'
+		. '<span class="ccBarLabel">' . html_escape($label) . '</span>';
+}
+
+/**
+ * A column chart of values, oldest first.
+ *
+ * @param array<mixed>  $values
+ * @param string $label  The accessible name of the chart
+ *
+ * @return string
+ */
+function flowview_dashboard_cols(array $values, string $label): string {
+	$count = cacti_sizeof($values);
+	$max   = $count ? max($values) : 0;
+
+	if ($max <= 0) {
+		return '<div class="ccCols ccCols--empty" role="img" aria-label="' . html_escape($label) . '"></div>';
+	}
+
+	$slot = 100 / $count;
+	$bars = '';
+
+	foreach (array_values($values) as $index => $value) {
+		$height = ($value / $max) * 27;
+
+		$bars .= '<rect class="ccColsBar ccColsBar--none" x="' . number_format(($index + 0.15) * $slot, 2, '.', '') . '" y="' . number_format(28 - $height, 2, '.', '') . '"'
+			. ' width="' . number_format($slot * 0.7, 2, '.', '') . '" height="' . number_format($height, 2, '.', '') . '" />';
+	}
+
+	return '<div class="ccCols"><svg class="ccColsSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">'
+		. $bars . '<line class="ccColsBase" x1="0" y1="28" x2="100" y2="28" vector-effect="non-scaling-stroke" /></svg></div>';
+}
+
+/**
+ * Ranked distribution rows, each of label, value and the text to show.
+ *
+ * @param array<mixed> $rows
+ *
+ * @return string
+ */
+function flowview_dashboard_dist(array $rows): string {
+	$max  = max(1.0, (float) max(array_column($rows, 'value') ?: [0]));
+	$html = '';
+
+	foreach ($rows as $row) {
+		$html .= '<div class="ccDistRow"><span class="ccDistLabel">' . html_escape($row['label']) . '</span>'
+			. '<span class="ccDistTrack"><span class="ccDistFill ccDistFill--up" style="width:' . number_format($row['value'] / $max * 100, 2, '.', '') . '%"></span></span>'
+			. '<span class="ccDistValue">' . html_escape($row['display']) . '</span></div>';
+	}
+
+	return $html;
+}
+
+/**
+ * A table.  The cells are HTML, their text escaped by the caller.
+ *
+ * @param array<mixed>  $headers Each a label, right aligned when it starts with '>'
+ * @param array<mixed>  $rows    Each a list of cells
+ * @param string $empty   What to say when there are no rows
+ *
+ * @return string
+ */
+function flowview_dashboard_table(array $headers, array $rows, string $empty): string {
+	if (!cacti_sizeof($rows)) {
+		return flowview_dashboard_empty($empty);
+	}
+
+	$align = [];
+	$html  = '<table class="cactiTable flowviewDashTable"><thead><tr class="tableHeader">';
+
+	foreach ($headers as $index => $header) {
+		$align[$index] = str_starts_with($header, '>') ? ' class="right"' : ' class="left"';
+
+		$html .= '<th' . $align[$index] . '>' . html_escape(ltrim($header, '>')) . '</th>';
+	}
+
+	$html .= '</tr></thead><tbody>';
+
+	foreach ($rows as $number => $row) {
+		$html .= '<tr class="' . ($number % 2 ? 'odd' : 'even') . '">';
+
+		foreach (array_values($row) as $index => $cell) {
+			$html .= '<td' . ($align[$index] ?? '') . '>' . $cell . '</td>';
+		}
+
+		$html .= '</tr>';
+	}
+
+	return $html . '</tbody></table>';
+}
+
+/**
+ * Label and value pairs.  The values are HTML, escaped by the caller.
+ *
+ * @param array<string, string> $pairs
+ *
+ * @return string
+ */
+function flowview_dashboard_kv(array $pairs): string {
+	$html = '<table class="cactiTable flowviewDashKv"><tbody>';
+
+	foreach ($pairs as $label => $value) {
+		$html .= '<tr><th class="left">' . html_escape($label) . '</th><td class="right">' . $value . '</td></tr>';
+	}
+
+	return $html . '</tbody></table>';
+}
+
+/**
+ * An empty state message.
+ *
+ * @param string $text
+ *
+ * @return string
+ */
+function flowview_dashboard_empty(string $text): string {
+	return '<div class="ccEmpty">' . html_escape($text) . '</div>';
+}
+
+/**
+ * A card saying that what it shows can not be read yet, as when the tables
+ * are not created or upgraded yet.
+ *
+ * @param string $what
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_unavailable(string $what): array {
+	return ['state' => 'none', 'body' => flowview_dashboard_empty(__('%s is not available yet.', $what, 'flowview'))];
+}
+
+/**
+ * A link to a FlowView management page for those who may manage it, or just
+ * the text.
+ *
+ * @param string $text
+ * @param string $url
+ *
+ * @return string
+ */
+function flowview_dashboard_admin_link(string $text, string $url): string {
+	if (!flowview_dashboard_is_admin()) {
+		return html_escape($text);
+	}
+
+	return '<a class="linkEditMain" href="' . html_escape($url) . '">' . html_escape($text) . '</a>';
+}
+
+/* ---- cards ---- */
+
+/**
+ * The Collection / Listeners card.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_listeners(bool $expanded): array {
+	$listeners = flowview_dashboard_listeners();
+
+	if ($listeners === null) {
+		return flowview_dashboard_unavailable(__('Listener information', 'flowview'));
+	}
+
+	$now  = time();
+	$rows = flowview_dashboard_listener_rows($listeners, flowview_dashboard_streams() ?? [], flowview_dashboard_collectors(), $now);
+
+	return ['state' => flowview_dashboard_worst(array_column($rows, 'severity')), 'body' => flowview_dashboard_listeners_html($rows, $now)];
+}
+
+/**
+ * The body of the Collection / Listeners card.
+ *
+ * @param array<mixed> $rows From flowview_dashboard_listener_rows()
+ * @param int   $now
+ *
+ * @return string
+ */
+function flowview_dashboard_listeners_html(array $rows, int $now): string {
+	$status = [
+		'up'   => __('Receiving', 'flowview'),
+		'warn' => __('Degraded', 'flowview'),
+		'down' => __('No Data', 'flowview'),
+		'none' => __('Disabled', 'flowview'),
+	];
+
+	$enabled = array_filter($rows, fn ($row) => $row['enabled']);
+	$table   = [];
+
+	foreach ($rows as $row) {
+		$stats = $row['has_stats'];
+
+		$table[] = [
+			flowview_dashboard_admin_link($row['name'], 'flowview_devices.php?action=edit&id=' . $row['id']),
+			flowview_dashboard_pill($status[$row['severity']], $row['severity']),
+			html_escape($row['protocol'] . '/' . $row['port']),
+			$row['running'] ? flowview_dashboard_pill(__('Running', 'flowview'), 'up') : flowview_dashboard_pill(__('Stopped', 'flowview'), $row['enabled'] ? 'warn' : 'none'),
+			flowview_dashboard_num($row['exporters']),
+			html_escape(flowview_dashboard_age($row['last_data'], $now)),
+			$stats ? flowview_dashboard_rate($row['rps']) : '-',
+			$stats ? flowview_dashboard_rate($row['pps']) : '-',
+			$stats ? flowview_dashboard_num($row['errors']) : '-',
+			$stats ? flowview_dashboard_num($row['unknown']) : '-',
+		];
+	}
+
+	return flowview_dashboard_tiles([
+		['value' => cacti_sizeof($enabled) . ' / ' . cacti_sizeof($rows), 'label' => __('Listeners Enabled', 'flowview')],
+		['value' => cacti_sizeof(array_filter($enabled, fn ($row) => $row['running'])), 'label' => __('Collectors Running', 'flowview'), 'severity' => cacti_sizeof(array_filter($enabled, fn ($row) => !$row['running'])) ? 'warn' : 'up'],
+		['value' => flowview_dashboard_num(array_sum(array_column($rows, 'exporters'))), 'label' => __('Exporters', 'flowview')],
+		['value' => flowview_dashboard_rate(array_sum(array_column($rows, 'rps'))), 'label' => __('Records/s', 'flowview')],
+	]) . flowview_dashboard_table(
+		[__('Listener', 'flowview'), __('Status', 'flowview'), __('Protocol/Port', 'flowview'), __('Collector', 'flowview'), '>' . __('Exporters', 'flowview'), '>' . __('Last Data', 'flowview'), '>' . __('Records/s', 'flowview'), '>' . __('Packets/s', 'flowview'), '>' . __('Decode Errors', 'flowview'), '>' . __('Unknown Templates', 'flowview')],
+		$table,
+		__('No Listeners are defined yet.', 'flowview')
+	);
+}
+
+/**
+ * The Exporters card: every stream with its rates.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_streams(bool $expanded): array {
+	$streams = flowview_dashboard_streams();
+
+	if ($streams === null) {
+		return flowview_dashboard_unavailable(__('Exporter information', 'flowview'));
+	}
+
+	$names = array_column(flowview_dashboard_listeners() ?? [], 'name', 'id');
+	$now   = time();
+	$rows  = [];
+	$sevs  = [];
+
+	foreach ($streams as $stream) {
+		$fresh    = flowview_dashboard_is_fresh($stream, $now);
+		$rates    = flowview_dashboard_stream_rates($stream, $now);
+		$stats    = $stream['has_stats'];
+		$severity = $fresh ? flowview_dashboard_error_severity((int) $stream['decode_errors'], (int) $stream['records']) : 'warn';
+		$sevs[]   = $severity;
+
+		$rows[] = [
+			html_escape($stream['name'] != '' ? $stream['name'] : $stream['ex_addr']) . '<br><small>' . html_escape($stream['ex_addr']) . '</small>',
+			html_escape($names[$stream['device_id']] ?? '#' . $stream['device_id']),
+			html_escape($stream['version']),
+			flowview_dashboard_pill($fresh ? __('Active', 'flowview') : __('Stale', 'flowview'), $severity),
+			$stats ? flowview_dashboard_rate($rates['rps']) : '-',
+			$stats ? flowview_dashboard_rate($rates['pps']) : '-',
+			$stats ? html_escape(flowview_dashboard_bytes($rates['bps']) . '/s') : '-',
+			$stats ? flowview_dashboard_num((int) $stream['decode_errors']) : '-',
+			$stats ? flowview_dashboard_num((int) $stream['unknown_templates']) : '-',
+			html_escape(flowview_dashboard_age(flowview_dashboard_last_seen($stream), $now)),
+		];
+	}
+
+	return [
+		'state' => flowview_dashboard_worst($sevs),
+		'body'  => flowview_dashboard_table(
+			[__('Exporter', 'flowview'), __('Listener', 'flowview'), __('Version', 'flowview'), __('Status', 'flowview'), '>' . __('Records/s', 'flowview'), '>' . __('Packets/s', 'flowview'), '>' . __('Bytes/s', 'flowview'), '>' . __('Decode Errors', 'flowview'), '>' . __('Unknown Templates', 'flowview'), '>' . __('Last Seen', 'flowview')],
+			$rows,
+			__('No Exporters have sent flows yet.', 'flowview')
+		),
+	];
+}
+
+/**
+ * Whether the raw flows are partitioned by the hour, the default, or by the
+ * day.
+ *
+ * @return bool
+ */
+function flowview_dashboard_hourly(): bool {
+	return (string) read_config_option('flowview_partition') !== '0';
+}
+
+/**
+ * The raw partition that holds flows exported at a time.
+ *
+ * @param int  $time
+ * @param bool $hourly
+ *
+ * @return string
+ */
+function flowview_dashboard_partition_name(int $time, bool $hourly): string {
+	return 'plugin_flowview_raw_' . date('Y', $time) . substr('000' . date('z', $time), -3) . ($hourly ? date('H', $time) : '');
+}
+
+/**
+ * The (estimated) rows of the raw partitions of the last 24 hours, or of the
+ * last 7 days when they are daily, oldest first.
+ *
+ * @param array<mixed> $tables From flowview_dashboard_tables()
+ * @param bool  $hourly
+ * @param int   $now
+ *
+ * @return array<int, int>
+ */
+function flowview_dashboard_partition_series(array $tables, bool $hourly, int $now): array {
+	$slots  = $hourly ? 24 : 7;
+	$step   = $hourly ? 3600 : 86400;
+	$series = [];
+
+	for ($slot = $slots - 1; $slot >= 0; $slot--) {
+		$series[] = (int) ($tables[flowview_dashboard_partition_name($now - $slot * $step, $hourly)]['rows'] ?? 0);
+	}
+
+	return $series;
+}
+
+/**
+ * The Data Rates card: the rates of every exporter together, and the flows
+ * stored per hour (or day).
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_rates(bool $expanded): array {
+	$streams = flowview_dashboard_streams();
+	$tables  = flowview_dashboard_tables();
+
+	if ($streams === null || $tables === null) {
+		return flowview_dashboard_unavailable(__('Rate information', 'flowview'));
+	}
+
+	$now    = time();
+	$totals = ['pps' => 0.0, 'rps' => 0.0, 'bps' => 0.0];
+	$active = 0;
+	$stats  = false;
+
+	foreach ($streams as $stream) {
+		$stats = $stats || $stream['has_stats'];
+
+		foreach (flowview_dashboard_stream_rates($stream, $now) as $key => $value) {
+			$totals[$key] += $value;
+		}
+
+		$active += flowview_dashboard_is_fresh($stream, $now) ? 1 : 0;
+	}
+
+	$hourly = flowview_dashboard_hourly();
+	$label  = $hourly ? __('Flows stored per hour, last 24 hours (estimated)', 'flowview') : __('Flows stored per day, last 7 days (estimated)', 'flowview');
+	$html   = '';
+
+	if ($stats) {
+		$html .= flowview_dashboard_tiles([
+			['value' => flowview_dashboard_rate($totals['rps']), 'label' => __('Flows/s', 'flowview')],
+			['value' => flowview_dashboard_rate($totals['pps']), 'label' => __('Packets/s', 'flowview')],
+			['value' => flowview_dashboard_bytes($totals['bps']) . '/s', 'label' => __('Bytes/s', 'flowview')],
+			['value' => $active, 'label' => __('Active Exporters', 'flowview')],
+		]);
+	} else {
+		$html .= flowview_dashboard_empty(__('The collector statistics are not available until the FlowView upgrade has added them.', 'flowview'));
+	}
+
+	$html .= flowview_dashboard_cols(flowview_dashboard_partition_series($tables, $hourly, $now), $label) . '<span class="ccBarLabel">' . html_escape($label) . '</span>';
+
+	return ['state' => 'none', 'body' => $html];
+}
+
+/**
+ * The raw partitions with their sizes, oldest first.
+ *
+ * @param array<mixed> $tables From flowview_dashboard_tables()
+ *
+ * @return array<mixed>
+ */
+function flowview_dashboard_partitions(array $tables): array {
+	$partitions = [];
+
+	foreach ($tables as $name => $table) {
+		$key = flowview_partition_sort_key((string) $name);
+
+		if ($key !== '') {
+			$partitions[$key] = [
+				'name' => (string) $name,
+				'rows' => (int) $table['rows'],
+				'size' => (float) $table['data_length'] + (float) $table['index_length'],
+			];
+		}
+	}
+
+	ksort($partitions);
+
+	return array_values($partitions);
+}
+
+/**
+ * The Raw Partitions card.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_partitions(bool $expanded): array {
+	$tables = flowview_dashboard_tables();
+
+	if ($tables === null) {
+		return flowview_dashboard_unavailable(__('Partition information', 'flowview'));
+	}
+
+	$partitions = flowview_dashboard_partitions($tables);
+	$retention  = (int) read_config_option('flowview_retention');
+	$retention  = $retention > 0 ? $retention : 30;
+	$hourly     = flowview_dashboard_hourly();
+
+	if (!cacti_sizeof($partitions)) {
+		return ['state' => 'none', 'body' => flowview_dashboard_empty(__('There are no raw flow partitions yet.', 'flowview'))];
+	}
+
+	$oldest = reset($partitions);
+	$newest = end($partitions);
+	$start  = (int) flowview_table_name_to_time($oldest['name'], 'start_time');
+
+	// cleanup keeps the retention, so partitions much older than it mean it is not running
+	$state = time() - $start > ($retention + 2) * 86400 ? 'warn' : 'up';
+
+	$largest = $partitions;
+
+	usort($largest, fn ($a, $b) => $b['size'] <=> $a['size']);
+
+	$rows = [];
+
+	foreach (array_slice($largest, 0, 10) as $partition) {
+		$rows[] = [html_escape($partition['name']), flowview_dashboard_num($partition['rows']), html_escape(flowview_dashboard_bytes($partition['size']))];
+	}
+
+	$html = flowview_dashboard_tiles([
+		['value' => flowview_dashboard_num(cacti_sizeof($partitions)), 'label' => __('Partitions', 'flowview')],
+		['value' => flowview_dashboard_bytes(array_sum(array_column($partitions, 'size'))), 'label' => __('Data and Index', 'flowview')],
+		['value' => flowview_dashboard_num(array_sum(array_column($partitions, 'rows'))), 'label' => __('Rows (estimated)', 'flowview')],
+	]) . flowview_dashboard_kv([
+		__('Oldest', 'flowview')       => html_escape($oldest['name'] . ' (' . date('Y-m-d H:i', $start) . ')'),
+		__('Newest', 'flowview')       => html_escape($newest['name']),
+		__('Retention', 'flowview')    => html_escape(__('%d Days', $retention, 'flowview')),
+		__('Partitioning', 'flowview') => html_escape($hourly ? __('Hourly', 'flowview') : __('Daily', 'flowview')),
+	]) . flowview_dashboard_table([__('Largest Partitions', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, '');
+
+	return ['state' => $state, 'body' => $html];
+}
+
+/**
+ * The group a FlowView table belongs to.
+ *
+ * @param string $table
+ *
+ * @return string raw, cache, registry or other
+ */
+function flowview_dashboard_table_group(string $table): string {
+	if (flowview_partition_sort_key($table) !== '') {
+		return 'raw';
+	}
+
+	if (preg_match('/^(parallel_database_query|plugin_flowview_nbar_|plugin_flowview_dnscache)/', $table)) {
+		return 'cache';
+	}
+
+	if (preg_match('/^plugin_flowview_(irr_|arin_|ports$|applications)/', $table)) {
+		return 'registry';
+	}
+
+	return 'other';
+}
+
+/**
+ * The size and number of the tables of each group.
+ *
+ * @param array<mixed> $tables From flowview_dashboard_tables()
+ *
+ * @return array<string, array{size: float, count: int}>
+ */
+function flowview_dashboard_table_groups(array $tables): array {
+	$groups = array_fill_keys(['raw', 'cache', 'registry', 'other'], ['size' => 0.0, 'count' => 0]);
+
+	foreach ($tables as $name => $table) {
+		$group = flowview_dashboard_table_group((string) $name);
+
+		$groups[$group]['size'] += (float) $table['data_length'] + (float) $table['index_length'];
+		$groups[$group]['count']++;
+	}
+
+	return $groups;
+}
+
+/**
+ * The Table Sizes card.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_tables(bool $expanded): array {
+	$tables = flowview_dashboard_tables();
+
+	if ($tables === null) {
+		return flowview_dashboard_unavailable(__('Table information', 'flowview'));
+	}
+
+	$labels = [
+		'raw'      => __('Raw Partitions', 'flowview'),
+		'cache'    => __('Materialized and Cache', 'flowview'),
+		'registry' => __('IRR and Registries', 'flowview'),
+		'other'    => __('Other', 'flowview'),
+	];
+
+	$dist = [];
+
+	foreach (flowview_dashboard_table_groups($tables) as $group => $totals) {
+		$dist[] = ['label' => $labels[$group] . ' (' . $totals['count'] . ')', 'value' => $totals['size'], 'display' => flowview_dashboard_bytes($totals['size'])];
+	}
+
+	$sizes = [];
+
+	foreach ($tables as $name => $table) {
+		$sizes[$name] = (float) $table['data_length'] + (float) $table['index_length'];
+	}
+
+	arsort($sizes);
+
+	$rows = [];
+
+	foreach (array_slice($sizes, 0, 10, true) as $name => $size) {
+		$rows[] = [html_escape((string) $name), flowview_dashboard_num((int) $tables[$name]['rows']), html_escape(flowview_dashboard_bytes($size))];
+	}
+
+	return [
+		'state' => 'none',
+		'body'  => flowview_dashboard_dist($dist) . flowview_dashboard_table([__('Largest Tables', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, __('There are no FlowView tables yet.', 'flowview')),
+	];
+}
+
+/**
+ * The host the FlowView database is reached on.
+ *
+ * @return string
+ */
+function flowview_dashboard_db_host(): string {
+	return (string) ($GLOBALS['flowviewdb_hostname'] ?? $GLOBALS['database_hostname'] ?? '');
+}
+
+/**
+ * Whether the database server runs on this host, so its data directory can
+ * be looked at here.
+ *
+ * @param string $host        The host the database is reached on
+ * @param string $server_host The host name the server reports
+ * @param string $local_host  The host name of this host
+ *
+ * @return bool
+ */
+function flowview_dashboard_host_is_local(string $host, string $server_host = '', string $local_host = ''): bool {
+	$host = strtolower(trim($host));
+
+	if (in_array($host, ['', 'localhost', '127.0.0.1', '::1'], true) || str_starts_with($host, '/') || str_starts_with($host, 'localhost:')) {
+		return true;
+	}
+
+	return $server_host !== '' && strcasecmp($server_host, $local_host) === 0;
+}
+
+/**
+ * How to find the free space of the database: from the DISKS table of
+ * MariaDB, from the file system when the server is local, or not at all.
+ *
+ * @param bool $has_disks
+ * @param bool $is_local
+ *
+ * @return string disks, local or none
+ */
+function flowview_dashboard_disk_strategy(bool $has_disks, bool $is_local): string {
+	if ($has_disks) {
+		return 'disks';
+	}
+
+	return $is_local ? 'local' : 'none';
+}
+
+/**
+ * The disk of the DISKS table that holds the data directory: the one with the
+ * longest mount path that the directory is in.
+ *
+ * @param array<mixed>  $disks   Rows of information_schema.DISKS, in KiB
+ * @param string $datadir
+ *
+ * @return array<mixed>|null
+ */
+function flowview_dashboard_pick_disk(array $disks, string $datadir): ?array {
+	$best = null;
+
+	foreach ($disks as $disk) {
+		$path = rtrim((string) $disk['Path'], '/') . '/';
+
+		if (str_starts_with(rtrim($datadir, '/') . '/', $path) && ($best === null || strlen($path) > strlen(rtrim((string) $best['Path'], '/') . '/'))) {
+			$best = $disk;
+		}
+	}
+
+	if ($best === null || (float) $best['Total'] <= 0) {
+		return null;
+	}
+
+	return ['source' => 'disks', 'path' => (string) $best['Path'], 'total' => (float) $best['Total'] * 1024, 'free' => (float) $best['Available'] * 1024];
+}
+
+/**
+ * Whether open_basedir lets this process look at a path.
+ *
+ * @param string      $path
+ * @param string|null $basedir open_basedir, read when null
+ *
+ * @return bool
+ */
+function flowview_dashboard_path_allowed(string $path, ?string $basedir = null): bool {
+	$basedir ??= (string) ini_get('open_basedir');
+
+	if ($basedir === '') {
+		return true;
+	}
+
+	foreach (explode(PATH_SEPARATOR, $basedir) as $allowed) {
+		if ($allowed !== '' && str_starts_with($path, $allowed)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * The free space of the file system holding a local data directory.
+ *
+ * @param string $datadir
+ *
+ * @return array<mixed>|null
+ */
+function flowview_dashboard_local_disk(string $datadir): ?array {
+	if ($datadir === '' || !flowview_dashboard_path_allowed($datadir) || !is_dir($datadir)) {
+		return null;
+	}
+
+	$free  = @disk_free_space($datadir);
+	$total = @disk_total_space($datadir);
+
+	return is_float($free) && is_float($total) && $total > 0 ? ['source' => 'local', 'path' => $datadir, 'total' => $total, 'free' => $free] : null;
+}
+
+/**
+ * The size and free space of the disk holding the FlowView database.
+ *
+ * @return array<mixed> source (disks, local or none), path, total and free
+ */
+function flowview_dashboard_disk(): array {
+	$server    = flowview_db_fetch_row('SELECT @@datadir AS datadir, @@hostname AS hostname', false);
+	$datadir   = (string) ($server['datadir'] ?? '');
+	$is_local  = flowview_dashboard_host_is_local(flowview_dashboard_db_host(), (string) ($server['hostname'] ?? ''), (string) gethostname());
+	$has_disks = (int) flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = ?
+		AND TABLE_NAME = ?',
+		['information_schema', 'DISKS'], '', false) > 0;
+
+	$strategy = flowview_dashboard_disk_strategy($has_disks, $is_local);
+
+	if ($strategy === 'disks') {
+		$disks = flowview_db_fetch_assoc('SELECT Disk, Path, Total, Used, Available
+			FROM information_schema.DISKS', false);
+
+		$disk = flowview_dashboard_pick_disk(is_array($disks) ? $disks : [], $datadir);
+
+		if ($disk !== null) {
+			return $disk;
+		}
+
+		$strategy = flowview_dashboard_disk_strategy(false, $is_local);
+	}
+
+	if ($strategy === 'local') {
+		$disk = flowview_dashboard_local_disk($datadir);
+
+		if ($disk !== null) {
+			return $disk;
+		}
+	}
+
+	return ['source' => 'none', 'path' => $datadir, 'total' => 0.0, 'free' => 0.0];
+}
+
+/**
+ * The severity of a disk by how full it is.
+ *
+ * @param float $used_percent
+ *
+ * @return string
+ */
+function flowview_dashboard_disk_severity(float $used_percent): string {
+	if ($used_percent > 90) {
+		return 'down';
+	}
+
+	return $used_percent > 80 ? 'warn' : 'up';
+}
+
+/**
+ * The Database Storage card.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_storage(bool $expanded): array {
+	$tables = flowview_dashboard_tables() ?? [];
+	$disk   = flowview_dashboard_disk();
+	$state  = 'none';
+
+	if ($disk['source'] === 'none') {
+		$html = flowview_dashboard_empty(__('The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host.', 'flowview'));
+	} else {
+		$used  = ($disk['total'] - $disk['free']) / $disk['total'] * 100;
+		$state = flowview_dashboard_disk_severity($used);
+		$html  = flowview_dashboard_bar($used, __('%s used of %s, %s free', flowview_dashboard_num($used, 1) . '%', flowview_dashboard_bytes($disk['total']), flowview_dashboard_bytes($disk['free']), 'flowview'), $state);
+	}
+
+	$size = 0.0;
+	$free = 0.0;
+
+	foreach ($tables as $table) {
+		$size += (float) $table['data_length'] + (float) $table['index_length'];
+		$free += strcasecmp((string) $table['engine'], 'InnoDB') === 0 ? (float) $table['data_free'] : 0.0;
+	}
+
+	$pairs = [
+		__('FlowView Data and Index', 'flowview') => html_escape(flowview_dashboard_bytes($size)),
+		__('InnoDB Free (data_free)', 'flowview') => html_escape(flowview_dashboard_bytes($free)),
+		__('Source', 'flowview')                  => html_escape($disk['source'] === 'disks' ? 'information_schema.DISKS' : ($disk['source'] === 'local' ? __('Local file system', 'flowview') : __('None', 'flowview'))),
+	];
+
+	if (flowview_dashboard_is_admin() && $disk['path'] !== '') {
+		$pairs[__('Data Directory', 'flowview')] = html_escape($disk['path']);
+	}
+
+	return ['state' => $state, 'body' => $html . flowview_dashboard_kv($pairs)];
+}
+
+/**
+ * How many of the Filters are materialized up to date, are being
+ * materialized and need it, as the Filters page shows them.
+ *
+ * @param array<mixed> $ids The enabled Filters
+ *
+ * @return array{current: int, running: int, required: int}
+ */
+function flowview_dashboard_materialization(array $ids): array {
+	$counts = ['current' => 0, 'running' => 0, 'required' => 0];
+
+	if (!cacti_sizeof($ids)) {
+		return $counts;
+	}
+
+	$cold          = flowview_get_cold_partitions(flowview_get_partition_tables());
+	$materializing = flowview_get_materializing_filters();
+	$requests      = flowview_get_running_requests();
+	$md5sums       = [];
+
+	foreach ($ids as $id) {
+		$md5sums[$id] = flowview_get_filter_md5sums($id);
+	}
+
+	$cached = flowview_get_cached_shard_tables_for($md5sums);
+
+	foreach ($ids as $id) {
+		$running = in_array($id, $materializing, true) || flowview_count_running_queries($md5sums[$id], $requests) > 0;
+
+		$counts[flowview_materialization_status($cached[$id]['nat'], $cached[$id]['non_nat'], $cold, $running)]++;
+	}
+
+	return $counts;
+}
+
+/**
+ * The Filters card.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_filters(bool $expanded): array {
+	if (!flowview_dashboard_has_table('plugin_flowview_queries')) {
+		return flowview_dashboard_unavailable(__('Filter information', 'flowview'));
+	}
+
+	$has_enabled = (bool) flowview_db_column_exists('plugin_flowview_queries', 'enabled', false);
+	$filters     = flowview_db_fetch_assoc('SELECT id' . ($has_enabled ? ', enabled' : '') . '
+		FROM plugin_flowview_queries');
+
+	$filters = is_array($filters) ? $filters : [];
+	$enabled = [];
+
+	foreach ($filters as $filter) {
+		if (($filter['enabled'] ?? 'on') == 'on') {
+			$enabled[] = (int) $filter['id'];
+		}
+	}
+
+	$tiles = [
+		['value' => flowview_dashboard_num(cacti_sizeof($filters)), 'label' => __('Filters', 'flowview')],
+		['value' => flowview_dashboard_num(cacti_sizeof($enabled)), 'label' => __('Enabled', 'flowview')],
+	];
+
+	$pairs = [];
+
+	if (flowview_dashboard_has_table('plugin_flowview_schedules')) {
+		$schedules = flowview_db_fetch_row("SELECT COUNT(*) AS total, SUM(enabled = 'on') AS enabled
+			FROM plugin_flowview_schedules");
+
+		$tiles[] = ['value' => (int) ($schedules['enabled'] ?? 0) . ' / ' . (int) ($schedules['total'] ?? 0), 'label' => __('Scheduled Reports', 'flowview')];
+
+		$last = flowview_db_fetch_row('SELECT s.title, s.lastsent, q.name
+			FROM plugin_flowview_schedules AS s
+			LEFT JOIN plugin_flowview_queries AS q
+			ON q.id = s.query_id
+			WHERE s.lastsent > 0
+			ORDER BY s.lastsent DESC
+			LIMIT 1');
+
+		$pairs[__('Last Report Sent', 'flowview')] = cacti_sizeof($last) ? html_escape($last['title'] . ' (' . ($last['name'] ?? '') . '), ' . flowview_dashboard_age((int) $last['lastsent'], time())) : html_escape(__('Never', 'flowview'));
+	}
+
+	$state = cacti_sizeof($filters) ? 'up' : 'none';
+
+	if (flowview_dashboard_has_table('parallel_database_query_shard_cache')) {
+		$counts = flowview_dashboard_materialization($enabled);
+		$state  = $counts['required'] > 0 ? 'warn' : $state;
+
+		$pairs[__('Materialization', 'flowview')] = flowview_dashboard_pill(__('Up to date: %d', $counts['current'], 'flowview'), 'up') . ' '
+			. flowview_dashboard_pill(__('Running: %d', $counts['running'], 'flowview'), $counts['running'] ? 'warn' : 'none') . ' '
+			. flowview_dashboard_pill(__('Required: %d', $counts['required'], 'flowview'), $counts['required'] ? 'down' : 'none');
+	}
+
+	$pairs[__('Manage', 'flowview')] = flowview_dashboard_admin_link(__('Filters', 'flowview'), 'flowview_filters.php');
+
+	return ['state' => $state, 'body' => flowview_dashboard_tiles($tiles) . flowview_dashboard_kv($pairs)];
+}
+
+/**
+ * Load the field lists that tell which template fields FlowView supports,
+ * when this request has not loaded them yet.
+ *
+ * @return void
+ */
+function flowview_dashboard_field_arrays(): void {
+	global $config, $flow_fieldids, $flow_fieldids_nat, $flow_fieldids_app;
+
+	if (!isset($flow_fieldids)) {
+		require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
+	}
+}
+
+/**
+ * The fields of a template, for its details.
+ *
+ * @param string $spec The column_spec of the template
+ *
+ * @return string
+ */
+function flowview_dashboard_template_fields(string $spec): string {
+	$fields = json_decode($spec, true);
+	$rows   = [];
+
+	foreach (is_array($fields) ? $fields : [] as $field) {
+		$key = $field['key'] ?? (int) ($field['field_id'] ?? 0);
+
+		$rows[] = [
+			html_escape((string) ($field['field_id'] ?? $key)),
+			html_escape((string) ($field['enterprise_number'] ?? 0)),
+			html_escape((string) ($field['name'] ?? '')),
+			html_escape((string) ($field['length'] ?? '')),
+			get_colored_field_column($key),
+		];
+	}
+
+	return flowview_dashboard_table(['>' . __('Field ID', 'flowview'), '>' . __('Enterprise', 'flowview'), __('Name', 'flowview'), '>' . __('Length', 'flowview'), __('Supported', 'flowview')], $rows, __('No fields', 'flowview'));
+}
+
+/**
+ * The Templates card: the templates each exporter sent, with their fields.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_templates(bool $expanded): array {
+	if (!flowview_dashboard_has_table('plugin_flowview_device_templates')) {
+		return flowview_dashboard_unavailable(__('Template information', 'flowview'));
+	}
+
+	$columns = ['device_id', 'ex_addr', 'template_id', 'supported', 'column_spec', 'UNIX_TIMESTAMP(last_updated) AS last_updated'];
+	$order   = ['ex_addr', 'template_id'];
+
+	foreach (['has_app', 'domain_id', 'options'] as $column) {
+		if (flowview_db_column_exists('plugin_flowview_device_templates', $column, false)) {
+			$columns[] = $column;
+		}
+	}
+
+	if (in_array('domain_id', $columns, true)) {
+		$order = ['ex_addr', 'domain_id', 'template_id'];
+	}
+
+	$templates = flowview_db_fetch_assoc('SELECT ' . implode(', ', $columns) . '
+		FROM plugin_flowview_device_templates
+		ORDER BY ' . implode(', ', $order));
+
+	flowview_dashboard_field_arrays();
+
+	$now  = time();
+	$rows = [];
+	$sevs = [];
+
+	foreach (is_array($templates) ? $templates : [] as $template) {
+		$options   = !empty($template['options']);
+		$supported = $options || !empty($template['supported']);
+		$fields    = json_decode((string) $template['column_spec'], true);
+		$sevs[]    = $supported ? 'up' : 'warn';
+
+		$rows[] = [
+			html_escape($template['ex_addr']),
+			isset($template['domain_id']) ? flowview_dashboard_num((int) $template['domain_id']) : '-',
+			flowview_dashboard_num((int) $template['template_id']),
+			html_escape($options ? __('Options', 'flowview') : __('Data', 'flowview')),
+			$options ? flowview_dashboard_pill(__('N/A', 'flowview'), 'none') : flowview_dashboard_pill(!empty($template['supported']) ? __('Supported', 'flowview') : __('Not Supported', 'flowview'), $supported ? 'up' : 'warn'),
+			isset($template['has_app']) ? html_escape($template['has_app'] ? __('Yes', 'flowview') : __('No', 'flowview')) : '-',
+			'<details><summary>' . flowview_dashboard_num(is_array($fields) ? cacti_sizeof($fields) : 0) . '</summary>' . flowview_dashboard_template_fields((string) $template['column_spec']) . '</details>',
+			html_escape(flowview_dashboard_age((int) $template['last_updated'], $now)),
+		];
+	}
+
+	return [
+		'state' => flowview_dashboard_worst($sevs),
+		'body'  => flowview_dashboard_table(
+			[__('Exporter', 'flowview'), '>' . __('Domain', 'flowview'), '>' . __('Template', 'flowview'), __('Type', 'flowview'), __('Supported', 'flowview'), __('Application', 'flowview'), '>' . __('Fields', 'flowview'), '>' . __('Updated', 'flowview')],
+			$rows,
+			__('No templates have been received yet.', 'flowview')
+		),
+	];
+}
+
+/**
+ * The sampling and interface names each exporter told about in its options
+ * records, by exporter.
+ *
+ * @param array<mixed> $sampling   Rows of plugin_flowview_exporter_sampling
+ * @param array<mixed> $interfaces Interface counts of plugin_flowview_exporter_interfaces
+ *
+ * @return array<mixed>
+ */
+function flowview_dashboard_options_rows(array $sampling, array $interfaces): array {
+	$rows = [];
+
+	foreach (array_merge($sampling, $interfaces) as $row) {
+		$key = $row['device_id'] . '|' . $row['ex_addr'];
+
+		$rows[$key] ??= ['ex_addr' => (string) $row['ex_addr'], 'sampling' => [], 'interfaces' => 0, 'last_seen' => 0];
+
+		if (isset($row['sampling_interval'])) {
+			$algorithm = match ((int) $row['sampling_algorithm']) {
+				1       => ' ' . __('deterministic', 'flowview'),
+				2       => ' ' . __('random', 'flowview'),
+				default => '',
+			};
+
+			$rows[$key]['sampling'][] = '1:' . (int) $row['sampling_interval'] . $algorithm;
+		} else {
+			$rows[$key]['interfaces'] = (int) $row['interfaces'];
+		}
+
+		$rows[$key]['last_seen'] = max($rows[$key]['last_seen'], (int) $row['last_seen']);
+	}
+
+	return array_values($rows);
+}
+
+/**
+ * The Exporter Options card.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_options(bool $expanded): array {
+	$has_sampling   = flowview_dashboard_has_table('plugin_flowview_exporter_sampling');
+	$has_interfaces = flowview_dashboard_has_table('plugin_flowview_exporter_interfaces');
+
+	if (!$has_sampling && !$has_interfaces) {
+		return flowview_dashboard_unavailable(__('Exporter options information', 'flowview'));
+	}
+
+	$sampling   = [];
+	$interfaces = [];
+
+	if ($has_sampling) {
+		$sampling = flowview_db_fetch_assoc('SELECT device_id, ex_addr, sampling_interval, sampling_algorithm, UNIX_TIMESTAMP(last_seen) AS last_seen
+			FROM plugin_flowview_exporter_sampling
+			ORDER BY ex_addr, domain_id, selector_id');
+	}
+
+	if ($has_interfaces) {
+		$interfaces = flowview_db_fetch_assoc('SELECT device_id, ex_addr, COUNT(*) AS interfaces, MAX(UNIX_TIMESTAMP(last_seen)) AS last_seen
+			FROM plugin_flowview_exporter_interfaces
+			GROUP BY device_id, ex_addr');
+	}
+
+	$now  = time();
+	$rows = [];
+
+	foreach (flowview_dashboard_options_rows(is_array($sampling) ? $sampling : [], is_array($interfaces) ? $interfaces : []) as $row) {
+		$rows[] = [
+			html_escape($row['ex_addr']),
+			cacti_sizeof($row['sampling']) ? html_escape(implode(', ', array_unique($row['sampling']))) : html_escape(__('Unsampled', 'flowview')),
+			flowview_dashboard_num($row['interfaces']),
+			html_escape(flowview_dashboard_age($row['last_seen'], $now)),
+		];
+	}
+
+	return [
+		'state' => 'none',
+		'body'  => flowview_dashboard_table([__('Exporter', 'flowview'), __('Sampling', 'flowview'), '>' . __('Interface Names', 'flowview'), '>' . __('Last Seen', 'flowview')], $rows, __('No exporter options have been learned yet.', 'flowview')),
+	];
+}
+
+/* ---- registry, chrome and layout ---- */
+
+/**
+ * The card registry: title, column span (out of 8) and whether the card
+ * clips with a "show more" control, in the default order.
+ *
+ * @return array<string, array{title: string, span: int, expandable: bool}>
+ */
+function flowview_dashboard_card_meta(): array {
+	return [
+		'listeners'  => ['title' => __('Collection / Listeners', 'flowview'), 'span' => 8, 'expandable' => true],
+		'rates'      => ['title' => __('Data Rates', 'flowview'),             'span' => 4, 'expandable' => false],
+		'storage'    => ['title' => __('Database Storage', 'flowview'),       'span' => 4, 'expandable' => false],
+		'streams'    => ['title' => __('Exporters', 'flowview'),              'span' => 8, 'expandable' => true],
+		'partitions' => ['title' => __('Raw Partitions', 'flowview'),         'span' => 4, 'expandable' => true],
+		'tables'     => ['title' => __('Table Sizes', 'flowview'),            'span' => 4, 'expandable' => true],
+		'filters'    => ['title' => __('Filters', 'flowview'),                'span' => 4, 'expandable' => false],
+		'options'    => ['title' => __('Exporter Options', 'flowview'),       'span' => 4, 'expandable' => true],
+		'templates'  => ['title' => __('Templates', 'flowview'),              'span' => 8, 'expandable' => true],
+	];
+}
+
+/**
+ * The card keys, in the default order.
+ *
+ * @return string[]
+ */
+function flowview_dashboard_available_cards(): array {
+	return array_keys(flowview_dashboard_card_meta());
+}
+
+/**
+ * Render the shared card chrome around a body: the drag handle, the title,
+ * the tools and the severity accent, the .cc* contract of js/cards.js.
+ *
+ * @param string $key        The card identifier
+ * @param string $title      The card title
+ * @param int    $span       The column span (out of 8)
+ * @param bool   $expandable Whether the card clips with a "show more" control
+ * @param bool   $expanded   Whether it opens expanded
+ * @param string $state      Header severity accent (up, warn, down or none)
+ * @param string $body       The card body HTML
+ *
+ * @return string
+ */
+function flowview_dashboard_card_chrome(string $key, string $title, int $span, bool $expandable, bool $expanded, string $state, string $body): string {
+	$tools = '';
+
+	if ($expandable) {
+		$tools .= '<button type="button" class="ccTool" data-tool="expand" aria-label="' . __esc('Show more', 'flowview') . '" title="' . __esc('Show more', 'flowview') . '"><i class="fas fa-chevron-down" aria-hidden="true"></i></button>';
+		$tools .= '<button type="button" class="ccTool" data-tool="collapse" aria-label="' . __esc('Show less', 'flowview') . '" title="' . __esc('Show less', 'flowview') . '"><i class="fas fa-chevron-up" aria-hidden="true"></i></button>';
+	}
+
+	$tools .= '<button type="button" class="ccTool" data-tool="maximize" aria-label="' . __esc('Open in a dialog', 'flowview') . '" title="' . __esc('Open in a dialog', 'flowview') . '"><i class="fas fa-window-maximize" aria-hidden="true"></i></button>';
+	$tools .= '<button type="button" class="ccTool" data-tool="refresh" aria-label="' . __esc('Refresh', 'flowview') . '" title="' . __esc('Refresh', 'flowview') . '"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>';
+	$tools .= '<button type="button" class="ccTool" data-tool="remove" aria-label="' . __esc('Remove from page', 'flowview') . '" title="' . __esc('Remove from page', 'flowview') . '"><i class="fas fa-times" aria-hidden="true"></i></button>';
+
+	$classes = 'ccCard ccW' . $span . ($expandable ? ' ccCardExpandable' : '') . ($expanded ? ' ccCardExpanded' : '');
+
+	return '<section class="' . $classes . '" data-card="' . html_escape($key) . '" data-severity="' . flowview_dashboard_severity($state) . '"'
+		. ($expandable ? ' data-expandable="1"' : '')
+		. ' data-expanded="' . ($expanded ? '1' : '0') . '">'
+		. '<header class="ccCardHeader">'
+		. '<button type="button" class="ccDrag" aria-label="' . __esc('Drag to reorder card', 'flowview') . '"><i class="fas fa-bars" aria-hidden="true"></i></button>'
+		. '<h2 class="ccTitle">' . html_escape($title) . '</h2>'
+		. '<span class="ccTools">' . $tools . '</span>'
+		. '</header>'
+		. '<div class="ccCardBody">' . $body . '</div>'
+		. '</section>';
+}
+
+/**
+ * Render a complete card.
+ *
+ * @param string $key
+ * @param bool   $expanded
+ *
+ * @return string The card HTML, or '' for an unknown key
+ */
+function flowview_dashboard_render_card(string $key, bool $expanded = false): string {
+	$meta = flowview_dashboard_card_meta();
+
+	if (!isset($meta[$key])) {
+		return '';
+	}
+
+	$card = call_user_func('flowview_dashboard_card_' . $key, $expanded);
+
+	return flowview_dashboard_card_chrome($key, $meta[$key]['title'], $meta[$key]['span'], $meta[$key]['expandable'], $expanded, $card['state'], $card['body']);
+}
+
+/**
+ * Keep the known cards of a layout, each once, and their expanded state.
+ *
+ * @param mixed $layout The decoded layout
+ *
+ * @return array{order: string[], expanded: array<string, bool>}|null null when it is not a layout
+ */
+function flowview_dashboard_layout_normalize(mixed $layout): ?array {
+	if (!is_array($layout) || !isset($layout['order']) || !is_array($layout['order'])) {
+		return null;
+	}
+
+	$available = flowview_dashboard_available_cards();
+	$order     = [];
+	$expanded  = [];
+
+	foreach ($layout['order'] as $key) {
+		if (is_string($key) && in_array($key, $available, true) && !in_array($key, $order, true)) {
+			$order[] = $key;
+		}
+	}
+
+	foreach (is_array($layout['expanded'] ?? null) ? $layout['expanded'] : [] as $key => $on) {
+		if ($on && is_string($key) && in_array($key, $available, true)) {
+			$expanded[$key] = true;
+		}
+	}
+
+	return ['order' => $order, 'expanded' => $expanded];
+}
+
+/**
+ * The current user's layout.  Without a saved one every card shows, in the
+ * default order.
+ *
+ * @return array{order: string[], expanded: array<string, bool>}
+ */
+function flowview_dashboard_layout(): array {
+	$layout = flowview_dashboard_layout_normalize(json_decode((string) read_user_setting('flowview_dashboard_layout', '', true), true));
+
+	return $layout ?? ['order' => flowview_dashboard_available_cards(), 'expanded' => []];
+}
+
+/**
+ * Whether a request may change something: a POST with a valid CSRF token.
+ *
+ * @return bool
+ */
+function flowview_dashboard_valid_post(): bool {
+	return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && function_exists('csrf_check') && csrf_check(false);
+}
+
+/**
+ * AJAX: save the posted layout for the current user, kept to the known cards.
+ *
+ * @return string A JSON status document
+ */
+function flowview_dashboard_layout_save(): string {
+	if (!flowview_dashboard_valid_post()) {
+		return (string) json_encode(['error' => __('Invalid request. Please try again.', 'flowview')]);
+	}
+
+	$posted = isset_request_var('layout') ? (string) get_nfilter_request_var('layout') : '';
+
+	if (strlen($posted) > FLOWVIEW_DASHBOARD_LAYOUT_MAX) {
+		return (string) json_encode(['error' => __('The layout is too large to save.', 'flowview')]);
+	}
+
+	$layout = flowview_dashboard_layout_normalize(json_decode($posted, true)) ?? ['order' => [], 'expanded' => []];
+
+	set_user_setting('flowview_dashboard_layout', json_encode($layout));
+
+	return (string) json_encode(['ok' => true]);
+}
+
+/**
+ * The refresh intervals offered, in seconds, with their names.
+ *
+ * @return array<int, string>
+ */
+function flowview_dashboard_refresh_intervals(): array {
+	global $page_refresh_interval;
+
+	if (is_array($page_refresh_interval) && cacti_sizeof($page_refresh_interval)) {
+		return $page_refresh_interval;
+	}
+
+	return [30 => __('30 Seconds', 'flowview'), 60 => __('1 Minute', 'flowview'), 300 => __('5 Minutes', 'flowview')];
+}
+
+/**
+ * AJAX: save the posted auto-refresh interval for the current user, one that
+ * is offered (0 is off).
+ *
+ * @return string A JSON status document
+ */
+function flowview_dashboard_refresh_save(): string {
+	if (!flowview_dashboard_valid_post()) {
+		return (string) json_encode(['error' => __('Invalid request. Please try again.', 'flowview')]);
+	}
+
+	$posted    = isset_request_var('refresh') ? (string) get_nfilter_request_var('refresh') : '';
+	$allowed   = array_map('intval', array_keys(flowview_dashboard_refresh_intervals()));
+	$allowed[] = 0;
+
+	if (!preg_match('/^[0-9]+$/', $posted) || !in_array((int) $posted, $allowed, true)) {
+		return (string) json_encode(['error' => __('Invalid refresh interval.', 'flowview')]);
+	}
+
+	set_user_setting('flowview_dashboard_refresh', (int) $posted);
+
+	return (string) json_encode(['ok' => true]);
+}
+
+/**
+ * AJAX: render one card, to add it from the catalogue or refresh it.
+ *
+ * @return string A JSON document with the card key and its HTML
+ */
+function flowview_dashboard_card_ajax(): string {
+	if (!flowview_dashboard_valid_post()) {
+		return (string) json_encode(['error' => __('Invalid request. Please try again.', 'flowview')]);
+	}
+
+	$key = isset_request_var('card') ? (string) get_nfilter_request_var('card') : '';
+
+	if (!in_array($key, flowview_dashboard_available_cards(), true)) {
+		return (string) json_encode(['error' => __('Unknown card.', 'flowview')]);
+	}
+
+	$expanded = isset_request_var('expanded') && get_nfilter_request_var('expanded') === '1';
+
+	return (string) json_encode(['card' => $key, 'html' => flowview_dashboard_render_card($key, $expanded)]);
+}
+
+/**
+ * Render the Dashboard: the toolbar, the cards of the user's layout, the
+ * dialog the cards maximize into and the catalogue of cards to add.
+ *
+ * @return void
+ */
+function flowview_dashboard(): void {
+	global $config;
+
+	$current = (int) read_user_setting('flowview_dashboard_refresh', 0);
+	$page    = $config['url_path'] . 'plugins/flowview/flowview.php?action=dashboard&header=false';
+	$meta    = flowview_dashboard_card_meta();
+	$layout  = flowview_dashboard_layout();
+	$absent  = array_values(array_diff(flowview_dashboard_available_cards(), $layout['order']));
+
+	// Cacti 1.2.32 and later ship the card API and load it with every page
+	// @codeCoverageIgnoreStart
+	if (!file_exists($config['base_path'] . '/include/css/cards.css')) {
+		print get_md5_include_css('plugins/flowview/css/cards.css');
+	}
+
+	if (!file_exists($config['base_path'] . '/include/css/card-widgets.css')) {
+		print get_md5_include_css('plugins/flowview/css/card-widgets.css');
+	}
+
+	if (!file_exists($config['base_path'] . '/include/js/cards.js')) {
+		print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . $config['url_path'] . 'plugins/flowview/js/cards.js?v=' . filemtime($config['base_path'] . '/plugins/flowview/js/cards.js') . '"></script>';
+	}
+	// @codeCoverageIgnoreEnd
+
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . $config['url_path'] . 'plugins/flowview/js/flowview_dashboard.js?v=' . filemtime($config['base_path'] . '/plugins/flowview/js/flowview_dashboard.js') . '"></script>';
+
+	if ($current > 0 && function_exists('set_page_refresh')) {
+		set_page_refresh(['seconds' => $current, 'page' => $page, 'logout' => 'false']);
+	}
+
+	print '<div class="ccToolbar">';
+	print '<label class="ccToolbarLabel" for="flowview_dashboard_add">' . __esc('Add card', 'flowview') . '</label>';
+	print '<select id="flowview_dashboard_add" class="ccAdd"><option value="">' . __esc('Add a card…', 'flowview') . '</option>';
+
+	foreach ($absent as $key) {
+		print '<option value="' . html_escape($key) . '">' . html_escape($meta[$key]['title']) . '</option>';
+	}
+
+	print '</select>';
+	print '<div class="ccRefresh">';
+	print '<label class="ccToolbarLabel" for="flowview_dashboard_refresh">' . __esc('Refresh', 'flowview') . '</label>';
+	print '<select id="flowview_dashboard_refresh" class="ccRefreshInterval">';
+	print '<option value="0"' . ($current == 0 ? ' selected' : '') . '>' . __esc('No Refresh', 'flowview') . '</option>';
+
+	foreach (flowview_dashboard_refresh_intervals() as $seconds => $name) {
+		if ((int) $seconds > 0) {
+			print '<option value="' . (int) $seconds . '"' . ($current == $seconds ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+		}
+	}
+
+	print '</select>';
+	print '<button type="button" id="flowview_dashboard_refresh_now" class="ccTool" aria-label="' . __esc('Refresh', 'flowview') . '" title="' . __esc('Refresh', 'flowview') . '"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>';
+	print '</div>';
+	print '<span class="flowviewDashSaveStatus" role="status" aria-live="polite" hidden></span>';
+	print '</div>';
+
+	print '<div id="flowview_dashboard" class="ccGrid" data-page="flowview.php" data-reload="flowview.php?action=dashboard">';
+
+	foreach ($layout['order'] as $key) {
+		print flowview_dashboard_render_card($key, !empty($layout['expanded'][$key]));
+	}
+
+	print '</div>';
+	print '<div id="flowview_dashboard_dialog" style="display:none"></div>';
+
+	// JSON_HEX_* keeps a card title from breaking out of the inline script
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . '>var flowviewDashCatalog = ' . json_encode(array_map(fn ($card) => $card['title'], $meta), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '; initFlowviewDashboard();</script>';
+}
