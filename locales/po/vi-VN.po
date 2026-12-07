@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Vietnamese <https://translate.cacti.net/projects/cacti/flowview/vi/>\n"
@@ -734,6 +734,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Nhấp vào 'Tiếp tục' để bật các Trình lắng nghe NetFlow sau. Sau đó, Cacti sẽ thử khởi động lại dịch vụ Flow-Capture của bạn."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Nhấp vào 'Tiếp tục' để bật các Trình lắng nghe NetFlow sau. Sau đó, Cacti sẽ thử khởi động lại dịch vụ Flow-Capture của bạn."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Bạn phải chọn ít nhất một Listener."
 
@@ -748,6 +754,12 @@ msgstr "Lưu thành công.  Flowview Listener đã được lưu và dịch vụ
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Lưu thành công.  Flowview Listener đã được lưu.  Tuy nhiên, dịch vụ thu thập luồng không chạy."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Trình nghe để sử dụng cho Bộ lọc."
 
 #: flowview_devices.php
 #, php-format
@@ -1225,6 +1237,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Nếu plugin Thold đã được cài đặt, bạn có thể chọn một Danh sách thông báo"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Báo cáo sẽ được gửi đến sau khi hoàn tất."
 
@@ -1265,6 +1282,11 @@ msgstr "Bạn phải chọn ít nhất một Bộ lọc."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2669,6 +2691,10 @@ msgid "Not Supported"
 msgstr "Không được hỗ trợ"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Nhanh, không an toàn khi gặp sự cố)"
 
@@ -3222,10 +3248,6 @@ msgstr "Bộ lọc đã được cập nhật"
 #: setup.php
 msgid "Import/Export"
 msgstr "Nhập vào/Xuất ra"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
