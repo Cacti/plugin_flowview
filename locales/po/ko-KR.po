@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 22:53-0500\n"
+"POT-Creation-Date: 2026-12-07 09:53-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/flowview/ko/>\n"
@@ -69,7 +69,7 @@ msgstr "AS 세트"
 msgid "Route Set"
 msgstr "경로 집합"
 
-#: flowview_databases.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Domain"
 msgstr "도메인"
 
@@ -121,7 +121,7 @@ msgstr "비고"
 msgid "Last Modified"
 msgstr "마지막으로 수정된"
 
-#: flowview_databases.php includes/arrays.php
+#: flowview_databases.php includes/arrays.php includes/dashboard.php
 msgid "Source"
 msgstr "출처"
 
@@ -181,7 +181,7 @@ msgstr "이메일"
 msgid "Address"
 msgstr "주소"
 
-#: flowview_databases.php flowview_devices.php
+#: flowview_databases.php flowview_devices.php includes/dashboard.php
 msgid "Status"
 msgstr "상태"
 
@@ -713,6 +713,7 @@ msgid "UDP Protocol"
 msgstr "UDP 프로토콜"
 
 #: flowview_devices.php flowview_filters.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Enabled"
 msgstr "활성화"
 
@@ -770,15 +771,15 @@ msgstr "리스너 [편집: %s]"
 msgid "Listener [new]"
 msgstr "리스너 [신규]"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Name"
 msgstr "이름"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Version"
 msgstr "버전"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
 msgstr "템플릿"
 
@@ -788,6 +789,16 @@ msgstr ""
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy
+#| msgid "Cacti Flowview"
+msgid "Cacti Device"
+msgstr "선인장 Flowview"
+
+#: flowview_devices.php
+msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
 msgstr ""
 
 #: flowview_devices.php
@@ -823,7 +834,7 @@ msgstr "익스포터 주소"
 msgid "All"
 msgstr "모두"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Template"
 msgstr "템플릿"
 
@@ -831,15 +842,21 @@ msgstr "템플릿"
 msgid "Template ID"
 msgstr "템플릿 ID"
 
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "AS Type"
+msgid "Type"
+msgstr "유형"
+
 #: flowview_devices.php
 msgid "Field Name"
 msgstr "필드 이름"
 
-#: flowview_devices.php includes/functions.php
+#: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
 msgstr "지원"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
 msgstr "필드 ID"
 
@@ -847,13 +864,26 @@ msgstr "필드 ID"
 msgid "Field Type"
 msgstr "필드 유형"
 
-#: flowview_devices.php
+#: flowview_devices.php includes/dashboard.php
 msgid "Length"
 msgstr "길이"
 
 #: flowview_devices.php
 msgid "Unpack"
 msgstr "풀고"
+
+#: flowview_devices.php includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data"
+msgstr "데이터베이스"
+
+#: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
+#: nbar_report.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Options"
+msgstr "(작업)"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -915,7 +945,8 @@ msgstr "관찰 중인 트래픽 흐름 버전입니다."
 msgid "The maximum update time from all streams being collected.  This value is updated every 5 minutes."
 msgstr "수집되는 모든 스트림의 최대 업데이트 시간입니다.  이 값은 5분마다 업데이트됩니다."
 
-#: flowview_devices.php flowview_schedules.php includes/functions.php
+#: flowview_devices.php flowview_schedules.php includes/dashboard.php
+#: includes/functions.php
 msgid "None"
 msgstr "없음"
 
@@ -924,6 +955,7 @@ msgid "No Connections"
 msgstr "연결 없음"
 
 #: flowview_devices.php includes/arrays.php includes/functions.php
+#: includes/interfaces.php
 msgid "N/A"
 msgstr "N/A"
 
@@ -1034,7 +1066,7 @@ msgstr "플로우 필터"
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "FlowView 필터 [장치를 먼저 추가]"
 
-#: flowview_filters.php setup.php
+#: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
 msgstr "필터"
 
@@ -1058,7 +1090,7 @@ msgstr "ID"
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
 msgstr ""
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
 msgstr "구체화"
 
@@ -1066,7 +1098,7 @@ msgstr "구체화"
 msgid "Materialization pre-computes the results of a Filter for each flow partition, with NAT on and off, and stores them in the Parallel Query cache, so reports over older data open quickly.  New partitions are materialized automatically once they stop receiving flows.  Required means partitions that have rotated are not materialized yet, Running means a materialization is in progress, and Up to date means every rotated partition is materialized.  Running: N is how many queries of the Filter are working now.  The partition still receiving flows is not materialized, so it does not count."
 msgstr "구체화(Materialization)는 각 플로우 파티션에 대해 NAT 활성 및 비활성 상태로 필터 결과를 미리 계산하여 병렬 쿼리 캐시에 저장하므로 이전 데이터에 대한 보고서가 빠르게 열립니다. 새 파티션은 플로우 수신이 중단되면 자동으로 구체화됩니다. '필요(Required)'는 순환(rotated)된 파티션이 아직 구체화되지 않았음을 의미하고, '실행 중(Running)'은 구체화가 진행 중임을 의미하며, '최신 상태(Up to date)'는 순환된 모든 파티션이 구체화되었음을 의미합니다. '실행 중: N'은 현재 작업 중인 필터의 쿼리 수입니다. 아직 플로우를 수신 중인 파티션은 구체화되지 않으므로 집계되지 않습니다."
 
-#: flowview_filters.php includes/arrays.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Listener"
 msgstr "경청자"
 
@@ -1090,7 +1122,7 @@ msgstr "비-NAT 샤드"
 msgid "The number of partitions of this Filter that are stored in the Parallel Query cache with NAT off."
 msgstr "NAT가 꺼진 상태로 병렬 쿼리 캐시에 저장된 이 필터의 파티션 수입니다."
 
-#: flowview_filters.php
+#: flowview_filters.php includes/dashboard.php
 msgid "Partitions"
 msgstr "파티션"
 
@@ -1107,10 +1139,12 @@ msgid "Resolution"
 msgstr "해상도"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "Yes"
 msgstr "예"
 
 #: flowview_filters.php flowview_schedules.php includes/arrays.php
+#: includes/dashboard.php
 msgid "No"
 msgstr "아니오"
 
@@ -1435,7 +1469,11 @@ msgstr "FlowView Listener"
 msgid "Cisco Apps (NBAR)"
 msgstr ""
 
-#: flowview_sections.php
+#: flowview_sections.php setup.php
+msgid "Dashboard"
+msgstr "대시보드"
+
+#: flowview_sections.php setup.php
 #, fuzzy
 #| msgid "Report"
 msgid "Flow Reports"
@@ -1575,8 +1613,8 @@ msgstr "목적지 접두사"
 msgid "Source/Destination Prefix"
 msgstr "출발지 / 목적지 접두사"
 
-#: includes/arrays.php includes/functions.php nbar_conversations.php
-#: nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
+#: nbar_conversations.php nbar_report.php
 msgid "Application"
 msgstr ""
 
@@ -1686,7 +1724,7 @@ msgstr "시작 시간"
 msgid "End Time"
 msgstr "종료시간"
 
-#: includes/arrays.php
+#: includes/arrays.php includes/dashboard.php
 msgid "Active"
 msgstr "활성화"
 
@@ -1912,11 +1950,23 @@ msgid "All Protocols"
 msgstr "모든 프로토콜"
 
 #: includes/arrays.php
+#, fuzzy
+#| msgid "All Protocols"
+msgid "Exclude Protocols"
+msgstr "모든 프로토콜"
+
+#: includes/arrays.php
+msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
+msgstr ""
+
+#: includes/arrays.php
 msgid "TCP Flags"
 msgstr "TCP 플래그"
 
 #: includes/arrays.php
-msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+#, fuzzy
+#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
+msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 검색 할 TCP 플래그입니다. 쉼표로 구분 된 TCP 플래그 목록 일 수 있습니다"
 
 #: includes/arrays.php
@@ -1924,11 +1974,15 @@ msgid "TOS Fields"
 msgstr "서비스 약관"
 
 #: includes/arrays.php
-msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+#, fuzzy
+#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
+msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 검색 할 TOS 필드입니다. 쉼표로 구분 된 TOS 필드 목록 일 수 있습니다"
 
 #: includes/arrays.php
-msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
 msgstr "필터에서 선택한 소스 IP를 필터링합니다. 쉼표로 구분 된 IPv4 또는 IPv6 주소 목록 또는 쉼표로 구분 된 IPv4 또는 IPv6 주소 범위 목록 (예 : 192.168.1.0/24) 일 수 있습니다."
 
 #: includes/arrays.php
@@ -1936,7 +1990,9 @@ msgid "Source Ports"
 msgstr "소스 포트"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+#, fuzzy
+#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
+msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 선택한 소스 포트를 필터링합니다. 쉼표로 구분 된 소스 포트 목록 일 수 있습니다."
 
 #: includes/arrays.php
@@ -1944,15 +2000,21 @@ msgid "Source Interface"
 msgstr "소스 인터페이스"
 
 #: includes/arrays.php
-msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+#, fuzzy
+#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
+msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 소스 인터페이스를 선택하여 필터링합니다. 쉼표로 구분 된 소스 인터페이스 목록 일 수 있습니다"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 대상 AS를 선택하여 필터링합니다. 소스 AS의 쉼표로 구분 된 목록 일 수 있습니다"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+#, fuzzy
+#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
+msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
 msgstr "필터에서 선택한 대상 IP를 필터링합니다. 쉼표로 구분 된 IPv4 또는 IPv6 주소 목록 또는 쉼표로 구분 된 IPv4 또는 IPv6 주소 범위 목록 (예 : 192.168.1.0/24) 일 수 있습니다."
 
 #: includes/arrays.php
@@ -1960,7 +2022,9 @@ msgid "Dest Ports"
 msgstr "목적지 항구"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+#, fuzzy
+#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
+msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 선택한 대상 포트를 필터링합니다. 쉼표로 구분 된 대상 포트 목록 일 수 있습니다."
 
 #: includes/arrays.php
@@ -1968,7 +2032,9 @@ msgid "Dest Interface"
 msgstr "목적지 인터페이스"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+#, fuzzy
+#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
+msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 대상 인터페이스를 선택하여 필터링합니다. 쉼표로 구분 된 대상 인터페이스 목록 일 수 있습니다."
 
 #: includes/arrays.php includes/functions.php
@@ -1976,7 +2042,9 @@ msgid "Dest AS"
 msgstr "목적지"
 
 #: includes/arrays.php
-msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+#, fuzzy
+#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
+msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
 msgstr "필터에서 대상 AS를 선택하여 필터링합니다. Destimation AS의 쉼표로 구분 된 목록 일 수 있습니다"
 
 #: includes/arrays.php
@@ -2078,6 +2146,556 @@ msgstr "역할"
 #: includes/arrays.php
 msgid "Persons"
 msgstr "인원"
+
+#: includes/dashboard.php
+msgid "Never"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d sec ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours ago"
+msgstr "%d 시간"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%d days ago"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s is not available yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Listener information"
+msgstr "목적지"
+
+#: includes/dashboard.php includes/nbar_feed_status.php
+msgid "Receiving"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Degraded"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Use NAT Data"
+msgid "No Data"
+msgstr "NAT 데이터 사용"
+
+#: includes/dashboard.php setup.php
+msgid "Disabled"
+msgstr "비활성화"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Running"
+msgstr "실행 중"
+
+#: includes/dashboard.php
+msgid "Stopped"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Listener Name"
+msgid "Listeners Enabled"
+msgstr "경청자"
+
+#: includes/dashboard.php
+msgid "Collectors Running"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporters"
+msgstr "내보내기"
+
+#: includes/dashboard.php
+msgid "Records/s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "Collector"
+msgstr "컬렉션 Medhod"
+
+#: includes/dashboard.php
+msgid "Decode Errors"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Updated"
+msgid "Last Data"
+msgstr "수정일"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Packets"
+msgid "Packets/s"
+msgstr "패킷"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Protocol"
+msgid "Protocol/Port"
+msgstr "프로토콜"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Templates"
+msgid "Unknown Templates"
+msgstr "템플릿"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No Listeners are defined yet."
+msgstr "필터에 사용할 리스너입니다."
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Bytes"
+msgid "Bytes/s"
+msgstr "바이트"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Export"
+msgid "Exporter"
+msgstr "내보내기"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Seen"
+msgstr "마지막 전송"
+
+#: includes/dashboard.php
+msgid "No Exporters have sent flows yet."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Rate information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+msgid "Flows stored per day, last 7 days (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Flows stored per hour, last 24 hours (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows"
+msgid "Flows/s"
+msgstr "흐름"
+
+#: includes/dashboard.php
+msgid "Active Exporters"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The collector statistics are not available until the FlowView upgrade has added them."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Partition information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+msgid "There are no raw flow partitions yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Rows (estimated)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Oldest"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Newest"
+msgstr ""
+
+#: includes/dashboard.php setup.php
+#, php-format
+msgid "%d Days"
+msgstr "%d일"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Retention"
+msgstr "목적지"
+
+#: includes/dashboard.php setup.php
+msgid "Daily"
+msgstr "매일"
+
+#: includes/dashboard.php setup.php
+msgid "Hourly"
+msgstr "매시간"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Partitioning"
+msgstr "파티션"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Largest Partitions"
+msgstr "파티션"
+
+#: includes/dashboard.php
+msgid "Rows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Table information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Raw Partitions"
+msgstr "파티션"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Materialize"
+msgid "Materialized and Cache"
+msgstr "구체화"
+
+#: includes/dashboard.php
+msgid "IRR and Registries"
+msgstr ""
+
+#: includes/dashboard.php includes/nbar_chart.php
+msgid "Other"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Largest Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no FlowView tables yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "FlowView Data and Index"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "InnoDB Free (data_free)"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Local file system"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+msgid "Data Directory"
+msgstr "디렉토리"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Filter information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "Scheduled Reports"
+msgstr "예약된 보고서: [신규]"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Last Sent"
+msgid "Last Report Sent"
+msgstr "마지막 전송"
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Up to date"
+msgid "Up to date: %d"
+msgstr "최신 상태"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Queued: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Running: %s"
+msgid "Running: %d"
+msgstr "실행 중: %s"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Failed: %d"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Required"
+msgid "Required: %d"
+msgstr "필수"
+
+#: includes/dashboard.php
+msgid "Manage"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Enterprise"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "No fields"
+msgstr "서비스 약관"
+
+#: includes/dashboard.php
+msgid "Learned"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Used"
+msgstr "-미해결-"
+
+#: includes/dashboard.php includes/functions.php
+msgid "Not Supported"
+msgstr "지원되지 않음"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Template information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "TOS Fields"
+msgid "Fields"
+msgstr "서비스 약관"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Updated"
+msgstr "업데이트된 시간"
+
+#: includes/dashboard.php
+msgid "No templates have been received yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "deterministic"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "random"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Exporter options information"
+msgstr "목적지"
+
+#: includes/dashboard.php
+msgid "Unsampled"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Interface"
+msgid "Interface Names"
+msgstr "인터페이스"
+
+#: includes/dashboard.php
+msgid "No exporter options have been learned yet."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Select a Listener"
+msgid "Collection / Listeners"
+msgstr "보고서 인쇄"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Data Rates"
+msgstr "데이터베이스"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Databases"
+msgid "Database Storage"
+msgstr "데이터베이스"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Table Sizes"
+msgstr "테이블"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Charting Options"
+msgid "Exporter Options"
+msgstr "차트 옵션"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show more"
+msgstr "표시/숨기기"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Show/Hide"
+msgid "Show less"
+msgstr "표시/숨기기"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "The layout is too large to save."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minute"
+msgid "1 Minute"
+msgstr "%d 분"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%s Seconds"
+msgid "30 Seconds"
+msgstr "%s초"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "%d Minutes"
+msgid "5 Minutes"
+msgstr "%d 분"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Invalid value for Source Interface!"
+msgid "Invalid refresh interval."
+msgstr "원본 인터페이스에 대한 값이 잘못되었습니다!"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown card."
+msgstr "알 수 없음 (%s)"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "MNT Reference"
+msgid "No Refresh"
+msgstr "MNT 참조"
 
 #: includes/database.php
 #, fuzzy, php-format
@@ -2555,10 +3173,6 @@ msgid "Queued"
 msgstr ""
 
 #: includes/functions.php
-msgid "Running"
-msgstr "실행 중"
-
-#: includes/functions.php
 #, fuzzy
 msgid "Restarting"
 msgstr "중첩"
@@ -2760,10 +3374,6 @@ msgstr "지원됨 (NAT)"
 msgid "Supported (Application)"
 msgstr "지원됨 (NAT)"
 
-#: includes/functions.php
-msgid "Not Supported"
-msgstr "지원되지 않음"
-
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (빠름, 충돌 안전 미보장)"
@@ -2780,6 +3390,34 @@ msgstr "InnoDB(느림, 높은 동시성)"
 msgid "FlowView"
 msgstr "FlowView"
 
+#: includes/interfaces.php
+#, php-format
+msgid "ifIndex %s"
+msgstr ""
+
+#: includes/interfaces.php
+msgid "The share of the interface speed the bytes used over the timespan of the report."
+msgstr ""
+
+#: includes/interfaces.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Utilisation"
+msgstr "구체화"
+
+#: includes/interfaces.php
+msgid "Known interfaces of the Stream are suggested as you type."
+msgstr ""
+
+#: includes/interfaces.php
+msgid "Automatic"
+msgstr ""
+
+#: includes/interfaces.php
+#, php-format
+msgid "Automatic (%s)"
+msgstr ""
+
 #: includes/materialize_queue.php
 msgid "The materialization stopped without finishing."
 msgstr ""
@@ -2791,10 +3429,6 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
-
-#: includes/nbar_chart.php
-msgid "Other"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2835,10 +3469,6 @@ msgstr ""
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
-
-#: includes/nbar_feed_status.php
-msgid "Receiving"
 msgstr ""
 
 #: includes/nbar_feed_status.php
@@ -2897,12 +3527,6 @@ msgstr ""
 #| msgid "Charting Options"
 msgid "Combine Options"
 msgstr "차트 옵션"
-
-#: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
-msgid "Options"
-msgstr "(작업)"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
@@ -3344,10 +3968,6 @@ msgid "Flow Viewer"
 msgstr "플로우 뷰어"
 
 #: setup.php
-msgid "Dashboard"
-msgstr "대시보드"
-
-#: setup.php
 msgid "(save)"
 msgstr "저장"
 
@@ -3490,6 +4110,44 @@ msgid "Enter binary path"
 msgstr "바이너리 경로 입력"
 
 #: setup.php
+msgid "AS Number and Country Enrichment"
+msgstr ""
+
+#: setup.php
+msgid "Fill in Missing AS Numbers"
+msgstr ""
+
+#: setup.php
+msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
+msgstr ""
+
+#: setup.php
+msgid "Show the Country of Addresses"
+msgstr ""
+
+#: setup.php
+msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Databases"
+msgid "AS Database File"
+msgstr "데이터베이스"
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
+msgid "Country Database File"
+msgstr ""
+
+#: setup.php
+msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
+msgstr ""
+
+#: setup.php
 msgid "Graph Drilldown Settings"
 msgstr "그래프 드릴다운 설정"
 
@@ -3585,14 +4243,6 @@ msgid "Depending on the number of flows per minute, you may require more tables 
 msgstr "분당 흐름 수에 따라 하루에 더 많은 테이블이 필요할 수 있습니다."
 
 #: setup.php
-msgid "Daily"
-msgstr "매일"
-
-#: setup.php
-msgid "Hourly"
-msgstr "매시간"
-
-#: setup.php
 msgid "Storage Engine for Raw Tables"
 msgstr "원시 테이블용 스토리지 엔진"
 
@@ -3653,10 +4303,6 @@ msgid "The maximum number of threads that will be dispatched to run the FlowView
 msgstr "FlowView 쿼리를 실행하기 위해 디스패치될 최대 스레드 수입니다.  데이터베이스 파티션당 최대 1개의 스레드를 가질 수 있으며, 너무 많은 동시 스레드를 실행하여 데이터베이스 서버에 과부하가 걸리지 않도록 주의해야 합니다."
 
 #: setup.php
-msgid "Disabled"
-msgstr "비활성화"
-
-#: setup.php
 #, php-format
 msgid "%d Threads"
 msgstr "%d개 스레드"
@@ -3685,11 +4331,6 @@ msgstr "%d 시간"
 #: setup.php
 #, php-format
 msgid "%d Day"
-msgstr "%d일"
-
-#: setup.php
-#, php-format
-msgid "%d Days"
 msgstr "%d일"
 
 #: setup.php
@@ -3734,9 +4375,6 @@ msgstr "NetFlow"
 
 #~ msgid "Destingation Prefix"
 #~ msgstr "목적지 접두사"
-
-#~ msgid "Select a Listener"
-#~ msgstr "보고서 인쇄"
 
 #, fuzzy
 #~ msgid "Stream"
@@ -4192,10 +4830,6 @@ msgstr "NetFlow"
 #~ msgstr "이 장치의 흐름에 사용할 디렉토리 구조입니다."
 
 #, fuzzy
-#~ msgid "Directory"
-#~ msgstr "디렉토리"
-
-#, fuzzy
 #~ msgid "Device [new]"
 #~ msgstr "기기 [신품]"
 
@@ -4327,9 +4961,6 @@ msgstr "NetFlow"
 
 #~ msgid "Invalid value for Sort Field!"
 #~ msgstr "Sort Field! 값이 잘못되었습니다!"
-
-#~ msgid "Cacti Flowview"
-#~ msgstr "선인장 Flowview"
 
 #~ msgid "Sent Scheduled Report %s in Background."
 #~ msgstr "백그라운드에서 예약 된 보고서 %s을 (를) 보냈습니다."
