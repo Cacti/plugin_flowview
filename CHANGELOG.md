@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Match NBAR chart filters to Conversations, label the top-100 row limit, and link chart applications to matching conversations.
+
 * issue: Report the Summary of an empty partition without an SQL error, as its per partition sums are no longer NULL (#231)
 * issue: Name the "Save Flow Filter" translations of he-IL and vi-VN correctly, and drop the obsolete "Destingation Prefix" and "value CIDR" template strings (#313)
 * issue: Date NetFlow v5 flows from their uptimes in milliseconds, across an uptime wrap, with a six digit fraction (#328)

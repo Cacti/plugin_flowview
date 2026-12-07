@@ -2669,10 +2669,6 @@ msgid "Not Supported"
 msgstr ""
 
 #: includes/functions.php setup.php
-msgid "FlowView"
-msgstr ""
-
-#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr ""
 
@@ -2682,6 +2678,10 @@ msgstr ""
 
 #: includes/functions.php setup.php
 msgid "InnoDB (Slow, High Concurrency)"
+msgstr ""
+
+#: includes/functions.php setup.php
+msgid "FlowView"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2703,6 +2703,10 @@ msgstr ""
 
 #: includes/nbar_chart.php
 msgid "Top 5 applications by data"
+msgstr ""
+
+#: includes/nbar_chart.php
+msgid "All matching conversations"
 msgstr ""
 
 #: includes/nbar_chart.php
@@ -2854,6 +2858,10 @@ msgstr ""
 
 #: nbar_conversations.php nbar_report.php
 msgid "← Back to top applications"
+msgstr ""
+
+#: nbar_conversations.php
+msgid "Top 100 conversations by total data. The chart includes all matching conversations."
 msgstr ""
 
 #: nbar_conversations.php

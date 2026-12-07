@@ -30,10 +30,16 @@
  * @param array  $args   Prepared statement values.
  * @param string $family IP family selection.
  * @param string $host   Optional endpoint IP filter.
+ * @param array  $filters Current mode, application, endpoint pair and report base URL.
  *
  * @return void
  */
-function fv_nbar_chart(string $scope, array $args, string $family, string $host = ''): void {
+function fv_nbar_chart(string $scope, array $args, string $family, string $host = '', array $filters = []): void {
+	$mode = $filters['mode'] ?? 'apps';
+	$aid = (string) ($filters['app'] ?? '');
+	$internal = (string) ($filters['internal'] ?? '');
+	$external = (string) ($filters['external'] ?? '');
+	$pair = $mode === 'connections' && filter_var($internal, FILTER_VALIDATE_IP) && filter_var($external, FILTER_VALIDATE_IP);
 	$where = $scope . ' AND d.minute>=? AND d.minute<?';
 
 	if ($family !== 'all') {
@@ -42,7 +48,7 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 	global $lid, $combined_lids;
 
 	try {
-		$source = fv_nbar_summary_source($host === '' ? 'apps' : 'pairs', $lid === 0 ? $combined_lids : [$lid], $args[cacti_sizeof($args) - 2], $args[cacti_sizeof($args) - 1]);
+		$source = fv_nbar_summary_source(($mode === 'conversations' || $host !== '' || $pair) ? 'pairs' : 'apps', $lid === 0 ? $combined_lids : [$lid], $args[cacti_sizeof($args) - 2], $args[cacti_sizeof($args) - 1]);
 	} catch (RuntimeException $e) {
 		cacti_log('NBAR chart: ' . $e->getMessage(), false, 'FLOWVIEW');
 		print '<aside class="nbarChart"><p>' . fv_nbar_h(__('Unable to load application chart. Please try again.', 'flowview')) . '</p></aside>';
@@ -50,13 +56,25 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 		return;
 	}
 
+	if ($aid !== '') {
+		$where .= ' AND d.app_id=?';
+		$args[] = $aid;
+	}
+
 	if ($host !== '' && filter_var($host, FILTER_VALIDATE_IP)) {
 		$where .= ' AND (d.src=INET6_ATON(?) OR d.dst=INET6_ATON(?))';
 		array_push($args, $host, $host);
 	}
+	if ($mode === 'conversations') {
+		$where .= ' AND ' . fv_nbar_conversation_sql();
+	} elseif ($pair) {
+		$where .= ' AND ((d.src=INET6_ATON(?) AND d.dst=INET6_ATON(?)) OR (d.src=INET6_ATON(?) AND d.dst=INET6_ATON(?)))';
+		array_push($args, $internal, $external, $external, $internal);
+	}
+
 	// only the five largest reach PHP; the window total, taken before the LIMIT, gives Other its share
 	$rows = fv_nbar_query_cached(
-		"SELECT name,app_id,bytes,SUM(bytes) OVER () total FROM (SELECT COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id)) k,MAX(NULLIF(n.name,'')) name,MIN(d.app_id) app_id,SUM(d.bytes) bytes FROM (SELECT d.listener_id,d.app_id,d.router,SUM(d.bytes) bytes FROM " . $source . ' d WHERE ' . $where . ' GROUP BY d.listener_id,d.app_id,d.router) d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN plugin_flowview_applications n ON n.id=d.app_id GROUP BY COALESCE(NULLIF(n.name,\'\'),CONCAT(\'Application \',d.app_id))) c ORDER BY bytes DESC,k LIMIT 5',
+		"SELECT name,app_id,bytes,SUM(bytes) OVER () total FROM (SELECT COALESCE(NULLIF(n.name,''),CONCAT('Application ',d.app_id)) k,MAX(NULLIF(n.name,'')) name,d.app_id,SUM(d.bytes) bytes FROM (SELECT d.listener_id,d.app_id,d.router,SUM(d.bytes) bytes FROM " . $source . ' d WHERE ' . $where . ' GROUP BY d.listener_id,d.app_id,d.router) d JOIN plugin_flowview_devices l ON l.id=d.listener_id LEFT JOIN plugin_flowview_applications n ON n.id=d.app_id GROUP BY d.app_id,COALESCE(NULLIF(n.name,\'\'),CONCAT(\'Application \',d.app_id))) c ORDER BY bytes DESC,k LIMIT 5',
 		$args
 	);
 
@@ -66,7 +84,7 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 		return;
 	}
 	// an application without a name is grouped by its id, and labelled in the reader's language
-	$items = array_map(static fn (array $row): array => ['name' => ($row['name'] ?? '') !== '' ? $row['name'] : __('Application %s', $row['app_id'] ?? '', 'flowview'), 'bytes' => $row['bytes']], $rows);
+	$items = array_map(static fn (array $row): array => ['name' => ($row['name'] ?? '') !== '' ? $row['name'] : __('Application %s', $row['app_id'] ?? '', 'flowview'), 'bytes' => $row['bytes'], 'app_id' => $row['app_id'] ?? null], $rows);
 	$total = max((float) ($rows[0]['total'] ?? 0), (float) array_sum(array_column($items, 'bytes')));
 	$other = $total - array_sum(array_column($items, 'bytes'));
 
@@ -88,9 +106,19 @@ function fv_nbar_chart(string $scope, array $args, string $family, string $host 
 		$stops[]  = $colors[$i] . ' ' . round($position, 5) . '% ' . round($next, 5) . '%';
 		$position = $next;
 		$value    = $bytes >= 1000000000 ? number_format($bytes / 1000000000, 2) . ' GB' : number_format($bytes / 1000000, 2) . ' MB';
-		$legend .= '<li><span class="nbarChartKey" style="background:' . $colors[$i] . '"></span><span class="nbarChartName">' . fv_nbar_h($item['name']) . '</span><span>' . $value . '</span></li>';
+		$name = fv_nbar_h($item['name']);
+
+		if ($mode === 'conversations' && !empty($filters['base']) && isset($item['app_id'])) {
+			$url = $filters['base'] . '&mode=conversations&app=' . rawurlencode((string) $item['app_id']);
+			$name = '<a class="linkEditMain" href="' . fv_nbar_h($url) . '">' . $name . '</a>';
+		}
+		$legend .= '<li><span class="nbarChartKey" style="background:' . $colors[$i] . '"></span><span class="nbarChartName">' . $name . '</span><span>' . $value . '</span></li>';
 	}
 	print '<aside class="nbarChart" aria-label="' . fv_nbar_h(__('Top 5 applications by data', 'flowview')) . '"><strong>' . __('Top 5 applications', 'flowview') . '</strong>';
+
+	if ($mode === 'conversations') {
+		print '<div class="nbarChartScope">' . html_escape(__('All matching conversations', 'flowview')) . '</div>';
+	}
 
 	if ($total > 0) {
 		print '<div class="nbarChartBody"><div class="nbarChartPie" role="img" aria-label="' . fv_nbar_h(__('Application data share for the selected period', 'flowview')) . '" style="background:conic-gradient(' . implode(',', $stops) . ')"></div><ul>' . $legend . '</ul></div>';

@@ -276,7 +276,11 @@ print '</form>';
 if ($nbar_data_error) {
 	print '<p class="alert">' . fv_nbar_h(__('Unable to read the NBAR records. Please try again.', 'flowview')) . '</p>';
 } else {
-	fv_nbar_chart($listener_scope, $lid === 0 ? [$start, $end] : [$lid, $start, $end], $family, $host);
+	fv_nbar_chart($listener_scope, $lid === 0 ? [$start, $end] : [$lid, $start, $end], $family, $host, [
+		'mode' => $mode, 'app' => $aid, 'base' => $base,
+		'internal' => (string) ($nbar_request['internal'] ?? ''),
+		'external' => (string) ($nbar_request['external'] ?? ''),
+	]);
 }
 print '</div></td></tr>';
 html_end_box();
