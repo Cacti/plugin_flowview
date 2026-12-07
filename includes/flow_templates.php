@@ -528,12 +528,14 @@ function flowview_flow_date(float $time): string {
 }
 
 /**
- * The start and end date of a flow record.  In order of preference they come
- * from the absolute times in the record (fields 152/153 in milliseconds,
- * 154/155 in microseconds, 150/151 in seconds), from the exporter boot time in
- * the record (field 160) plus the flow uptimes (fields 22/21), from the header
- * uptime less the flow uptimes, and lastly from the export time.  Uptimes are
- * in milliseconds and wrap at 2^32.
+ * The start and end date of a flow record.  Each end of the flow is resolved
+ * on its own: from an absolute time in the record (fields 152/153 in
+ * milliseconds, 154/155 in microseconds, 150/151 in seconds) when it has one,
+ * otherwise from its flow uptime (fields 22/21) against the exporter uptime
+ * at export, worked out from the exporter boot time in the record (field 160)
+ * or taken from the header.  Uptimes are in milliseconds and wrap at 2^32, so
+ * the difference is taken modulo 2^32.  Without any uptime the flow lasts as
+ * long as its uptimes say, and without anything else it is dated at export.
  *
  * @param array     $data        - the decoded record, keyed by field key
  * @param array     $flow_fields - the field key of each flow column
@@ -547,49 +549,60 @@ function flowview_flow_dates(array $data, array $flow_fields, int|float $flowtim
 	$end_up   = isset($data[$flow_fields['end_time']]) && is_numeric($data[$flow_fields['end_time']]) ? (int) $data[$flow_fields['end_time']] : null;
 	$boot     = isset($data[$flow_fields['sysuptime']]) && is_numeric($data[$flow_fields['sysuptime']]) ? (int) $data[$flow_fields['sysuptime']] : 0;
 
-	$absolute = function (array $ms, array $us, array $s) use ($data): ?float {
-		foreach ($ms as $id) {
-			if (isset($data[$id]) && is_numeric($data[$id]) && $data[$id] > 0) {
-				return $data[$id] / 1000;
-			}
+	$absolute = function (int $ms, int $us, int $s) use ($data): ?float {
+		if (isset($data[$ms]) && is_numeric($data[$ms]) && $data[$ms] > 0) {
+			return $data[$ms] / 1000;
 		}
 
-		foreach ($us as $id) {
-			if (isset($data[$id]) && ($value = flowview_ntp_seconds($data[$id])) !== null) {
-				return $value;
-			}
+		if (isset($data[$us]) && ($value = flowview_ntp_seconds($data[$us])) !== null) {
+			return $value;
 		}
 
-		foreach ($s as $id) {
-			if (isset($data[$id]) && is_numeric($data[$id]) && $data[$id] > 0) {
-				return (float) $data[$id];
-			}
+		if (isset($data[$s]) && is_numeric($data[$s]) && $data[$s] > 0) {
+			return (float) $data[$s];
 		}
 
 		return null;
 	};
 
-	$start = $absolute([152], [154], [150]);
-	$end   = $absolute([153], [155], [151]);
+	$start = $absolute(152, 154, 150);
+	$end   = $absolute(153, 155, 151);
 
 	/* an uptime difference, modulo 2^32 so a wrapped uptime is still in the past */
 	$since = function (int $later, int $earlier): float {
 		return (($later - $earlier) & 0xFFFFFFFF) / 1000;
 	};
 
-	if ($start === null && $end === null) {
-		// field 160 is the exporter boot time in epoch milliseconds, anything earlier than 2000 is not one
-		if ($boot >= 946684800000 && ($start_up !== null || $end_up !== null)) {
-			$start     = $start_up !== null ? ($boot + $start_up) / 1000 : null;
-			$end       = $end_up !== null ? ($boot + $end_up) / 1000 : null;
-			$sysuptime = $boot;
-		} elseif ($sysuptime > 0) {
-			$start = $start_up !== null ? $flowtime - $since((int) $sysuptime, $start_up) : null;
-			$end   = $end_up !== null ? $flowtime - $since((int) $sysuptime, $end_up) : null;
-		} elseif ($start_up !== null && $end_up !== null) {
-			/* without an uptime, the flow ends at the export time and lasts as long as its uptimes say */
-			$end   = (float) $flowtime;
-			$start = $end - $since($end_up, $start_up);
+	// field 160 is the exporter boot time in epoch milliseconds, anything earlier than 2000 is not one
+	$uptime = null;
+
+	if ($boot >= 946684800000 && $boot <= $flowtime * 1000) {
+		$uptime    = (int) round($flowtime * 1000) - $boot;
+		$sysuptime = $boot;
+	} elseif ($sysuptime > 0) {
+		$uptime = (int) $sysuptime;
+	}
+
+	if ($uptime !== null) {
+		if ($start === null && $start_up !== null) {
+			$start = $flowtime - $since($uptime, $start_up);
+		}
+
+		if ($end === null && $end_up !== null) {
+			$end = $flowtime - $since($uptime, $end_up);
+		}
+	} elseif ($start_up !== null && $end_up !== null) {
+		/* without an uptime, the flow lasts as long as its uptimes say, and ends at export unless one end is known */
+		$duration = $since($end_up, $start_up);
+
+		if ($start === null && $end === null) {
+			$end = (float) $flowtime;
+		}
+
+		if ($start === null) {
+			$start = $end - $duration;
+		} elseif ($end === null) {
+			$end = $start + $duration;
 		}
 	}
 
@@ -607,8 +620,10 @@ function flowview_flow_dates(array $data, array $flow_fields, int|float $flowtim
 /**
  * Take the complete export messages off the front of a TCP stream buffer.
  * IPFIX carries its message length in the header (RFC 7011 section 10.4),
- * so a stream is split on it.  NetFlow v5 and v9 carry no length, so what
- * has arrived is taken as one export.
+ * and a NetFlow v5 export is its 24 byte header and a 48 byte record for
+ * each the header counts, so both are split on their length.  NetFlow v9
+ * carries no length, so what has arrived past its header is taken as one
+ * export.  Anything else means the stream is out of step and is dropped.
  *
  * @param string $buffer The bytes read so far, left with any partial message
  *
@@ -619,17 +634,28 @@ function flowview_tcp_split_messages(string &$buffer): array {
 
 	while (strlen($buffer) >= 4) {
 		$version = (ord($buffer[0]) << 8) | ord($buffer[1]);
-		$length  = (ord($buffer[2]) << 8) | ord($buffer[3]);
+		$field   = (ord($buffer[2]) << 8) | ord($buffer[3]);
 
-		if ($version != 10) {
+		if ($version == 10) {
+			// shorter than an IPFIX header
+			$length = $field >= 16 ? $field : 0;
+		} elseif ($version == 5) {
+			// a v5 export holds 1 to 30 records
+			$length = $field >= 1 && $field <= 30 ? 24 + $field * 48 : 0;
+		} elseif ($version == 9) {
+			if (strlen($buffer) < 20) {
+				break;
+			}
+
 			$messages[] = $buffer;
 			$buffer     = '';
 
 			break;
+		} else {
+			$length = 0;
 		}
 
-		// shorter than an IPFIX header, the stream is out of step and can not be resynchronized
-		if ($length < 16) {
+		if ($length == 0) {
 			$buffer = '';
 
 			break;

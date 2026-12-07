@@ -90,3 +90,55 @@ it('splits a TCP stream into IPFIX messages on their length', function () {
 	expect(flowview_tcp_split_messages($garbage))->toBe([])
 		->and($garbage)->toBe('');
 });
+
+it('resolves each end of a flow on its own', function () {
+	// an absolute start keeps the end from the header uptime, and the other way round
+	expect(flowview_flow_dates([152 => 1699999990000, 21 => 9000], $GLOBALS['flow_dates_fields'], 1700000000, 10000))
+		->toBe(['2023-11-14 22:13:10.000000', '2023-11-14 22:13:19.000000', 10000])
+		// without an uptime the known end and the duration give the other
+		->and(flowview_flow_dates([152 => 1699999990000, 22 => 1000, 21 => 3000], $GLOBALS['flow_dates_fields'], 1700000000, 0))
+		->toBe(['2023-11-14 22:13:10.000000', '2023-11-14 22:13:12.000000', 0])
+		->and(flowview_flow_dates([153 => 1699999990000, 22 => 1000, 21 => 3000], $GLOBALS['flow_dates_fields'], 1700000000, 0))
+		->toBe(['2023-11-14 22:13:08.000000', '2023-11-14 22:13:10.000000', 0]);
+});
+
+it('dates wrapped counters against the uptime at export when the record has the boot time', function () {
+	// booted 2^32 + 5 seconds before export, so the counters have wrapped once
+	$boot = 1700000000000 - (4294967296 + 5000);
+
+	expect(flowview_flow_dates([160 => $boot, 22 => 1000, 21 => 4000], $GLOBALS['flow_dates_fields'], 1700000000, 0))
+		->toBe(['2023-11-14 22:13:16.000000', '2023-11-14 22:13:19.000000', $boot]);
+});
+
+it('reads only well formed NTP timestamps, and rounds a date up to the next second', function () {
+	expect(flowview_ntp_seconds(12))->toBeNull()
+		->and(flowview_ntp_seconds(pack('NN', 0, 5)))->toBeNull()
+		->and(flowview_template_unpack('dateTimeMicroseconds', 8))->toBe('')
+		->and(flowview_flow_date(0.9999996))->toBe('1970-01-01 00:00:01.000000');
+});
+
+it('splits NetFlow v5 on its record count, and v9 once its header is in', function () {
+	$v5     = pack('nn', 5, 2) . str_repeat("\0", 20 + 96);
+	$buffer = $v5 . substr($v5, 0, 30);
+
+	expect(flowview_tcp_split_messages($buffer))->toBe([$v5])
+		->and(strlen($buffer))->toBe(30);
+
+	$v9 = pack('nn', 9, 1) . str_repeat("\0", 10);
+
+	expect(flowview_tcp_split_messages($v9))->toBe([])
+		->and(strlen($v9))->toBe(14);
+
+	$v9 .= str_repeat("\0", 30);
+
+	expect(flowview_tcp_split_messages($v9))->toHaveCount(1)
+		->and($v9)->toBe('');
+
+	$bad = pack('nn', 5, 0) . 'xxxx';
+	$odd = pack('nn', 7, 1) . 'xxxx';
+
+	expect(flowview_tcp_split_messages($bad))->toBe([])
+		->and($bad)->toBe('')
+		->and(flowview_tcp_split_messages($odd))->toBe([])
+		->and($odd)->toBe('');
+});

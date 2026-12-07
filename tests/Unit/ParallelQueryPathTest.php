@@ -775,7 +775,9 @@ describe('a shard worker on the live partition', function () {
 		expect(array_slice($params, 5, 2))->toBe(array(42, 40))
 			->and($signature)->toBeLessThan($scan)
 			->and($calls[$signature])->not->toContain('COUNT(*)')
-			->and(plugin_test_db_calls('db_fetch_cell', 'COUNT(*)'))->toHaveCount(1);
+			->and(plugin_test_db_calls('db_fetch_cell', 'COUNT(*)'))->toHaveCount(1)
+			// the count is read first, so a flow committed between the reads makes the next read scan again
+			->and(array_key_first(array_filter($calls, fn ($sql) => str_contains($sql, 'COUNT(*)'))))->toBeLessThan($signature);
 	});
 });
 

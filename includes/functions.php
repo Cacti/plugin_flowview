@@ -3509,36 +3509,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		$sql_range = get_date_filter($sql_range, $sql_range_params, $start, $end);
 	}
 
-	/* limit override */
-	if (isset_request_var('cutofflines') && get_request_var('cutofflines') != 999999) {
-		$lines = get_request_var('cutofflines');
-	} elseif (isset_request_var('cutofflines') && get_request_var('cutofflines') == 999999) {
-		$lines = '9999999999';
-	} elseif (isset($data['cutofflines']) && $data['cutofflines'] != 999999) {
-		$lines = $data['cutofflines'];
-	} elseif (isset($data['cutofflines']) && $data['cutofflines'] == 999999) {
-		$lines = '9999999999';
-	} else {
-		$lines = 20;
-	}
-
-	$lines = max(1, (int) $lines);
-
-	/* limits override */
-	if (get_request_var('exclude') > 0) {
-		$sql_limit = 'LIMIT ' . get_filter_request_var('exclude') .  ',' . $lines;
-	} else {
-		$sql_limit = 'LIMIT ' . $lines;
-	}
-
-	/* octets override, a total equal to the minimum is kept */
-	if (isset_request_var('cutoffoctets') && get_filter_request_var('cutoffoctets') > 0) {
-		$sql_having = 'HAVING bytes >= ' . (int) get_filter_request_var('cutoffoctets');
-	} elseif (isset($data['cutoffoctets']) && $data['cutoffoctets'] > 0) {
-		$sql_having = 'HAVING bytes >= ' . (int) $data['cutoffoctets'];
-	} else {
-		$sql_having = '';
-	}
+	[$sql_limit, $sql_having] = flowview_query_limits($data);
 
 	/* the Listener is part of the Filter and what is materialized, so it is taken from the saved Filter, not the page */
 	if (isset($data['device_id']) && $data['device_id'] > 0) {
@@ -3730,11 +3701,13 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 					$sql_outer = $sql_inner = '';
 
 					foreach($sql_array as $el) {
-						/* a max of -1 is open ended */
-						if ($el['max'] < 0) {
+						/* each bucket holds its upper bound but not its lower one, so a boundary is counted once; a max of -1 is open ended */
+						if ($el['min'] == 0) {
+							$range = 'bytes_ppacket BETWEEN 0 AND ' . $el['max'];
+						} elseif ($el['max'] < 0) {
 							$range = 'bytes_ppacket > ' . $el['min'];
 						} else {
-							$range = 'bytes_ppacket BETWEEN ' . $el['min'] . ' AND ' . $el['max'];
+							$range = 'bytes_ppacket > ' . $el['min'] . ' AND bytes_ppacket <= ' . $el['max'];
 						}
 
 						$sql_outer .= ($sql_outer != '' ? ', ':'SELECT ') . 'SUM(' . $el['name'] . ') AS ' . $el['name'];
@@ -4760,11 +4733,20 @@ function flowview_get_materialize_range(array $tables): array|false {
  * InnoDB scans the whole partition.  The count itself reads an index on
  * InnoDB and is kept in the table on Aria and MyISAM.
  *
+ * The count is read first.  A flow that commits between the two reads then
+ * shows in the bounds and MAX(sequence), so the range check sees it, but not
+ * in the count, so the next read of the shard finds the count changed and
+ * scans it again.  Read the other way round, the new flow could be counted
+ * with bounds that leave it out, and a range-limited scan be cached as whole.
+ *
  * @param string $table The raw partition table
  *
  * @return array min_date, max_date, max_sequence and row_count, or empty when unknown
  */
 function flowview_partition_signature(string $table): array {
+	$count = flowview_db_fetch_cell("SELECT COUNT(*)
+		FROM $table");
+
 	$row = flowview_db_fetch_row("SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence
 		FROM $table");
 
@@ -4772,8 +4754,7 @@ function flowview_partition_signature(string $table): array {
 		return [];
 	}
 
-	$row['row_count'] = flowview_db_fetch_cell("SELECT COUNT(*)
-		FROM $table");
+	$row['row_count'] = $count;
 
 	return $row;
 }
@@ -7691,7 +7672,7 @@ function parallel_database_parent_runner($query_id) {
 	];
 
 	/* a shard worker that dies without finishing must not hang the parent forever */
-	$max_wait = max(60, (int) $max_runtime);
+	$max_wait = (int) $max_runtime > 0 ? (int) $max_runtime : 300;
 
 	if (cacti_sizeof($query)) {
 		$finished = $query['finished_shards'];
@@ -9127,12 +9108,13 @@ function flowview_check_local_iprange($ip): bool {
 
 
 /**
- * @param string|false $import_only
- * @param bool $force
+ * @param string|false $import_only A single source to import
+ * @param bool         $force       Import even when the serial has not changed
+ * @param string       $mirror      Fetch every source from this location instead of its own FTP site
  *
  * @return bool
  */
-function flowview_check_databases($import_only = false, bool $force = false): bool {
+function flowview_check_databases($import_only = false, bool $force = false, string $mirror = ''): bool {
 	$databases = array(
 		'afrinic' => [
 			'serial'  => 'AFRINIC.CURRENTSERIAL',
@@ -9311,7 +9293,7 @@ function flowview_check_databases($import_only = false, bool $force = false): bo
 	}
 
 	foreach($databases as $source => $details) {
-		$ftp_base  = $details['ftp'];
+		$ftp_base  = $mirror != '' ? $mirror : $details['ftp'];
 
 		if ($import_only !== false && $import_only != $source) {
 			continue;
@@ -9366,34 +9348,10 @@ function flowview_check_databases($import_only = false, bool $force = false): bo
 				}
 
 				$return_var = 0;
-				$output     = [];
-				$wget_proxy = '';
+
+				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
 				if (!file_exists($local_file)) {
-					$wget_env = '';
-
-					if ($proxy != '') {
-						$wget_proxy = '-e use_proxy=on -e ' . cacti_escapeshellarg('http_proxy=' . $proxy) . ' -e ' . cacti_escapeshellarg('ftp_proxy=' . $proxy);
-
-						/* the proxy credentials go through a wgetrc, so they are not on the command line */
-						if ($proxy_user != '') {
-							$wgetrc = tempnam(sys_get_temp_dir(), 'fvwget');
-
-							if ($wgetrc !== false) {
-								chmod($wgetrc, 0600);
-								file_put_contents($wgetrc, 'proxy_user = ' . $proxy_user . "\n" . 'proxy_password = ' . $proxy_password . "\n");
-
-								$wget_env = 'WGETRC=' . cacti_escapeshellarg($wgetrc) . ' ';
-							}
-						}
-					}
-
-					$last_line  = exec($wget_env . 'wget ' . $wget_proxy . ' --timeout=5 --output-document=' . cacti_escapeshellarg($local_file) . ' --output-file=/dev/null ' . cacti_escapeshellarg($remote_file), $output, $return_var);
-
-					if (isset($wgetrc) && $wgetrc !== false && file_exists($wgetrc)) {
-						unlink($wgetrc);
-					}
-
-					unset($wgetrc);
+					$return_var = flowview_irr_download($ch, $remote_file, $local_file);
 				}
 
 
@@ -9850,52 +9808,12 @@ function flowview_is_cidr($cidr): bool {
 }
 
 /**
- * The page a saved Filter returns to, only ever a FlowView page.
- *
- * @param mixed $return
- *
- * @return string
- */
-function flowview_return_page($return): string {
-	return in_array($return, ['flowview.php', 'flowview_filters.php'], true) ? $return : 'flowview.php';
-}
-
-/**
- * Prints a box saying the record being edited does not exist.
- *
- * @param string $message
- *
- * @return void
- */
-function flowview_missing_record_box(string $message): void {
-	html_start_box(__('FlowView', 'flowview'), '100%', false, 3, 'center', '');
-
-	print '<tr class="even"><td><em>' . html_escape($message) . '</em></td></tr>';
-
-	html_end_box();
-}
-
-/**
- * Neutralizes a CSV cell that a spreadsheet would read as a formula.
- *
- * @param mixed $value
+ * @param mixed  $host
+ * @param string $base_url Where the ARIN REST whois is
  *
  * @return mixed
  */
-function flowview_csv_safe($value) {
-	if (is_string($value) && $value !== '' && strpbrk($value[0], "=+-@\t\r") !== false && !is_numeric($value)) {
-		return "'" . $value;
-	}
-
-	return $value;
-}
-
-/**
- * @param mixed $host
- *
- * @return mixed
- */
-function flowview_get_owner_from_arin($host) {
+function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.arin.net/rest/ip/') {
 	static $curlgood = true;
 
 	if ($host == '' || $host == '0.0.0.0') {
@@ -9917,7 +9835,7 @@ function flowview_get_owner_from_arin($host) {
 	$proxy_user     = read_config_option('settings_proxy_user');
 	$proxy_password = read_config_option('settings_proxy_password');
 
-	curl_setopt($ch, CURLOPT_URL, 'https://whois.arin.net/rest/ip/' . $host);
+	curl_setopt($ch, CURLOPT_URL, $base_url . $host);
 	curl_setopt($ch, CURLOPT_HEADER, false);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept:application/json']);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -9989,7 +9907,7 @@ function flowview_get_owner_from_arin($host) {
 
 					/* the cidr comes from the ARIN response, only pass a well formed one to the shell */
 					if (file_exists($whois_path) && is_executable($whois_path) && $whois_provider != '' && flowview_is_cidr($cidr)) {
-						$last_line = exec(cacti_escapeshellcmd($whois_path) . ' -h ' . cacti_escapeshellarg($whois_provider) . ' ' . cacti_escapeshellarg($cidr) . " | grep 'origin:' | head -1 | awk -F':' '{print \$2}'", $output, $return_var);
+						$last_line = exec(cacti_escapeshellarg($whois_path) . ' -h ' . cacti_escapeshellarg($whois_provider) . ' ' . cacti_escapeshellarg($cidr) . " | grep 'origin:' | head -1 | awk -F':' '{print \$2}'", $output, $return_var);
 
 						if (cacti_sizeof($output)) {
 							$origin = trim($output[0]);
@@ -10601,4 +10519,120 @@ function flowview_cli_proceed(array $args, string $warning, callable $version, c
 	if ($status !== null) {
 		flowview_exit($status);
 	}
+}
+
+/**
+ * The page a saved Filter returns to, only ever a FlowView page.
+ *
+ * @param mixed $return
+ *
+ * @return string
+ */
+function flowview_return_page($return): string {
+	return in_array($return, ['flowview.php', 'flowview_filters.php'], true) ? $return : 'flowview.php';
+}
+
+/**
+ * Prints a box saying the record being edited does not exist.
+ *
+ * @param string $message
+ *
+ * @return void
+ */
+function flowview_missing_record_box(string $message): void {
+	html_start_box(__('FlowView', 'flowview'), '100%', false, 3, 'center', '');
+
+	print '<tr class="even"><td><em>' . html_escape($message) . '</em></td></tr>';
+
+	html_end_box();
+}
+
+/**
+ * Neutralizes a CSV cell that a spreadsheet would read as a formula.
+ *
+ * @param mixed $value
+ *
+ * @return mixed
+ */
+function flowview_csv_safe($value) {
+	if (is_string($value) && $value !== '' && strpbrk($value[0], "=+-@\t\r") !== false && !is_numeric($value)) {
+		return "'" . $value;
+	}
+
+	return $value;
+}
+
+/**
+ * The LIMIT and HAVING of a report, from the page when it sets them and
+ * otherwise from the saved Filter.  Both go into the SQL, so they are only
+ * ever whole numbers, and a total equal to the Minimum Bytes is kept.
+ *
+ * @param array $data The saved Filter
+ *
+ * @return array The LIMIT and the HAVING clause
+ */
+function flowview_query_limits(array $data): array {
+	/* limit override */
+	if (isset_request_var('cutofflines') && get_request_var('cutofflines') != 999999) {
+		$lines = get_request_var('cutofflines');
+	} elseif (isset_request_var('cutofflines') && get_request_var('cutofflines') == 999999) {
+		$lines = '9999999999';
+	} elseif (isset($data['cutofflines']) && $data['cutofflines'] != 999999) {
+		$lines = $data['cutofflines'];
+	} elseif (isset($data['cutofflines']) && $data['cutofflines'] == 999999) {
+		$lines = '9999999999';
+	} else {
+		$lines = 20;
+	}
+
+	$lines = max(1, (int) $lines);
+
+	/* limits override */
+	if (get_request_var('exclude') > 0) {
+		$sql_limit = 'LIMIT ' . get_filter_request_var('exclude') .  ',' . $lines;
+	} else {
+		$sql_limit = 'LIMIT ' . $lines;
+	}
+
+	/* octets override, a total equal to the minimum is kept */
+	if (isset_request_var('cutoffoctets') && get_filter_request_var('cutoffoctets') > 0) {
+		$sql_having = 'HAVING bytes >= ' . (int) get_filter_request_var('cutoffoctets');
+	} elseif (isset($data['cutoffoctets']) && $data['cutoffoctets'] > 0) {
+		$sql_having = 'HAVING bytes >= ' . (int) $data['cutoffoctets'];
+	} else {
+		$sql_having = '';
+	}
+
+	return [$sql_limit, $sql_having];
+}
+
+/**
+ * Downloads an IRR database file with the curl handle the serials are read
+ * with, so the proxy and its credentials are used without a shell.
+ *
+ * @param CurlHandle $ch          The curl handle
+ * @param string     $remote_file The URL of the file
+ * @param string     $local_file  Where to write it
+ *
+ * @return int 0 when the file was downloaded
+ */
+function flowview_irr_download($ch, string $remote_file, string $local_file): int {
+	$fp = is_dir(dirname($local_file)) ? fopen($local_file, 'wb') : false;
+
+	if ($fp === false) {
+		return 1;
+	}
+
+	// a copy keeps the proxy, and leaves the handle the serials are read with returning bodies
+	$download = curl_copy_handle($ch);
+
+	curl_setopt($download, CURLOPT_URL, $remote_file);
+	curl_setopt($download, CURLOPT_FILE, $fp);
+
+	$result = curl_exec($download);
+	$failed = $result === false || curl_errno($download) > 0;
+
+	fclose($fp);
+
+	return $failed ? 1 : 0;
 }

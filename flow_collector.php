@@ -771,9 +771,18 @@ if ($socket !== false) {
 
 			if ($protocol == 'tcp') {
 				/* read from the accepted connection, a message at a time, not from the listening socket */
-				$p = flowview_tcp_next_message($socket, $tcp, $peer);
+				$p = flowview_tcp_next_message($socket, $tcp, $peer, fn ($address) => is_valid_peer(get_peer_address($address), $listener['allowfrom']));
 
 				if ($p === null) {
+					/* an idle listener still picks up a reload, so a new address or port is bound without waiting for a flow */
+					if (!empty($GLOBALS['reload'])) {
+						flowview_tcp_close($tcp);
+
+						socket_close($socket);
+
+						break;
+					}
+
 					continue;
 				}
 			} else {
@@ -889,13 +898,14 @@ exit(0);
  * messages, so one exporter that keeps its session open does not shut out
  * the others.
  *
- * @param Socket $socket The listening socket
- * @param array  $tcp    The open connections, as conns, and the messages read but not yet returned, as queue
- * @param mixed  $peer   Set to the address of the exporter the message came from
+ * @param Socket        $socket  The listening socket
+ * @param array         $tcp     The open connections, as conns, and the messages read but not yet returned, as queue
+ * @param mixed         $peer    Set to the address of the exporter the message came from
+ * @param callable|null $allowed Whether an exporter address may connect, checked as it connects
  *
  * @return string|null A message, or null when there is none yet
  */
-function flowview_tcp_next_message($socket, array &$tcp, &$peer): ?string {
+function flowview_tcp_next_message($socket, array &$tcp, &$peer, ?callable $allowed = null): ?string {
 	$tcp += ['conns' => [], 'queue' => []];
 
 	if (cacti_sizeof($tcp['queue'])) {
@@ -936,6 +946,13 @@ function flowview_tcp_next_message($socket, array &$tcp, &$peer): ?string {
 			$port    = 0;
 
 			socket_getpeername($accepted, $address, $port);
+
+			// a host the Listener does not allow is turned away at once, so it can not hold a connection slot
+			if ($allowed !== null && !$allowed($address)) {
+				socket_close($accepted);
+
+				continue;
+			}
 
 			$tcp['conns'][spl_object_id($accepted)] = ['socket' => $accepted, 'buffer' => '', 'peer' => $address];
 

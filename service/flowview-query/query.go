@@ -249,8 +249,16 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 		return partitionSignature{}
 	}
 
-	// run as the map queries are, so the name, checked above, is the only part not fixed;
-	// the count is read apart, as with it the bounds are no longer answered from the index ends on InnoDB
+	// run as the map queries are, so the name, checked above, is the only part not fixed.
+	// The count is its own statement, as with it the bounds are no longer answered from
+	// the index ends on InnoDB, and it is read first: a flow committed between the two
+	// reads then moves the bounds, which the range check sees, and not the count, so the
+	// next read finds the count changed and scans the shard again.
+	counts, err := e.queryDB(ctx, e.flow, "SELECT COUNT(*) AS row_count FROM "+quoteTable(table), nil)
+	if err != nil || len(counts) != 1 {
+		return partitionSignature{}
+	}
+
 	rows, err := e.queryDB(ctx, e.flow,
 		"SELECT MIN(start_time) AS min_date, MAX(end_time) AS max_date, MAX(sequence) AS max_sequence FROM "+quoteTable(table), nil)
 	if err != nil || len(rows) != 1 {
@@ -260,11 +268,6 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 	minDate, ok1 := rows[0].Vals["min_date"].(string)
 	maxDate, ok2 := rows[0].Vals["max_date"].(string)
 	if !ok1 || !ok2 {
-		return partitionSignature{}
-	}
-
-	counts, err := e.queryDB(ctx, e.flow, "SELECT COUNT(*) AS row_count FROM "+quoteTable(table), nil)
-	if err != nil || len(counts) != 1 {
 		return partitionSignature{}
 	}
 
