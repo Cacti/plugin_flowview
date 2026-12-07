@@ -227,6 +227,31 @@ if (!function_exists('plugin_test_hold_lock')) {
 	}
 }
 
+if (!function_exists('plugin_test_queue_row')) {
+	/* a process running the given arguments, once /proc shows them, as proc_open() returns before the child has run them */
+	function plugin_test_spawn(array $argv, string $marker) {
+		$process = proc_open($argv, array(), $pipes);
+		$pid     = proc_get_status($process)['pid'];
+		$until   = microtime(true) + 5;
+
+		while (microtime(true) < $until && !str_contains((string) @file_get_contents('/proc/' . $pid . '/cmdline'), $marker)) {
+			usleep(10000);
+		}
+
+		return array($process, $pid);
+	}
+
+	/* a row of the materialization queue, of Filter 4, as the database returns it */
+	function plugin_test_queue_row(array $override = array()): array {
+		return array_merge(array(
+			'query_id' => '4', 'status' => 'queued', 'partitions' => '', 'run_partitions' => '', 'modes' => '', 'requeue' => '0',
+			'next_partitions' => '', 'next_modes' => '', 'reason' => 'user', 'requested_by' => '1',
+			'requested' => '1700000000', 'started' => '0', 'finished' => '0', 'heartbeat' => '0',
+			'token' => '', 'pid' => '0', 'host' => '', 'attempts' => '0', 'message' => '', 'revision' => '3',
+		), $override);
+	}
+}
+
 if (!function_exists('db_execute')) {
 	function db_execute($sql, $log = true, $conn = false) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute', 'sql' => $sql, 'params' => array(), 'conn' => $conn);

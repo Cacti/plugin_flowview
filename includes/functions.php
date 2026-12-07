@@ -31,6 +31,8 @@ if (!defined('FLOWVIEW_LIVE_SHARD_MARKER')) {
 	define('FLOWVIEW_LIVE_SHARD_TTL', 60);
 	define('FLOWVIEW_LIVE_SHARD_LOCK', 'flowview_live_');
 	define('FLOWVIEW_LIVE_SHARD_LOCK_WAIT', 120);
+	// the workers of requests that cache the same partition for the same map query take turns on this lock
+	define('FLOWVIEW_FULL_SHARD_LOCK', 'flowview_full_');
 	/* a request that is not finished and has no runner after this many seconds was abandoned */
 	define('FLOWVIEW_ABANDONED_REQUEST_AGE', 120);
 	/* every alter of a raw partition holds this lock on it, see flowview_alter_partition() */
@@ -43,8 +45,6 @@ if (!defined('FLOWVIEW_COLD_GRACE')) {
 	define('FLOWVIEW_COLD_GRACE', 900);
 	// a cold partition's bounds are kept in the session for this long
 	define('FLOWVIEW_PARTITION_BOUNDS_TTL', 3600);
-	// a launched materialization shows as running for this long, or until it registers
-	define('FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW', 30);
 }
 
 // reports_run()/reports_queue()/reports_log_and_notify() became native in
@@ -68,6 +68,7 @@ require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
 require_once(__DIR__ . '/geo.php');
+require_once(__DIR__ . '/materialize_queue.php');
 
 /**
  * @param mixed $id
@@ -882,19 +883,13 @@ function save_filter_form(): void {
 	/* the next visit takes the Filter as it is saved, such as dates saved without pressing Go */
 	flowview_reset_filter_session(get_request_var('query'));
 
-	/* a change to what is cached starts a materialization of the Filter in the background, unless it is disabled */
+	/* a change to what is cached materializes the Filter again, unless it is disabled; a run working from the old settings is stopped and queued again */
 	$queued   = false;
 	$material = $material && flowview_filter_is_enabled((int) get_request_var('query'));
 
 	if ($material) {
-		/* a Filter that is already being materialized is left to the active run,
-		 * which is working from the old settings, so queue a fresh rebuild that
-		 * the poller starts once that run finishes */
-		if (!cacti_sizeof(flowview_launch_materialize([(int) get_request_var('query')]))) {
-			flowview_queue_rematerialize((int) get_request_var('query'));
-
-			$queued = true;
-		}
+		$outcome = flowview_materialize_request([(int) get_request_var('query')], [], 'restart', 'changed')[(int) get_request_var('query')] ?? '';
+		$queued  = $outcome == 'restarting';
 	}
 
 	print json_encode(['rematerialize' => $material, 'queued' => $queued]);
@@ -928,17 +923,16 @@ function save_filter(): void {
 		flowview_exit();
 	}
 
-	/* a change to what is cached starts a materialization of the Filter in the background, and says so, unless it is disabled */
+	/* a change to what is cached materializes the Filter again, and says so, unless it is disabled */
 	if ($material && flowview_filter_is_enabled((int) $id)) {
-		/* a Filter that is already being materialized is left to the active run,
-		 * which is working from the old settings, so queue a fresh rebuild that
-		 * the poller starts once that run finishes, and say which happened */
-		if (cacti_sizeof(flowview_launch_materialize([(int) $id]))) {
-			raise_message('flowview_materialize_started', __('The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
-		} else {
-			flowview_queue_rematerialize((int) $id);
+		$outcome = flowview_materialize_request([(int) $id], [], 'restart', 'changed')[(int) $id] ?? '';
 
-			raise_message('flowview_materialize_queued', __('The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
+		if ($outcome == 'restarting') {
+			raise_message('flowview_materialize_queued', __('The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
+		} elseif ($outcome == 'already_queued') {
+			raise_message('flowview_materialize_queued', __('The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
+		} else {
+			raise_message('flowview_materialize_started', __('The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
 		}
 	} else {
 		raise_message(1);
@@ -1117,10 +1111,12 @@ function flowview_delete_filter(): void {
 		WHERE query_id = ?',
 		array(get_filter_request_var('query')));
 
+	flowview_materialize_forget([(int) get_filter_request_var('query')]);
+
 	raise_message('flow_deleted');
 
 	header('Location: flowview.php?header=false');
-	exit;
+	flowview_exit();
 }
 
 /**
@@ -2248,9 +2244,9 @@ function flowview_display_filter(): void {
 
 			if (data['rematerialize']) {
 				if (data['queued']) {
-					$('#text').show().text('[ <?php print __esc('Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes.', 'flowview');?> ]').fadeOut(10000);
+					$('#text').show().text('[ <?php print __esc('Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings.', 'flowview');?> ]').fadeOut(10000);
 				} else {
-					$('#text').show().text('[ <?php print __esc('Filter Settings Saved.  A materialization of this Filter has been started in the background.', 'flowview');?> ]').fadeOut(10000);
+					$('#text').show().text('[ <?php print __esc('Filter Settings Saved.  This Filter has been queued for materialization in the background.', 'flowview');?> ]').fadeOut(10000);
 				}
 			} else {
 				$('#text').show().text('[ ' + <?php print json_encode(__('Filter Settings Saved', 'flowview'));?> + ' ]').fadeOut(2000);
@@ -5096,55 +5092,6 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 }
 
 /**
- * flowview_launch_materialize - Start cli/materialize_queries.php in the
- * background, for the given FlowView queries, or all of them when none are
- * given, and for the given partitions, or all of them when none are given.
- * A filter that is already being materialized is left to the run that has
- * it, so the filters can be materialized separately.
- *
- * @param array $query_ids  The FlowView query ids to materialize
- * @param array $partitions The partition tables to materialize
- *
- * @return array The filters a materialization was started for
- */
-function flowview_launch_materialize(array $query_ids = [], array $partitions = []): array {
-	global $config;
-
-	if (cacti_sizeof($query_ids)) {
-		$targets = array_map('intval', $query_ids);
-	} else {
-		$targets = array_map('intval', array_column(flowview_db_fetch_assoc('SELECT id
-			FROM plugin_flowview_queries
-			ORDER BY id'), 'id'));
-	}
-
-	$targets = array_values(array_diff(array_unique(array_filter($targets, function ($id) {
-		return $id > 0;
-	})), flowview_get_materializing_filters()));
-
-	if (!cacti_sizeof($targets)) {
-		return [];
-	}
-
-	$arguments = cacti_escapeshellarg($config['base_path'] . '/plugins/flowview/cli/materialize_queries.php') .
-		' --query-id=' . implode(',', $targets);
-
-	$partitions = array_filter($partitions, function ($table) {
-		return flowview_partition_sort_key($table) !== '';
-	});
-
-	if (cacti_sizeof($partitions)) {
-		$arguments .= ' --partitions=' . implode(',', $partitions);
-	}
-
-	exec_background(read_config_option('path_php_binary'), $arguments);
-
-	flowview_note_launched_materializations($targets);
-
-	return $targets;
-}
-
-/**
  * flowview_graph_button_filter - The saved Filter the NetFlow graph button
  * drills into for a graph host, scoped to both the host's Listener and its
  * Stream.  The report page now reads the Listener and Stream from the Filter
@@ -5178,164 +5125,6 @@ function flowview_graph_button_filter(int $device_id, string $ex_addr): array {
 		[$device_id, $ex_addr, '-1', '', '0', $device_id, $ex_addr]);
 
 	return is_array($filter) ? $filter : [];
-}
-
-/**
- * flowview_rematerialize_queue_key - The settings row name that a single
- * queued Filter is stored under.  Each Filter has its own row so concurrent
- * saves never race on one shared value.
- *
- * @param int $query_id The FlowView query id
- *
- * @return string
- */
-function flowview_rematerialize_queue_key(int $query_id): string {
-	return 'flowview_rematerialize_queue_' . $query_id;
-}
-
-/**
- * flowview_queue_rematerialize - Record that a Filter needs a fresh
- * materialization once the run that currently has it finishes.  A save that
- * changes what a Filter caches starts a materialization for it, but
- * flowview_launch_materialize() leaves a Filter that is already being
- * materialized to the active run, which is working from the settings as they
- * were.  The Filter is queued here so the poller rebuilds it under the new
- * settings once no materialization is running.
- *
- * Each Filter is stored as its own settings row whose value is a fresh token,
- * rather than as one shared comma-separated list.  Two saves can therefore
- * queue different Filters at once without overwriting one another, and a save
- * that re-queues a Filter after the poller has read it writes a new token that
- * the poller's compare-and-delete will not clear, so the rebuild is never lost.
- *
- * @param int $query_id The FlowView query id to rematerialize
- *
- * @return void
- */
-function flowview_queue_rematerialize(int $query_id): void {
-	if ($query_id <= 0) {
-		return;
-	}
-
-	db_execute_prepared('INSERT INTO settings (name, value)
-		VALUES (?, ?)
-		ON DUPLICATE KEY UPDATE value = VALUES(value)',
-		[flowview_rematerialize_queue_key($query_id), uniqid('', true)]);
-}
-
-/**
- * flowview_dequeue_rematerialize - Clear a Filter's queue entry, but only when
- * its token still matches the one that was read.  A save that re-queued the
- * Filter after the read has replaced the token, so its entry is left in place
- * for the next cycle rather than being cleared out from under it.
- *
- * @param int    $query_id The FlowView query id to clear
- * @param string $token    The token that was read for the entry
- *
- * @return void
- */
-function flowview_dequeue_rematerialize(int $query_id, string $token): void {
-	db_execute_prepared('DELETE FROM settings
-		WHERE name = ?
-		AND value = ?',
-		[flowview_rematerialize_queue_key($query_id), $token]);
-}
-
-/**
- * flowview_get_queued_rematerialization_tokens - The queued Filters as a map of
- * Filter id to the token its entry currently holds.  The token is what the
- * poller compares against when it clears an entry, so a Filter that was
- * re-queued after the read is not dropped.
- *
- * @return array The queued FlowView query ids mapped to their tokens
- */
-function flowview_get_queued_rematerialization_tokens(): array {
-	$rows = db_fetch_assoc_prepared('SELECT name, value
-		FROM settings
-		WHERE name LIKE ?',
-		['flowview\_rematerialize\_queue\_%']);
-
-	$tokens = [];
-
-	foreach ($rows as $row) {
-		if (strncmp($row['name'], 'flowview_rematerialize_queue_', 29) !== 0) {
-			continue;
-		}
-
-		$id = (int) substr($row['name'], 29);
-
-		if ($id > 0) {
-			$tokens[$id] = (string) $row['value'];
-		}
-	}
-
-	ksort($tokens);
-
-	return $tokens;
-}
-
-/**
- * flowview_get_queued_rematerializations - The Filter ids that are waiting for
- * a fresh materialization once the runs that currently have them finish.
- *
- * @return array The queued FlowView query ids
- */
-function flowview_get_queued_rematerializations(): array {
-	return array_keys(flowview_get_queued_rematerialization_tokens());
-}
-
-/**
- * flowview_launch_queued_rematerializations - Start the Filters that were
- * queued for a fresh materialization while an earlier run had them.  Called
- * from the poller, it waits for a moment when no materialization is running so
- * the whole Filter is rebuilt under its saved settings, drops any queued
- * Filter that no longer exists, and leaves a Filter whose run has not yet
- * ended queued for a later cycle.
- *
- * @return array The Filter ids a materialization was started for
- */
-function flowview_launch_queued_rematerializations(): array {
-	$pending = flowview_get_queued_rematerialization_tokens();
-
-	if (!cacti_sizeof($pending)) {
-		return [];
-	}
-
-	/* wait for a quiet moment so the Filter is rebuilt in full, not raced */
-	if (flowview_materialization_running()) {
-		return [];
-	}
-
-	$ids = array_keys($pending);
-
-	/* a Filter that was deleted, or disabled, while queued is dropped rather than retried forever */
-	$enabled = flowview_filter_enabled_sql();
-
-	$existing = array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT id
-		FROM plugin_flowview_queries
-		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')' .
-		($enabled != '' ? ' AND ' . $enabled : ''),
-		$ids), 'id'));
-
-	foreach (array_diff($ids, $existing) as $gone) {
-		flowview_dequeue_rematerialize((int) $gone, $pending[$gone]);
-	}
-
-	$ids = array_values(array_intersect($ids, $existing));
-
-	if (!cacti_sizeof($ids)) {
-		return [];
-	}
-
-	$started = flowview_launch_materialize($ids);
-
-	/* clear only the entries actually started, and only when the token still
-	 * matches, so a save that re-queued a Filter after the read is kept */
-	foreach ($started as $id) {
-		flowview_dequeue_rematerialize((int) $id, $pending[$id]);
-	}
-
-	return $started;
 }
 
 /**
@@ -6090,7 +5879,8 @@ function flowview_get_running_requests(): array {
 			continue;
 		}
 
-		if ((int) $process['age'] <= $recent || !function_exists('cacti_process_still_running') || cacti_process_still_running((int) $process['pid'])) {
+		// Cacti's cacti_process_still_running() compares the process with the caller's own script, so any other script would see a runner as gone
+		if ((int) $process['age'] <= $recent || flowview_pid_state((int) $process['pid'], 'flowview_runner.php') !== 'dead') {
 			$ids[(int) $matches[1]] = true;
 		}
 	}
@@ -6114,176 +5904,92 @@ function flowview_get_running_requests(): array {
 }
 
 /**
- * flowview_materialization_running - Whether a materialization is running.
- * That is when one is registered as running, since only one may be active at
- * a time, or when a parallel query still has processes registered.
+ * flowview_materialization_status - The materialization status of a filter.
+ * What the queue is doing with it comes first: queued, running, restarting
+ * after a change, or cancelling.  Otherwise it is current once every cold
+ * partition is cached with NAT and without, and else failed when its last run
+ * failed, or required.  The hot partition is not materialized automatically,
+ * so it does not count.  A query of the filter that is running, such as one
+ * started from the command line, shows it as running too.
  *
- * @return bool
+ * @param array       $cached_nat     The partitions cached for the filter with NAT
+ * @param array       $cached_non_nat The partitions cached for the filter without NAT
+ * @param array       $cold           The cold partitions
+ * @param string|bool $queue          Its state in the queue, see flowview_mq_state(),
+ *                                    or whether a query of it is running outside
+ *                                    the queue, which shows only when it is not
+ *                                    up to date
+ *
+ * @return string queued, running, restarting, cancelling, current, failed or required
  */
-function flowview_materialization_running(): bool {
-	if (cacti_sizeof(flowview_get_materializing_filters())) {
-		return true;
+function flowview_materialization_status(array $cached_nat, array $cached_non_nat, array $cold, string|bool $queue): string {
+	if (is_string($queue) && in_array($queue, ['queued', 'running', 'restarting', 'cancelling'], true)) {
+		return $queue;
 	}
 
-	return cacti_sizeof(flowview_get_running_requests()) > 0;
-}
-
-/**
- * flowview_get_materializing_filters - The filters that are being
- * materialized.  Each filter a materialization works on is registered in the
- * process table as materialize, with the id of the filter as the task id, so
- * the filters can be materialized separately and what is being done is
- * visible from the process table.
- *
- * @return array The filter ids
- */
-function flowview_get_materializing_filters(): array {
-	$rows = db_fetch_assoc_prepared('SELECT taskid
-		FROM processes
-		WHERE tasktype = ?
-		AND taskname = ?
-		AND taskid > 0
-		ORDER BY taskid',
-		['flowview', 'materialize']);
-
-	$filters = array_merge(array_map('intval', array_column($rows, 'taskid')), flowview_get_launched_materializations());
-
-	sort($filters);
-
-	return array_values(array_unique($filters));
-}
-
-/**
- * flowview_get_launched_materializations - The filters a materialization was
- * launched for in the last FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW seconds that it
- * has not registered yet, so a page loaded right after the launch shows them
- * as running without waiting for the script to start.
- *
- * @return array The filter ids
- */
-function flowview_get_launched_materializations(): array {
-	$launched = json_decode((string) read_config_option('flowview_materialize_launched', true), true);
-
-	if (!is_array($launched)) {
-		return [];
-	}
-
-	$since = time() - FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW;
-
-	return array_map('intval', array_keys(array_filter($launched, function ($time) use ($since) {
-		return (int) $time >= $since;
-	})));
-}
-
-/**
- * flowview_note_launched_materializations - Record the filters a
- * materialization was launched for, or forget them once it has registered
- * them.  Launches older than FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW are forgotten
- * as well, as a script that did not start by then is not going to.
- *
- * @param array $launched  The filter ids launched now
- * @param array $registered The filter ids the materialization registered
- *
- * @return void
- */
-function flowview_note_launched_materializations(array $launched, array $registered = []): void {
-	$noted = json_decode((string) read_config_option('flowview_materialize_launched', true), true);
-	$noted = is_array($noted) ? $noted : [];
-	$since = time() - FLOWVIEW_MATERIALIZE_LAUNCH_WINDOW;
-	$kept  = [];
-
-	foreach ($noted as $id => $time) {
-		if ((int) $time >= $since && !in_array((int) $id, array_map('intval', $registered), true)) {
-			$kept[(int) $id] = (int) $time;
-		}
-	}
-
-	foreach ($launched as $id) {
-		$kept[(int) $id] = time();
-	}
-
-	if ($kept != $noted) {
-		set_config_option('flowview_materialize_launched', cacti_sizeof($kept) ? json_encode($kept) : '');
-	}
-}
-
-/**
- * flowview_purge_dead_materializations - Remove the registrations of a
- * materialization whose process is gone, such as one that was killed and could
- * not clean up.  Without this the filter would show as running, and could not
- * be materialized, until the registration timed out.  Meant for a script, as the
- * web server may not be able to see the process.
- *
- * @return int The registrations removed
- */
-function flowview_purge_dead_materializations(): int {
-	$removed = 0;
-
-	/* without a way to tell whether a process is alive nothing is removed */
-	$rows = function_exists('cacti_process_still_running') ? db_fetch_assoc_prepared('SELECT id, pid
-		FROM processes
-		WHERE tasktype = ?
-		AND taskname = ?',
-		['flowview', 'materialize']) : [];
-
-	foreach ($rows as $row) {
-		if (!cacti_process_still_running((int) $row['pid'])) {
-			db_execute_prepared('DELETE FROM processes
-				WHERE id = ?',
-				[$row['id']]);
-
-			$removed++;
-		}
-	}
-
-	return $removed;
-}
-
-/**
- * flowview_materialization_status - The automatic materialization status of
- * a filter.  It is current once every cold partition is cached with NAT and
- * without.  The hot partition is not materialized automatically, so it does
- * not count.  Otherwise it is running while a materialization is active, and
- * required when none is.
- *
- * @param array $cached_nat     The partitions cached for the filter with NAT
- * @param array $cached_non_nat The partitions cached for the filter without NAT
- * @param array $cold           The cold partitions
- * @param bool  $running        Whether a materialization is running
- *
- * @return string current, running or required
- */
-function flowview_materialization_status(array $cached_nat, array $cached_non_nat, array $cold, bool $running): string {
 	if (!cacti_sizeof(array_diff($cold, $cached_nat)) && !cacti_sizeof(array_diff($cold, $cached_non_nat))) {
 		return 'current';
 	}
 
-	return $running ? 'running' : 'required';
+	if ($queue === true) {
+		return 'running';
+	}
+
+	return $queue === 'failed' ? 'failed' : 'required';
 }
 
 /**
- * flowview_get_colored_materialization_status - The pill for the automatic
+ * flowview_get_colored_materialization_status - The pill for the
  * materialization status of a filter, using the same colors as the device
- * status in Cacti: down when it is required, recovering while it is running
- * and up once it is up to date.
+ * status in Cacti: down when it is required or failed, unknown while it waits
+ * in the queue, recovering while it is running and up once it is up to date.
  *
- * @param string $status current, running or required
+ * @param string     $status  See flowview_materialization_status()
+ * @param array|null $missing The partitions not materialized yet
+ * @param array|null $row     Its queue row, to say when it was queued, started
+ *                            and why it failed
  *
  * @return string
  */
-function flowview_get_colored_materialization_status(string $status, ?array $missing = null): string {
-	$tip = '';
+function flowview_get_colored_materialization_status(string $status, ?array $missing = null, ?array $row = null): string {
+	$tips = [];
 
 	/* say which partitions are not materialized, when it is not up to date */
 	if ($missing !== null && $status != 'current') {
-		$tip = " title='" . __esc('Not materialized yet, with NAT: %s, without NAT: %s.', flowview_describe_partitions($missing['nat'] ?? []), flowview_describe_partitions($missing['non_nat'] ?? []), 'flowview') . "'";
+		$tips[] = __('Not materialized yet, with NAT: %s, without NAT: %s.', flowview_describe_partitions($missing['nat'] ?? []), flowview_describe_partitions($missing['non_nat'] ?? []), 'flowview');
 	}
+
+	if ($row !== null) {
+		if ($status == 'queued' && !empty($row['requested'])) {
+			$tips[] = __('Queued at %s.', date('Y-m-d H:i:s', (int) $row['requested']), 'flowview');
+		} elseif (in_array($status, ['running', 'restarting', 'cancelling'], true) && !empty($row['started'])) {
+			$tips[] = __('Started at %s.', date('Y-m-d H:i:s', (int) $row['started']), 'flowview');
+		}
+
+		if ($status == 'restarting') {
+			$tips[] = __('The Filter changed, so the run is being stopped and will start again under the new settings.', 'flowview');
+		}
+
+		if ($status != 'current' && (string) ($row['message'] ?? '') !== '') {
+			$tips[] = (string) $row['message'];
+		}
+	}
+
+	$tip = cacti_sizeof($tips) ? " title='" . html_escape(implode('  ', $tips)) . "'" : '';
 
 	switch ($status) {
 		case 'current':
-			return "<span class='deviceStatus deviceUp'>" . __('Up to date', 'flowview') . '</span>';
+			return "<span class='deviceStatus deviceUp'$tip>" . __('Up to date', 'flowview') . '</span>';
+		case 'queued':
+			return "<span class='deviceStatus deviceUnknown'$tip>" . __('Queued', 'flowview') . '</span>';
 		case 'running':
 			return "<span class='deviceStatus deviceRecovering'$tip>" . __('Running', 'flowview') . '</span>';
+		case 'restarting':
+			return "<span class='deviceStatus deviceRecovering'$tip>" . __('Restarting', 'flowview') . '</span>';
+		case 'cancelling':
+			return "<span class='deviceStatus deviceRecovering'$tip>" . __('Cancelling', 'flowview') . '</span>';
+		case 'failed':
+			return "<span class='deviceStatus deviceDown'$tip>" . __('Failed', 'flowview') . '</span>';
 		default:
 			return "<span class='deviceStatus deviceDown'$tip>" . __('Required', 'flowview') . '</span>';
 	}
@@ -6449,11 +6155,12 @@ function flowview_convert_cold_partitions(string $raw_engine, int $limit = 3): a
  *
  * The oldest hot partition is recorded each cycle, see
  * flowview_get_cold_partitions().  The record is left alone while nothing can
- * be started, so a later cycle picks up what was missed.  The first cycle only
+ * be queued, so a later cycle picks up what was missed.  The first cycle only
  * records it, as the older partitions are materialized with
- * cli/materialize_queries.php.
+ * cli/materialize_queries.php.  A Filter that is queued or running is not
+ * queued again, the partitions are added to what it does.
  *
- * @return array The partitions a materialization was started for
+ * @return array The partitions that were queued
  */
 function flowview_materialize_rotated_partitions(): array {
 	$tables = flowview_get_partition_tables();
@@ -6485,12 +6192,14 @@ function flowview_materialize_rotated_partitions(): array {
 
 	$threads = read_config_option('flowview_parallel_threads');
 
-	/* a filter is left alone while it is being materialized, so this waits for a quiet moment to catch them all up */
-	if (empty($threads) || $threads == 1 || flowview_materialization_running()) {
+	if (empty($threads) || $threads == 1) {
 		return [];
 	}
 
-	if (!cacti_sizeof(flowview_launch_materialize([], $rotated))) {
+	$outcomes = flowview_materialize_request([], $rotated, 'normal', 'rotated');
+
+	// a Filter that did not take the partitions has them offered again by the next cycle
+	if (!cacti_sizeof($outcomes) || in_array('conflict', $outcomes, true)) {
 		return [];
 	}
 
@@ -7933,6 +7642,45 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				$exists = [];
 			}
 
+			/* requests that run the same map query scan a partition one at a time, so the others reuse what the first cached */
+			$full_key    = '';
+			$full_locked = false;
+
+			if ($cacheable && !cacti_sizeof($exists)) {
+				$full_key    = FLOWVIEW_FULL_SHARD_LOCK . hash('sha256', $query['md5sum_tables'] . '|' . $shard['map_table'] . '|' . $shard['map_partition']);
+				// the parent stops waiting for its shards at the Maximum Run Time, so a scan of the partition by another request is waited for as long
+				$full_locked = flowview_lock_acquire($full_key, max(600, 2 * (int) read_config_option('flowview_parallel_runlimit')), max(FLOWVIEW_LIVE_SHARD_LOCK_WAIT, (int) read_config_option('flowview_parallel_runlimit')));
+
+				if ($full_locked) {
+					// the flows may have changed while it waited, so the partition is read again before it is scanned
+					$signature = flowview_partition_signature($shard['map_table']);
+					$cacheable = flowview_partition_within_range($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
+
+					$exists = $cacheable ? flowview_db_fetch_row_prepared('SELECT *
+						FROM parallel_database_query_shard_cache
+						WHERE md5sum = ?
+						AND map_table = ?
+						AND map_partition = ?',
+						[
+							$query['md5sum_tables'],
+							$shard['map_table'],
+							$shard['map_partition']
+						]
+					) : [];
+
+					// what the other request cached is out of date, so it is removed, as the scan below takes its place
+					if (cacti_sizeof($exists) && !flowview_shard_cache_is_current($exists, $signature)) {
+						flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
+							WHERE md5sum = ?
+							AND map_table = ?
+							AND map_partition = ?',
+							[$query['md5sum_tables'], $shard['map_table'], $shard['map_partition']]);
+
+						$exists = [];
+					}
+				}
+			}
+
 			$live_key    = '';
 			$live_locked = false;
 			$live_reused = false;
@@ -7987,6 +7735,10 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 						[json_encode($results)]
 					)
 				);
+			}
+
+			if ($full_locked) {
+				flowview_lock_release($full_key);
 			}
 
 			if (read_config_option('flowview_use_maxscale') == 'on') {

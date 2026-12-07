@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-06 22:53-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Japanese <https://translate.cacti.net/projects/cacti/flowview/ja/>\n"
@@ -940,6 +940,12 @@ msgid "Materialize"
 msgstr "マテリアライズ"
 
 #: flowview_filters.php
+#, fuzzy
+#| msgid "Materialization"
+msgid "Cancel Materialization"
+msgstr "実体化"
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr "フィルターのキャッシュキーを特定できなかったため、何も削除されませんでした。"
 
@@ -948,30 +954,49 @@ msgstr "フィルターのキャッシュキーを特定できなかったため
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "フィルターに一致しない %s 個のキャッシュされたシャードを整理しました。"
 
+#: flowview_filters.php includes/materialize_queue.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "The Filter was disabled."
+msgstr "フィルタは削除されました"
+
 #: flowview_filters.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr "このフィルターへの変更はキャッシュ結果に影響するため、バックグラウンドでマテリアライゼーションが開始されました。進行状況はフィルターページに表示され、結果は Cacti ログに報告されます。"
+
+#: flowview_filters.php
+#, fuzzy, php-format
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr "このフィルターへの変更はキャッシュ結果に影響するため、バックグラウンドでマテリアライゼーションが開始されました。進行状況はフィルターページに表示され、結果は Cacti ログに報告されます。"
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
-msgstr "%d 個のフィルターのマテリアライズをバックグラウンドで開始しました。%d 個のフィルターはすでにマテリアライズ中です。結果は Cacti ログに報告されます。"
-
-#: flowview_filters.php
-#, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr "%d 個のフィルターのマテリアライズをバックグラウンドで開始しました。結果は Cacti ログに報告されます。"
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
-msgstr "選択されたフィルターはすでにマテリアライズ中です。完了後に再試行してください。"
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
+msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
 msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "None of the selected Filter(s) are queued or being materialized."
+msgstr "選択されたフィルターはすでにマテリアライズ中です。完了後に再試行してください。"
 
 #: flowview_filters.php
 msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
@@ -986,7 +1011,15 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "次のスケジュールを有効にするには、[続行]をクリックします。"
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr "「続行」をクリックすると、フローデータの全範囲に対して NAT オンおよびオフの状態で以下のフィルターをバックグラウンドでマテリアライズします。すでにマテリアライズ済みで正確なパーティションはスキップされます。大規模なデータセットでは長時間かかる場合があります。すでにマテリアライズ中のフィルターはスキップされます。"
+
+#: flowview_filters.php
+#, fuzzy
+#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
 msgstr "「続行」をクリックすると、フローデータの全範囲に対して NAT オンおよびオフの状態で以下のフィルターをバックグラウンドでマテリアライズします。すでにマテリアライズ済みで正確なパーティションはスキップされます。大規模なデータセットでは長時間かかる場合があります。すでにマテリアライズ中のフィルターはスキップされます。"
 
 #: flowview_filters.php
@@ -2108,13 +2141,21 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "これらの変更はこのフィルターのキャッシュ結果に影響します。保存すると、キャッシュを再構築するためにバックグラウンドでマテリアライゼーションが開始されます。フィルターを保存するには「続行」を、編集を続けるには「キャンセル」を押してください。"
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "このフィルターへの変更はキャッシュ結果に影響するため、バックグラウンドでマテリアライゼーションが開始されました。進行状況はフィルターページに表示され、結果は Cacti ログに報告されます。"
 
 #: includes/functions.php
 #, fuzzy
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr "このフィルターへの変更はキャッシュ結果に影響するため、バックグラウンドでマテリアライゼーションが開始されました。進行状況はフィルターページに表示され、結果は Cacti ログに報告されます。"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr "このフィルターへの変更はキャッシュ結果に影響するため、バックグラウンドでマテリアライゼーションが開始されました。進行状況はフィルターページに表示され、結果は Cacti ログに報告されます。"
 
 #: includes/functions.php
@@ -2374,11 +2415,13 @@ msgstr " 新規"
 #: includes/functions.php
 #, fuzzy
 #| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr "フィルター設定を保存しました。このフィルターのマテリアライズをバックグラウンドで開始しました。"
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+#, fuzzy
+#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr "フィルター設定を保存しました。このフィルターのマテリアライズをバックグラウンドで開始しました。"
 
 #: includes/functions.php
@@ -2489,12 +2532,46 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr "まだマテリアライズされていません (NAT あり: %s、NAT なし: %s)。"
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Start Date"
+msgid "Started at %s."
+msgstr "開始日"
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr "最新"
 
 #: includes/functions.php
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
 msgid "Running"
 msgstr "実行中"
+
+#: includes/functions.php
+#, fuzzy
+msgid "Restarting"
+msgstr "ネスティング"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Cancel"
+msgid "Cancelling"
+msgstr "取り消し"
+
+#: includes/functions.php
+msgid "Failed"
+msgstr ""
 
 #: includes/functions.php
 msgid "Required"
@@ -2688,10 +2765,6 @@ msgid "Not Supported"
 msgstr "サポートされていません"
 
 #: includes/functions.php setup.php
-msgid "FlowView"
-msgstr "FlowView"
-
-#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (高速、クラッシュセーフ非対応)"
 
@@ -2702,6 +2775,14 @@ msgstr "アリア(高速、衝突安全)"
 #: includes/functions.php setup.php
 msgid "InnoDB (Slow, High Concurrency)"
 msgstr "InnoDB (低速、高同時実行性)"
+
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
+msgstr ""
 
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
@@ -3643,6 +3724,14 @@ msgstr "FlowView"
 msgid "NetFlow"
 msgstr "NetFlow"
 
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+#~ msgstr "%d 個のフィルターのマテリアライズをバックグラウンドで開始しました。%d 個のフィルターはすでにマテリアライズ中です。結果は Cacti ログに報告されます。"
+
+#, php-format
+#~ msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
+#~ msgstr "%d 個のフィルターのマテリアライズをバックグラウンドで開始しました。結果は Cacti ログに報告されます。"
+
 #~ msgid "Destingation Prefix"
 #~ msgstr "宛先プレフィックス"
 
@@ -3895,10 +3984,6 @@ msgstr "NetFlow"
 #, fuzzy
 #~ msgid "NetFlow AS Aggregation"
 #~ msgstr "NetFlow ASアグリゲーション"
-
-#, fuzzy
-#~ msgid "Nesting"
-#~ msgstr "ネスティング"
 
 #, fuzzy
 #~ msgid "NVP-II"
@@ -4245,9 +4330,6 @@ msgstr "NetFlow"
 
 #~ msgid "Cacti Flowview"
 #~ msgstr "サボテンFlowview"
-
-#~ msgid "Start Date"
-#~ msgstr "開始日"
 
 #~ msgid "Sent Scheduled Report %s in Background."
 #~ msgstr "スケジュールされたレポート%sをバックグラウンドで送信しました。"

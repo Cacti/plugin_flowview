@@ -1199,24 +1199,25 @@ function flowview_dashboard_card_storage(bool $expanded): array {
 }
 
 /**
- * How many of the Filters are materialized up to date, are being
- * materialized and need it, as the Filters page shows them.
+ * How many of the Filters are materialized up to date, are queued, are being
+ * materialized, restarted or cancelled, failed and need it, as the Filters
+ * page shows them.
  *
  * @param array<mixed> $ids The enabled Filters
  *
- * @return array{current: int, running: int, required: int}
+ * @return array{current: int, queued: int, running: int, failed: int, required: int}
  */
 function flowview_dashboard_materialization(array $ids): array {
-	$counts = ['current' => 0, 'running' => 0, 'required' => 0];
+	$counts = ['current' => 0, 'queued' => 0, 'running' => 0, 'failed' => 0, 'required' => 0];
 
 	if (!cacti_sizeof($ids)) {
 		return $counts;
 	}
 
-	$cold          = flowview_get_cold_partitions(flowview_get_partition_tables());
-	$materializing = flowview_get_materializing_filters();
-	$requests      = flowview_get_running_requests();
-	$md5sums       = [];
+	$cold     = flowview_get_cold_partitions(flowview_get_partition_tables());
+	$rows     = flowview_mq_rows();
+	$requests = flowview_get_running_requests();
+	$md5sums  = [];
 
 	foreach ($ids as $id) {
 		$md5sums[$id] = flowview_get_filter_md5sums($id);
@@ -1225,9 +1226,17 @@ function flowview_dashboard_materialization(array $ids): array {
 	$cached = flowview_get_cached_shard_tables_for($md5sums);
 
 	foreach ($ids as $id) {
-		$running = in_array($id, $materializing, true) || flowview_count_running_queries($md5sums[$id], $requests) > 0;
+		$row   = $rows[$id] ?? null;
+		$queue = flowview_mq_state($row);
 
-		$counts[flowview_materialization_status($cached[$id]['nat'], $cached[$id]['non_nat'], $cold, $running)]++;
+		if ($row === null || !flowview_mq_is_active((string) $row['status'])) {
+			$queue = flowview_count_running_queries($md5sums[$id], $requests) > 0 ? true : $queue;
+		}
+
+		$status = flowview_materialization_status($cached[$id]['nat'], $cached[$id]['non_nat'], $cold, $queue);
+
+		// restarting and cancelling are runs that are still going
+		$counts[in_array($status, ['restarting', 'cancelling'], true) ? 'running' : $status]++;
 	}
 
 	return $counts;
@@ -1286,10 +1295,12 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 
 	if (flowview_dashboard_has_table('parallel_database_query_shard_cache')) {
 		$counts = flowview_dashboard_materialization($enabled);
-		$state  = $counts['required'] > 0 ? 'warn' : $state;
+		$state  = $counts['required'] + $counts['failed'] > 0 ? 'warn' : $state;
 
 		$pairs[__('Materialization', 'flowview')] = flowview_dashboard_pill(__('Up to date: %d', $counts['current'], 'flowview'), 'up') . ' '
+			. flowview_dashboard_pill(__('Queued: %d', $counts['queued'], 'flowview'), $counts['queued'] ? 'warn' : 'none') . ' '
 			. flowview_dashboard_pill(__('Running: %d', $counts['running'], 'flowview'), $counts['running'] ? 'warn' : 'none') . ' '
+			. flowview_dashboard_pill(__('Failed: %d', $counts['failed'], 'flowview'), $counts['failed'] ? 'down' : 'none') . ' '
 			. flowview_dashboard_pill(__('Required: %d', $counts['required'], 'flowview'), $counts['required'] ? 'down' : 'none');
 	}
 

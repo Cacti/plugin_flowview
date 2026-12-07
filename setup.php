@@ -1483,6 +1483,8 @@ function flowview_setup_table(): void {
 		ROW_FORMAT=DYNAMIC
 		COMMENT='Holds Parallel Query Shard Results for Partition Full Scans based upon the md5sum of the Map Query'");
 
+	flowview_mq_ensure();
+
 	db_execute("CREATE TABLE IF NOT EXISTS `reports_log` (
 		`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
 		`name` varchar(64) NOT NULL DEFAULT '',

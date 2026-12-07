@@ -498,20 +498,25 @@ describe('the Filters card', function () {
 	it('counts the Filters and their materialization', function () {
 		fv_dash_tables(['plugin_flowview_queries', 'plugin_flowview_schedules', 'parallel_database_query_shard_cache']);
 		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
-		$GLOBALS['flowview_filter_md5sums'] = [1 => ['nat' => ['a'], 'non_nat' => ['b']], 2 => ['nat' => [], 'non_nat' => []]];
+		$GLOBALS['flowview_filter_md5sums'] = [1 => ['nat' => ['a'], 'non_nat' => ['b']], 2 => ['nat' => [], 'non_nat' => []], 4 => ['nat' => [], 'non_nat' => []], 5 => ['nat' => [], 'non_nat' => []]];
 		$GLOBALS['__test_realm_admin'] = true;
 
-		plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1, 'enabled' => 'on'], ['id' => 2, 'enabled' => 'on'], ['id' => 3, 'enabled' => '']]);
+		plugin_test_queue_db_result('db_fetch_assoc', [['id' => 1, 'enabled' => 'on'], ['id' => 2, 'enabled' => 'on'], ['id' => 3, 'enabled' => ''], ['id' => 4, 'enabled' => 'on'], ['id' => 5, 'enabled' => 'on']]);
 		plugin_test_queue_db_result('db_fetch_row', ['total' => 2, 'enabled' => 1]);
 		plugin_test_queue_db_result('db_fetch_row', ['title' => 'Daily', 'lastsent' => time() - 120, 'name' => 'Top Talkers']);
 		plugin_test_queue_db_result('db_fetch_assoc', [['table' => 'plugin_flowview_raw_2020001'], ['table' => 'plugin_flowview_raw_2020002']]);
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['taskid' => 2]]);
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			plugin_test_queue_row(['query_id' => '2', 'status' => 'queued']),
+			plugin_test_queue_row(['query_id' => '4', 'status' => 'cancel', 'requeue' => '1']),
+			plugin_test_queue_row(['query_id' => '5', 'status' => 'failed']),
+		]);
 
 		$card = flowview_dashboard_card_filters(false);
 
 		expect($card['state'])->toBe('warn')
 			->and($card['body'])->toContain('1 / 2')->toContain('Daily (Top Talkers), 2 min ago')
-			->toContain('Up to date: 0')->toContain('Running: 1')->toContain('Required: 1')->toContain('href="flowview_filters.php"');
+			->toContain('Up to date: 0')->toContain('Queued: 1')->toContain('Running: 1')->toContain('Failed: 1')->toContain('Required: 1')
+			->toContain('href="flowview_filters.php"');
 	});
 
 	it('counts every Filter as enabled before the upgrade, without schedules or a cache', function () {
