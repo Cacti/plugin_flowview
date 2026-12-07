@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -733,6 +733,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Pịa 'Gaa n'ihu' iji Gbanye Ndị Na-ege NetFlow ndị na-esonụ.  Mgbe nke ahụ gasịrị, Cacti ga-anwa ịmalitegharị Ọrụ Flow-Capture gị."
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "Pịa 'Gaa n'ihu' iji Gbanye Ndị Na-ege NetFlow ndị na-esonụ.  Mgbe nke ahụ gasịrị, Cacti ga-anwa ịmalitegharị Ọrụ Flow-Capture gị."
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "Ị ga-ahọrọ opekata mpe otu Onye Na-ege Ntị."
 
@@ -747,6 +753,12 @@ msgstr "Nchekwa Gara Nke Ọma.  E chekwaala Onye Na-ege Ntị Flowview, ma mali
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Nchekwa Gara Nke Ọma.  E chekwaala Onye Na-ege Ntị Flowview.  Otú ọ dị, ọrụ flow-capture anaghị agba ọsọ."
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "Onye Na-ege Ntị a ga-eji maka Nzacha ahụ."
 
 #: flowview_devices.php
 #, php-format
@@ -1224,6 +1236,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Ọ bụrụ na etinyere Thold Plugin, ị nwere ike ịhọrọ Ndepụta Ọkwa"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "Akụkọ ahụ ga-abịa ozugbo ọ gwụchara."
 
@@ -1264,6 +1281,11 @@ msgstr "Ị ga-ahọrọ opekata mpe otu Nzacha."
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2669,6 +2691,10 @@ msgid "Not Supported"
 msgstr "Akwadoghị"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (Ọsọ ọsọ, Anaghị echebe mgbe ọ dara)"
 
@@ -3220,10 +3246,6 @@ msgstr "Emelitela Nzacha ahụ"
 #: setup.php
 msgid "Import/Export"
 msgstr "Nbubata/Mbupụ"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
