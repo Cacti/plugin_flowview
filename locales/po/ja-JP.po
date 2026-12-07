@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 13:11-0500\n"
+"POT-Creation-Date: 2026-12-06 18:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Japanese <https://translate.cacti.net/projects/cacti/flowview/ja/>\n"
@@ -734,6 +734,12 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "「続行」をクリックして、次の NetFlow リスナーを有効にします。その後、Cacti は Flow-Capture サービスの再起動を試みます。"
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
+msgstr "「続行」をクリックして、次の NetFlow リスナーを有効にします。その後、Cacti は Flow-Capture サービスの再起動を試みます。"
+
+#: flowview_devices.php
 msgid "You must select at least one Listener."
 msgstr "少なくとも1つのリスナーを選択する必要があります。"
 
@@ -748,6 +754,12 @@ msgstr "保存に成功しました。 Flowview Listener が保存され、サ�
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "保存に成功しました。 Flowview リスナーが保存されました。 ただし、サービス フロー キャプチャは実行されていません。"
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "The Listener to use for the Filter."
+msgid "The Listener %s does not exist."
+msgstr "フィルタに使用するリスナー。"
 
 #: flowview_devices.php
 #, php-format
@@ -1225,6 +1237,11 @@ msgid "If the Thold Plugin is installed, you may select a Notification List"
 msgstr "Thold プラグインがインストールされている場合、通知リストを選択できます"
 
 #: flowview_schedules.php
+#, php-format
+msgid "These Reports were not sent because their Filter is disabled: %s"
+msgstr ""
+
+#: flowview_schedules.php
 msgid "The Report will arrive once complete."
 msgstr "完了するとレポートが届きます。"
 
@@ -1265,6 +1282,11 @@ msgstr "少なくとも 1 つのフィルタを選択する必要があります
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
+msgstr ""
+
+#: flowview_schedules.php
+#, php-format
+msgid "The Schedule %s does not exist."
 msgstr ""
 
 #: flowview_schedules.php
@@ -2669,6 +2691,10 @@ msgid "Not Supported"
 msgstr "サポートされていません"
 
 #: includes/functions.php setup.php
+msgid "FlowView"
+msgstr "FlowView"
+
+#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr "MyISAM (高速、クラッシュセーフ非対応)"
 
@@ -3222,10 +3248,6 @@ msgstr "フィルタが更新されました"
 #: setup.php
 msgid "Import/Export"
 msgstr "インポート/エクスポート"
-
-#: setup.php
-msgid "FlowView"
-msgstr "FlowView"
 
 #: setup.php
 msgid "Databases"
