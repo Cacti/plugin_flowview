@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-06 18:47-0500\n"
+"POT-Creation-Date: 2026-12-06 22:18-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -939,6 +939,10 @@ msgid "Materialize"
 msgstr ""
 
 #: flowview_filters.php
+msgid "Cancel Materialization"
+msgstr ""
+
+#: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
 msgstr ""
 
@@ -947,27 +951,41 @@ msgstr ""
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr ""
 
+#: flowview_filters.php includes/materialize_queue.php
+msgid "The Filter was disabled."
+msgstr ""
+
 #: flowview_filters.php
-msgid "The Filter(s) are enabled, and a materialization of them has been started in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
 msgstr ""
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
+msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
 msgstr ""
 
 #: flowview_filters.php
 #, php-format
-msgid "Materialization of %d Filter(s) was started in the background.  Its results are reported in the Cacti log."
-msgstr ""
-
-#: flowview_filters.php
-msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
+msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
 msgstr ""
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "Cancelled by %s."
+msgstr ""
+
+#: flowview_filters.php
+#, php-format
+msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
+msgstr ""
+
+#: flowview_filters.php
+msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr ""
 
 #: flowview_filters.php
@@ -983,7 +1001,11 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr ""
 
 #: flowview_filters.php
-msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
+msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped within a few seconds, or within about 20 seconds when it is waiting on the database.  The partitions that were already materialized are kept."
 msgstr ""
 
 #: flowview_filters.php
@@ -2096,11 +2118,15 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr ""
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr ""
 
 #: includes/functions.php
-msgid "The changes to this Filter affect its cached results.  A materialization of it is already running, so a fresh one is queued and will start when that finishes.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+msgstr ""
+
+#: includes/functions.php
+msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgstr ""
 
 #: includes/functions.php
@@ -2358,11 +2384,11 @@ msgid " <new>"
 msgstr ""
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter is already running, so a fresh one is queued and will start when it finishes."
+msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
 msgstr ""
 
 #: includes/functions.php
-msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
+msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
 msgstr ""
 
 #: includes/functions.php
@@ -2472,11 +2498,41 @@ msgid "Not materialized yet, with NAT: %s, without NAT: %s."
 msgstr ""
 
 #: includes/functions.php
+#, php-format
+msgid "Queued at %s."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Started at %s."
+msgstr ""
+
+#: includes/functions.php
+msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
+msgstr ""
+
+#: includes/functions.php
 msgid "Up to date"
 msgstr ""
 
 #: includes/functions.php
+msgid "Queued"
+msgstr ""
+
+#: includes/functions.php
 msgid "Running"
+msgstr ""
+
+#: includes/functions.php
+msgid "Restarting"
+msgstr ""
+
+#: includes/functions.php
+msgid "Cancelling"
+msgstr ""
+
+#: includes/functions.php
+msgid "Failed"
 msgstr ""
 
 #: includes/functions.php
@@ -2669,10 +2725,6 @@ msgid "Not Supported"
 msgstr ""
 
 #: includes/functions.php setup.php
-msgid "FlowView"
-msgstr ""
-
-#: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
 msgstr ""
 
@@ -2682,6 +2734,14 @@ msgstr ""
 
 #: includes/functions.php setup.php
 msgid "InnoDB (Slow, High Concurrency)"
+msgstr ""
+
+#: includes/functions.php setup.php
+msgid "FlowView"
+msgstr ""
+
+#: includes/materialize_queue.php
+msgid "The materialization stopped without finishing."
 msgstr ""
 
 #: includes/nbar_chart.php
