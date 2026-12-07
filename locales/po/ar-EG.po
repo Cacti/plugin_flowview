@@ -1654,10 +1654,6 @@ msgstr "سجل الوجهة"
 msgid "TOS"
 msgstr "الشروط و الأحكام"
 
-#: includes/arrays.php
-msgid "Destingation Prefix"
-msgstr "بادئة الوجهة"
-
 #: includes/arrays.php includes/functions.php
 msgid "Start Time"
 msgstr "وقت البدء"
@@ -2419,8 +2415,9 @@ msgid "Netflow - %s"
 msgstr "نت فلو - %s"
 
 #: includes/functions.php
-#, php-format
-msgid "Subnet Filter: %s is not a value CIDR format"
+#, fuzzy, php-format
+#| msgid "Subnet Filter: %s is not a value CIDR format"
+msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "عامل تصفية الشبكة الفرعية: %s ليس تنسيق CIDR بقيمة"
 
 #: includes/functions.php
@@ -3653,3 +3650,6 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Destingation Prefix"
+#~ msgstr "بادئة الوجهة"
