@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flowview on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-07 09:53-0500\n"
+"POT-Creation-Date: 2026-12-08 10:52-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/flowview/zh_Hans/>\n"
@@ -17,6 +17,16 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 5.11.4\n"
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
 
 #: flowview.php
 msgid "Unable to find Raw Data for to Export"
@@ -997,6 +1007,10 @@ msgstr "过滤器已被删除"
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
 msgstr "对此过滤器的更改会影响其缓存结果，因此已在后台启动物化处理。其进度显示在“过滤器”页面上，结果将记录在 Cacti 日志中。"
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
 
 #: flowview_filters.php
 #, fuzzy, php-format
@@ -2330,6 +2344,24 @@ msgid "The collector statistics are not available until the FlowView upgrade has
 msgstr ""
 
 #: includes/dashboard.php
+#, php-format
+msgid "%s to %s"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "And %d older gap(s), listed in the Raw Partitions card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Gaps in the Flows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "No flows were stored for these times, so reports covering them are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.  Each gap is also logged in the Cacti log."
+msgstr ""
+
+#: includes/dashboard.php
 #, fuzzy
 #| msgid "Destination"
 msgid "Partition information"
@@ -2393,6 +2425,18 @@ msgstr ""
 #: includes/dashboard.php
 msgid "Size"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Authorization"
+msgid "Duration"
+msgstr "授权"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Empty Partitions"
+msgstr "分区"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2500,6 +2544,12 @@ msgstr ""
 #| msgid "Required"
 msgid "Required: %d"
 msgstr "要求"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "常规筛选器"
 
 #: includes/dashboard.php
 msgid "Manage"
@@ -3068,6 +3118,18 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "NAT 后源 IP"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "NAT 后目标 IP"
+
+#: includes/functions.php
 #, fuzzy, php-format
 #| msgid "Subnet Filter: %s is not a value CIDR format"
 msgid "Subnet Filter: %s is not a valid CIDR format"
@@ -3145,6 +3207,23 @@ msgstr "服务类型"
 #: includes/functions.php
 msgid "Bytes/Packet"
 msgstr "包"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "%s Days"
+msgstr "%d 天"
+
+#: includes/functions.php setup.php
+#, php-format
+msgid "%d Hours"
+msgstr "%d 时"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "%d Hours"
+msgid "1 Hour"
+msgstr "%d 时"
 
 #: includes/functions.php
 #, php-format
@@ -4322,11 +4401,6 @@ msgstr "在清除缓存查询结果之前，FlowView 应将缓存查询结果保
 
 #: setup.php
 #, php-format
-msgid "%d Hours"
-msgstr "%d 时"
-
-#: setup.php
-#, php-format
 msgid "%d Day"
 msgstr "%d 天"
 
@@ -4361,38 +4435,6 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
-
-#: includes/functions.php
-#, fuzzy
-#| msgid "Post-NAT Source IP"
-msgid "Post NAT Source IP"
-msgstr "NAT 后源 IP"
-
-#: includes/functions.php
-#, fuzzy
-#| msgid "Post-NAT Dest IP"
-msgid "Post NAT Destination IP"
-msgstr "NAT 后目标 IP"
-
-#: includes/dashboard.php
-#, fuzzy
-#| msgid "General Filters"
-msgid "Invalid IP filters"
-msgstr "常规筛选器"
-
-#: cli/materialize_queries.php includes/functions.php
-#, php-format
-msgid "Invalid IP address or CIDR in: %s"
-msgstr ""
-
-#: cli/materialize_queries.php
-#, php-format
-msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
-msgstr ""
-
-#: flowview_filters.php
-msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
-msgstr ""
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "源地址的 IP 无效！<br>（必须为 '192.168.0.1' 的格式）"
