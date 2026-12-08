@@ -344,8 +344,100 @@ func TestSignatureReadsTheDriversValues(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"row_count"}).AddRow(int64(0)))
 	mock.ExpectQuery("MAX\\(sequence\\) AS max_sequence FROM `plugin_flowview_raw_2024001`").
 		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow(nil, nil, nil))
-	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); sig.ok {
-		t.Fatalf("an empty partition has no signature")
+	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); !sig.ok || !sig.empty {
+		t.Fatalf("an empty partition has an empty signature, got %#v", sig)
+	}
+
+	// a first flow committed between the two reads shows in MAX(sequence), so the partition is not taken for empty
+	mock.ExpectQuery("COUNT\\(\\*\\) AS row_count FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"row_count"}).AddRow(int64(0)))
+	mock.ExpectQuery("MAX\\(sequence\\) AS max_sequence FROM `plugin_flowview_raw_2024001`").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow(nil, nil, int64(1)))
+	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); sig.ok || sig.empty {
+		t.Fatalf("a partition with a sequence is not empty, got %#v", sig)
+	}
+}
+
+// expectEmptySignature is the signature of a partition without flows.
+func expectEmptySignature(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery("COUNT\\(\\*\\) AS row_count").
+		WillReturnRows(sqlmock.NewRows([]string{"row_count"}).AddRow(int64(0)))
+	mock.ExpectQuery("MAX\\(sequence\\) AS max_sequence").
+		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow(nil, nil, nil))
+}
+
+func TestMapShardCachesAnEmptyPartitionWithItsTimeWindow(t *testing.T) {
+	flow, mock, cleanup := newMock(t)
+	defer cleanup()
+	eng := NewEngine(flow, nil, nil, defaultSettings())
+
+	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
+	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_202400105", MapPartition: "", MapQuery: "SELECT col FROM raw"}
+
+	expectEmptySignature(mock)
+	expectSequenceKept(mock)
+	mock.ExpectQuery("FROM parallel_database_query_shard_cache").
+		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}))
+	mock.ExpectQuery("SELECT col FROM raw").
+		WillReturnRows(sqlmock.NewRows([]string{"col"}))
+	mock.ExpectExec("INSERT INTO parallel_database_query_shard_cache").
+		WithArgs("sig", "plugin_flowview_raw_202400105", "", "2024-01-02 05:00:00", "2024-01-02 06:00:00", int64(0), int64(0), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if rows, wasCached, err := eng.mapShard(context.Background(), q, s); err != nil || wasCached || len(rows) != 0 {
+		t.Fatalf("expected an empty scan that is cached, got rows=%d cached=%v err=%v", len(rows), wasCached, err)
+	}
+}
+
+func TestMapShardServesAnEmptyPartitionFromTheCacheWhileItStaysEmpty(t *testing.T) {
+	for name, c := range map[string]struct {
+		seq, count int64
+		hit        bool
+	}{
+		"still empty":              {0, 0, true},
+		"cached when it had flows": {9, 4, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			flow, mock, cleanup := newMock(t)
+			defer cleanup()
+			eng := NewEngine(flow, nil, nil, defaultSettings())
+
+			q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
+			s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "", MapQuery: "SELECT col FROM raw"}
+
+			expectEmptySignature(mock)
+			expectSequenceKept(mock)
+			mock.ExpectQuery("SELECT results, min_date, max_date, max_sequence, row_count").
+				WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}).
+					AddRow([]byte(`[]`), "2024-01-02 00:00:00", "2024-01-03 00:00:00", c.seq, c.count))
+
+			if c.hit {
+				mock.ExpectExec("SET cached_shards = cached_shards \\+ 1").WillReturnResult(sqlmock.NewResult(0, 1))
+			} else {
+				mock.ExpectExec("DELETE FROM parallel_database_query_shard_cache WHERE md5sum").WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectQuery("SELECT col FROM raw").WillReturnRows(sqlmock.NewRows([]string{"col"}))
+				mock.ExpectExec("INSERT INTO parallel_database_query_shard_cache").WillReturnResult(sqlmock.NewResult(0, 1))
+			}
+
+			if _, wasCached, err := eng.mapShard(context.Background(), q, s); err != nil || wasCached != c.hit {
+				t.Fatalf("expected cached=%v, got cached=%v err=%v", c.hit, wasCached, err)
+			}
+		})
+	}
+}
+
+func TestPartitionWindow(t *testing.T) {
+	for table, want := range map[string][2]string{
+		"plugin_flowview_raw_2024001":   {"2024-01-02 00:00:00", "2024-01-03 00:00:00"},
+		"plugin_flowview_raw_202630521": {"2026-11-02 21:00:00", "2026-11-02 22:00:00"},
+	} {
+		if start, end, ok := partitionWindow(table); !ok || start != want[0] || end != want[1] {
+			t.Fatalf("%s: got %s to %s ok=%v", table, start, end, ok)
+		}
+	}
+
+	if _, _, ok := partitionWindow("plugin_flowview_raw_20240"); ok {
+		t.Fatalf("expected no window for a name that is neither a day nor an hour")
 	}
 }
 

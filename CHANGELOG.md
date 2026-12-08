@@ -5,7 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
-* issue: Materialize the partitions of the hours the collector could not store flows, such as while its database's disk was full: an empty partition was never cached, which left its Filters Required forever, and a batch of only empty partitions was taken for a failure, which ended a Materialize as Failed; their empty result is now cached and kept while they stay empty
+* issue: Materialize the partitions of the hours the collector could not store flows, such as while its database's disk was full: an empty partition was never cached, which left its Filters Required forever, and a batch of only empty partitions was taken for a failure, which ended a Materialize as Failed; their empty result is now cached and kept while they stay empty, by the PHP workers and the Query Service alike
 * issue: Say why a materialization Failed: its tip names the partitions it failed on and the error of the materialization worker, instead of only that it did not finish
 * issue: Do not cache the scan of a partition that failed, such as on an SQL error, as the partition's empty result; its parallel query is marked failed, so a materialization retries it and then fails naming it, and the request is run again rather than reused
 * feature: Log each gap in the flows, a time without flows between flows, once in the Cacti log, and show the gaps on the Dashboard, above the cards and on the Raw Partitions card, so it is known that the reports of that time are incomplete

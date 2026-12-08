@@ -821,7 +821,9 @@ describe('the card chrome, layout and endpoints', function () {
 
 		// without a gap the notice is cleared, not left as it was
 		expect(json_decode(flowview_dashboard_card_ajax(), true))->toBe(['card' => 'gaps', 'html' => ''])
-			->and((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'))->toContain("card: 'gaps'")->toContain("$('.flowviewDashNoticeSlot').html(d.html)");
+			->and((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'))->toContain("card: 'gaps'")->toContain("$('.flowviewDashNoticeSlot').html(d.html)")
+			// refreshed before the guard that returns when the layout has no cards
+			->and(strpos((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'), "card: 'gaps'"))->toBeLessThan(strpos((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'), 'if (!pending) {'));
 
 		unset($_REQUEST['card']);
 	});

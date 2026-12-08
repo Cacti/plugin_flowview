@@ -4972,7 +4972,8 @@ function flowview_partition_within_range(array $signature, ?array $range): bool 
  * @return bool
  */
 function flowview_partition_is_empty(array $signature): bool {
-	return array_key_exists('row_count', $signature) && (string) $signature['row_count'] === '0';
+	// a first flow committed between the count and the bounds shows in MAX(sequence) alone
+	return array_key_exists('row_count', $signature) && (string) $signature['row_count'] === '0' && empty($signature['max_sequence']);
 }
 
 /**
@@ -5557,16 +5558,21 @@ function flowview_get_hot_partitions(array $tables, ?int $now = null): array {
  * @param array|null $estimates The TABLE_ROWS of each table by name, when
  *                              they are already read, or null to read them
  *
- * @return array The flows of each partition table, by name
+ * @return array|null The flows of each partition table, by name, or null when
+ *                    one of them can not be read, so no gap is reported for it
  */
-function flowview_partition_row_counts(?array $estimates = null): array {
+function flowview_partition_row_counts(?array $estimates = null): ?array {
 	if ($estimates === null) {
 		$rows = flowview_db_fetch_assoc('SELECT TABLE_NAME AS name, TABLE_ROWS AS `rows`
 			FROM information_schema.TABLES
 			WHERE TABLE_SCHEMA = DATABASE()
 			AND TABLE_NAME LIKE "plugin_flowview_raw_%"');
 
-		$estimates = is_array($rows) ? array_column($rows, 'rows', 'name') : [];
+		if (!is_array($rows)) {
+			return null;
+		}
+
+		$estimates = array_column($rows, 'rows', 'name');
 	}
 
 	$counts = [];
@@ -5580,6 +5586,10 @@ function flowview_partition_row_counts(?array $estimates = null): array {
 
 		if ((int) $rows <= 0) {
 			$rows = flowview_db_fetch_cell("SELECT COUNT(*) FROM (SELECT 1 FROM $table LIMIT 1) AS flows");
+
+			if ($rows === false || $rows === null) {
+				return null;
+			}
 		}
 
 		$counts[$table] = (int) $rows;
@@ -5682,8 +5692,15 @@ function flowview_data_gap_duration(array $gap): string {
  * @return int The number of gaps logged
  */
 function flowview_log_data_gaps(?array $counts = null): int {
+	$counts ??= flowview_partition_row_counts();
+
+	// a partition that could not be read is not taken for an empty one, and is looked at again next cycle
+	if ($counts === null) {
+		return 0;
+	}
+
 	$logged = (int) read_config_option('flowview_data_gap_logged');
-	$gaps   = array_values(array_filter(flowview_data_gaps($counts ?? flowview_partition_row_counts()), fn ($gap) => $gap['end'] > $logged));
+	$gaps   = array_values(array_filter(flowview_data_gaps($counts), fn ($gap) => $gap['end'] > $logged));
 
 	if (!cacti_sizeof($gaps)) {
 		return 0;

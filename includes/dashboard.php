@@ -854,7 +854,9 @@ function flowview_dashboard_data_gaps(): ?array {
 		return null;
 	}
 
-	return flowview_data_gaps(flowview_partition_row_counts(array_map(fn ($table) => (int) $table['rows'], $tables)));
+	$counts = flowview_partition_row_counts(array_map(fn ($table) => (int) $table['rows'], $tables));
+
+	return $counts === null ? null : flowview_data_gaps($counts);
 }
 
 /**

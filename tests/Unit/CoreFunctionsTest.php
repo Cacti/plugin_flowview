@@ -3095,6 +3095,10 @@ describe('materializing a partition without flows', function () {
 		'cached before the count kept' => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 01:00:00'), 'empty', false),
 	));
 
+	it('does not take a partition for empty when a first flow shows in MAX(sequence) alone', function () {
+		expect(flowview_partition_is_empty(array('min_date' => null, 'max_date' => null, 'max_sequence' => 1, 'row_count' => '0')))->toBeFalse();
+	});
+
 	it('tells a report without rows from one that failed by whether its requests finished', function ($complete, $expected) {
 		plugin_test_queue_db_result('db_fetch_cell_prepared', $complete);
 
@@ -3188,6 +3192,19 @@ describe('finding the gaps in the flows', function () {
 
 		expect(flowview_partition_row_counts())->toBe(array($at(0) => 40))
 			->and(plugin_test_db_calls('db_fetch_assoc', 'information_schema.TABLES')[0]['sql'])->toContain('plugin_flowview_raw_%');
+	});
+
+	it('reports no gap, and does not move what was logged, when a partition can not be read', function () use ($at) {
+		plugin_test_queue_db_result('db_fetch_cell', false);
+		$GLOBALS['__test_config']['flowview_data_gap_logged'] = 7;
+
+		expect(flowview_partition_row_counts(array($at(0) => 4, $at(1) => 0, $at(2) => 3)))->toBeNull();
+
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		expect(flowview_log_data_gaps())->toBe(0)
+			->and($GLOBALS['__test_cacti_log'])->toBe(array())
+			->and(read_config_option('flowview_data_gap_logged'))->toBe(7);
 	});
 
 	it('looks at a partition information_schema says is empty, as InnoDB only estimates it', function () use ($at) {
