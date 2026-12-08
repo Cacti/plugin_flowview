@@ -1,0 +1,61 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * FlowView Dashboard for the Modern theme, see css/dashboard.css: white cards
+ * under this theme's own title bar, and light status pills with dark,
+ * colour-matched labels, as the light themes draw their device status.
+ */
+.flowviewDash,
+#flowview_dashboard_dialog {
+	--cc-card: snow;
+	--cc-text: rgb(68, 68, 68);
+	--cc-border: #d4d4d4;
+	--cc-header-bg: rgb(31, 59, 8);
+	--cc-header-image: linear-gradient(to bottom, rgb(91, 117, 70) 0%, rgb(31, 59, 8) 100%);
+	--cc-header-fg: snow;
+	--fv-toolbar-fg: #555555;
+	--fv-muted: #666666;
+	--fv-track: #e6e6e6;
+	--fv-pill-radius: 10px;
+	--fv-up-bg: rgba(46, 125, 50, 0.16);
+	--fv-up-border: rgba(46, 125, 50, 0.55);
+	--fv-up-fg: #1b5e20;
+	--fv-up-solid: #2e7d32;
+	--fv-up-wash: rgba(76, 175, 80, 0.45);
+	--fv-warn-bg: rgba(230, 126, 34, 0.16);
+	--fv-warn-border: rgba(230, 126, 34, 0.55);
+	--fv-warn-fg: #a04000;
+	--fv-warn-solid: #e67e22;
+	--fv-warn-wash: rgba(230, 126, 34, 0.75);
+	--fv-down-bg: rgba(198, 40, 40, 0.16);
+	--fv-down-border: rgba(198, 40, 40, 0.55);
+	--fv-down-fg: #b71c1c;
+	--fv-down-solid: #c62828;
+	--fv-down-wash: rgba(198, 40, 40, 0.75);
+	--fv-none-bg: rgba(97, 97, 97, 0.16);
+	--fv-none-border: rgba(97, 97, 97, 0.5);
+	--fv-none-fg: #424242;
+	--fv-none-solid: #9e9e9e;
+	--fv-none-wash: transparent;
+}

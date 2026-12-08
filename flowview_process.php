@@ -211,6 +211,9 @@ parallel_database_query_expire();
 /* partitions that went cold this cycle are queued for every filter */
 flowview_materialize_rotated_partitions();
 
+/* a time without flows between flows means the reports of it are incomplete, so it is logged once */
+flowview_log_data_gaps();
+
 if ($maint) {
 	flowview_debug('Performing Table Maintenance');
 

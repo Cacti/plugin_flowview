@@ -57,6 +57,8 @@ $run_queue = false;
 $materialize_token   = '';
 $materialize_current = 0;
 $materialize_child   = null;
+/* the last error the worker being run printed, which says why it failed */
+$materialize_child_error = '';
 $query_ids = [];
 $partitions = [];
 $nat       = false;
@@ -573,14 +575,15 @@ function materialize_run_filter(array $row, int $threads, bool $debug): array {
 	materialize_say(sprintf('Cached Partitions Still Accurate:%d, Stale Partitions Removed:%d', $cache['kept'], $cache['removed']));
 
 	foreach ($modes as $mode) {
-		$result = materialize_query_mode($query, $mode, $cold, $threads, $debug);
+		$reason = '';
+		$result = materialize_query_mode($query, $mode, $cold, $threads, $debug, $reason);
 
 		if ($result == 'cancelled') {
 			return ['cancelled', ''];
 		}
 
 		if ($result == 'failed') {
-			return ['failed', sprintf('NAT:%s did not finish.  The partitions that finished are kept, so it continues from them when it is queued again.', $mode)];
+			return ['failed', sprintf('NAT:%s did not finish%s.  The partitions that finished are kept, so it continues from them when it is queued again.', $mode, $reason != '' ? ' ' . $reason : '')];
 		}
 	}
 
@@ -669,10 +672,11 @@ function materialize_wait_for_alters(array $tables): bool {
  * @param array  $cold    The partitions to materialize, oldest first
  * @param int    $threads The number of Max Concurrent Threads
  * @param bool   $debug   Whether to pass --debug on
+ * @param string $reason  Set to why it failed, when it did
  *
  * @return string complete when everything that can be cached is, cancelled or failed
  */
-function materialize_query_mode(array $query, string $mode, array $cold, int $threads, bool $debug): string {
+function materialize_query_mode(array $query, string $mode, array $cold, int $threads, bool $debug, string &$reason = ''): string {
 	$id          = (int) $query['id'];
 	$size        = 0;
 	$timed_out   = false;
@@ -698,6 +702,8 @@ function materialize_query_mode(array $query, string $mode, array $cold, int $th
 		$range = flowview_get_materialize_range($batch);
 
 		if ($range === false) {
+			$reason = 'as its partitions are not flow partitions';
+
 			return 'failed';
 		}
 
@@ -733,6 +739,9 @@ function materialize_query_mode(array $query, string $mode, array $cold, int $th
 		materialize_say(sprintf('Query:%d NAT:%s Batch:%d Cached:%d Remaining:%d', $id, $mode, cacti_sizeof($batch), $progress, cacti_sizeof($remaining)));
 
 		if ($timed_out && $progress <= 0 && $size <= 4) {
+			// where it failed, then the worker's own error, such as the Maximum Run Time, as the message is cut at 255 characters
+			$reason = sprintf('at %s: %s', reset($batch) . (cacti_sizeof($batch) > 1 ? ' to ' . end($batch) : ''), $GLOBALS['materialize_child_error'] != '' ? rtrim($GLOBALS['materialize_child_error'], '.') : sprintf('the worker exited with status %d', $status));
+
 			return 'failed';
 		}
 
@@ -945,23 +954,29 @@ function materialize_say(string $text): void {
  * The worker is kept so a signal can stop it.  It is started directly, not
  * through a shell, so a signal sent to it reaches the worker itself.  While it
  * runs the runner keeps its heartbeat, and stops the worker when its Filter is
- * cancelled, changed or deleted.
+ * cancelled, changed or deleted.  The last error the worker prints is kept in
+ * $materialize_child_error, to say why it failed.
  *
  * @param array $command The program and its arguments
  *
  * @return int The exit status, 0 on success, MATERIALIZE_CANCELLED when stopped
  */
 function materialize_run_command(array $command): int {
-	global $materialize_child;
+	global $materialize_child, $materialize_child_error;
 
-	$process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes);
+	$materialize_child_error = '';
+
+	$process = proc_open($command, [0 => STDIN, 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
 
 	if (!is_resource($process)) {
 		return 1;
 	}
 
+	stream_set_blocking($pipes[1], false);
+
 	$materialize_child = $process;
 	$status            = 1;
+	$buffer            = '';
 
 	// kept with the Filter, so the worker can be stopped should this runner be killed outright
 	if ($GLOBALS['materialize_current'] > 0) {
@@ -969,6 +984,8 @@ function materialize_run_command(array $command): int {
 	}
 
 	while (true) {
+		materialize_relay_output($pipes[1], $buffer);
+
 		$info = proc_get_status($process);
 
 		if (!$info['running']) {
@@ -986,6 +1003,7 @@ function materialize_run_command(array $command): int {
 
 			$materialize_child = null;
 
+			fclose($pipes[1]);
 			proc_close($process);
 
 			return MATERIALIZE_CANCELLED;
@@ -994,11 +1012,51 @@ function materialize_run_command(array $command): int {
 		usleep(100000);
 	}
 
+	materialize_relay_output($pipes[1], $buffer, true);
+
 	$materialize_child = null;
 
+	fclose($pipes[1]);
 	proc_close($process);
 
 	return $status;
+}
+
+/**
+ * Prints what a worker has written so far, a whole line at a time, and keeps
+ * the last error it printed in $materialize_child_error.
+ *
+ * @param resource $pipe   The worker's output
+ * @param string   $buffer What was read of a line that is not complete yet
+ * @param bool     $final  Whether the worker has ended, so the rest is read
+ *
+ * @return void
+ */
+function materialize_relay_output($pipe, string &$buffer, bool $final = false): void {
+	if ($final) {
+		stream_set_blocking($pipe, true);
+
+		$buffer .= (string) stream_get_contents($pipe);
+	} else {
+		while (($chunk = fread($pipe, 8192)) !== false && $chunk !== '') {
+			$buffer .= $chunk;
+		}
+	}
+
+	$lines  = explode("\n", $buffer);
+	$buffer = $final ? '' : (string) array_pop($lines);
+
+	foreach ($lines as $index => $line) {
+		if ($final && $line === '' && $index == cacti_sizeof($lines) - 1) {
+			continue;
+		}
+
+		print $line . PHP_EOL;
+
+		if (str_starts_with($line, 'ERROR:')) {
+			$GLOBALS['materialize_child_error'] = trim(substr($line, 6));
+		}
+	}
 }
 
 /**
@@ -1083,14 +1141,27 @@ function materialize_run_worker(int $query_id, string $nat, int $start, int $end
 
 	$finished = true;
 
-	if ($data === false) {
+	/* only the requests of this worker, as the workers of other filters can run at the same time */
+	$made     = array_map('intval', array_values($GLOBALS['flowview_requests_made']));
+	$complete = flowview_requests_complete($made);
+
+	// a request whose scans failed is retried as a smaller batch, and its partitions are not cached
+	if (!$complete && cacti_sizeof($made)) {
+		materialize_say(sprintf('ERROR: Query:%d NAT:%s could not scan all of its partitions.  See the Cacti log for the SQL error.', $query_id, $nat));
+
+		return 1;
+	}
+
+	// a report without rows is not returned either, as for partitions without flows, which is not a failure
+	if ($data === false && !$complete) {
 		materialize_say(sprintf('ERROR: Query:%d NAT:%s did not return a report.  See the Cacti log for details.', $query_id, $nat));
 
 		return 1;
 	}
 
-	/* only the requests of this worker, as the workers of other filters can run at the same time */
-	$made = array_map('intval', array_values($GLOBALS['flowview_requests_made']));
+	if ($data === false) {
+		materialize_say(sprintf('Query:%d NAT:%s No flows match in these partitions', $query_id, $nat));
+	}
 
 	$stats = cacti_sizeof($made) ? flowview_db_fetch_row_prepared('SELECT COUNT(*) AS requests,
 		COALESCE(SUM(total_shards), 0) AS shards,

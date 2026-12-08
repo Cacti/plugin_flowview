@@ -47,6 +47,11 @@ if (!defined('FLOWVIEW_COLD_GRACE')) {
 	define('FLOWVIEW_PARTITION_BOUNDS_TTL', 3600);
 }
 
+if (!defined('FLOWVIEW_DATA_GAP_LOG_MAX')) {
+	// the most gaps in the flows logged one by one at a time, see flowview_log_data_gaps()
+	define('FLOWVIEW_DATA_GAP_LOG_MAX', 10);
+}
+
 // reports_run()/reports_queue()/reports_log_and_notify() became native in
 // Cacti 1.3. Whether core will declare them is fixed by the Cacti version at
 // bootstrap, so gate the pre-1.3 shims on that rather than on function_exists():
@@ -4958,6 +4963,41 @@ function flowview_partition_within_range(array $signature, ?array $range): bool 
 }
 
 /**
+ * flowview_partition_is_empty - Whether a partition holds no flows, from its
+ * signature, see flowview_partition_signature().  A partition can be created
+ * and stay empty, as for the hours the collector could not store flows.
+ *
+ * @param array $signature The partition's signature, or what the cache keeps of it
+ *
+ * @return bool
+ */
+function flowview_partition_is_empty(array $signature): bool {
+	// a first flow committed between the count and the bounds shows in MAX(sequence) alone
+	return array_key_exists('row_count', $signature) && (string) $signature['row_count'] === '0' && empty($signature['max_sequence']);
+}
+
+/**
+ * flowview_partition_cacheable - Whether the scan of a whole partition can be
+ * cached.  Its flows have to lie inside the range of the query, see
+ * flowview_partition_within_range().  An empty partition has no flows outside
+ * any range, so its empty result is cached too, once the shard cache keeps the
+ * row count that tells it is still empty, see flowview_shard_cache_is_current().
+ * Otherwise it would never be materialized, and its Filters stay Required.
+ *
+ * @param array      $signature The partition's signature
+ * @param array|null $range     The start and end of the range, from map_range_params
+ *
+ * @return bool
+ */
+function flowview_partition_cacheable(array $signature, ?array $range): bool {
+	if (flowview_partition_is_empty($signature)) {
+		return flowview_shard_cache_has_signature();
+	}
+
+	return flowview_partition_within_range($signature, $range);
+}
+
+/**
  * flowview_sql_wall_time - A database time, which has no zone, as seconds
  * read in UTC.  The database compares such times as they are written, and
  * reading them in a zone with daylight saving would move one that does not
@@ -5055,12 +5095,25 @@ function flowview_filter_state_schema_upgrade(): bool {
  * the database either rounds or truncates, so a difference of one second is
  * treated as equal.
  *
+ * An empty partition has no bounds.  What is cached for it is current while
+ * the partition is still empty, and the cache kept it as empty.
+ *
  * @param array $cached  The min_date and max_date stored with the cached shard
  * @param array $current The min_date and max_date the partition reports now
  *
  * @return bool
  */
 function flowview_shard_cache_is_current(array $cached, array $current): bool {
+	// a failed scan was once cached as false, which is no result of the partition at all
+	if (array_key_exists('results', $cached) && !is_array(json_decode((string) $cached['results'], true))) {
+		return false;
+	}
+
+	// an empty partition has no bounds, so what is cached for it is current while it is still empty
+	if (flowview_partition_is_empty($current)) {
+		return flowview_partition_is_empty($cached) && array_key_exists('max_sequence', $cached);
+	}
+
 	foreach (['min_date', 'max_date'] as $column) {
 		if (empty($cached[$column]) || empty($current[$column])) {
 			return false;
@@ -5106,7 +5159,8 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 	$removed   = 0;
 	$current   = [];
 	$signature = flowview_shard_cache_has_signature();
-	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '');
+	// a failed scan was once cached as false, so it is told apart without reading the results
+	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '') . ", results IN ('false', 'null') AS failed_scan";
 
 	if (cacti_sizeof($only)) {
 		$cache = flowview_db_fetch_assoc_prepared('SELECT ' . $columns . '
@@ -5134,7 +5188,7 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 				}
 			}
 
-			if (cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
+			if (empty($entry['failed_scan']) && cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
 				$kept++;
 
 				continue;
@@ -5493,6 +5547,184 @@ function flowview_get_hot_partitions(array $tables, ?int $now = null): array {
 	}));
 
 	return array_values(array_diff($tables, flowview_get_cold_partitions($tables, $now)));
+}
+
+/**
+ * flowview_partition_row_counts - The number of flows of each raw partition,
+ * as far as telling an empty one apart.  The estimate of information_schema is
+ * used, as it is exact for Aria and MyISAM, but a partition it says is empty
+ * is looked at, as InnoDB only estimates it.
+ *
+ * @param array|null $estimates The TABLE_ROWS of each table by name, when
+ *                              they are already read, or null to read them
+ *
+ * @return array|null The flows of each partition table, by name, or null when
+ *                    one of them can not be read, so no gap is reported for it
+ */
+function flowview_partition_row_counts(?array $estimates = null): ?array {
+	if ($estimates === null) {
+		$rows = flowview_db_fetch_assoc('SELECT TABLE_NAME AS name, TABLE_ROWS AS `rows`
+			FROM information_schema.TABLES
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND TABLE_NAME LIKE "plugin_flowview_raw_%"');
+
+		if (!is_array($rows)) {
+			return null;
+		}
+
+		$estimates = array_column($rows, 'rows', 'name');
+	}
+
+	$counts = [];
+
+	foreach ($estimates as $table => $rows) {
+		$table = (string) $table;
+
+		if (flowview_partition_sort_key($table) === '') {
+			continue;
+		}
+
+		if ((int) $rows <= 0) {
+			$rows = flowview_db_fetch_cell("SELECT COUNT(*) FROM (SELECT 1 FROM $table LIMIT 1) AS flows");
+
+			if ($rows === false || $rows === null) {
+				return null;
+			}
+		}
+
+		$counts[$table] = (int) $rows;
+	}
+
+	return $counts;
+}
+
+/**
+ * flowview_data_gaps - The times no flows were stored, between times that
+ * flows were.  An empty or a missing partition between partitions with flows
+ * is a gap, as when the collector was stopped, or the database could not store
+ * the flows, such as when its disk was full.  Reports covering a gap are
+ * incomplete.  Before the first partition with flows is not a gap, as the
+ * retention starts there, and after the last one the flows may still arrive.
+ * A partition that starts after now, of an exporter whose clock is ahead, is
+ * left out, as the hours before it have not all come yet.
+ *
+ * @param array    $counts The flows of each partition table, by name, see
+ *                         flowview_partition_row_counts()
+ * @param int|null $now    The time to judge by, now when null
+ *
+ * @return array Each gap, oldest first, with its start and end, and the empty
+ *               partitions in it
+ */
+function flowview_data_gaps(array $counts, ?int $now = null): array {
+	$now ??= time();
+	$windows = [];
+	$empty   = [];
+
+	foreach ($counts as $table => $rows) {
+		$table = (string) $table;
+		$start = flowview_table_name_to_time($table, 'start_time');
+		$end   = flowview_table_name_to_time($table, 'end_time');
+
+		if ($start === false || $end === false || $start > $now) {
+			continue;
+		}
+
+		if ((int) $rows > 0) {
+			$windows[] = [(int) $start, (int) $end];
+		} else {
+			$empty[flowview_partition_sort_key($table)] = ['table' => $table, 'start' => (int) $start, 'end' => (int) $end];
+		}
+	}
+
+	usort($windows, fn ($a, $b) => $a[0] <=> $b[0]);
+	ksort($empty);
+
+	$gaps   = [];
+	$cursor = null;
+
+	foreach ($windows as [$start, $end]) {
+		if ($cursor !== null && $start > $cursor) {
+			$partitions = [];
+
+			foreach ($empty as $partition) {
+				if ($partition['start'] < $start && $partition['end'] > $cursor) {
+					$partitions[] = $partition['table'];
+				}
+			}
+
+			$gaps[] = ['start' => $cursor, 'end' => $start, 'partitions' => $partitions];
+		}
+
+		$cursor = $cursor === null ? $end : max($cursor, $end);
+	}
+
+	return $gaps;
+}
+
+/**
+ * flowview_data_gap_duration - How long a gap in the flows lasted, in hours,
+ * or in days once it is two days or more.
+ *
+ * @param array $gap A gap, see flowview_data_gaps()
+ *
+ * @return string
+ */
+function flowview_data_gap_duration(array $gap): string {
+	$hours = (int) round(($gap['end'] - $gap['start']) / 3600);
+
+	if ($hours >= 48) {
+		return __('%s Days', round($hours / 24, 1), 'flowview');
+	}
+
+	return $hours == 1 ? __('1 Hour', 'flowview') : __('%d Hours', $hours, 'flowview');
+}
+
+/**
+ * flowview_log_data_gaps - Log the gaps in the flows, see flowview_data_gaps(),
+ * that are not logged yet, so it is known that the reports of that time are
+ * incomplete.  Called every poller cycle.  A gap is known once the flows after
+ * it arrive, and it is logged then, once.  The first cycle logs the gaps in
+ * the flows that are kept, up to FLOWVIEW_DATA_GAP_LOG_MAX of the newest.
+ *
+ * @param array|null $counts The flows of each partition table, by name, or
+ *                           null to read them
+ *
+ * @return int The number of gaps logged
+ */
+function flowview_log_data_gaps(?array $counts = null): int {
+	$counts ??= flowview_partition_row_counts();
+
+	// a partition that could not be read is not taken for an empty one, and is looked at again next cycle
+	if ($counts === null) {
+		return 0;
+	}
+
+	$logged = (int) read_config_option('flowview_data_gap_logged');
+	$gaps   = array_values(array_filter(flowview_data_gaps($counts), fn ($gap) => $gap['end'] > $logged));
+
+	if (!cacti_sizeof($gaps)) {
+		return 0;
+	}
+
+	$skipped = cacti_sizeof($gaps) - FLOWVIEW_DATA_GAP_LOG_MAX;
+
+	if ($skipped > 0) {
+		cacti_log(sprintf('WARNING: FlowView has %d older gap(s) in its flows that are not logged one by one.  The FlowView Dashboard shows every gap.', $skipped), false, 'FLOWVIEW');
+	}
+
+	foreach (array_slice($gaps, max(0, $skipped)) as $gap) {
+		$partitions = $gap['partitions'];
+
+		cacti_log(sprintf('WARNING: FlowView stored no flows from %s to %s (%s), so reports covering that time are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.%s',
+			date('Y-m-d H:i', $gap['start']),
+			date('Y-m-d H:i', $gap['end']),
+			flowview_data_gap_duration($gap),
+			cacti_sizeof($partitions) ? sprintf('  Empty partitions: %d (%s%s).', cacti_sizeof($partitions), reset($partitions), cacti_sizeof($partitions) > 1 ? ' to ' . end($partitions) : '') : ''), false, 'FLOWVIEW');
+	}
+
+	set_config_option('flowview_data_gap_logged', min(time(), max(array_column($gaps, 'end'))));
+
+	return cacti_sizeof($gaps);
 }
 
 /**
@@ -6875,6 +7107,13 @@ function flowview_discard_abandoned_request(int $request_id): bool {
 		return false;
 	}
 
+	// a request whose scans failed is run again, not handed back
+	if ($request['status'] == 'failed') {
+		parallel_database_query_cleanup($request_id, true);
+
+		return true;
+	}
+
 	$created = strtotime((string) $request['created']);
 
 	if ($created === false || time() - $created < FLOWVIEW_ABANDONED_REQUEST_AGE) {
@@ -6930,6 +7169,31 @@ function flowview_discard_completed_request(int $request_id): bool {
 function flowview_track_request(int $request_id): void {
 	$GLOBALS['flowview_requests_in_flight'][$request_id] = $request_id;
 	$GLOBALS['flowview_requests_made'][$request_id]      = $request_id;
+}
+
+/**
+ * flowview_requests_complete - Whether parallel query requests were made and
+ * every one of them finished.  A report without rows is not returned, as with
+ * one of only empty partitions, so this tells it apart from one that failed.
+ *
+ * @param array $request_ids
+ *
+ * @return bool
+ */
+function flowview_requests_complete(array $request_ids): bool {
+	$ids = array_values(array_unique(array_filter(array_map('intval', $request_ids), fn ($id) => $id > 0)));
+
+	if (!cacti_sizeof($ids)) {
+		return false;
+	}
+
+	$complete = flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM parallel_database_query
+		WHERE status = ?
+		AND id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+		array_merge(['complete'], $ids));
+
+	return (int) $complete === cacti_sizeof($ids);
 }
 
 /**
@@ -7000,8 +7264,8 @@ function parallel_database_query_is_running($request_id): bool {
 	$status = flowview_db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM parallel_database_query
 		WHERE id = ?
-		AND status != ?',
-		[$request_id, 'complete']);
+		AND status NOT IN (?, ?)',
+		[$request_id, 'complete', 'failed']);
 
 	if ($status != 0) {
 		return true;
@@ -7061,7 +7325,7 @@ function parallel_database_query_run($requests) {
 		$running = flowview_db_fetch_cell('SELECT COUNT(*)
 			FROM parallel_database_query
 			WHERE ID IN(' . implode(', ', $requests) . ')
-			AND status != "complete"');
+			AND status NOT IN ("complete", "failed")');
 
 		if ($running == 0) {
 			break;
@@ -7590,7 +7854,7 @@ function parallel_database_parent_runner($query_id) {
 			$notfinished = flowview_db_fetch_cell_prepared('SELECT COUNT(*)
 				FROM parallel_database_query_shard
 				WHERE query_id = ?
-				AND status != "finished"',
+				AND status NOT IN ("finished", "failed")',
 				[$query_id]);
 
 			if ($notfinished == 0) {
@@ -7618,10 +7882,17 @@ function parallel_database_parent_runner($query_id) {
 
 		$data = flowview_db_fetch_assoc_prepared($reduce_query, $stru_outer['sql_params']);
 
+		$failed = flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM parallel_database_query_shard
+			WHERE query_id = ?
+			AND status = "failed"',
+			[$query_id]);
+
+		// the result is kept as it was, but a request whose scans or reduce failed is failed, so it is not taken for an empty one and not reused
 		flowview_db_execute_prepared('UPDATE parallel_database_query
 			SET results = ?, status = ?
 			WHERE id = ?',
-			array(json_encode($data), 'complete', $query_id));
+			array(json_encode($data), ($data === false || $failed > 0) ? 'failed' : 'complete', $query_id));
 
 		flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard
 			WHERE query_id = ?',
@@ -7682,15 +7953,16 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				AND shard_id = ?',
 				['running', $query_id, $shard_id]);
 
-			$signature = [];
-			$cacheable = false;
+			$signature   = [];
+			$cacheable   = false;
+			$scan_failed = false;
 
 			if ($shard['full_scan']) {
 				// read before the map query runs, so a flow added while it runs leaves the cached shard out of date rather than current
 				$signature = flowview_partition_signature($shard['map_table']);
 
 				// a flow that arrived since the planning can lie past the range, and the partition is then not cached for it
-				$cacheable = flowview_partition_within_range($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
+				$cacheable = flowview_partition_cacheable($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
 			}
 
 			if ($cacheable) {
@@ -7733,7 +8005,7 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				if ($full_locked) {
 					// the flows may have changed while it waited, so the partition is read again before it is scanned
 					$signature = flowview_partition_signature($shard['map_table']);
-					$cacheable = flowview_partition_within_range($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
+					$cacheable = flowview_partition_cacheable($signature, json_decode((string) ($query['map_range_params'] ?? ''), true));
 
 					$exists = $cacheable ? flowview_db_fetch_row_prepared('SELECT *
 						FROM parallel_database_query_shard_cache
@@ -7772,10 +8044,20 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 			}
 
 			if (!cacti_sizeof($exists) && !$live_reused) {
-				// what is cached is scanned where its signature was read, as a replica behind MaxScale may lag
-				$results = flowview_db_fetch_assoc_prepared("{$shard['map_query']}", json_decode($shard['map_params']), false, $cacheable ? false : $max_cnn);
+				// what is cached is scanned where its signature was read, as a replica behind MaxScale may lag; an SQL error is logged, as the warning below points to it
+				$results = flowview_db_fetch_assoc_prepared("{$shard['map_query']}", json_decode($shard['map_params']), true, $cacheable ? false : $max_cnn);
 
-				if ($live_key != '') {
+				// a scan that failed has no result, which must not be cached as the partition's, and fails its request
+				if ($results === false) {
+					cacti_log(sprintf('WARNING: FlowView could not scan %s for Parallel Query %s, so it is not cached.  See the SQL error logged before this.', $shard['map_table'], $query_id), false, 'FLOWVIEW');
+
+					$cacheable   = false;
+					$results     = [];
+					$scan_failed = true;
+				}
+
+				// nor kept for the other workers of the live partition, which would take it for one without flows
+				if ($live_key != '' && !$scan_failed) {
 					if (is_array($results)) {
 						flowview_live_shard_save($live_key, $shard['map_table'], $results);
 					}
@@ -7795,6 +8077,12 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 
 			if ($cacheable && !cacti_sizeof($exists)) {
 				$details = $signature;
+
+				// an empty partition has no flows to take the bounds from, so it keeps its time window
+				if (flowview_partition_is_empty($details)) {
+					$details['min_date'] = date('Y-m-d H:i:s', (int) flowview_table_name_to_time($shard['map_table'], 'start_time'));
+					$details['max_date'] = date('Y-m-d H:i:s', (int) flowview_table_name_to_time($shard['map_table'], 'end_time'));
+				}
 
 				// the shard cache has max_sequence and row_count once the upgrade has run
 				$sequence = flowview_shard_cache_has_signature() ? [(int) ($details['max_sequence'] ?? 0), (int) ($details['row_count'] ?? 0)] : [];
@@ -7851,12 +8139,12 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 				flowview_db_execute($sql_prefix . implode(', ', $sql));
 			}
 
-			/* mark the worker as finished */
+			/* mark the worker as finished, or failed when its scan did */
 			flowview_db_execute_prepared('UPDATE parallel_database_query_shard
 				SET status = ?
 				WHERE query_id = ?
 				AND shard_id = ?',
-				['finished', $query_id, $shard_id]);
+				[!empty($scan_failed) ? 'failed' : 'finished', $query_id, $shard_id]);
 		} else {
 			db_debug("Shard $shard_id Not Found");
 		}

@@ -25,3 +25,43 @@
  * provided by the active Cacti theme's main.css, which carries the required
  * .bb rules (including on the AJAX overload path). Plugins should not ship
  * their own billboard stylesheet. */
+
+/*
+ * FlowView Dashboard for the Dark theme, see css/dashboard.css: cards on the
+ * dark page under this theme's title bar, with light text, and its own
+ * translucent device status pills.
+ */
+.flowviewDash,
+#flowview_dashboard_dialog {
+	--cc-card: #161616;
+	--cc-text: #bbbfc2;
+	--cc-border: #333333;
+	--cc-header-bg: #0c0d0d;
+	--cc-header-image: linear-gradient(to bottom, #252426 0%, #0c0d0d 100%);
+	--cc-header-fg: snow;
+	--fv-toolbar-fg: #8f9396;
+	--fv-muted: #8f9396;
+	--fv-tile-border: #3a3a3a;
+	--fv-track: #2a2a2a;
+	--fv-pill-radius: 10px;
+	--fv-up-bg: rgba(148, 179, 107, 0.18);
+	--fv-up-border: rgba(167, 217, 134, 0.6);
+	--fv-up-fg: #c3e39b;
+	--fv-up-solid: #94b36b;
+	--fv-up-wash: rgba(148, 179, 107, 0.2);
+	--fv-warn-bg: rgba(255, 143, 30, 0.16);
+	--fv-warn-border: rgba(255, 143, 30, 0.55);
+	--fv-warn-fg: #ffb057;
+	--fv-warn-solid: #ff8f1e;
+	--fv-warn-wash: rgba(255, 143, 30, 0.2);
+	--fv-down-bg: rgba(198, 54, 54, 0.18);
+	--fv-down-border: rgba(198, 54, 54, 0.6);
+	--fv-down-fg: #e88a8a;
+	--fv-down-solid: #c63636;
+	--fv-down-wash: rgba(198, 54, 54, 0.24);
+	--fv-none-bg: rgba(161, 161, 161, 0.14);
+	--fv-none-border: rgba(161, 161, 161, 0.5);
+	--fv-none-fg: #bdbdbd;
+	--fv-none-solid: #4a4a4a;
+	--fv-none-wash: transparent;
+}

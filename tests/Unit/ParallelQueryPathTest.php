@@ -886,6 +886,58 @@ describe('a shard worker on the live partition', function () {
 	});
 });
 
+describe('a shard worker on a partition without flows, or whose scan fails', function () {
+	$query = array('id' => 5, 'map_table' => 'parallel_database_query_map_5', 'md5sum_tables' => 'abc', 'map_range_params' => json_encode(array('2024-01-01 00:00:00', '2024-01-05 00:00:00')));
+	$shard = array('shard_id' => 2, 'full_scan' => 1, 'map_table' => 'plugin_flowview_raw_2024002', 'map_partition' => '', 'map_query' => 'SELECT 1', 'map_params' => '[]');
+
+	it('caches the empty result of an empty cold partition, with its time window as the bounds', function () use ($query, $shard) {
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
+		$empty = array('min_date' => null, 'max_date' => null, 'max_sequence' => null);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $shard);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array());
+		// read before it waits for the partition, and again once it holds it
+		plugin_test_queue_db_result('db_fetch_cell', '0');
+		plugin_test_queue_db_result('db_fetch_row', $empty);
+		plugin_test_queue_db_result('db_fetch_cell', '0');
+		plugin_test_queue_db_result('db_fetch_row', $empty);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+
+		parallel_database_child_runner(5, 2);
+
+		$params = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache')[0]['params'] ?? array();
+
+		expect(array_slice($params, 3, 4))->toBe(array('2024-01-03 00:00:00', '2024-01-04 00:00:00', 0, 0))
+			->and(end($params))->toBe('[]')
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard')[1]['params'][0])->toBe('finished');
+	});
+
+	it('neither caches nor finishes a shard whose scan failed, so its request fails', function () use ($query, $shard) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 0)));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		parallel_database_child_runner(5, 2);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute', 'INSERT INTO parallel_database_query_map_5'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard')[1]['params'][0])->toBe('failed')
+			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('could not scan plugin_flowview_raw_2024002 for Parallel Query 5');
+	});
+
+	it('does not keep a failed scan of the live partition for its other workers', function () use ($query, $shard) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 0, 'map_partition' => 'live')));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		parallel_database_child_runner(5, 2);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard')[1]['params'][0])->toBe('failed');
+	});
+});
+
 describe('the rest of the partition bookkeeping', function () {
 	it('reads every partition when it is asked about many, and notes the old key column', function () {
 		$tables = array_map(fn ($i) => sprintf('plugin_flowview_raw_2024%03d', $i), range(1, 101));

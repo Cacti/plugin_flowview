@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-07 09:53-0500\n"
+"POT-Creation-Date: 2026-12-08 10:52-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -17,6 +17,16 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
 
 #: flowview.php
 msgid "Unable to find Raw Data for to Export"
@@ -981,6 +991,10 @@ msgstr ""
 
 #: flowview_filters.php
 msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
 msgstr ""
 
 #: flowview_filters.php
@@ -2244,6 +2258,24 @@ msgid "The collector statistics are not available until the FlowView upgrade has
 msgstr ""
 
 #: includes/dashboard.php
+#, php-format
+msgid "%s to %s"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "And %d older gap(s), listed in the Raw Partitions card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Gaps in the Flows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "No flows were stored for these times, so reports covering them are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.  Each gap is also logged in the Cacti log."
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Partition information"
 msgstr ""
 
@@ -2298,6 +2330,14 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Size"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Duration"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Empty Partitions"
 msgstr ""
 
 #: includes/dashboard.php
@@ -2388,6 +2428,10 @@ msgstr ""
 #: includes/dashboard.php
 #, php-format
 msgid "Required: %d"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid IP filters"
 msgstr ""
 
 #: includes/dashboard.php
@@ -2906,6 +2950,14 @@ msgid "Netflow - %s"
 msgstr ""
 
 #: includes/functions.php
+msgid "Post NAT Source IP"
+msgstr ""
+
+#: includes/functions.php
+msgid "Post NAT Destination IP"
+msgstr ""
+
+#: includes/functions.php
 #, php-format
 msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr ""
@@ -2981,6 +3033,20 @@ msgstr ""
 
 #: includes/functions.php
 msgid "Bytes/Packet"
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "%s Days"
+msgstr ""
+
+#: includes/functions.php setup.php
+#, php-format
+msgid "%d Hours"
+msgstr ""
+
+#: includes/functions.php
+msgid "1 Hour"
 msgstr ""
 
 #: includes/functions.php
@@ -4087,11 +4153,6 @@ msgstr ""
 
 #: setup.php
 #, php-format
-msgid "%d Hours"
-msgstr ""
-
-#: setup.php
-#, php-format
 msgid "%d Day"
 msgstr ""
 
@@ -4125,30 +4186,4 @@ msgstr ""
 
 #: setup.php
 msgid "NetFlow"
-msgstr ""
-
-#: includes/functions.php
-msgid "Post NAT Source IP"
-msgstr ""
-
-#: includes/functions.php
-msgid "Post NAT Destination IP"
-msgstr ""
-
-#: includes/dashboard.php
-msgid "Invalid IP filters"
-msgstr ""
-
-#: cli/materialize_queries.php includes/functions.php
-#, php-format
-msgid "Invalid IP address or CIDR in: %s"
-msgstr ""
-
-#: cli/materialize_queries.php
-#, php-format
-msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
-msgstr ""
-
-#: flowview_filters.php
-msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
 msgstr ""

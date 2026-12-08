@@ -1,0 +1,143 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * FlowView Dashboard: how the shared cards (cards.css and card-widgets.css)
+ * follow the Cacti theme.  The theme's own stylesheet, css/<theme>.css, sets
+ * the card surfaces (--cc-*) and the status colours (--fv-*) from the theme's
+ * title bar, rows and device status pills, on .flowviewDash and on the dialog
+ * a card maximizes into, which jQuery UI moves out of it.  The fallbacks here
+ * are for a light theme without a stylesheet of its own.
+ */
+
+/* the toolbar and the notice sit on the page, not on a card */
+.flowviewDash .ccToolbarLabel {
+	color: var(--fv-toolbar-fg, #555555);
+}
+
+/* status pills, drawn like the theme's own device status pills */
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill {
+	display: inline-block;
+	padding: 1px 9px;
+	border: 1px solid transparent;
+	border-radius: var(--fv-pill-radius, 10px);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--up {
+	background: var(--fv-up-bg, rgba(46, 125, 50, 0.16));
+	border-color: var(--fv-up-border, rgba(46, 125, 50, 0.55));
+	color: var(--fv-up-fg, #1b5e20);
+}
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--warn {
+	background: var(--fv-warn-bg, rgba(230, 126, 34, 0.16));
+	border-color: var(--fv-warn-border, rgba(230, 126, 34, 0.55));
+	color: var(--fv-warn-fg, #a04000);
+}
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--down {
+	background: var(--fv-down-bg, rgba(198, 40, 40, 0.16));
+	border-color: var(--fv-down-border, rgba(198, 40, 40, 0.55));
+	color: var(--fv-down-fg, #b71c1c);
+}
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--none {
+	background: var(--fv-none-bg, rgba(97, 97, 97, 0.16));
+	border-color: var(--fv-none-border, rgba(97, 97, 97, 0.5));
+	color: var(--fv-none-fg, #424242);
+}
+
+/* stat tiles take the same status colours, the value in --fv-*-value where a pill label would not read on the card */
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile {
+	border-color: var(--fv-tile-border, color-mix(in srgb, currentColor 18%, transparent));
+}
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile--up   { border-color: var(--fv-up-border, rgba(46, 125, 50, 0.55)); }
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile--warn { border-color: var(--fv-warn-border, rgba(230, 126, 34, 0.55)); }
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile--down { border-color: var(--fv-down-border, rgba(198, 40, 40, 0.55)); }
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile--up   .ccTileValue { color: var(--fv-up-value, var(--fv-up-fg, #1b5e20)); }
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile--warn .ccTileValue { color: var(--fv-warn-value, var(--fv-warn-fg, #a04000)); }
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTile--down .ccTileValue { color: var(--fv-down-value, var(--fv-down-fg, #b71c1c)); }
+
+/* the usage bar and the column chart */
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccBar {
+	background: var(--fv-track, color-mix(in srgb, currentColor 14%, transparent));
+}
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccBarFill--up   { background: var(--fv-up-solid, #2e7d32); }
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccBarFill--warn { background: var(--fv-warn-solid, #e67e22); }
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccBarFill--down { background: var(--fv-down-solid, #c62828); }
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccColsBar--none { fill: var(--fv-none-solid, color-mix(in srgb, currentColor 45%, transparent)); }
+
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccBarLabel,
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccTileLabel,
+:is(.flowviewDash, #flowview_dashboard_dialog) .ccEmpty {
+	color: var(--fv-muted, color-mix(in srgb, currentColor 70%, transparent));
+}
+
+/* the severity wash over the card title bar, in the theme's status hues */
+.flowviewDash .ccCard[data-severity="up"] .ccCardHeader {
+	background-image: linear-gradient(var(--fv-up-wash, rgba(148, 179, 107, 0.32)), var(--fv-up-wash, rgba(148, 179, 107, 0.32))), var(--cc-header-image, none);
+	border-bottom-color: var(--fv-up-border, rgba(46, 125, 50, 0.55));
+}
+
+.flowviewDash .ccCard[data-severity="warn"] .ccCardHeader {
+	background-image: linear-gradient(var(--fv-warn-wash, rgba(255, 143, 30, 0.32)), var(--fv-warn-wash, rgba(255, 143, 30, 0.32))), var(--cc-header-image, none);
+	border-bottom-color: var(--fv-warn-border, rgba(230, 126, 34, 0.55));
+}
+
+.flowviewDash .ccCard[data-severity="down"] .ccCardHeader {
+	background-image: linear-gradient(var(--fv-down-wash, rgba(204, 0, 0, 0.34)), var(--fv-down-wash, rgba(204, 0, 0, 0.34))), var(--cc-header-image, none);
+	border-bottom-color: var(--fv-down-border, rgba(198, 40, 40, 0.55));
+}
+
+.flowviewDash .ccCard[data-severity="none"] .ccCardHeader {
+	background-image: linear-gradient(var(--fv-none-wash, rgba(140, 149, 159, 0.20)), var(--fv-none-wash, rgba(140, 149, 159, 0.20))), var(--cc-header-image, none);
+	border-bottom-color: var(--cc-border, #cbd8d1);
+}
+
+/* the rows of a card table keep the card's text colour, whatever the theme gives a cell */
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashTable td,
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashKv td {
+	color: var(--fv-cell-fg, var(--cc-text, #23362f));
+}
+
+/* the notice of the gaps in the flows, a card above the others */
+.flowviewDashNotice {
+	margin: 0 0 10px;
+}
+
+.flowviewDashNotice .ccCardBody p {
+	margin: 6px 0 4px;
+}
+
+.flowviewDashNotice .ccCardBody ul {
+	margin: 0;
+	padding-left: 18px;
+}

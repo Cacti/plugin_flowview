@@ -38,7 +38,7 @@ $GLOBALS['__test_translations'] = $filter['translations'] ?? [];
 
 if ($mode == 'dry-run') {
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [$filter]);
-} elseif ($mode != 'requests') {
+} elseif ($mode != 'requests' && $mode != 'relay') {
 	plugin_test_queue_db_result('db_fetch_row_prepared', $filter);
 }
 
@@ -47,6 +47,23 @@ ob_start();
 if ($mode == 'requests') {
 	materialize_report_requests($filter['outcomes']);
 	$result = 0;
+} elseif ($mode == 'relay') {
+	$pipe   = fopen('php://memory', 'w+');
+	$buffer = '';
+
+	fwrite($pipe, $filter['first']);
+	rewind($pipe);
+	materialize_relay_output($pipe, $buffer);
+
+	$partial = $buffer;
+
+	ftruncate($pipe, 0);
+	rewind($pipe);
+	fwrite($pipe, $filter['rest']);
+	rewind($pipe);
+	materialize_relay_output($pipe, $buffer, true);
+
+	$result = ['partial' => $partial, 'error' => $GLOBALS['materialize_child_error'] ?? ''];
 } elseif ($mode == 'runner') {
 	$result = materialize_run_filter([
 		'query_id'         => 4, 'partitions' => '', 'modes' => 'on,off',

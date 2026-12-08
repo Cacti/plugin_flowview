@@ -190,7 +190,8 @@ func (e *Engine) mapShard(ctx context.Context, q *queryRow, s shardRow) ([]*Orde
 
 	if s.FullScan {
 		sig = e.signature(ctx, s.MapTable)
-		cacheable = sig.ok && sig.within(q.MapRangeParams)
+		// a partition without flows has none outside the range; its empty result is cached once the cache keeps the count that tells it is still empty
+		cacheable = sig.ok && ((sig.empty && e.keepsSignature(ctx)) || (!sig.empty && sig.within(q.MapRangeParams)))
 	}
 
 	if cacheable {
@@ -234,6 +235,7 @@ type partitionSignature struct {
 	maxDate     string
 	maxSequence int64
 	rowCount    int64
+	empty       bool // no flows, so no bounds, as flowview_partition_is_empty() tells it
 	ok          bool
 }
 
@@ -265,6 +267,14 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 		return partitionSignature{}
 	}
 
+	rowCount := sqlInt(counts[0].Vals["row_count"])
+	maxSequence := sqlInt(rows[0].Vals["max_sequence"])
+
+	// a flow committed between the two reads shows in MAX(sequence) but not the count, so both have to say it is empty
+	if rows[0].Vals["min_date"] == nil && rows[0].Vals["max_date"] == nil && rowCount == 0 && maxSequence == 0 {
+		return partitionSignature{empty: true, ok: true}
+	}
+
 	minDate, ok1 := rows[0].Vals["min_date"].(string)
 	maxDate, ok2 := rows[0].Vals["max_date"].(string)
 	if !ok1 || !ok2 {
@@ -274,10 +284,34 @@ func (e *Engine) signature(ctx context.Context, table string) partitionSignature
 	return partitionSignature{
 		minDate:     minDate,
 		maxDate:     maxDate,
-		maxSequence: sqlInt(rows[0].Vals["max_sequence"]),
-		rowCount:    sqlInt(counts[0].Vals["row_count"]),
+		maxSequence: maxSequence,
+		rowCount:    rowCount,
 		ok:          true,
 	}
+}
+
+// partitionWindow is the time window a raw partition is named for, as
+// flowview_table_name_to_time() reads it: plugin_flowview_raw_YYYYDDD for a day
+// and plugin_flowview_raw_YYYYDDDHH for an hour, DDD counted from 0.  It is what
+// is kept as the bounds of a partition without flows.
+func partitionWindow(table string) (string, string, bool) {
+	suffix := strings.TrimPrefix(table, "plugin_flowview_raw_")
+	if !rawPartition.MatchString(table) || (len(suffix) != 7 && len(suffix) != 9) {
+		return "", "", false
+	}
+
+	year, _ := strconv.Atoi(suffix[0:4])
+	day, _ := strconv.Atoi(suffix[4:7])
+	start := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, day)
+	end := start.AddDate(0, 0, 1)
+
+	if len(suffix) == 9 {
+		hour, _ := strconv.Atoi(suffix[7:9])
+		start = start.Add(time.Duration(hour) * time.Hour)
+		end = start.Add(time.Hour)
+	}
+
+	return start.Format(sqlTimeLayout), end.Format(sqlTimeLayout), true
 }
 
 // sqlInt reads an integer column as the driver returns it, a string over the
@@ -447,7 +481,13 @@ func (e *Engine) cacheGet(ctx context.Context, md5sum string, s shardRow, sig pa
 		return nil, false, err
 	}
 
-	if !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (seq == 0 || seq != sig.maxSequence || count != sig.rowCount)) {
+	// an empty partition's cached result is current while the partition and what the cache kept are both empty
+	stale := !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (seq == 0 || seq != sig.maxSequence || count != sig.rowCount))
+	if sig.empty {
+		stale = !kept || seq != 0 || count != 0
+	}
+
+	if stale {
 		logf("cached shard of %s is out of date, scanning it again", s.MapTable)
 
 		if _, derr := e.flow.ExecContext(ctx,
@@ -472,6 +512,15 @@ func (e *Engine) cachePut(ctx context.Context, md5sum string, s shardRow, rows [
 	blob, err := json.Marshal(rows)
 	if err != nil {
 		return err
+	}
+
+	// the cache keeps no NULL bounds, so a partition without flows keeps its time window
+	if sig.empty {
+		start, end, ok := partitionWindow(s.MapTable)
+		if !ok {
+			return fmt.Errorf("no time window for %s", s.MapTable)
+		}
+		sig.minDate, sig.maxDate = start, end
 	}
 
 	if e.keepsSignature(ctx) {

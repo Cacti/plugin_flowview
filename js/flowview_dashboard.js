@@ -279,6 +279,13 @@ function initFlowviewDashboard() {
 				var cards = Array.prototype.slice.call(grid.querySelectorAll('.ccCard'));
 				var pending = cards.length;
 
+				// the notice of the gaps in the flows sits above the grid, so it is refreshed even without cards; the html is escaped server side
+				$.post(cfg.page, flowviewDashPost({action: cfg.cardAction, card: 'gaps', expanded: '0'}), null, 'json').done(function(d) {
+					if (d && typeof d.html === 'string') {
+						$('.flowviewDashNoticeSlot').html(d.html);
+					}
+				});
+
 				if (!pending) {
 					return;
 				}
