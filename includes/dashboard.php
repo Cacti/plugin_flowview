@@ -1263,8 +1263,12 @@ function flowview_dashboard_filter_ip_errors(array $filter): array {
 
 		foreach (array_merge($entries['include'], $entries['exclude']) as $part) {
 			if (strpos($part, '/') !== false) {
-				$address = cacti_pton($part);
-				$valid = isset($address['subnet']);
+				// Validate before conversion: older cacti_pton() versions can throw
+				// on negative prefixes or silently accept malformed prefixes.
+				[$address, $prefix] = explode('/', $part, 2);
+				$valid = is_ipaddress($address)
+					&& ctype_digit($prefix)
+					&& (int) $prefix <= (strpos($address, ':') !== false ? 128 : 32);
 			} else {
 				$valid = is_ipaddress($part);
 			}

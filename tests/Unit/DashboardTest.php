@@ -502,7 +502,7 @@ describe('the Filters card', function () {
 		plugin_test_queue_db_result('db_fetch_assoc', [
 			['id' => 1, 'name' => 'Valid', 'enabled' => 'on', 'sourceip' => '0.0.0.0/0'],
 			['id' => 17, 'name' => '<broken>', 'enabled' => 'on', 'sourceip' => 'ipv6'],
-			['id' => 18, 'name' => 'Disabled', 'enabled' => '', 'destip' => 'bad'],
+			['id' => 18, 'name' => 'Disabled', 'enabled' => '', 'destip' => '192.0.2.1/-1'],
 		]);
 		plugin_test_queue_db_result('db_fetch_assoc', []);
 		plugin_test_queue_db_result('db_fetch_assoc', []);
@@ -527,12 +527,16 @@ describe('the Filters card', function () {
 	})->with([
 		['sourceip', 'ipv4'], ['destip', '-ipv6'],
 		['postnatsourceip', '192.0.2.1,-invalid'], ['postnatdestip', '2001:db8::/129'],
+		['sourceip', '192.0.2.1/-1'], ['destip', '-2001:db8::/-1'],
+		['sourceip', '192.0.2.1/33'], ['sourceip', '192.0.2.1/'],
+		['sourceip', '192.0.2.1/1.5'], ['sourceip', '192.0.2.1/24/1'],
+		['sourceip', 'invalid/24'], ['destip', '2001:db8::/999999999999999999999999'],
 	]);
 
 	it('accepts valid IPv4 and IPv6 addresses, networks and exclusions', function () {
 		expect(flowview_dashboard_filter_ip_errors([
 			'sourceip' => '0.0.0.0/0,-192.0.2.1', 'destip' => '::/0,-2001:db8::/32',
-			'postnatsourceip' => '2001:db8::1', 'postnatdestip' => '198.51.100.1',
+			'postnatsourceip' => '2001:db8::1/128', 'postnatdestip' => '198.51.100.1/32',
 		]))->toBe([]);
 	});
 
