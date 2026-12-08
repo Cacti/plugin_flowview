@@ -535,7 +535,7 @@ describe('the Filters card', function () {
 
 	it('accepts valid IPv4 and IPv6 addresses, networks and exclusions', function () {
 		expect(flowview_dashboard_filter_ip_errors([
-			'sourceip' => '0.0.0.0/0,-192.0.2.1', 'destip' => '::/0,-2001:db8::/32',
+			'sourceip'        => '0.0.0.0/0,-192.0.2.1', 'destip' => '::/0,-2001:db8::/32',
 			'postnatsourceip' => '2001:db8::1/128', 'postnatdestip' => '198.51.100.1/32',
 		]))->toBe([]);
 	});

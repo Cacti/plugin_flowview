@@ -1522,13 +1522,11 @@ msgstr ""
 msgid "UDP/TCP Port"
 msgstr ""
 
-#: includes/dashboard.php
-#: includes/arrays.php includes/functions.php nbar_report.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php nbar_report.php
 msgid "Source IP"
 msgstr ""
 
-#: includes/dashboard.php
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/dashboard.php nbar_report.php
 msgid "Destination IP"
 msgstr ""
 

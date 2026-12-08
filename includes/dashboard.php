@@ -1252,10 +1252,10 @@ function flowview_dashboard_materialization(array $ids): array {
 function flowview_dashboard_filter_ip_errors(array $filter): array {
 	$errors = [];
 	$fields = [
-		'sourceip' => __('Source IP', 'flowview'),
-		'destip' => __('Destination IP', 'flowview'),
+		'sourceip'        => __('Source IP', 'flowview'),
+		'destip'          => __('Destination IP', 'flowview'),
 		'postnatsourceip' => __('Post NAT Source IP', 'flowview'),
-		'postnatdestip' => __('Post NAT Destination IP', 'flowview'),
+		'postnatdestip'   => __('Post NAT Destination IP', 'flowview'),
 	];
 
 	foreach ($fields as $field => $label) {
@@ -1266,7 +1266,7 @@ function flowview_dashboard_filter_ip_errors(array $filter): array {
 				// Validate before conversion: older cacti_pton() versions can throw
 				// on negative prefixes or silently accept malformed prefixes.
 				[$address, $prefix] = explode('/', $part, 2);
-				$valid = is_ipaddress($address)
+				$valid   = is_ipaddress($address)
 					&& ctype_digit($prefix)
 					&& (int) $prefix <= (strpos($address, ':') !== false ? 128 : 32);
 			} else {
@@ -1275,6 +1275,7 @@ function flowview_dashboard_filter_ip_errors(array $filter): array {
 
 			if (!$valid) {
 				$errors[] = $label;
+
 				break;
 			}
 		}
@@ -1295,11 +1296,12 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 		return flowview_dashboard_unavailable(__('Filter information', 'flowview'));
 	}
 
+	// Read optional enabled/NAT fields when present, including during legacy schema upgrades.
 	$filters = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_queries');
 
 	$filters = is_array($filters) ? $filters : [];
 	$enabled = [];
-	$valid = [];
+	$valid   = [];
 	$invalid = [];
 
 	foreach ($filters as $filter) {
@@ -1357,6 +1359,7 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 
 	if ($invalid) {
 		$state = 'warn';
+
 		$pairs[__('Invalid IP filters', 'flowview')] = implode('<br>', $invalid);
 	}
 
