@@ -1559,7 +1559,7 @@ msgstr "UDP/TCP-Port"
 msgid "Source IP"
 msgstr "Quell-IP"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "Ziel-IP"
 
@@ -3306,22 +3306,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "Ungültige Daten, Enddatum/Uhrzeit liegt vor Startdatum/Uhrzeit!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "Ungültige IP-Adresse für die Quelladresse!<br>(Muss in Form von'192.168.0.1' vorliegen)"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Ungültiges Subnetz für die Quelladresse!<br>(Muss in Form von'192.168.0.0.1/255.255.255.255.0' oder'192.168.0.1/24' vorliegen)"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "Ungültige IP-Adresse für die Zieladresse!<br>(Muss in Form von'192.168.0.1' vorliegen)"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Ungültiges Subnetz für die Zieladresse!<br>(Muss in Form von'192.168.0.1/255.255.255.255.0' oder'192.168.0.1/24' vorliegen)"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "Ungültiger Wert für Source Interface!"
 
@@ -4376,6 +4360,50 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "Quell-IP nach NAT"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "Ziel-IP nach NAT"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "Allgemeine Filter"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "Ungültige IP-Adresse für die Quelladresse!<br>(Muss in Form von'192.168.0.1' vorliegen)"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Ungültiges Subnetz für die Quelladresse!<br>(Muss in Form von'192.168.0.0.1/255.255.255.255.0' oder'192.168.0.1/24' vorliegen)"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "Ungültige IP-Adresse für die Zieladresse!<br>(Muss in Form von'192.168.0.1' vorliegen)"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Ungültiges Subnetz für die Zieladresse!<br>(Muss in Form von'192.168.0.1/255.255.255.255.0' oder'192.168.0.1/24' vorliegen)"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
