@@ -840,7 +840,8 @@ function edit_device(): void {
 					applyFilter();
 				});
 
-				$('#go').on('click', function() {
+				$('#listeners').on('submit', function(event) {
+					event.preventDefault();
 					applyFilter();
 				});
 
@@ -1125,6 +1126,7 @@ function show_devices(): void {
 		'bind_address' => array(
 			'display' => __('Bind address', 'flowview'),
 			'sort' => 'ASC',
+			'align' => 'right'
 		),
 		'allowfrom' => array(
 			'display' => __('Allowed From', 'flowview'),

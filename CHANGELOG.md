@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Keep the Listener Templates tab on the tab when its Go button is pressed, where the filter form was also submitted and returned to the Listeners list; right align the Bind Address header on the Listeners list to match its data; and refresh the Databases, DNS Cache and Routes tabs once, not twice, when their Go button is pressed
 * issue: Materialize the partitions of the hours the collector could not store flows, such as while its database's disk was full: an empty partition was never cached, which left its Filters Required forever, and a batch of only empty partitions was taken for a failure, which ended a Materialize as Failed; their empty result is now cached and kept while they stay empty, by the PHP workers and the Query Service alike
 * issue: Say why a materialization Failed: its tip names the partitions it failed on and the error of the materialization worker, instead of only that it did not finish
 * issue: Do not cache the scan of a partition that failed, such as on an SQL error, as the partition's empty result; its parallel query is marked failed, so a materialization retries it and then fails naming it, and the request is run again rather than reused

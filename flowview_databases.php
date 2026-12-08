@@ -959,10 +959,6 @@ function view_db_table($tab, &$tabs): void {
 					applyFilter();
 				});
 
-				$('#refresh').on('click', function() {
-					applyFilter();
-				});
-
 				$('#clear').on('click', function() {
 					clearFilter();
 				});
@@ -1288,10 +1284,6 @@ function view_dns_cache(): void {
 
 			$(function() {
 				$('#source, #rows, #verified, #version').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').on('click', function() {
 					applyFilter();
 				});
 
@@ -1647,10 +1639,6 @@ function view_routes($tab): void {
 
 			$(function() {
 				$('#source, #rows, #verified, #version').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').on('click', function() {
 					applyFilter();
 				});
 
