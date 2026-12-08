@@ -1559,7 +1559,7 @@ msgstr "यूडीपी / टीसीपी पोर्ट"
 msgid "Source IP"
 msgstr "स्रोत आईपी"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "गंतव्य IP"
 
@@ -3306,22 +3306,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "अमान्य दिनांक, समाप्ति दिनांक / समय प्रारंभ दिनांक / समय से पहले है!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "स्रोत पते के लिए अमान्य IP! <br> ('192.168.0.1' के रूप में होना चाहिए)"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "स्रोत पते के लिए अमान्य सबनेट! <br> ('192.168.0.1/255.255.255.0' या '192.168.0.1/24' के रूप में होना चाहिए)"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "गंतव्य पते के लिए अमान्य IP! <br> ('192.168.0.1' के रूप में होना चाहिए)"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "गंतव्य पते के लिए अमान्य सबनेट! <br> ('192.168.0.1/255.255.255.0' या '192.168.0.1/24' के रूप में होना चाहिए)"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "स्रोत इंटरफ़ेस के लिए अमान्य मान!"
 
@@ -4376,6 +4360,50 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "पोस्ट-NAT स्रोत IP"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "पोस्ट-NAT गंतव्य IP"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "सामान्य फ़िल्टर"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "स्रोत पते के लिए अमान्य IP! <br> ('192.168.0.1' के रूप में होना चाहिए)"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "स्रोत पते के लिए अमान्य सबनेट! <br> ('192.168.0.1/255.255.255.0' या '192.168.0.1/24' के रूप में होना चाहिए)"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "गंतव्य पते के लिए अमान्य IP! <br> ('192.168.0.1' के रूप में होना चाहिए)"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "गंतव्य पते के लिए अमान्य सबनेट! <br> ('192.168.0.1/255.255.255.0' या '192.168.0.1/24' के रूप में होना चाहिए)"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
