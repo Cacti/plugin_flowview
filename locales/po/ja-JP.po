@@ -1557,7 +1557,7 @@ msgstr "UDP / TCPポート"
 msgid "Source IP"
 msgstr "送信元IP"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "宛先IP"
 
@@ -3304,22 +3304,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "日付が無効です。終了日/時刻が開始日/時刻より前です！"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "送信元アドレスのIPが無効です。 <br> （ '192.168.0.1'の形式でなければなりません）"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "送信元アドレスのサブネットが無効です。 <br> （ '192.168.0.1/255.255.255.0'または '192.168.0.1/24'の形式にしてください）"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "宛先アドレスのIPが無効です。 <br> （ '192.168.0.1'の形式でなければなりません）"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "宛先アドレスに無効なサブネットです。 <br> （ '192.168.0.1/255.255.255.0'または '192.168.0.1/24'の形式にしてください）"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "ソースインタフェースの値が無効です！"
 
@@ -4374,6 +4358,50 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "NAT後送信元IP"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "NAT後宛先IP"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "一般フィルター"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "送信元アドレスのIPが無効です。 <br> （ '192.168.0.1'の形式でなければなりません）"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "送信元アドレスのサブネットが無効です。 <br> （ '192.168.0.1/255.255.255.0'または '192.168.0.1/24'の形式にしてください）"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "宛先アドレスのIPが無効です。 <br> （ '192.168.0.1'の形式でなければなりません）"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "宛先アドレスに無効なサブネットです。 <br> （ '192.168.0.1/255.255.255.0'または '192.168.0.1/24'の形式にしてください）"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
