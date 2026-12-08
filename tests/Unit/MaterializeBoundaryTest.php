@@ -26,7 +26,7 @@
  * Run the actual materializer functions in an isolated CLI process. A copied
  * CLI and fake cli_check.php prevent any real Cacti initialization or writes.
  *
- * @param string $mode   runner, on, off or dry-run
+ * @param string $mode   runner, on, off, dry-run or requests
  * @param array  $filter The saved row seen at execution time
  *
  * @return array The process status, captured stdout and stderr
@@ -93,6 +93,29 @@ describe('the materializer execution boundaries', function () {
 		['postnatsourceip', '192.0.2.1,-invalid'], ['postnatdestip', '2001:db8::/129'],
 	]);
 
+	it('identifies invalid Filter ids in normal CLI output with or without a registered domain', function ($translations, $expected) {
+		[$status, $output, $error] = plugin_test_materializer_boundary('requests', [
+			'outcomes'     => [4 => 'invalid', 9 => 'invalid', 12 => 'queued'],
+			'translations' => $translations,
+		]);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($result['output'])->toContain($expected, 'Query(s) 12 are queued.')
+			->not->toContain('Query(s) flowview')
+			->and($result['calls'])->toBe([])
+			->and($result['messages'])->toBe([])
+			->and($result['exec'])->toBe([]);
+	})->with([
+		'unregistered domain' => [[], 'Query(s) 4, 9 have invalid IP fields'],
+		'registered domain'   => [['flowview' => []], 'Query(s) 4, 9 have invalid IP fields'],
+		'translated message'  => [['flowview' => [
+			'Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them.' => 'Invalid captures %s',
+		]], 'Invalid captures 4, 9'],
+	]);
+
 	it('excludes invalid Filters from the dry run before inspecting partitions', function () {
 		[$status, $output, $error] = plugin_test_materializer_boundary('dry-run', [
 			'id' => 4, 'sourceip' => 'ipv6',
@@ -103,7 +126,7 @@ describe('the materializer execution boundaries', function () {
 		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
 
 		expect($result['result'])->toBe(0)
-			->and($result['output'])->toContain('invalid IP fields')
+			->and($result['output'])->toContain('Query(s) 4 have invalid IP fields')
 			->not->toContain('Would materialize')
 			->and($result['calls'])->toHaveCount(1)
 			->and($result['messages'])->toBe([])

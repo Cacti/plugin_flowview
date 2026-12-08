@@ -34,15 +34,20 @@ plugin_test_reset();
 $mode   = $argv[2];
 $filter = json_decode($argv[3], true, 512, JSON_THROW_ON_ERROR);
 
+$GLOBALS['__test_translations'] = $filter['translations'] ?? [];
+
 if ($mode == 'dry-run') {
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [$filter]);
-} else {
+} elseif ($mode != 'requests') {
 	plugin_test_queue_db_result('db_fetch_row_prepared', $filter);
 }
 
 ob_start();
 
-if ($mode == 'runner') {
+if ($mode == 'requests') {
+	materialize_report_requests($filter['outcomes']);
+	$result = 0;
+} elseif ($mode == 'runner') {
 	$result = materialize_run_filter([
 		'query_id'         => 4, 'partitions' => '', 'modes' => 'on,off',
 		'purge_partitions' => 'plugin_flowview_raw_2024001',

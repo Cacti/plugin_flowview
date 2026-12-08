@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Preserve Filter IDs when translating materializer rejection messages (#390)
 * issue: Identify invalid saved IP Filters on the Dashboard, skip them quietly in shared planning, reject invalid queue requests and workers, and validate IP fields consistently in reports and before saving (#390)
 * issue: Match NBAR chart filters to Conversations, label the top-100 row limit, and link chart applications to matching conversations (#386)
 * issue: Leaving the Dashboard with Refresh set no longer lets Cacti's page timer load the Dashboard over another page; once the Dashboard leaves the screen the timer is put back to Cacti's default

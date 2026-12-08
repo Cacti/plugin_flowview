@@ -375,7 +375,7 @@ function materialize_report_requests(array $outcomes): void {
 		'followup'        => 'Query(s) %s are being materialized, they run again for the rest once that run ends.',
 		'restarting'      => 'Query(s) %s are being materialized, that run is stopped and they are queued again.',
 		'disabled'        => 'Query(s) %s are disabled or do not exist, so they are skipped.  Enable them to materialize them.',
-		'invalid'         => __('Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them.', 'flowview'),
+		'invalid'         => __('Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them.', '%s', 'flowview'),
 	];
 
 	$by = [];
