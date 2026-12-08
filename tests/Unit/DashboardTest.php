@@ -963,7 +963,7 @@ describe('the Events card', function () {
 		return $file;
 	};
 
-	it('lists a gap in the flows as an event found when the flows arrived again, and it on the Raw Partitions card', function () use ($base, $at) {
+	it('lists a gap in the flows as an event, with when the poller found it, and it on the Raw Partitions card', function () use ($base, $at) {
 		fv_dash_tables([
 			$at(0) => fv_dash_table($at(0), 40),
 			$at(1) => fv_dash_table($at(1), 0),
@@ -975,10 +975,18 @@ describe('the Events card', function () {
 		$card   = flowview_dashboard_card_partitions(true);
 		$range  = date('Y-m-d H:i', $base + 3600) . ' to ' . date('Y-m-d H:i', $base + 3 * 3600);
 
+		// found before the times were kept, so not taken for the partition boundary
 		expect($events['state'])->toBe('warn')
-			->and($events['body'])->toContain('Flow Gap')->toContain($range . ' (2 Hours)')->toContain(date('Y-m-d H:i:s', $base + 3 * 3600))->toContain('disk was full')
+			->and($events['body'])->toContain('Flow Gap')->toContain($range . ' (2 Hours)')->toContain('>Unknown</td>')->toContain('disk was full')
+			->not->toContain(date('Y-m-d H:i:s', $base + 3 * 3600))
 			->and($card['state'])->toBe('warn')
 			->and($card['body'])->toContain('Gaps in the Flows')->toContain($range);
+
+		$found = $base + 3 * 3600 + 37 * 60;
+
+		$GLOBALS['__test_config']['flowview_data_gap_found'] = json_encode([($base + 3600) . ':' . ($base + 3 * 3600) => $found]);
+
+		expect(flowview_dashboard_card_events(false)['body'])->toContain(date('Y-m-d H:i:s', $found))->not->toContain('>Unknown</td>');
 
 		expect(flowview_dashboard_render_card('events'))->toContain('data-card="events"')->toContain('ccW8')->toContain('data-tool="remove"');
 	});
@@ -1009,9 +1017,12 @@ describe('the Events card', function () {
 			'not a log line',
 		]);
 
-		$events = flowview_dashboard_log_events($file, $now - 86400);
+		$read   = flowview_dashboard_log_events($file, $now - 86400);
+		$events = $read['events'];
 
-		expect($events)->toHaveCount(3)
+		expect($read['partial'])->toBeFalse()
+			->and($read['oldest'])->toBe($now - 90000)
+			->and($events)->toHaveCount(3)
 			->and($events[0])->toBe(['first' => $now - 600, 'last' => $now - 300, 'count' => 2, 'severity' => 'down', 'message' => 'FATAL: Flowview Listener unable to open port 2055!'])
 			->and($events[1]['severity'])->toBe('warn')->and($events[1]['message'])->toBe('WARNING: FlowView Query Service unavailable')
 			->and($events[2]['message'])->toStartWith('CMDPHP PHP ERROR')
@@ -1027,7 +1038,7 @@ describe('the Events card', function () {
 		$card                          = flowview_dashboard_card_events(false);
 
 		expect($card['state'])->toBe('down')
-			->and($card['body'])->toContain('Cacti Log')->toContain('unable to open port 2055!')->toContain('>2</td>')
+			->and($card['body'])->toContain('Cacti Log')->toContain('unable to open port 2055!')->toContain('>2</td>')->not->toContain('were read')
 			->and(strpos($card['body'], 'PHP ERROR'))->toBeLessThan(strpos($card['body'], 'open port'));
 
 		$GLOBALS['__test_config']['path_cactilog'] = $file . '.missing';
@@ -1037,12 +1048,41 @@ describe('the Events card', function () {
 		unlink($file);
 	});
 
-	it('reads only the end of a large log, from the first whole line', function () use ($log) {
+	it('reads the log in the timezone Cacti writes it in, not the one of the request', function () use ($log) {
+		$now   = time();
+		$zone  = new DateTimeZone('Pacific/Kiritimati');
+		$stamp = (new DateTime('@' . ($now - 120)))->setTimezone($zone)->format('Y-m-d H:i:s');
+		$file  = $log([$stamp . ' - FLOWVIEW ERROR: Unable to query Databases']);
+
+		expect(flowview_dashboard_log_time($stamp, $zone))->toBe($now - 120)
+			->and(flowview_dashboard_log_time('not a time', $zone))->toBeNull()
+			->and(flowview_dashboard_log_events($file, $now - 86400, $zone)['events'][0]['first'])->toBe($now - 120);
+
+		unlink($file);
+	});
+
+	it('reads only the end of a large log, from the first whole line, and says when that end is not the whole day', function () use ($log) {
 		$now  = time();
 		$line = date('Y-m-d H:i:s', $now - 60) . ' - FLOWVIEW ERROR: Unable to query Databases';
 		$file = $log([str_repeat('x', FLOWVIEW_DASHBOARD_LOG_BYTES), $line]);
+		$read = flowview_dashboard_log_events($file, $now - 86400);
 
-		expect(flowview_dashboard_log_events($file, $now - 86400))->toHaveCount(1);
+		expect($read['events'])->toHaveCount(1)
+			->and($read['partial'])->toBeTrue()
+			->and($read['oldest'])->toBe($now - 60);
+
+		$GLOBALS['__test_config']['path_cactilog'] = $file;
+		$GLOBALS['__test_realm_admin']             = true;
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_card_events(false)['body'])->toContain('Only the last 4.0 MB of the Cacti log were read, back to ' . date('Y-m-d H:i:s', $now - 60));
+
+		unlink($file);
+
+		// the end read reaches back past the day asked for
+		$file = $log([str_repeat('x', FLOWVIEW_DASHBOARD_LOG_BYTES), date('Y-m-d H:i:s', $now - 90000) . ' - SYSTEM STATS: x', $line]);
+
+		expect(flowview_dashboard_log_events($file, $now - 86400)['partial'])->toBeFalse();
 
 		unlink($file);
 	});

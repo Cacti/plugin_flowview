@@ -897,22 +897,46 @@ function flowview_dashboard_log_file(): string {
 }
 
 /**
- * The time of a Cacti log line, in the date format Cacti writes it.
+ * The timezone Cacti writes its log in: the system's, which Cacti switches to
+ * while it logs, where a request may be in the browser's.
  *
- * @param string $stamp
+ * @return DateTimeZone
+ */
+function flowview_dashboard_log_zone(): DateTimeZone {
+	if (function_exists('cacti_system_zone_set')) {
+		cacti_system_zone_set();
+	}
+
+	$zone = new DateTimeZone(date_default_timezone_get());
+
+	if (function_exists('cacti_browser_zone_set')) {
+		cacti_browser_zone_set();
+	}
+
+	return $zone;
+}
+
+/**
+ * The time of a Cacti log line, in the date format and timezone Cacti writes
+ * it in.
+ *
+ * @param string       $stamp
+ * @param DateTimeZone $zone  The timezone of the log, see flowview_dashboard_log_zone()
  *
  * @return int|null null when it is not a time
  */
-function flowview_dashboard_log_time(string $stamp): ?int {
-	$date = DateTime::createFromFormat('!' . (defined('CACTI_DATE_TIME_FORMAT') ? CACTI_DATE_TIME_FORMAT : 'Y-m-d H:i:s'), $stamp);
+function flowview_dashboard_log_time(string $stamp, DateTimeZone $zone): ?int {
+	$date = DateTime::createFromFormat('!' . (defined('CACTI_DATE_TIME_FORMAT') ? CACTI_DATE_TIME_FORMAT : 'Y-m-d H:i:s'), $stamp, $zone);
 
 	if ($date !== false) {
 		return $date->getTimestamp();
 	}
 
-	$time = strtotime($stamp);
-
-	return $time === false ? null : $time;
+	try {
+		return (new DateTime($stamp, $zone))->getTimestamp();
+	} catch (Exception $e) {
+		return null;
+	}
 }
 
 /**
@@ -921,14 +945,17 @@ function flowview_dashboard_log_time(string $stamp): ?int {
  * WARNING.  A message repeated is one event, with how often and when it was
  * first and last seen.  The gaps in the flows the poller logs are left out, as
  * the Events card lists them itself.  Only the end of the log is read, up to
- * FLOWVIEW_DASHBOARD_LOG_BYTES, so a large log can not slow the Dashboard.
+ * FLOWVIEW_DASHBOARD_LOG_BYTES, so a large log can not slow the Dashboard;
+ * when that end starts after the time asked for, partial says so, with the
+ * time of the oldest line read.
  *
- * @param string $file
- * @param int    $since
+ * @param string            $file
+ * @param int               $since
+ * @param DateTimeZone|null $zone  The timezone of the log, see flowview_dashboard_log_zone()
  *
- * @return array<mixed>|null The events, or null when the log can not be read
+ * @return array{events: array<mixed>, partial: bool, oldest: int|null}|null null when the log can not be read
  */
-function flowview_dashboard_log_events(string $file, int $since): ?array {
+function flowview_dashboard_log_events(string $file, int $since, ?DateTimeZone $zone = null): ?array {
 	if ($file === '' || !is_file($file) || !is_readable($file)) {
 		return null;
 	}
@@ -939,6 +966,7 @@ function flowview_dashboard_log_events(string $file, int $since): ?array {
 		return null;
 	}
 
+	$zone ??= flowview_dashboard_log_zone();
 	$offset = max(0, (int) filesize($file) - FLOWVIEW_DASHBOARD_LOG_BYTES);
 
 	fseek($handle, $offset);
@@ -953,25 +981,27 @@ function flowview_dashboard_log_events(string $file, int $since): ?array {
 	}
 
 	$events = [];
+	$oldest = null;
 
 	foreach ($lines as $line) {
 		if (!preg_match('/^(.+?) - (.+)$/', rtrim($line, "\r"), $parts)) {
 			continue;
 		}
 
-		$text = trim($parts[2]);
+		$time = flowview_dashboard_log_time($parts[1], $zone);
 
-		if (!preg_match('/^FLOWVIEW\b/', $text) && stripos($text, 'plugins/flowview/') === false) {
+		if ($time === null) {
+			continue;
+		}
+
+		$oldest ??= $time;
+		$text     = trim($parts[2]);
+
+		if ($time < $since || (!preg_match('/^FLOWVIEW\b/', $text) && stripos($text, 'plugins/flowview/') === false)) {
 			continue;
 		}
 
 		if (!preg_match('/\b(FATAL|ERROR|WARNING)\b/', $text, $level) || preg_match('/stored no flows from|gap\(s\) in its flows/', $text)) {
-			continue;
-		}
-
-		$time = flowview_dashboard_log_time($parts[1]);
-
-		if ($time === null || $time < $since) {
 			continue;
 		}
 
@@ -986,7 +1016,7 @@ function flowview_dashboard_log_events(string $file, int $since): ?array {
 		}
 	}
 
-	return array_values($events);
+	return ['events' => array_values($events), 'partial' => $offset > 0 && ($oldest === null || $oldest > $since), 'oldest' => $oldest];
 }
 
 /**
@@ -1000,9 +1030,9 @@ function flowview_dashboard_can_read_log(): bool {
 }
 
 /**
- * The Events card: each gap in the flows, found when the flows after it
- * arrived, and the FlowView problems of the last day the Cacti log tells of,
- * newest first.
+ * The Events card: each gap in the flows, with when the poller found it, and
+ * the FlowView problems of the last day the Cacti log tells of, newest first.
+ * A gap found before the times were kept is listed by when it ended.
  *
  * @param bool $expanded
  *
@@ -1013,11 +1043,15 @@ function flowview_dashboard_card_events(bool $expanded): array {
 	$events = [];
 	$notes  = '';
 	$gaps   = flowview_dashboard_data_gaps() ?? [];
+	$found  = cacti_sizeof($gaps) ? flowview_data_gap_found() : [];
 
 	foreach ($gaps as $gap) {
+		$time = $found[flowview_data_gap_key($gap)] ?? null;
+
 		$events[] = [
-			'first'    => (int) $gap['end'],
-			'last'     => (int) $gap['end'],
+			'first'    => $time,
+			'last'     => $time,
+			'order'    => $time ?? (int) $gap['end'],
 			'count'    => 1,
 			'severity' => 'warn',
 			'source'   => __('Flow Gap', 'flowview'),
@@ -1026,7 +1060,7 @@ function flowview_dashboard_card_events(bool $expanded): array {
 	}
 
 	if (cacti_sizeof($gaps)) {
-		$notes .= '<p class="fvDashNote">' . __esc('A Flow Gap is a time no flows were stored: the collector was not running, or the database could not store the flows, such as when its disk was full.  It is found once flows arrive again, and is also logged in the Cacti log.', 'flowview') . '</p>';
+		$notes .= '<p class="fvDashNote">' . __esc('A Flow Gap is a time no flows were stored: the collector was not running, or the database could not store the flows, such as when its disk was full.  The poller finds it once flows arrive again, and logs it in the Cacti log.  A gap found before this was kept is Unknown.', 'flowview') . '</p>';
 	}
 
 	if (flowview_dashboard_can_read_log()) {
@@ -1034,14 +1068,16 @@ function flowview_dashboard_card_events(bool $expanded): array {
 
 		if ($logged === null) {
 			$notes .= '<p class="fvDashNote">' . __esc('The Cacti log could not be read, so its FlowView events are not shown.', 'flowview') . '</p>';
+		} elseif ($logged['partial']) {
+			$notes .= '<p class="fvDashNote">' . __esc('Only the last %s of the Cacti log were read, back to %s, so older FlowView events of the last day are not shown.', flowview_dashboard_bytes(FLOWVIEW_DASHBOARD_LOG_BYTES), $logged['oldest'] === null ? __('no whole line', 'flowview') : date('Y-m-d H:i:s', $logged['oldest']), 'flowview') . '</p>';
 		}
 
-		foreach ($logged ?? [] as $event) {
-			$events[] = $event + ['source' => __('Cacti Log', 'flowview')];
+		foreach ($logged['events'] ?? [] as $event) {
+			$events[] = $event + ['order' => $event['last'], 'source' => __('Cacti Log', 'flowview')];
 		}
 	}
 
-	usort($events, fn ($a, $b) => $b['last'] <=> $a['last']);
+	usort($events, fn ($a, $b) => $b['order'] <=> $a['order']);
 
 	$rows = [];
 
@@ -1050,8 +1086,8 @@ function flowview_dashboard_card_events(bool $expanded): array {
 			flowview_dashboard_pill($event['severity'] === 'down' ? __('Error', 'flowview') : __('Warning', 'flowview'), $event['severity']),
 			html_escape($event['source']),
 			html_escape($event['message']),
-			html_escape(date('Y-m-d H:i:s', $event['first'])),
-			html_escape(flowview_dashboard_age($event['last'], $now)),
+			html_escape($event['first'] === null ? __('Unknown', 'flowview') : date('Y-m-d H:i:s', $event['first'])),
+			html_escape($event['last'] === null ? '-' : flowview_dashboard_age($event['last'], $now)),
 			flowview_dashboard_num($event['count']),
 		];
 	}

@@ -5,7 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
-* feature: An Events card on the Dashboard, which can be removed and added back like any card, replaces the notice of the gaps in the flows above the cards: it lists each gap in the flows with when it was found, and, for those who may read the Cacti log, the FlowView errors and warnings it logged in the last day, each message once with how often and when it was first and last seen
+* feature: An Events card on the Dashboard, which can be removed and added back like any card, replaces the notice of the gaps in the flows above the cards: it lists each gap in the flows with when the poller found it, now kept as each gap is logged, and, for those who may read the Cacti log, the FlowView errors and warnings it logged in the last day, read in the timezone Cacti logs in, each message once with how often and when it was first and last seen; when only part of the day could be read from the end of a large log, the card says so
 * issue: Lay the Dashboard cards out on the 8 columns their widths are given in, where the grid had 4 and half width cards such as Database Storage, Raw Partitions and Table Sizes came out at odd widths; order the default layout so the half width cards pair up, and give the table columns room
 * issue: Stop the "show more" fade of a Dashboard card washing out the last row of a table that is not clipped, and leave more room under it
 * issue: Group the left aligned columns of the Templates card, and of a template's fields, before the right aligned ones, where a number ran into the text beside it

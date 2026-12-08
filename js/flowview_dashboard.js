@@ -136,18 +136,20 @@ function flowviewDashGuardPageTimer(grid, gridSelector, match) {
  * height, so dashboard.css draws the "show more" fade only on those and never
  * over a last row that fits. */
 function flowviewDashMarkClipped(grid) {
-	grid.querySelectorAll('.ccCardExpandable').forEach(function(card) {
-		var body    = card.querySelector('.ccCardBody');
-		var clipped = !!body && !card.classList.contains('ccCardExpanded') && body.scrollHeight > body.clientHeight + 1;
+	$(grid).find('.ccCardExpandable').each(function() {
+		var card    = $(this);
+		var body    = card.children('.ccCardBody');
+		var clipped = body.length > 0 && !card.hasClass('ccCardExpanded') && body.prop('scrollHeight') > body.prop('clientHeight') + 1;
 
-		if (card.classList.contains('flowviewDashClipped') !== clipped) {
-			card.classList.toggle('flowviewDashClipped', clipped);
+		if (card.hasClass('flowviewDashClipped') !== clipped) {
+			card.toggleClass('flowviewDashClipped', clipped);
 		}
 	});
 }
 
 /* Re-check the clipping when cards are added, refreshed, expanded or
- * collapsed, and when the window is resized, at most once per frame. */
+ * collapsed, when a <details> in a card opens or closes, and when the window
+ * is resized, at most once per frame. */
 function flowviewDashWatchClipping(grid) {
 	var queued   = false;
 	var schedule = function() {
@@ -166,11 +168,11 @@ function flowviewDashWatchClipping(grid) {
 	flowviewDashMarkClipped(grid);
 
 	if (typeof window.MutationObserver === 'function') {
-		new MutationObserver(schedule).observe(grid, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-expanded']});
+		new MutationObserver(schedule).observe(grid, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-expanded', 'open']});
 	}
 
 	$(window).off('resize.flowviewDashClip').on('resize.flowviewDashClip', function() {
-		if (document.body.contains(grid)) {
+		if ($.contains(document.documentElement, grid)) {
 			schedule();
 		} else {
 			$(window).off('resize.flowviewDashClip');
