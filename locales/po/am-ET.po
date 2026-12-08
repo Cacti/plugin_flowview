@@ -1558,7 +1558,7 @@ msgstr "የUDP/TCP ወደብ"
 msgid "Source IP"
 msgstr "የምንጭ IP"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "መድረሻ IP"
 
@@ -3303,22 +3303,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "ልክ ያልሆኑ ቀኖች፤ የመጨረሻው ቀን/ሰዓት ከመጀመሪያው ቀን/ሰዓት ይቀድማል!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "ለምንጭ አድራሻ ልክ ያልሆነ IP!<br>(በ'192.168.0.1' መልክ መሆን አለበት)"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "ለምንጭ አድራሻ ልክ ያልሆነ ንዑስ አውታረ መረብ!<br>(በ'192.168.0.1/255.255.255.0' ወይም '192.168.0.1/24' መልክ መሆን አለበት)"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "ለመድረሻ አድራሻ ልክ ያልሆነ IP!<br>(በ'192.168.0.1' መልክ መሆን አለበት)"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "ለመድረሻ አድራሻ ልክ ያልሆነ ንዑስ አውታረ መረብ!<br>(በ'192.168.0.1/255.255.255.0' ወይም '192.168.0.1/24' መልክ መሆን አለበት)"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "ለምንጭ በይነገጽ ልክ ያልሆነ ዋጋ!"
 
@@ -4371,6 +4355,50 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "ከNAT በኋላ የምንጭ IP"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "ከNAT በኋላ የመድረሻ IP"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "አጠቃላይ ማጣሪያዎች"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "ለምንጭ አድራሻ ልክ ያልሆነ IP!<br>(በ'192.168.0.1' መልክ መሆን አለበት)"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "ለምንጭ አድራሻ ልክ ያልሆነ ንዑስ አውታረ መረብ!<br>(በ'192.168.0.1/255.255.255.0' ወይም '192.168.0.1/24' መልክ መሆን አለበት)"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "ለመድረሻ አድራሻ ልክ ያልሆነ IP!<br>(በ'192.168.0.1' መልክ መሆን አለበት)"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "ለመድረሻ አድራሻ ልክ ያልሆነ ንዑስ አውታረ መረብ!<br>(በ'192.168.0.1/255.255.255.0' ወይም '192.168.0.1/24' መልክ መሆን አለበት)"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
