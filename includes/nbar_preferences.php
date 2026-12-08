@@ -126,7 +126,7 @@ function fv_nbar_local_sql(string $f): string {
 	}
 	$clauses = [];
 
-	foreach ($GLOBALS['fv_nbar_preferences']['prefixes'] as $cidr) {
+	foreach (($GLOBALS['fv_nbar_preferences']['prefixes'] ?? []) as $cidr) {
 		[$ip,$bits] = explode('/', $cidr);
 		$packed     = (string) inet_pton($ip);
 		$bits       = (int) $bits;
@@ -198,4 +198,13 @@ function fv_nbar_unicast_sql(string $field): string {
 	}
 
 	return "NOT ((LENGTH($field)=4 AND (ORD(SUBSTRING($field,1,1)) & 240)=224) OR (LENGTH($field)=16 AND ORD(SUBSTRING($field,1,1))=255))";
+}
+
+/** Shared endpoint eligibility for conversation rows and their application chart. */
+function fv_nbar_conversation_sql(): string {
+	$sl = fv_nbar_local_sql('d.src');
+	$dl = fv_nbar_local_sql('d.dst');
+
+	return fv_nbar_unicast_sql('d.src') . ' AND ' . fv_nbar_unicast_sql('d.dst') .
+		" AND (($sl AND NOT $dl) OR ($dl AND NOT $sl))";
 }

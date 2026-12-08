@@ -63,8 +63,7 @@ if ($host !== '') {
 }
 $sl = fv_nbar_local_sql('d.src');
 $dl = fv_nbar_local_sql('d.dst');
-$where .= ' AND ' . fv_nbar_unicast_sql('d.src') . ' AND ' . fv_nbar_unicast_sql('d.dst');
-$where .= " AND (($sl AND NOT $dl) OR ($dl AND NOT $sl))";
+$where .= ' AND ' . fv_nbar_conversation_sql();
 $fields = "d.app_id,NULLIF(n.name,SPACE(0)) name,INET6_NTOA(IF($sl,d.src,d.dst)) internal,INET6_NTOA(IF($sl,d.dst,d.src)) external,SUM(IF($sl,d.bytes,0)) upload,SUM(IF($dl,d.bytes,0)) download,SUM(d.bytes) total,IF(COUNT(d.first_seen)=COUNT(*),MIN(d.first_seen),NULL) first_seen,IF(COUNT(d.last_seen)=COUNT(*),MAX(d.last_seen),NULL) last_seen";
 
 try {
@@ -88,6 +87,7 @@ $convbase = $base . '&mode=conversations' . ($aid !== '' ? '&app=' . $aid : '');
 if ($aid !== '') {
 	print '<p class="textInfo nbarReportText"><a class="ui-button ui-corner-all ui-widget" href="' . fv_nbar_h($base . '&mode=apps') . '">' . html_escape(__('← Back to top applications', 'flowview')) . '</a></p>';
 }
+print '<p class="textInfo nbarReportText">' . html_escape(__('Top 100 conversations by total data. The chart includes all matching conversations.', 'flowview')) . '</p>';
 print '<p class="textInfo nbarReportText">' . html_escape(__('Internal Host ↔ External Host. Click a device to see its individual connections. Bandwidth is averaged over the selected timespan.', 'flowview')) . '</p>';
 print '<div class="flowview-nbar-table-wrap"><table id="nbarConversationTable" class="cactiTable" style="width:100%"><thead><tr class="tableHeader">';
 
