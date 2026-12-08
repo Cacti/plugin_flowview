@@ -55,6 +55,17 @@ it('fails closed when a CIDR prefix is invalid', function () {
 		->and($GLOBALS['__test_messages'])->toHaveCount(1);
 });
 
+it('rejects malformed CIDRs before conversion in report queries', function ($value) {
+	$params = ['existing'];
+
+	expect(get_ip_filter('WHERE listener_id = ?', $params, $value, 'src_addr'))->toBe('WHERE listener_id = ? AND 1 = 0')
+		->and($params)->toBe(['existing'])
+		->and($GLOBALS['__test_messages'])->toHaveCount(1);
+})->with([
+	'192.0.2.1/-1', '-2001:db8::/-1', '192.0.2.1/', '192.0.2.1/1.5',
+	'192.0.2.1/24/1', '2001:db8::/129', 'invalid/24', '192.0.2.0/255.255.255.0',
+]);
+
 it('binds CIDR masks and network addresses', function () {
 	$params = array();
 	$where = get_ip_filter('', $params, '192.0.2.0/24', 'dst_addr');

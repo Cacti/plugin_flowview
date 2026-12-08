@@ -101,6 +101,26 @@ describe('saving a Filter from its editor', function () {
 		unset($_REQUEST['panel_bytes'], $_REQUEST['panel_packets'], $_REQUEST['panel_flows'], $_REQUEST['usenat']);
 	});
 
+	it('refuses invalid IP fields before saving or queueing a Filter', function ($field, $value) {
+		foreach (['', 'flowview.php'] as $return) {
+			plugin_test_reset();
+			$_REQUEST                              = array_merge(plugin_test_stored_filter(), [$field => $value, 'return' => $return]);
+			$GLOBALS['flowview_filter_md5sums'][4] = ['nat' => ['old-key'], 'non_nat' => []];
+
+			expect(fn () => save_filter())->toThrow(FlowviewTestExit::class);
+
+			expect(plugin_test_db_calls('db_execute_prepared', ''))->toBe([])
+				->and(plugin_test_db_calls('db_execute', ''))->toBe([])
+				->and(plugin_test_db_calls('db_fetch_row_prepared', ''))->toBe([])
+				->and($GLOBALS['flowview_filter_md5sums'][4]['nat'])->toBe(['old-key'])
+				->and($GLOBALS['__test_messages'][0][0])->toBe('flowview_invalid_ip_filter')
+				->and($GLOBALS['__test_messages'][0][1])->toContain('Invalid IP address or CIDR in:');
+		}
+	})->with([
+		['sourceip', 'ipv6'], ['destip', '192.0.2.1/-1'],
+		['postnatsourceip', '192.0.2.1,-invalid'], ['postnatdestip', '2001:db8::/129'],
+	]);
+
 	it('queues a materialization in the background and says so when the cache is affected', function () {
 		$_REQUEST['sourceip'] = '10.0.0.2';
 

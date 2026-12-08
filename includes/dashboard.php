@@ -1243,48 +1243,6 @@ function flowview_dashboard_materialization(array $ids): array {
 }
 
 /**
- * Find invalid saved IP fields without raising interactive report messages.
- *
- * @param array $filter A saved Filter, including its address fields.
- *
- * @return array<string> Labels of fields with invalid addresses or networks.
- */
-function flowview_dashboard_filter_ip_errors(array $filter): array {
-	$errors = [];
-	$fields = [
-		'sourceip'        => __('Source IP', 'flowview'),
-		'destip'          => __('Destination IP', 'flowview'),
-		'postnatsourceip' => __('Post NAT Source IP', 'flowview'),
-		'postnatdestip'   => __('Post NAT Destination IP', 'flowview'),
-	];
-
-	foreach ($fields as $field => $label) {
-		$entries = flowview_filter_entries((string) ($filter[$field] ?? ''));
-
-		foreach (array_merge($entries['include'], $entries['exclude']) as $part) {
-			if (strpos($part, '/') !== false) {
-				// Validate before conversion: older cacti_pton() versions can throw
-				// on negative prefixes or silently accept malformed prefixes.
-				[$address, $prefix] = explode('/', $part, 2);
-				$valid   = is_ipaddress($address)
-					&& ctype_digit($prefix)
-					&& (int) $prefix <= (strpos($address, ':') !== false ? 128 : 32);
-			} else {
-				$valid = is_ipaddress($part);
-			}
-
-			if (!$valid) {
-				$errors[] = $label;
-
-				break;
-			}
-		}
-	}
-
-	return $errors;
-}
-
-/**
  * The Filters card.
  *
  * @param bool $expanded
@@ -1305,10 +1263,11 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 	$invalid = [];
 
 	foreach ($filters as $filter) {
-		$errors = flowview_dashboard_filter_ip_errors($filter);
+		$errors = flowview_filter_ip_errors($filter);
 
 		if ($errors) {
-			$invalid[] = flowview_dashboard_admin_link((string) ($filter['name'] ?? $filter['id']), 'flowview_filters.php?action=edit&id=' . (int) $filter['id']) . ': ' . html_escape(implode(', ', $errors));
+			$invalid[] = flowview_dashboard_admin_link((string) ($filter['name'] ?? $filter['id']), 'flowview_filters.php?action=edit&id=' . (int) $filter['id']) . ': ' . html_escape(implode(', ', $errors))
+				. (($filter['enabled'] ?? 'on') == 'on' ? '' : ' (' . html_escape(__('Disabled', 'flowview')) . ')');
 		}
 
 		if (($filter['enabled'] ?? 'on') == 'on') {

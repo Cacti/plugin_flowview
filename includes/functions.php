@@ -903,15 +903,23 @@ function save_filter(): void {
 
 	$save = flowview_filter_form_values();
 
-	/* worked out before the save, as it compares with the Filter as it was */
-	$material = flowview_filter_form_is_material($save);
+	$id       = (int) ($save['id'] ?? 0);
+	$material = false;
+	$errors   = flowview_filter_ip_errors($save);
 
-	$id = flowview_sql_save($save, 'plugin_flowview_queries', 'id', true);
+	if ($errors) {
+		raise_message('flowview_invalid_ip_filter', __('Invalid IP address or CIDR in: %s', implode(', ', $errors), 'flowview'), MESSAGE_LEVEL_ERROR);
+	} else {
+		// worked out before the save, as it compares with the Filter as it was
+		$material = flowview_filter_form_is_material($save);
 
-	// its cache keys follow from its settings
-	flowview_forget_filter_md5sums((int) $id);
+		$id = flowview_sql_save($save, 'plugin_flowview_queries', 'id', true);
 
-	if (is_error_message()) {
+		// its cache keys follow from its settings
+		flowview_forget_filter_md5sums((int) $id);
+	}
+
+	if ($errors || is_error_message()) {
 		raise_message(2);
 
 		if (!isset_request_var('return') || get_request_var('return') == '') {
@@ -2838,6 +2846,57 @@ function flowview_filter_entries($value): array {
 }
 
 /**
+ * Validate one address or CIDR entry after its exclusion dash is removed.
+ * Check the prefix before conversion, as older cacti_pton() implementations
+ * can throw on negative prefixes or accept malformed ones.
+ *
+ * @param string $part An IPv4/IPv6 address with an optional CIDR prefix
+ *
+ * @return bool
+ */
+function flowview_ip_filter_entry_is_valid(string $part): bool {
+	$parts = explode('/', $part, 2);
+
+	if (!is_ipaddress($parts[0])) {
+		return false;
+	}
+
+	return !isset($parts[1]) || (ctype_digit($parts[1])
+		&& (int) $parts[1] <= (strpos($parts[0], ':') !== false ? 128 : 32));
+}
+
+/**
+ * Find invalid saved IP fields without raising interactive report messages.
+ *
+ * @param array $filter A saved Filter, including its address fields.
+ *
+ * @return array<string> Labels of fields with invalid addresses or networks.
+ */
+function flowview_filter_ip_errors(array $filter): array {
+	$errors = [];
+	$fields = [
+		'sourceip'        => __('Source IP', 'flowview'),
+		'destip'          => __('Destination IP', 'flowview'),
+		'postnatsourceip' => __('Post NAT Source IP', 'flowview'),
+		'postnatdestip'   => __('Post NAT Destination IP', 'flowview'),
+	];
+
+	foreach ($fields as $field => $label) {
+		$entries = flowview_filter_entries((string) ($filter[$field] ?? ''));
+
+		foreach (array_merge($entries['include'], $entries['exclude']) as $part) {
+			if (!flowview_ip_filter_entry_is_valid($part)) {
+				$errors[] = $label;
+
+				break;
+			}
+		}
+	}
+
+	return $errors;
+}
+
+/**
  * get_numeric_filter - This function constructs a $sql_where
  * from a comma delimited list of numbers.  A number with a leading
  * dash is excluded, so '-53' matches everything but 53, and
@@ -2911,6 +2970,16 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 		$predicates = [];
 
 		foreach ($entries[$kind] as $part) {
+			if (!flowview_ip_filter_entry_is_valid($part)) {
+				if (strpos($part, '/') !== false) {
+					raise_message('subnet_filter', __('Subnet Filter: %s is not a valid CIDR format', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
+				} else {
+					raise_message('ip_filter', __('IP Filter: %s is not a valid IP address', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
+				}
+
+				continue;
+			}
+
 			if (strpos($part, '/') !== false) {
 				// Split to $addr['subnet'], $addr['ip']
 				$addr = cacti_pton($part);
@@ -2931,12 +3000,10 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 				} else {
 					raise_message('subnet_filter', __('Subnet Filter: %s is not a valid CIDR format', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
 				}
-			} elseif (is_ipaddress($part)) {
+			} else {
 				$predicates[] = "(`$column` = INET6_ATON(?))";
 
 				$sql_params[] = $part;
-			} else {
-				raise_message('ip_filter', __('IP Filter: %s is not a valid IP address', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
 			}
 		}
 
@@ -3584,6 +3651,13 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 		[$query_id]);
 
 	if (!cacti_sizeof($data)) {
+		return false;
+	}
+
+	// All planning callers skip invalid saved Filters without interactive messages.
+	if ($plan_only && flowview_filter_ip_errors($data)) {
+		$plan = [];
+
 		return false;
 	}
 
@@ -6307,8 +6381,13 @@ function flowview_filter_report_key(array $filter): string {
 function flowview_get_filter_shard_keys(): ?array {
 	$keys = [];
 
-	foreach (flowview_db_fetch_assoc('SELECT id, statistics, printed
+	foreach (flowview_db_fetch_assoc('SELECT *
 		FROM plugin_flowview_queries') as $filter) {
+		// Invalid Filters have no plan; they must not hide valid cache information.
+		if (flowview_filter_ip_errors($filter)) {
+			continue;
+		}
+
 		$md5sums = flowview_get_filter_md5sums((int) $filter['id']);
 
 		foreach (['nat', 'non_nat'] as $mode) {
@@ -8267,19 +8346,8 @@ function flowview_translate_port($port, $is_hex, bool $detail = true) {
  * @return bool
  */
 function flowview_is_ipv6_filter_address(array $parts): bool {
-	$address = trim($parts[0]);
-
-	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
-		return false;
-	}
-
-	if (isset($parts[1])) {
-		$prefix = trim($parts[1]);
-
-		return cacti_sizeof($parts) == 2 && preg_match('/^[0-9]{1,3}$/', $prefix) && $prefix <= 128;
-	}
-
-	return true;
+	return isset($parts[0]) && filter_var($parts[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
+		&& flowview_ip_filter_entry_is_valid(implode('/', $parts));
 }
 
 /**
@@ -8302,84 +8370,15 @@ function flowview_check_fields() {
 		return __('Invalid dates, End Date/Time is earlier than Start Date/Time!', 'flowview');
 	}
 
-	if (get_request_var('sourceip') != '') {
-		$a = explode(',', get_request_var('sourceip'));
+	$errors = flowview_filter_ip_errors([
+		'sourceip'        => get_request_var('sourceip'),
+		'destip'          => get_request_var('destip'),
+		'postnatsourceip' => get_request_var('postnatsourceip'),
+		'postnatdestip'   => get_request_var('postnatdestip'),
+	]);
 
-		foreach ($a as $source_a) {
-			// a leading dash excludes the address
-			$s = explode('/', preg_replace('/^\s*-/', '', $source_a));
-			$source_ip = $s[0];
-
-			if (flowview_is_ipv6_filter_address($s)) {
-				continue;
-			}
-
-			if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $source_ip)) {
-				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-
-			$subs = explode('.', $source_ip);
-			if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-				return __('Invalid IP for the Source Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-
-			if (isset($s[1])) {
-				$subnet = $s[1];
-				if (!preg_match('/^[0-9]{1,3}$/', $subnet)) {
-					if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet)) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-
-					$subs = explode('.', $subnet);
-
-					if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				} else {
-					if ($subnet < 0 || $subnet > 32) {
-						return __('Invalid subnet for the Source Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				}
-			}
-		}
-	}
-
-	if (get_request_var('destip') != '') {
-		$a = explode(',', get_request_var('destip'));
-
-		foreach ($a as $dest_a) {
-			// a leading dash excludes the address
-			$s = explode('/', preg_replace('/^\s*-/', '', $dest_a));
-			$dest_ip = $s[0];
-
-			if (flowview_is_ipv6_filter_address($s)) {
-				continue;
-			}
-
-			if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $dest_ip)) {
-				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-			$subs = explode('.', $dest_ip);
-			if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-				return __('Invalid IP for the Destination Address!<br>(Must be in the form of \'192.168.0.1\')', 'flowview');
-			}
-			if (isset($s[1])) {
-				$subnet = $s[1];
-				if (!preg_match('/^[0-9]{1,3}$/', $subnet)) {
-					if (!preg_match('/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/', $subnet)) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-					$subs = explode('.', $subnet);
-					if (($subs[0] > 255) || (!isset($subs[1]) || $subs[1] > 255) || (!isset($subs[2]) || $subs[2] > 255) || (!isset($subs[3]) || $subs[3] > 255)) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				} else {
-					if ($subnet < 0 || $subnet > 32) {
-						return __('Invalid subnet for the Destination Address!<br>(Must be in the form of \'192.168.0.1/255.255.255.0\' or \'192.168.0.1/24\')', 'flowview');
-					}
-				}
-			}
-		}
+	if ($errors) {
+		return __('Invalid IP address or CIDR in: %s', implode(', ', $errors), 'flowview');
 	}
 
 	if (get_request_var('sourceinterface') != '') {

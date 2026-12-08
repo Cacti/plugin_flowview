@@ -112,6 +112,32 @@ function plugin_test_run_packet_summary(int $packets): array {
 }
 
 describe('planning the cache keys of a Filter', function () {
+	it('skips invalid saved IP fields quietly in both planning modes', function ($field, $value) {
+		foreach ([true, false] as $nat) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter([$field => $value]));
+
+			expect(flowview_plan_filter(4, $nat))->toBe([]);
+		}
+
+		expect($GLOBALS['__test_messages'])->toBe([])
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'SELECT name'))->toBe([])
+			->and(plugin_test_db_calls('db_execute_prepared', ''))->toBe([]);
+	})->with([
+		['sourceip', 'ipv6'], ['destip', '192.0.2.1/-1'],
+		['postnatsourceip', '192.0.2.1,-invalid'], ['postnatdestip', '2001:db8::/129'],
+	]);
+
+	it('memoizes an invalid Filter without messages for callers that need its hashes repeatedly', function () {
+		foreach ([true, false] as $nat) {
+			plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(['sourceip' => 'ipv6']));
+		}
+
+		expect(flowview_get_filter_md5sums(4))->toBe(['nat' => [], 'non_nat' => []])
+			->and(flowview_get_filter_md5sums(4))->toBe(['nat' => [], 'non_nat' => []])
+			->and(plugin_test_db_calls('db_fetch_row_prepared', 'FROM plugin_flowview_queries'))->toHaveCount(2)
+			->and($GLOBALS['__test_messages'])->toBe([]);
+	});
+
 	it('has a cache key for each map query of a report that has two', function () {
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter(array('statistics' => 11)));
 

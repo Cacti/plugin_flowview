@@ -510,7 +510,7 @@ describe('the Filters card', function () {
 		$card = flowview_dashboard_card_filters(false);
 
 		expect($card['state'])->toBe('warn')
-			->and($card['body'])->toContain('Invalid IP filters', '&lt;broken&gt;', 'Source IP', 'Destination IP', 'action=edit&amp;id=17', 'Up to date: 1')
+			->and($card['body'])->toContain('Invalid IP filters', '&lt;broken&gt;', 'Source IP', 'Destination IP', 'action=edit&amp;id=17', 'Up to date: 1', '(Disabled)')
 			->not->toContain('<broken>')
 			->and($GLOBALS['flowview_filter_md5sums'])->not->toHaveKey(17)
 			->and($GLOBALS['__test_messages'])->toBe([]);
@@ -522,7 +522,7 @@ describe('the Filters card', function () {
 	});
 
 	it('checks includes, exclusions and NAT addresses without interactive messages', function ($field, $value) {
-		expect(flowview_dashboard_filter_ip_errors([$field => $value]))->toHaveCount(1)
+		expect(flowview_filter_ip_errors([$field => $value]))->toHaveCount(1)
 			->and($GLOBALS['__test_messages'])->toBe([]);
 	})->with([
 		['sourceip', 'ipv4'], ['destip', '-ipv6'],
@@ -534,7 +534,7 @@ describe('the Filters card', function () {
 	]);
 
 	it('accepts valid IPv4 and IPv6 addresses, networks and exclusions', function () {
-		expect(flowview_dashboard_filter_ip_errors([
+		expect(flowview_filter_ip_errors([
 			'sourceip'        => '0.0.0.0/0,-192.0.2.1', 'destip' => '::/0,-2001:db8::/32',
 			'postnatsourceip' => '2001:db8::1/128', 'postnatdestip' => '198.51.100.1/32',
 		]))->toBe([]);
