@@ -3439,6 +3439,12 @@ msgid "Top 5 applications by data"
 msgstr ""
 
 #: includes/nbar_chart.php
+#, fuzzy
+#| msgid "No Connections"
+msgid "All matching conversations"
+msgstr "Akukho Ukuxhumana"
+
+#: includes/nbar_chart.php
 msgid "Application data share for the selected period"
 msgstr ""
 
@@ -3594,6 +3600,10 @@ msgstr ""
 
 #: nbar_conversations.php nbar_report.php
 msgid "← Back to top applications"
+msgstr ""
+
+#: nbar_conversations.php
+msgid "Top 100 conversations by total data. The chart includes all matching conversations."
 msgstr ""
 
 #: nbar_conversations.php
