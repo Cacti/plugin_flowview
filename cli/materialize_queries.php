@@ -310,8 +310,13 @@ function materialize_show_status(): void {
  * @return int The exit status
  */
 function materialize_dry_run(array $query_ids, array $partitions, string|false $nat): int {
-	$ids     = flowview_mq_enabled_filters(cacti_sizeof($query_ids) ? $query_ids : null);
-	$skipped = array_diff($query_ids, $ids);
+	$invalid = [];
+	$ids     = flowview_mq_valid_filters(cacti_sizeof($query_ids) ? $query_ids : null, $invalid);
+	$skipped = array_diff($query_ids, $ids, $invalid);
+
+	if (cacti_sizeof($invalid)) {
+		materialize_report_requests(array_fill_keys($invalid, 'invalid'));
+	}
 
 	if (cacti_sizeof($skipped)) {
 		materialize_say(sprintf('NOTE: Query(s) %s are disabled or do not exist, so they are skipped.', implode(', ', $skipped)));
@@ -370,6 +375,7 @@ function materialize_report_requests(array $outcomes): void {
 		'followup'        => 'Query(s) %s are being materialized, they run again for the rest once that run ends.',
 		'restarting'      => 'Query(s) %s are being materialized, that run is stopped and they are queued again.',
 		'disabled'        => 'Query(s) %s are disabled or do not exist, so they are skipped.  Enable them to materialize them.',
+		'invalid'         => __('Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them.', 'flowview'),
 	];
 
 	$by = [];
@@ -487,13 +493,20 @@ function materialize_run_filter(array $row, int $threads, bool $debug): array {
 	$want  = flowview_mq_decode_set((string) $row['partitions']);
 	$modes = flowview_mq_decode_set((string) $row['modes']) ?? ['on', 'off'];
 
-	$query = flowview_db_fetch_row_prepared('SELECT id, name
+	$query = flowview_db_fetch_row_prepared('SELECT *
 		FROM plugin_flowview_queries
 		WHERE id = ?',
 		[$id]);
 
 	if (!is_array($query) || !cacti_sizeof($query)) {
 		return ['cancelled', 'The Filter no longer exists.'];
+	}
+
+	// Recheck existing queue rows and Filters changed after they were queued.
+	$errors = flowview_filter_ip_errors($query);
+
+	if ($errors) {
+		return ['failed', __('Invalid IP address or CIDR in: %s', implode(', ', $errors), 'flowview')];
 	}
 
 	// a run before a restart cached under the settings the Filter had then
@@ -1030,6 +1043,19 @@ function materialize_stop_child(): void {
  * @return int The exit status, 0 on success
  */
 function materialize_run_worker(int $query_id, string $nat, int $start, int $end): int {
+	// A direct worker invocation must not bypass the queue/runner checks.
+	$query = flowview_db_fetch_row_prepared('SELECT *
+		FROM plugin_flowview_queries
+		WHERE id = ?',
+		[$query_id]);
+	$errors = flowview_filter_ip_errors(is_array($query) ? $query : []);
+
+	if ($errors) {
+		materialize_say(__('Invalid IP address or CIDR in: %s', implode(', ', $errors), 'flowview'));
+
+		return 1;
+	}
+
 	$finished = false;
 
 	/* the parallel query ends the process on a timeout, after it has said why */

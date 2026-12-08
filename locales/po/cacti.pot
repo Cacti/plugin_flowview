@@ -4139,7 +4139,16 @@ msgstr ""
 msgid "Invalid IP filters"
 msgstr ""
 
-#: includes/functions.php
+#: cli/materialize_queries.php includes/functions.php
 #, php-format
 msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
 msgstr ""

@@ -1,0 +1,112 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/**
+ * Run the actual materializer functions in an isolated CLI process. A copied
+ * CLI and fake cli_check.php prevent any real Cacti initialization or writes.
+ *
+ * @param string $mode   runner, on, off or dry-run
+ * @param array  $filter The saved row seen at execution time
+ *
+ * @return array The process status, captured stdout and stderr
+ */
+function plugin_test_materializer_boundary(string $mode, array $filter): array {
+	$root  = sys_get_temp_dir() . '/flowview-materialize-boundary-' . bin2hex(random_bytes(8));
+	$cli   = $root . '/plugins/flowview/cli/materialize_queries.php';
+	$check = $root . '/include/cli_check.php';
+
+	mkdir(dirname($cli), 0700, true);
+	mkdir(dirname($check), 0700, true);
+	copy(__DIR__ . '/../../cli/materialize_queries.php', $cli);
+	copy(__DIR__ . '/../fixtures/materialize_boundary_cli_check.php', $check);
+
+	try {
+		$process = proc_open([
+			PHP_BINARY, $cli, realpath(__DIR__ . '/../bootstrap-unit.php'),
+			$mode, json_encode($filter, JSON_THROW_ON_ERROR),
+		], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+		fclose($pipes[0]);
+		$output = stream_get_contents($pipes[1]);
+		$error  = stream_get_contents($pipes[2]);
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+
+		return [proc_close($process), $output, $error];
+	} finally {
+		unlink($cli);
+		unlink($check);
+		rmdir(dirname($cli));
+		rmdir($root . '/plugins/flowview');
+		rmdir($root . '/plugins');
+		rmdir($root . '/include');
+		rmdir($root);
+	}
+}
+
+describe('the materializer execution boundaries', function () {
+	it('rejects invalid stored Filters before cache purges or shard work', function ($mode, $field, $value) {
+		[$status, $output, $error] = plugin_test_materializer_boundary($mode, [
+			'id' => 4, 'name' => 'Existing invalid Filter', $field => $value,
+		]);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		if ($mode == 'runner') {
+			expect($result['result'][0])->toBe('failed')
+				->and($result['result'][1])->toContain('Invalid IP address or CIDR in:');
+		} else {
+			expect($result['result'])->toBe(1)
+				->and($result['output'])->toContain('Invalid IP address or CIDR in:');
+		}
+
+		// Only the saved Filter was read. No partition/cache/queue SQL or child launch occurred.
+		expect($result['calls'])->toHaveCount(1)
+			->and($result['calls'][0]['sql'])->toContain('FROM plugin_flowview_queries')
+			->and($result['messages'])->toBe([])
+			->and($result['exec'])->toBe([]);
+	})->with(['runner', 'on', 'off'])->with([
+		['sourceip', 'ipv6'], ['destip', '192.0.2.1/-1'],
+		['postnatsourceip', '192.0.2.1,-invalid'], ['postnatdestip', '2001:db8::/129'],
+	]);
+
+	it('excludes invalid Filters from the dry run before inspecting partitions', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('dry-run', [
+			'id' => 4, 'sourceip' => 'ipv6',
+		]);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($result['result'])->toBe(0)
+			->and($result['output'])->toContain('invalid IP fields')
+			->not->toContain('Would materialize')
+			->and($result['calls'])->toHaveCount(1)
+			->and($result['messages'])->toBe([])
+			->and($result['exec'])->toBe([]);
+	});
+});

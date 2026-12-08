@@ -403,6 +403,32 @@ describe('the queue in the database', function () {
 			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toHaveCount(FLOWVIEW_MQ_CAS_TRIES);
 	});
 
+	it('rejects invalid enabled Filters before writing or dispatching a queue request', function ($ids) {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [
+			['id' => 4, 'sourceip' => '192.0.2.1/-1'],
+		]);
+
+		expect(flowview_materialize_request($ids))->toBe([4 => 'invalid'])
+			->and(plugin_test_db_calls('db_execute_prepared', ''))->toBe([])
+			->and($GLOBALS['__test_exec'])->toBe([])
+			->and($GLOBALS['__test_messages'])->toBe([]);
+	})->with(['one Filter' => [[4]], 'every enabled Filter' => [[]]]);
+
+	it('queues valid Filters while distinguishing invalid and disabled selections', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [
+			['id' => 3, 'sourceip' => '192.0.2.0/24', 'postnatdestip' => '2001:db8::/32'],
+			['id' => 5, 'postnatsourceip' => '192.0.2.1,-invalid'],
+		]);
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		expect(flowview_materialize_request([3, 5, 7], [], 'normal', 'user', null, false))->toBe([
+			3 => 'queued', 5 => 'invalid', 7 => 'disabled',
+		])
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue'))->toHaveCount(1)
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue')[0]['params'][0])->toBe(3)
+			->and($GLOBALS['__test_messages'])->toBe([]);
+	});
+
 	it('finds only the enabled Filters, and none of no ids', function () {
 		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;
 
