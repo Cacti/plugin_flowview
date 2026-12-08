@@ -885,15 +885,7 @@ function flowview_dashboard_gap_range(array $gap): string {
  * @return string
  */
 function flowview_dashboard_log_file(): string {
-	global $config;
-
-	if (function_exists('cacti_log_file')) {
-		return (string) cacti_log_file();
-	}
-
-	$path = (string) read_config_option('path_cactilog');
-
-	return $path !== '' ? $path : $config['base_path'] . '/log/cacti.log';
+	return (string) cacti_log_file();
 }
 
 /**
@@ -903,15 +895,11 @@ function flowview_dashboard_log_file(): string {
  * @return DateTimeZone
  */
 function flowview_dashboard_log_zone(): DateTimeZone {
-	if (function_exists('cacti_system_zone_set')) {
-		cacti_system_zone_set();
-	}
+	cacti_system_zone_set();
 
 	$zone = new DateTimeZone(date_default_timezone_get());
 
-	if (function_exists('cacti_browser_zone_set')) {
-		cacti_browser_zone_set();
-	}
+	cacti_browser_zone_set();
 
 	return $zone;
 }
@@ -956,11 +944,7 @@ function flowview_dashboard_log_time(string $stamp, DateTimeZone $zone): ?int {
  * @return array{events: array<mixed>, partial: bool, oldest: int|null}|null null when the log can not be read
  */
 function flowview_dashboard_log_events(string $file, int $since, ?DateTimeZone $zone = null): ?array {
-	if ($file === '' || !is_file($file) || !is_readable($file)) {
-		return null;
-	}
-
-	$handle = fopen($file, 'rb');
+	$handle = $file !== '' && is_file($file) && is_readable($file) ? fopen($file, 'rb') : false;
 
 	if ($handle === false) {
 		return null;

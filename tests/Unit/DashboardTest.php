@@ -31,6 +31,33 @@ if (!function_exists('get_selected_theme')) {
 	}
 }
 
+// Cacti's log file and timezone switches, as lib/functions.php has them from 1.2.19
+if (!function_exists('cacti_log_file')) {
+	function cacti_log_file() {
+		return read_config_option('path_cactilog');
+	}
+}
+
+if (!function_exists('cacti_system_zone_set')) {
+	function cacti_system_zone_set() {
+		$GLOBALS['__test_zone_calls'][] = 'system';
+
+		if (isset($GLOBALS['__test_system_tz'])) {
+			date_default_timezone_set($GLOBALS['__test_system_tz']);
+		}
+	}
+}
+
+if (!function_exists('cacti_browser_zone_set')) {
+	function cacti_browser_zone_set() {
+		$GLOBALS['__test_zone_calls'][] = 'browser';
+
+		if (isset($GLOBALS['__test_browser_tz'])) {
+			date_default_timezone_set($GLOBALS['__test_browser_tz']);
+		}
+	}
+}
+
 beforeAll(function () {
 	require_once dirname(__DIR__, 2) . '/setup.php';
 	require_once dirname(__DIR__, 2) . '/includes/dashboard.php';
@@ -1052,13 +1079,30 @@ describe('the Events card', function () {
 		$now   = time();
 		$zone  = new DateTimeZone('Pacific/Kiritimati');
 		$stamp = (new DateTime('@' . ($now - 120)))->setTimezone($zone)->format('Y-m-d H:i:s');
-		$file  = $log([$stamp . ' - FLOWVIEW ERROR: Unable to query Databases']);
+		$file  = $log([$stamp . ' - FLOWVIEW ERROR: Unable to query Databases', 'not a time - FLOWVIEW ERROR: no time']);
 
 		expect(flowview_dashboard_log_time($stamp, $zone))->toBe($now - 120)
 			->and(flowview_dashboard_log_time('not a time', $zone))->toBeNull()
+			->and(flowview_dashboard_log_events($file, $now - 86400, $zone)['events'])->toHaveCount(1)
 			->and(flowview_dashboard_log_events($file, $now - 86400, $zone)['events'][0]['first'])->toBe($now - 120);
 
-		unlink($file);
+		// the zone is the system's, Cacti switches to while it logs, and the request goes back to the browser's
+		$request = date_default_timezone_get();
+
+		$GLOBALS['__test_zone_calls'] = [];
+		$GLOBALS['__test_system_tz']  = 'Pacific/Kiritimati';
+		$GLOBALS['__test_browser_tz'] = 'America/New_York';
+
+		try {
+			expect(flowview_dashboard_log_zone()->getName())->toBe('Pacific/Kiritimati')
+				->and(date_default_timezone_get())->toBe('America/New_York')
+				->and($GLOBALS['__test_zone_calls'])->toBe(['system', 'browser'])
+				->and(flowview_dashboard_log_events($file, $now - 86400)['events'][0]['first'])->toBe($now - 120);
+		} finally {
+			unset($GLOBALS['__test_system_tz'], $GLOBALS['__test_browser_tz']);
+			date_default_timezone_set($request);
+			unlink($file);
+		}
 	});
 
 	it('reads only the end of a large log, from the first whole line, and says when that end is not the whole day', function () use ($log) {
