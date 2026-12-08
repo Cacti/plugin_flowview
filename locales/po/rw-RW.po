@@ -1558,7 +1558,7 @@ msgstr "Icyambu cya UDP/TCP"
 msgid "Source IP"
 msgstr "IP Inkomoko"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "IP y'icyerekezo"
 
@@ -3303,22 +3303,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "Amatariki atari yo, Itariki/Igihe cyo kurangiza iri mbere y'Itariki/Igihe cyo gutangira!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "IP itari yo kuri Aderesi y'Inkomoko!<br>(Igomba kuba iri mu buryo bwa '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Umuyoboro wungirije utari wo kuri Aderesi y'Inkomoko!<br>(Ugomba kuba uri mu buryo bwa '192.168.0.1/255.255.255.0' cyangwa '192.168.0.1/24')"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "IP itari yo kuri Aderesi y'Icyerekezo!<br>(Igomba kuba iri mu buryo bwa '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Umuyoboro wungirije utari wo kuri Aderesi y'Icyerekezo!<br>(Ugomba kuba uri mu buryo bwa '192.168.0.1/255.255.255.0' cyangwa '192.168.0.1/24')"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "Agaciro katari ko ku mpuza y'inkomoko!"
 
@@ -4371,6 +4355,50 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "IP ikomokaho nyuma ya NAT"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "IP yerekezaho nyuma ya NAT"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "Utuyunguruzo rusange"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "IP itari yo kuri Aderesi y'Inkomoko!<br>(Igomba kuba iri mu buryo bwa '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Umuyoboro wungirije utari wo kuri Aderesi y'Inkomoko!<br>(Ugomba kuba uri mu buryo bwa '192.168.0.1/255.255.255.0' cyangwa '192.168.0.1/24')"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "IP itari yo kuri Aderesi y'Icyerekezo!<br>(Igomba kuba iri mu buryo bwa '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Umuyoboro wungirije utari wo kuri Aderesi y'Icyerekezo!<br>(Ugomba kuba uri mu buryo bwa '192.168.0.1/255.255.255.0' cyangwa '192.168.0.1/24')"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
