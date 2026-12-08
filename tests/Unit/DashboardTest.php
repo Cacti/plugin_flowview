@@ -495,6 +495,51 @@ describe('the free space of the database', function () {
 });
 
 describe('the Filters card', function () {
+	it('reports invalid saved IP fields without planning them or raising popups', function () {
+		fv_dash_tables(['plugin_flowview_queries', 'parallel_database_query_shard_cache']);
+		$GLOBALS['flowview_filter_md5sums'] = [1 => ['nat' => [], 'non_nat' => []]];
+		$GLOBALS['__test_realm_admin'] = true;
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['id' => 1, 'name' => 'Valid', 'enabled' => 'on', 'sourceip' => '0.0.0.0/0'],
+			['id' => 17, 'name' => '<broken>', 'enabled' => 'on', 'sourceip' => 'ipv6'],
+			['id' => 18, 'name' => 'Disabled', 'enabled' => '', 'destip' => '192.0.2.1/-1'],
+		]);
+		plugin_test_queue_db_result('db_fetch_assoc', []);
+		plugin_test_queue_db_result('db_fetch_assoc', []);
+
+		$card = flowview_dashboard_card_filters(false);
+
+		expect($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('Invalid IP filters', '&lt;broken&gt;', 'Source IP', 'Destination IP', 'action=edit&amp;id=17', 'Up to date: 1', '(Disabled)')
+			->not->toContain('<broken>')
+			->and($GLOBALS['flowview_filter_md5sums'])->not->toHaveKey(17)
+			->and($GLOBALS['__test_messages'])->toBe([]);
+
+		// Viewing or editing the invalid filter still receives report validation.
+		$params = [];
+		expect(get_ip_filter('', $params, 'ipv6', 'src_addr'))->toContain('1 = 0')
+			->and($GLOBALS['__test_messages'])->not->toBeEmpty();
+	});
+
+	it('checks includes, exclusions and NAT addresses without interactive messages', function ($field, $value) {
+		expect(flowview_filter_ip_errors([$field => $value]))->toHaveCount(1)
+			->and($GLOBALS['__test_messages'])->toBe([]);
+	})->with([
+		['sourceip', 'ipv4'], ['destip', '-ipv6'],
+		['postnatsourceip', '192.0.2.1,-invalid'], ['postnatdestip', '2001:db8::/129'],
+		['sourceip', '192.0.2.1/-1'], ['destip', '-2001:db8::/-1'],
+		['sourceip', '192.0.2.1/33'], ['sourceip', '192.0.2.1/'],
+		['sourceip', '192.0.2.1/1.5'], ['sourceip', '192.0.2.1/24/1'],
+		['sourceip', 'invalid/24'], ['destip', '2001:db8::/999999999999999999999999'],
+	]);
+
+	it('accepts valid IPv4 and IPv6 addresses, networks and exclusions', function () {
+		expect(flowview_filter_ip_errors([
+			'sourceip'        => '0.0.0.0/0,-192.0.2.1', 'destip' => '::/0,-2001:db8::/32',
+			'postnatsourceip' => '2001:db8::1/128', 'postnatdestip' => '198.51.100.1/32',
+		]))->toBe([]);
+	});
+
 	it('counts the Filters and their materialization', function () {
 		fv_dash_tables(['plugin_flowview_queries', 'plugin_flowview_schedules', 'parallel_database_query_shard_cache']);
 		$GLOBALS['__test_columns']['plugin_flowview_queries']['enabled'] = true;

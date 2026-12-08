@@ -1254,16 +1254,28 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 		return flowview_dashboard_unavailable(__('Filter information', 'flowview'));
 	}
 
-	$has_enabled = (bool) flowview_db_column_exists('plugin_flowview_queries', 'enabled', false);
-	$filters     = flowview_db_fetch_assoc('SELECT id' . ($has_enabled ? ', enabled' : '') . '
-		FROM plugin_flowview_queries');
+	// Read optional enabled/NAT fields when present, including during legacy schema upgrades.
+	$filters = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_queries');
 
 	$filters = is_array($filters) ? $filters : [];
 	$enabled = [];
+	$valid   = [];
+	$invalid = [];
 
 	foreach ($filters as $filter) {
+		$errors = flowview_filter_ip_errors($filter);
+
+		if ($errors) {
+			$invalid[] = flowview_dashboard_admin_link((string) ($filter['name'] ?? $filter['id']), 'flowview_filters.php?action=edit&id=' . (int) $filter['id']) . ': ' . html_escape(implode(', ', $errors))
+				. (($filter['enabled'] ?? 'on') == 'on' ? '' : ' (' . html_escape(__('Disabled', 'flowview')) . ')');
+		}
+
 		if (($filter['enabled'] ?? 'on') == 'on') {
 			$enabled[] = (int) $filter['id'];
+
+			if (!$errors) {
+				$valid[] = (int) $filter['id'];
+			}
 		}
 	}
 
@@ -1294,7 +1306,7 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 	$state = cacti_sizeof($filters) ? 'up' : 'none';
 
 	if (flowview_dashboard_has_table('parallel_database_query_shard_cache')) {
-		$counts = flowview_dashboard_materialization($enabled);
+		$counts = flowview_dashboard_materialization($valid);
 		$state  = $counts['required'] + $counts['failed'] > 0 ? 'warn' : $state;
 
 		$pairs[__('Materialization', 'flowview')] = flowview_dashboard_pill(__('Up to date: %d', $counts['current'], 'flowview'), 'up') . ' '
@@ -1302,6 +1314,12 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 			. flowview_dashboard_pill(__('Running: %d', $counts['running'], 'flowview'), $counts['running'] ? 'warn' : 'none') . ' '
 			. flowview_dashboard_pill(__('Failed: %d', $counts['failed'], 'flowview'), $counts['failed'] ? 'down' : 'none') . ' '
 			. flowview_dashboard_pill(__('Required: %d', $counts['required'], 'flowview'), $counts['required'] ? 'down' : 'none');
+	}
+
+	if ($invalid) {
+		$state = 'warn';
+
+		$pairs[__('Invalid IP filters', 'flowview')] = implode('<br>', $invalid);
 	}
 
 	$pairs[__('Manage', 'flowview')] = flowview_dashboard_admin_link(__('Filters', 'flowview'), 'flowview_filters.php');

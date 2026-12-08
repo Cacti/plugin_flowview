@@ -1526,7 +1526,7 @@ msgstr ""
 msgid "Source IP"
 msgstr ""
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr ""
 
@@ -3139,22 +3139,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr ""
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr ""
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr ""
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr ""
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr ""
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr ""
 
@@ -4141,4 +4125,30 @@ msgstr ""
 
 #: setup.php
 msgid "NetFlow"
+msgstr ""
+
+#: includes/functions.php
+msgid "Post NAT Source IP"
+msgstr ""
+
+#: includes/functions.php
+msgid "Post NAT Destination IP"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid IP filters"
+msgstr ""
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
 msgstr ""

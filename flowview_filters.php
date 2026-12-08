@@ -157,8 +157,14 @@ function actions_filters(): void {
 				}
 
 				// a Filter is not materialized while it is disabled, so it catches up now
-				if (cacti_sizeof(array_intersect(flowview_materialize_request($selected_items, [], 'normal', 'enabled'), ['queued', 'already_queued', 'already_running', 'followup']))) {
+				$outcomes = flowview_materialize_request($selected_items, [], 'normal', 'enabled');
+
+				if (cacti_sizeof(array_intersect($outcomes, ['queued', 'already_queued', 'already_running', 'followup']))) {
 					raise_message('flowview_materialize', __('The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log.', 'flowview'), MESSAGE_LEVEL_INFO);
+				}
+
+				if (in_array('invalid', $outcomes, true)) {
+					raise_message('flowview_materialize_invalid', __('Filters with invalid IP fields were not queued. Correct their IP fields before materializing them.', 'flowview'), MESSAGE_LEVEL_WARN);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '5') {
 				$outcomes = flowview_materialize_request($selected_items, [], 'normal', 'user');
@@ -179,6 +185,10 @@ function actions_filters(): void {
 
 				if ($disabled > 0) {
 					raise_message('flowview_materialize_disabled', __('%d disabled Filter(s) were not materialized.  Enable them to materialize them.', $disabled, 'flowview'), MESSAGE_LEVEL_WARN);
+				}
+
+				if (($counts['invalid'] ?? 0) > 0) {
+					raise_message('flowview_materialize_invalid', __('Filters with invalid IP fields were not queued. Correct their IP fields before materializing them.', 'flowview'), MESSAGE_LEVEL_WARN);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '7') {
 				$counts = array_count_values(flowview_materialize_cancel($selected_items, __('Cancelled by %s.', get_username($_SESSION['sess_user_id'] ?? 0), 'flowview')));

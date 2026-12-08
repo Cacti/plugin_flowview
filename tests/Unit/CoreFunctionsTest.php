@@ -1882,6 +1882,25 @@ describe('keeping the report of a filter fixed and pruning what no filter caches
 		));
 	});
 
+	it('keeps the cache summary available when a saved Filter has invalid IP fields', function () {
+		$GLOBALS['flowview_filter_md5sums'][4] = ['nat' => ['valid-nat'], 'non_nat' => ['valid-plain']];
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['md5sum' => 'valid-nat', 'shards' => 3],
+			['md5sum' => 'old-key', 'shards' => 2],
+		]);
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['id' => 5, 'statistics' => 10, 'printed' => 0, 'sourceip' => '192.0.2.1/-1'],
+			['id' => 4, 'statistics' => 10, 'printed' => 0, 'sourceip' => '192.0.2.0/24'],
+		]);
+
+		expect(flowview_get_shard_cache_summary())->toBe([
+			'matching' => ['shards' => 3],
+			'other'    => ['shards' => 2, 'md5sums' => ['old-key']],
+		])
+			->and($GLOBALS['__test_messages'])->toBe([])
+			->and($GLOBALS['flowview_filter_md5sums'])->not->toHaveKey(5);
+	});
+
 	it('does not know the cache keys when a filter that has a report cannot be planned', function () {
 		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 4, 'statistics' => 10, 'printed' => 0)));
 
@@ -2977,6 +2996,13 @@ it('accepts IPv6 source and destination addresses in a Filter', function ($field
 	['sourceip', '-2001:db8::/32', true],
 	['destip', '-192.0.2.1', true],
 	['destip', '-not-an-address', false],
+	['sourceip', '192.0.2.1/-1', false],
+	['destip', '192.0.2.1/24/1', false],
+	['sourceip', '192.0.2.0/255.255.255.0', false],
+	['postnatsourceip', '2001:db8::1/128', true],
+	['postnatsourceip', '192.0.2.1,-invalid', false],
+	['postnatdestip', '-192.0.2.0/24', true],
+	['postnatdestip', '2001:db8::/129', false],
 ]);
 
 // #332

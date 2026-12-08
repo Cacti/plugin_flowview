@@ -574,14 +574,14 @@ function flowview_mq_apply(int $query_id, string $event, array $args = [], ?arra
 }
 
 /**
- * flowview_mq_enabled_filters - The Filters of the ids that exist and are
- * enabled, or every one of them when no ids are given.
+ * Read enabled Filter rows, including their saved IP fields.
+ * Optional legacy columns are read only when present.
  *
  * @param array|null $ids
  *
- * @return array The Filter ids
+ * @return array The enabled Filter rows
  */
-function flowview_mq_enabled_filters(?array $ids = null): array {
+function flowview_mq_enabled_filter_rows(?array $ids = null): array {
 	$enabled = flowview_filter_enabled_sql();
 	$where   = [];
 	$params  = [];
@@ -599,11 +599,46 @@ function flowview_mq_enabled_filters(?array $ids = null): array {
 		$where[] = $enabled;
 	}
 
-	return array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT id
+	return flowview_db_fetch_assoc_prepared('SELECT *
 		FROM plugin_flowview_queries' .
 		(cacti_sizeof($where) ? ' WHERE ' . implode(' AND ', $where) : '') . '
 		ORDER BY id',
-		$params), 'id'));
+		$params);
+}
+
+/**
+ * The enabled Filter ids, including Filters needing configuration repair.
+ *
+ * @param array|null $ids The requested ids, or null for all enabled Filters
+ *
+ * @return array
+ */
+function flowview_mq_enabled_filters(?array $ids = null): array {
+	return array_map('intval', array_column(flowview_mq_enabled_filter_rows($ids), 'id'));
+}
+
+/**
+ * The enabled Filters that may be materialized, excluding invalid IP fields.
+ * This is shared by queue requests and the materializer's dry run.
+ *
+ * @param array|null $ids     The requested ids, or null for all enabled Filters
+ * @param array      $invalid Set to the enabled ids with invalid IP fields
+ *
+ * @return array The valid enabled ids
+ */
+function flowview_mq_valid_filters(?array $ids, array &$invalid): array {
+	$valid   = [];
+	$invalid = [];
+
+	foreach (flowview_mq_enabled_filter_rows($ids) as $filter) {
+		if (flowview_filter_ip_errors($filter)) {
+			$invalid[] = (int) $filter['id'];
+		} else {
+			$valid[] = (int) $filter['id'];
+		}
+	}
+
+	return $valid;
 }
 
 /**
@@ -624,8 +659,8 @@ function flowview_mq_enabled_filters(?array $ids = null): array {
  *                               may still be caching them has stopped
  *
  * @return array The outcome of each Filter, by id: queued, already_queued,
- *               already_running, followup, restarting, or disabled for one
- *               that does not exist or is disabled
+ *               already_running, followup, restarting, invalid for invalid IP fields,
+ *               or disabled for one that does not exist or is disabled
  */
 function flowview_materialize_request(array $query_ids = [], array $partitions = [], string $mode = 'normal', string $reason = 'user', ?array $modes = null, bool $dispatch = true, array $purge = []): array {
 	$ids = array_values(array_unique(array_filter(array_map('intval', $query_ids), fn ($id) => $id > 0)));
@@ -634,11 +669,12 @@ function flowview_materialize_request(array $query_ids = [], array $partitions =
 		return [];
 	}
 
-	$enabled  = flowview_mq_enabled_filters(cacti_sizeof($ids) ? $ids : null);
-	$outcomes = [];
+	$invalid  = [];
+	$enabled  = flowview_mq_valid_filters(cacti_sizeof($ids) ? $ids : null, $invalid);
+	$outcomes = array_fill_keys($invalid, 'invalid');
 
 	foreach ($ids as $id) {
-		if (!in_array($id, $enabled, true)) {
+		if (!isset($outcomes[$id]) && !in_array($id, $enabled, true)) {
 			$outcomes[$id] = 'disabled';
 		}
 	}
