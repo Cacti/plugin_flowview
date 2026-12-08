@@ -1558,7 +1558,7 @@ msgstr "Tashar UDP/TCP"
 msgid "Source IP"
 msgstr "IP na Tushe"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "IP na Makoma"
 
@@ -3303,22 +3303,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "Kwanakin wata ba daidai ba ne, Kwanan Wata/Lokacin Ƙarewa ya riga Kwanan Wata/Lokacin Farawa!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "IP ba daidai ba ne don Adireshin Tushe!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Subnet ba daidai ba ne don Adireshin Tushe!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1/255.255.255.0' ko '192.168.0.1/24')"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "IP ba daidai ba ne don Adireshin Makoma!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Subnet ba daidai ba ne don Adireshin Makoma!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1/255.255.255.0' ko '192.168.0.1/24')"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "Ƙima ba daidai ba ce don Mahaɗar Tushe!"
 
@@ -4371,6 +4355,50 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "IP na Tushe Bayan NAT"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "IP na Makoma Bayan NAT"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "Tacewa na Gabaɗaya"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "IP ba daidai ba ne don Adireshin Tushe!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Subnet ba daidai ba ne don Adireshin Tushe!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1/255.255.255.0' ko '192.168.0.1/24')"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "IP ba daidai ba ne don Adireshin Makoma!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Subnet ba daidai ba ne don Adireshin Makoma!<br>(Dole ne ya kasance a cikin sigar '192.168.0.1/255.255.255.0' ko '192.168.0.1/24')"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
