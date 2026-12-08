@@ -45,6 +45,15 @@ if (!defined('FLOWVIEW_DASHBOARD_LAYOUT_MAX')) {
 	define('FLOWVIEW_DASHBOARD_LAYOUT_MAX', 4096);
 }
 
+/* how far back the Events card looks in the Cacti log, and the most of its end it reads */
+if (!defined('FLOWVIEW_DASHBOARD_LOG_WINDOW')) {
+	define('FLOWVIEW_DASHBOARD_LOG_WINDOW', 86400);
+}
+
+if (!defined('FLOWVIEW_DASHBOARD_LOG_BYTES')) {
+	define('FLOWVIEW_DASHBOARD_LOG_BYTES', 4194304);
+}
+
 /**
  * Forget what this request read for the Dashboard.
  *
@@ -871,35 +880,190 @@ function flowview_dashboard_gap_range(array $gap): string {
 }
 
 /**
- * The notice above the cards that there are gaps in the flows, so it is known
- * the reports covering them are incomplete, whatever cards are shown.  The
- * newest gaps are named, the Raw Partitions card has them all.
+ * The Cacti log file, as Cacti itself names it.
  *
- * @return string The notice HTML, or '' without gaps
+ * @return string
  */
-function flowview_dashboard_gap_notice(): string {
-	$gaps = flowview_dashboard_data_gaps();
+function flowview_dashboard_log_file(): string {
+	global $config;
 
-	if (!cacti_sizeof($gaps)) {
-		return '';
+	if (function_exists('cacti_log_file')) {
+		return (string) cacti_log_file();
 	}
 
-	$items  = '';
-	$newest = array_reverse($gaps);
+	$path = (string) read_config_option('path_cactilog');
 
-	foreach (array_slice($newest, 0, 3) as $gap) {
-		$items .= '<li>' . html_escape(flowview_dashboard_gap_range($gap) . ' (' . flowview_data_gap_duration($gap) . ')') . '</li>';
+	return $path !== '' ? $path : $config['base_path'] . '/log/cacti.log';
+}
+
+/**
+ * The time of a Cacti log line, in the date format Cacti writes it.
+ *
+ * @param string $stamp
+ *
+ * @return int|null null when it is not a time
+ */
+function flowview_dashboard_log_time(string $stamp): ?int {
+	$date = DateTime::createFromFormat('!' . (defined('CACTI_DATE_TIME_FORMAT') ? CACTI_DATE_TIME_FORMAT : 'Y-m-d H:i:s'), $stamp);
+
+	if ($date !== false) {
+		return $date->getTimestamp();
 	}
 
-	if (cacti_sizeof($gaps) > 3) {
-		$items .= '<li>' . html_escape(__('And %d older gap(s), listed in the Raw Partitions card', cacti_sizeof($gaps) - 3, 'flowview')) . '</li>';
+	$time = strtotime($stamp);
+
+	return $time === false ? null : $time;
+}
+
+/**
+ * The FlowView problems the Cacti log tells of since a time: its FLOWVIEW
+ * lines, and the lines naming a FlowView file, that are a FATAL, an ERROR or a
+ * WARNING.  A message repeated is one event, with how often and when it was
+ * first and last seen.  The gaps in the flows the poller logs are left out, as
+ * the Events card lists them itself.  Only the end of the log is read, up to
+ * FLOWVIEW_DASHBOARD_LOG_BYTES, so a large log can not slow the Dashboard.
+ *
+ * @param string $file
+ * @param int    $since
+ *
+ * @return array<mixed>|null The events, or null when the log can not be read
+ */
+function flowview_dashboard_log_events(string $file, int $since): ?array {
+	if ($file === '' || !is_file($file) || !is_readable($file)) {
+		return null;
 	}
 
-	return '<section class="ccCard ccW8 flowviewDashNotice" data-severity="' . flowview_dashboard_severity('warn') . '" role="status">'
-		. '<header class="ccCardHeader"><h2 class="ccTitle">' . __esc('Gaps in the Flows', 'flowview') . '</h2></header>'
-		. '<div class="ccCardBody"><p>' . __esc('No flows were stored for these times, so reports covering them are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.  Each gap is also logged in the Cacti log.', 'flowview') . '</p>'
-		. '<ul>' . $items . '</ul></div>'
-		. '</section>';
+	$handle = fopen($file, 'rb');
+
+	if ($handle === false) {
+		return null;
+	}
+
+	$offset = max(0, (int) filesize($file) - FLOWVIEW_DASHBOARD_LOG_BYTES);
+
+	fseek($handle, $offset);
+
+	$lines = explode("\n", (string) stream_get_contents($handle));
+
+	fclose($handle);
+
+	// the read started inside a line
+	if ($offset > 0) {
+		array_shift($lines);
+	}
+
+	$events = [];
+
+	foreach ($lines as $line) {
+		if (!preg_match('/^(.+?) - (.+)$/', rtrim($line, "\r"), $parts)) {
+			continue;
+		}
+
+		$text = trim($parts[2]);
+
+		if (!preg_match('/^FLOWVIEW\b/', $text) && stripos($text, 'plugins/flowview/') === false) {
+			continue;
+		}
+
+		if (!preg_match('/\b(FATAL|ERROR|WARNING)\b/', $text, $level) || preg_match('/stored no flows from|gap\(s\) in its flows/', $text)) {
+			continue;
+		}
+
+		$time = flowview_dashboard_log_time($parts[1]);
+
+		if ($time === null || $time < $since) {
+			continue;
+		}
+
+		$message = (string) preg_replace('/^FLOWVIEW:?\s+/', '', $text);
+
+		if (isset($events[$message])) {
+			$events[$message]['count']++;
+			$events[$message]['first'] = min($events[$message]['first'], $time);
+			$events[$message]['last']  = max($events[$message]['last'], $time);
+		} else {
+			$events[$message] = ['first' => $time, 'last' => $time, 'count' => 1, 'severity' => $level[1] === 'WARNING' ? 'warn' : 'down', 'message' => $message];
+		}
+	}
+
+	return array_values($events);
+}
+
+/**
+ * Whether the user may read the Cacti log, and so sees what it tells of
+ * FlowView on the Events card.
+ *
+ * @return bool
+ */
+function flowview_dashboard_can_read_log(): bool {
+	return function_exists('api_user_realm_auth') && api_user_realm_auth('clog.php');
+}
+
+/**
+ * The Events card: each gap in the flows, found when the flows after it
+ * arrived, and the FlowView problems of the last day the Cacti log tells of,
+ * newest first.
+ *
+ * @param bool $expanded
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_events(bool $expanded): array {
+	$now    = time();
+	$events = [];
+	$notes  = '';
+	$gaps   = flowview_dashboard_data_gaps() ?? [];
+
+	foreach ($gaps as $gap) {
+		$events[] = [
+			'first'    => (int) $gap['end'],
+			'last'     => (int) $gap['end'],
+			'count'    => 1,
+			'severity' => 'warn',
+			'source'   => __('Flow Gap', 'flowview'),
+			'message'  => __('No flows were stored from %s (%s), so reports covering that time are incomplete.', flowview_dashboard_gap_range($gap), flowview_data_gap_duration($gap), 'flowview'),
+		];
+	}
+
+	if (cacti_sizeof($gaps)) {
+		$notes .= '<p class="fvDashNote">' . __esc('A Flow Gap is a time no flows were stored: the collector was not running, or the database could not store the flows, such as when its disk was full.  It is found once flows arrive again, and is also logged in the Cacti log.', 'flowview') . '</p>';
+	}
+
+	if (flowview_dashboard_can_read_log()) {
+		$logged = flowview_dashboard_log_events(flowview_dashboard_log_file(), $now - FLOWVIEW_DASHBOARD_LOG_WINDOW);
+
+		if ($logged === null) {
+			$notes .= '<p class="fvDashNote">' . __esc('The Cacti log could not be read, so its FlowView events are not shown.', 'flowview') . '</p>';
+		}
+
+		foreach ($logged ?? [] as $event) {
+			$events[] = $event + ['source' => __('Cacti Log', 'flowview')];
+		}
+	}
+
+	usort($events, fn ($a, $b) => $b['last'] <=> $a['last']);
+
+	$rows = [];
+
+	foreach ($events as $event) {
+		$rows[] = [
+			flowview_dashboard_pill($event['severity'] === 'down' ? __('Error', 'flowview') : __('Warning', 'flowview'), $event['severity']),
+			html_escape($event['source']),
+			html_escape($event['message']),
+			html_escape(date('Y-m-d H:i:s', $event['first'])),
+			html_escape(flowview_dashboard_age($event['last'], $now)),
+			flowview_dashboard_num($event['count']),
+		];
+	}
+
+	return [
+		'state' => cacti_sizeof($events) ? flowview_dashboard_worst(array_column($events, 'severity')) : 'up',
+		'body'  => flowview_dashboard_table(
+			[__('Severity', 'flowview'), __('Source', 'flowview'), __('Event', 'flowview'), '>' . __('Discovered', 'flowview'), '>' . __('Last Seen', 'flowview'), '>' . __('Count', 'flowview')],
+			$rows,
+			__('No FlowView events in the last day.', 'flowview')
+		) . $notes,
+	];
 }
 
 /**
@@ -1431,15 +1595,15 @@ function flowview_dashboard_template_fields(string $spec): string {
 		$key = $field['key'] ?? (int) ($field['field_id'] ?? 0);
 
 		$rows[] = [
+			html_escape((string) ($field['name'] ?? '')),
+			get_colored_field_column($key),
 			html_escape((string) ($field['field_id'] ?? $key)),
 			html_escape((string) ($field['enterprise_number'] ?? 0)),
-			html_escape((string) ($field['name'] ?? '')),
 			html_escape((string) ($field['length'] ?? '')),
-			get_colored_field_column($key),
 		];
 	}
 
-	return flowview_dashboard_table(['>' . __('Field ID', 'flowview'), '>' . __('Enterprise', 'flowview'), __('Name', 'flowview'), '>' . __('Length', 'flowview'), __('Supported', 'flowview')], $rows, __('No fields', 'flowview'));
+	return flowview_dashboard_table([__('Name', 'flowview'), __('Supported', 'flowview'), '>' . __('Field ID', 'flowview'), '>' . __('Enterprise', 'flowview'), '>' . __('Length', 'flowview')], $rows, __('No fields', 'flowview'));
 }
 
 /**
@@ -1516,11 +1680,11 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 
 		$rows[] = [
 			html_escape($template['ex_addr']),
-			isset($template['domain_id']) ? flowview_dashboard_num((int) $template['domain_id']) : '-',
-			flowview_dashboard_num((int) $template['template_id']),
 			html_escape($options ? __('Options', 'flowview') : __('Data', 'flowview')),
 			flowview_dashboard_template_status($options, !empty($template['supported'])),
 			isset($template['has_app']) ? html_escape($template['has_app'] ? __('Yes', 'flowview') : __('No', 'flowview')) : '-',
+			isset($template['domain_id']) ? flowview_dashboard_num((int) $template['domain_id']) : '-',
+			flowview_dashboard_num((int) $template['template_id']),
 			'<details><summary>' . flowview_dashboard_num(is_array($fields) ? cacti_sizeof($fields) : 0) . '</summary>' . flowview_dashboard_template_fields((string) $template['column_spec']) . '</details>',
 			html_escape(flowview_dashboard_age((int) $template['last_updated'], $now)),
 		];
@@ -1541,7 +1705,7 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 	return [
 		'state' => flowview_dashboard_worst($sevs),
 		'body'  => $more . flowview_dashboard_table(
-			[__('Exporter', 'flowview'), '>' . __('Domain', 'flowview'), '>' . __('Template', 'flowview'), __('Type', 'flowview'), __('Supported', 'flowview'), __('Application', 'flowview'), '>' . __('Fields', 'flowview'), '>' . __('Updated', 'flowview')],
+			[__('Exporter', 'flowview'), __('Type', 'flowview'), __('Supported', 'flowview'), __('Application', 'flowview'), '>' . __('Domain', 'flowview'), '>' . __('Template', 'flowview'), '>' . __('Fields', 'flowview'), '>' . __('Updated', 'flowview')],
 			$rows,
 			__('No templates have been received yet.', 'flowview')
 		),
@@ -1635,16 +1799,19 @@ function flowview_dashboard_card_options(bool $expanded): array {
 
 /**
  * The card registry: title, column span (out of 8) and whether the card
- * clips with a "show more" control, in the default order.
+ * clips with a "show more" control, in the default order: full width cards
+ * on what is collected, then the half width ones in pairs, so every row is
+ * filled.
  *
  * @return array<string, array{title: string, span: int, expandable: bool}>
  */
 function flowview_dashboard_card_meta(): array {
 	return [
+		'events'     => ['title' => __('Events', 'flowview'),                 'span' => 8, 'expandable' => true],
 		'listeners'  => ['title' => __('Collection / Listeners', 'flowview'), 'span' => 8, 'expandable' => true],
+		'streams'    => ['title' => __('Exporters', 'flowview'),              'span' => 8, 'expandable' => true],
 		'rates'      => ['title' => __('Data Rates', 'flowview'),             'span' => 4, 'expandable' => false],
 		'storage'    => ['title' => __('Database Storage', 'flowview'),       'span' => 4, 'expandable' => false],
-		'streams'    => ['title' => __('Exporters', 'flowview'),              'span' => 8, 'expandable' => true],
 		'partitions' => ['title' => __('Raw Partitions', 'flowview'),         'span' => 4, 'expandable' => true],
 		'tables'     => ['title' => __('Table Sizes', 'flowview'),            'span' => 4, 'expandable' => true],
 		'filters'    => ['title' => __('Filters', 'flowview'),                'span' => 4, 'expandable' => false],
@@ -1755,14 +1922,27 @@ function flowview_dashboard_layout_normalize(mixed $layout): ?array {
 
 /**
  * The current user's layout.  Without a saved one every card shows, in the
- * default order.
+ * default order.  A card added to FlowView since the layout was saved shows
+ * first, once, so it is seen; a layout saved before the cards it knew were
+ * kept knew every card but the Events card.
  *
  * @return array{order: string[], expanded: array<string, bool>}
  */
 function flowview_dashboard_layout(): array {
-	$layout = flowview_dashboard_layout_normalize(json_decode((string) read_user_setting('flowview_dashboard_layout', '', true), true));
+	$saved  = json_decode((string) read_user_setting('flowview_dashboard_layout', '', true), true);
+	$layout = flowview_dashboard_layout_normalize($saved);
 
-	return $layout ?? ['order' => flowview_dashboard_available_cards(), 'expanded' => []];
+	if ($layout === null) {
+		return ['order' => flowview_dashboard_available_cards(), 'expanded' => []];
+	}
+
+	$available = flowview_dashboard_available_cards();
+	$known     = is_array($saved['known'] ?? null) ? $saved['known'] : array_diff($available, ['events']);
+	$added     = array_values(array_diff($available, $known, $layout['order']));
+
+	$layout['order'] = array_merge($added, $layout['order']);
+
+	return $layout;
 }
 
 /**
@@ -1791,6 +1971,9 @@ function flowview_dashboard_layout_save(): string {
 	}
 
 	$layout = flowview_dashboard_layout_normalize(json_decode($posted, true)) ?? ['order' => [], 'expanded' => []];
+
+	// the cards there were, so a card added later is shown once, see flowview_dashboard_layout()
+	$layout['known'] = flowview_dashboard_available_cards();
 
 	set_user_setting('flowview_dashboard_layout', json_encode($layout));
 
@@ -1847,11 +2030,6 @@ function flowview_dashboard_card_ajax(): string {
 	}
 
 	$key = isset_request_var('card') ? (string) get_nfilter_request_var('card') : '';
-
-	// the notice of the gaps in the flows is refreshed with the cards, and is empty without a gap
-	if ($key === 'gaps') {
-		return (string) json_encode(['card' => $key, 'html' => flowview_dashboard_gap_notice()]);
-	}
 
 	if (!in_array($key, flowview_dashboard_available_cards(), true)) {
 		return (string) json_encode(['error' => __('Unknown card.', 'flowview')]);
@@ -1970,8 +2148,6 @@ function flowview_dashboard(): void {
 	print '</div>';
 	print '<span class="flowviewDashSaveStatus" role="status" aria-live="polite" hidden></span>';
 	print '</div>';
-
-	print '<div class="flowviewDashNoticeSlot">' . flowview_dashboard_gap_notice() . '</div>';
 
 	print '<div id="flowview_dashboard" class="ccGrid" data-page="flowview.php" data-reload="flowview.php?action=dashboard" data-core-timer="' . html_escape((string) json_encode(flowview_dashboard_core_timer())) . '">';
 

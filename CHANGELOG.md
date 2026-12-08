@@ -5,6 +5,11 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* feature: An Events card on the Dashboard, which can be removed and added back like any card, replaces the notice of the gaps in the flows above the cards: it lists each gap in the flows with when it was found, and, for those who may read the Cacti log, the FlowView errors and warnings it logged in the last day, each message once with how often and when it was first and last seen
+* issue: Lay the Dashboard cards out on the 8 columns their widths are given in, where the grid had 4 and half width cards such as Database Storage, Raw Partitions and Table Sizes came out at odd widths; order the default layout so the half width cards pair up, and give the table columns room
+* issue: Stop the "show more" fade of a Dashboard card washing out the last row of a table that is not clipped, and leave more room under it
+* issue: Group the left aligned columns of the Templates card, and of a template's fields, before the right aligned ones, where a number ran into the text beside it
+* feature: Rename the Cisco Apps (NBAR) tab to Application Usage, and offer it only once an application is tracked
 * issue: Keep the Listener Templates tab on the tab when its Go button is pressed, where the filter form was also submitted and returned to the Listeners list; right align the Bind Address header on the Listeners list to match its data; and refresh the Databases, DNS Cache and Routes tabs once, not twice, when their Go button is pressed
 * issue: Materialize the partitions of the hours the collector could not store flows, such as while its database's disk was full: an empty partition was never cached, which left its Filters Required forever, and a batch of only empty partitions was taken for a failure, which ended a Materialize as Failed; their empty result is now cached and kept while they stay empty, by the PHP workers and the Query Service alike
 * issue: Say why a materialization Failed: its tip names the partitions it failed on and the error of the materialization worker, instead of only that it did not finish

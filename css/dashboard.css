@@ -128,16 +128,50 @@
 	color: var(--fv-cell-fg, var(--cc-text, #23362f));
 }
 
-/* the notice of the gaps in the flows, a card above the others */
-.flowviewDashNotice {
-	margin: 0 0 10px;
+/* room between the columns, so a number does not run into the text beside it */
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashTable :is(th, td) {
+	padding: 3px 8px;
 }
 
-.flowviewDashNotice .ccCardBody p {
-	margin: 6px 0 4px;
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashTable :is(th, td).right {
+	white-space: nowrap;
 }
 
-.flowviewDashNotice .ccCardBody ul {
-	margin: 0;
-	padding-left: 18px;
+/* a label takes the width it needs, and its value the rest */
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashKv th {
+	width: 1%;
+	padding-right: 24px;
+	white-space: nowrap;
+}
+
+/* a remark under or above a card's table */
+:is(.flowviewDash, #flowview_dashboard_dialog) .fvDashNote {
+	margin: 6px 0 2px;
+	color: var(--fv-muted, color-mix(in srgb, currentColor 70%, transparent));
+}
+
+/* the cards are sized out of 8 columns (see flowview_dashboard_card_meta()), where the shared grid defaults to 4 */
+.flowviewDash .ccGrid {
+	--cc-cols: 8;
+}
+
+/* side by side cards get too narrow to read on a small screen, so each takes the whole row */
+@media (max-width: 1100px) {
+	.flowviewDash .ccGrid > .ccCard {
+		grid-column: 1 / -1;
+	}
+}
+
+/* room below the last row, so it does not sit on the card's bottom edge */
+.flowviewDash .ccCardBody {
+	padding-bottom: 14px;
+}
+
+/*
+ * cards.css fades the bottom of every collapsed expandable card to hint at
+ * clipped content, which washes out the last row of a table that fits.  Keep
+ * the fade only on cards flowview_dashboard.js finds really clipped.
+ */
+.flowviewDash .ccCardExpandable:not(.ccCardExpanded):not(.flowviewDashClipped) .ccCardBody::after {
+	display: none;
 }

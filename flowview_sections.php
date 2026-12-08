@@ -117,8 +117,24 @@ function fv_section_save(string $section, array $params): void {
 	}
 }
 /**
+ * Whether FlowView tracks the use of applications: the collector stored a
+ * flow with an application, or an exporter sends a template that carries one.
+ *
+ * @return bool
+ */
+function fv_section_apps_tracked(): bool {
+	if (flowview_db_table_exists('plugin_flowview_nbar_hours', false) && flowview_db_fetch_cell('SELECT 1 FROM plugin_flowview_nbar_hours LIMIT 1', '', false)) {
+		return true;
+	}
+
+	return flowview_db_column_exists('plugin_flowview_device_templates', 'has_app', false)
+		&& (bool) flowview_db_fetch_cell('SELECT 1 FROM plugin_flowview_device_templates WHERE has_app = 1 LIMIT 1', '', false);
+}
+/**
  * Render theme-aware navigation between the Dashboard, Flow Reports and
- * Cisco Apps.  The Dashboard comes first, as it is where FlowView opens.
+ * Application Usage.  The Dashboard comes first, as it is where FlowView
+ * opens.  Application Usage shows only when applications are tracked, or
+ * when it is the page shown.
  *
  * @param string $selected Currently selected report section.
  *
@@ -129,7 +145,13 @@ function fv_section_navigation(string $selected): void {
 	print '<link rel="stylesheet" href="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/css/nbar.css') . '">';
 	print '<nav id="fv_section_tabs" class="tabs" aria-label="' . plugin_flowview_escape_attr(__('FlowView sections', 'flowview')) . '" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;border:0;background:none"><ul style="display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;border:0">';
 
-	foreach (['dashboard' => __('Dashboard', 'flowview'), 'flows' => __('Flow Reports', 'flowview'), 'nbar' => __('Cisco Apps (NBAR)', 'flowview')] as $key => $label) {
+	$sections = ['dashboard' => __('Dashboard', 'flowview'), 'flows' => __('Flow Reports', 'flowview')];
+
+	if ($selected === 'nbar' || fv_section_apps_tracked()) {
+		$sections['nbar'] = __('Application Usage', 'flowview');
+	}
+
+	foreach ($sections as $key => $label) {
 		print '<li><a class="' . ($key === $selected ? 'selected' : '') . '"' . ($key === $selected ? ' aria-current="page"' : '') . ' href="' . htmlspecialchars(fv_section_url($key), ENT_QUOTES, 'UTF-8') . '">' . html_escape($label) . '</a></li>';
 	}
 	print '</ul></nav>';
@@ -161,7 +183,14 @@ function fv_section_entry(array $entry, string $method, string $last): string {
 	return '';
 }
 $section_entry = array_diff_key(fv_section_request_params(), array_flip(['headercontent']));
-$section_route = fv_section_entry($section_entry, (string) ($_SERVER['REQUEST_METHOD'] ?? ''), (string) read_user_setting('flowview_last_section', '', true));
+$section_last  = (string) read_user_setting('flowview_last_section', '', true);
+
+// Application Usage is not offered while no application is tracked, so it is not restored either
+if ($section_last === 'nbar' && !fv_section_apps_tracked()) {
+	$section_last = 'flows';
+}
+
+$section_route = fv_section_entry($section_entry, (string) ($_SERVER['REQUEST_METHOD'] ?? ''), $section_last);
 
 if ($section_route === 'dashboard' || get_nfilter_request_var('section') === 'dashboard') {
 	set_request_var('action', 'dashboard');

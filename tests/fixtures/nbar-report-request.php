@@ -91,6 +91,12 @@ if (str_starts_with($scenario, 'nav-dashboard')) {
 		$_REQUEST += ['action' => 'view', 'header' => 'false'];
 	}
 	$GLOBALS['__test_user_settings']['flowview_last_section'] = $scenario === 'nav-redirect-fragment-flows' ? 'flows' : 'nbar';
+
+	// applications are tracked, plugin_flowview_nbar_hours has an hour, but for the untracked scenario, which restores Flow Reports instead
+	if (!in_array($scenario, ['nav-redirect-fragment-flows', 'nav-redirect-fragment-untracked'], true)) {
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_nbar_hours');
+		plugin_test_queue_db_result('db_fetch_cell', '1');
+	}
 } elseif ($scenario === 'nav-select') {
 	$_REQUEST = ['section' => 'nbar', 'mode' => 'apps'];
 } elseif ($scenario === 'combine') {
