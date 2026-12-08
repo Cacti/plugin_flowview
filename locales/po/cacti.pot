@@ -1522,10 +1522,12 @@ msgstr ""
 msgid "UDP/TCP Port"
 msgstr ""
 
+#: includes/dashboard.php
 #: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Source IP"
 msgstr ""
 
+#: includes/dashboard.php
 #: includes/arrays.php nbar_report.php
 msgid "Destination IP"
 msgstr ""
@@ -4141,4 +4143,16 @@ msgstr ""
 
 #: setup.php
 msgid "NetFlow"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Post NAT Source IP"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Post NAT Destination IP"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Invalid IP filters"
 msgstr ""

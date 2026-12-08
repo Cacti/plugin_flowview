@@ -1243,6 +1243,43 @@ function flowview_dashboard_materialization(array $ids): array {
 }
 
 /**
+ * Find invalid saved IP fields without raising interactive report messages.
+ *
+ * @param array $filter A saved Filter, including its address fields.
+ *
+ * @return array<string> Labels of fields with invalid addresses or networks.
+ */
+function flowview_dashboard_filter_ip_errors(array $filter): array {
+	$errors = [];
+	$fields = [
+		'sourceip' => __('Source IP', 'flowview'),
+		'destip' => __('Destination IP', 'flowview'),
+		'postnatsourceip' => __('Post NAT Source IP', 'flowview'),
+		'postnatdestip' => __('Post NAT Destination IP', 'flowview'),
+	];
+
+	foreach ($fields as $field => $label) {
+		$entries = flowview_filter_entries((string) ($filter[$field] ?? ''));
+
+		foreach (array_merge($entries['include'], $entries['exclude']) as $part) {
+			if (strpos($part, '/') !== false) {
+				$address = cacti_pton($part);
+				$valid = isset($address['subnet']);
+			} else {
+				$valid = is_ipaddress($part);
+			}
+
+			if (!$valid) {
+				$errors[] = $label;
+				break;
+			}
+		}
+	}
+
+	return $errors;
+}
+
+/**
  * The Filters card.
  *
  * @param bool $expanded
@@ -1254,16 +1291,26 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 		return flowview_dashboard_unavailable(__('Filter information', 'flowview'));
 	}
 
-	$has_enabled = (bool) flowview_db_column_exists('plugin_flowview_queries', 'enabled', false);
-	$filters     = flowview_db_fetch_assoc('SELECT id' . ($has_enabled ? ', enabled' : '') . '
-		FROM plugin_flowview_queries');
+	$filters = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_queries');
 
 	$filters = is_array($filters) ? $filters : [];
 	$enabled = [];
+	$valid = [];
+	$invalid = [];
 
 	foreach ($filters as $filter) {
+		$errors = flowview_dashboard_filter_ip_errors($filter);
+
+		if ($errors) {
+			$invalid[] = flowview_dashboard_admin_link((string) ($filter['name'] ?? $filter['id']), 'flowview_filters.php?action=edit&id=' . (int) $filter['id']) . ': ' . html_escape(implode(', ', $errors));
+		}
+
 		if (($filter['enabled'] ?? 'on') == 'on') {
 			$enabled[] = (int) $filter['id'];
+
+			if (!$errors) {
+				$valid[] = (int) $filter['id'];
+			}
 		}
 	}
 
@@ -1294,7 +1341,7 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 	$state = cacti_sizeof($filters) ? 'up' : 'none';
 
 	if (flowview_dashboard_has_table('parallel_database_query_shard_cache')) {
-		$counts = flowview_dashboard_materialization($enabled);
+		$counts = flowview_dashboard_materialization($valid);
 		$state  = $counts['required'] + $counts['failed'] > 0 ? 'warn' : $state;
 
 		$pairs[__('Materialization', 'flowview')] = flowview_dashboard_pill(__('Up to date: %d', $counts['current'], 'flowview'), 'up') . ' '
@@ -1302,6 +1349,11 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 			. flowview_dashboard_pill(__('Running: %d', $counts['running'], 'flowview'), $counts['running'] ? 'warn' : 'none') . ' '
 			. flowview_dashboard_pill(__('Failed: %d', $counts['failed'], 'flowview'), $counts['failed'] ? 'down' : 'none') . ' '
 			. flowview_dashboard_pill(__('Required: %d', $counts['required'], 'flowview'), $counts['required'] ? 'down' : 'none');
+	}
+
+	if ($invalid) {
+		$state = 'warn';
+		$pairs[__('Invalid IP filters', 'flowview')] = implode('<br>', $invalid);
 	}
 
 	$pairs[__('Manage', 'flowview')] = flowview_dashboard_admin_link(__('Filters', 'flowview'), 'flowview_filters.php');
