@@ -1556,7 +1556,7 @@ msgstr "Ibùdó UDP/TCP"
 msgid "Source IP"
 msgstr "IP Orísun"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "IP Àfojúsùn"
 
@@ -3301,22 +3301,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "Àwọn déètì tí kò tọ́, Déètì/Àkókò Ìparí ṣáájú Déètì/Àkókò Ìbẹ̀rẹ̀!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "IP tí kò tọ́ fún Àdírẹ́ẹ̀sì Orísun!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Nẹ́tíwọ́ọ̀kì abẹ́ tí kò tọ́ fún Àdírẹ́ẹ̀sì Orísun!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1/255.255.255.0' tàbí '192.168.0.1/24')"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "IP tí kò tọ́ fún Àdírẹ́ẹ̀sì Àfojúsùn!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Nẹ́tíwọ́ọ̀kì abẹ́ tí kò tọ́ fún Àdírẹ́ẹ̀sì Àfojúsùn!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1/255.255.255.0' tàbí '192.168.0.1/24')"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "Ìwọ̀n tí kò tọ́ fún Ìsopọ̀ Orísun!"
 
@@ -4369,6 +4353,50 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "IP Orísun Lẹ́yìn-NAT"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "IP Àfojúsùn Lẹ́yìn-NAT"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "Àwọn Àlẹ̀mọ́ Gbogbogbòò"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "IP tí kò tọ́ fún Àdírẹ́ẹ̀sì Orísun!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Nẹ́tíwọ́ọ̀kì abẹ́ tí kò tọ́ fún Àdírẹ́ẹ̀sì Orísun!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1/255.255.255.0' tàbí '192.168.0.1/24')"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "IP tí kò tọ́ fún Àdírẹ́ẹ̀sì Àfojúsùn!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Nẹ́tíwọ́ọ̀kì abẹ́ tí kò tọ́ fún Àdírẹ́ẹ̀sì Àfojúsùn!<br>(Ó gbọ́dọ̀ wà ní ìrísí '192.168.0.1/255.255.255.0' tàbí '192.168.0.1/24')"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
