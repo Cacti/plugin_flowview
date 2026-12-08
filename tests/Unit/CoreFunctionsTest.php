@@ -3040,3 +3040,134 @@ it('lists the partitions of a range, including the one it ends in, once each', f
 	'hourly, over a half hour rollback' => ['Australia/Lord_Howe', 1, '2026-04-05T01:30:00+11:00', '2026-04-05T03:05:00+10:30', ['202609401', '202609402', '202609403']],
 	'a range ending before it begins'   => ['UTC', 1, '2026-01-01 11:00', '2026-01-01 10:00', []],
 ]);
+
+describe('materializing a partition without flows', function () {
+	beforeEach(function () {
+		plugin_test_reset();
+	});
+
+	$empty = array('min_date' => null, 'max_date' => null, 'max_sequence' => null, 'row_count' => '0');
+
+	it('caches an empty partition, as it has no flow outside any range, once the cache can tell it is still empty', function ($has_signature, $expected) use ($empty) {
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => $has_signature, 'row_count' => $has_signature);
+
+		expect(flowview_partition_is_empty($empty))->toBeTrue()
+			->and(flowview_partition_cacheable($empty, array('2024-01-01 00:00:00', '2024-01-05 00:00:00')))->toBe($expected);
+	})->with(array(
+		'the cache keeps the row count'   => array(true, true),
+		'the upgrade has not added it yet' => array(false, false),
+	));
+
+	it('still caches a partition with flows only while they lie inside the range', function () {
+		$GLOBALS['__test_columns']['parallel_database_query_shard_cache'] = array('max_sequence' => true, 'row_count' => true);
+
+		$signature = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-06 00:00:00', 'max_sequence' => 9, 'row_count' => '4');
+
+		expect(flowview_partition_is_empty($signature))->toBeFalse()
+			->and(flowview_partition_cacheable($signature, array('2024-01-01 00:00:00', '2024-01-05 00:00:00')))->toBeFalse();
+	});
+
+	it('keeps what is cached for an empty partition current only while it stays empty', function ($cached, $current, $expected) use ($empty) {
+		expect(flowview_shard_cache_is_current($cached, $current === 'empty' ? $empty : $current))->toBe($expected);
+	})->with(array(
+		'still empty'                  => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 01:00:00', 'max_sequence' => '0', 'row_count' => '0'), 'empty', true),
+		'a flow arrived since'         => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 01:00:00', 'max_sequence' => '0', 'row_count' => '0'), array('min_date' => '2024-01-02 00:10:00', 'max_date' => '2024-01-02 00:11:00', 'max_sequence' => 1, 'row_count' => 1), false),
+		'cached with flows, now empty' => array(array('min_date' => '2024-01-02 00:10:00', 'max_date' => '2024-01-02 00:11:00', 'max_sequence' => '5', 'row_count' => '5'), 'empty', false),
+		'cached before the count kept' => array(array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 01:00:00'), 'empty', false),
+	));
+
+	it('tells a report without rows from one that failed by whether its requests finished', function ($complete, $expected) {
+		plugin_test_queue_db_result('db_fetch_cell_prepared', $complete);
+
+		expect(flowview_requests_complete(array(7, 9)))->toBe($expected)
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM parallel_database_query')[0]['params'])->toBe(array('complete', 7, 9));
+	})->with(array(
+		'both finished'      => array('2', true),
+		'one did not finish' => array('1', false),
+	));
+
+	it('runs a request whose scans failed again, rather than handing back its result', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('status' => 'failed', 'created' => date('Y-m-d H:i:s')));
+
+		expect(flowview_discard_abandoned_request(12))->toBeTrue()
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query')[0]['params'] ?? null)->not->toBeNull();
+	});
+
+	it('has no finished report when no request was made', function () {
+		expect(flowview_requests_complete(array()))->toBeFalse()
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'parallel_database_query'))->toBe(array());
+	});
+});
+
+describe('finding the gaps in the flows', function () {
+	$base = mktime(8, 0, 0, 6, 10, 2026);
+	$at   = fn (int $hour) => plugin_test_partition_at($base + $hour * 3600);
+
+	beforeEach(function () {
+		plugin_test_reset();
+		$GLOBALS['__test_cacti_log'] = array();
+	});
+
+	it('finds empty and missing partitions between partitions with flows', function () use ($base, $at) {
+		$gaps = flowview_data_gaps(array(
+			$at(0) => 10, $at(1) => 0, $at(2) => 0, $at(3) => 12,
+			// hours 4 and 5 have no partition at all
+			$at(6) => 4,
+			'plugin_flowview_queries' => 0,
+		));
+
+		expect($gaps)->toBe(array(
+			array('start' => $base + 3600, 'end' => $base + 3 * 3600, 'partitions' => array($at(1), $at(2))),
+			array('start' => $base + 4 * 3600, 'end' => $base + 6 * 3600, 'partitions' => array()),
+		));
+	});
+
+	it('is no gap before the first or after the last partition with flows', function () use ($at) {
+		expect(flowview_data_gaps(array($at(0) => 0, $at(1) => 5, $at(2) => 7, $at(3) => 0)))->toBe(array())
+			->and(flowview_data_gaps(array()))->toBe(array());
+	});
+
+	it('leaves out a partition that starts after now, of an exporter whose clock is ahead', function () use ($base, $at) {
+		$counts = array($at(0) => 10, $at(1) => 12, $at(5) => 3);
+
+		expect(flowview_data_gaps($counts, $base + 2 * 3600))->toBe(array())
+			->and(flowview_data_gaps($counts, $base + 5 * 3600))->toHaveCount(1);
+	});
+
+	it('logs each gap once, with its time and empty partitions', function () use ($base, $at) {
+		$counts = array($at(0) => 10, $at(1) => 0, $at(2) => 0, $at(3) => 12);
+
+		expect(flowview_log_data_gaps($counts))->toBe(1)
+			->and($GLOBALS['__test_cacti_log'])->toHaveCount(1)
+			->and($GLOBALS['__test_cacti_log'][0])->toContain('stored no flows from ' . date('Y-m-d H:i', $base + 3600) . ' to ' . date('Y-m-d H:i', $base + 3 * 3600) . ' (2 Hours)')
+			->toContain('disk was full')->toContain('Empty partitions: 2 (' . $at(1) . ' to ' . $at(2) . ')')
+			->and(read_config_option('flowview_data_gap_logged'))->toBe($base + 3 * 3600);
+
+		// a later gap is logged once the flows after it arrive, the earlier one is not logged again
+		$counts += array($at(5) => 3);
+
+		expect(flowview_log_data_gaps($counts))->toBe(1)
+			->and(flowview_log_data_gaps($counts))->toBe(0)
+			->and($GLOBALS['__test_cacti_log'])->toHaveCount(2)
+			->and($GLOBALS['__test_cacti_log'][1])->toContain('(1 Hour)')->not->toContain('Empty partitions');
+	});
+
+	it('logs only the newest gaps one by one the first time, and says how many more there are', function () use ($at) {
+		$counts = array();
+
+		for ($hour = 0; $hour <= 2 * (FLOWVIEW_DATA_GAP_LOG_MAX + 2); $hour += 2) {
+			$counts[$at($hour)] = 1;
+		}
+
+		expect(flowview_log_data_gaps($counts))->toBe(FLOWVIEW_DATA_GAP_LOG_MAX + 2)
+			->and($GLOBALS['__test_cacti_log'])->toHaveCount(FLOWVIEW_DATA_GAP_LOG_MAX + 1)
+			->and($GLOBALS['__test_cacti_log'][0])->toContain('2 older gap(s)');
+	});
+
+	it('looks at a partition information_schema says is empty, as InnoDB only estimates it', function () use ($at) {
+		plugin_test_queue_db_result('db_fetch_cell', '1');
+
+		expect(flowview_partition_row_counts(array($at(0) => 40, $at(1) => 0, 'plugin_flowview_queries' => 0)))->toBe(array($at(0) => 40, $at(1) => 1))
+			->and(plugin_test_db_calls('db_fetch_cell', 'LIMIT 1'))->toHaveCount(1);
+	});
+});

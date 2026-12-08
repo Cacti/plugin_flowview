@@ -132,4 +132,19 @@ describe('the materializer execution boundaries', function () {
 			->and($result['messages'])->toBe([])
 			->and($result['exec'])->toBe([]);
 	});
+
+	it('relays what a worker prints a whole line at a time and keeps its last error for the Failed message', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('relay', [
+			'first' => "Materializing Query:4 NAT:on\nERROR: The Parallel Query did not",
+			'rest'  => " finish within the Maximum Run Time of 3 seconds.\nERROR: Query:4 NAT:on did not return a report.\n",
+		]);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($result['result']['partial'])->toBe('ERROR: The Parallel Query did not')
+			->and($result['result']['error'])->toBe('Query:4 NAT:on did not return a report.')
+			->and($result['output'])->toBe("Materializing Query:4 NAT:on\nERROR: The Parallel Query did not finish within the Maximum Run Time of 3 seconds.\nERROR: Query:4 NAT:on did not return a report.\n");
+	});
 });

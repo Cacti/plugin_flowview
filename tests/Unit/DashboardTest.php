@@ -25,6 +25,12 @@ if (!function_exists('set_page_refresh')) {
 	}
 }
 
+if (!function_exists('get_selected_theme')) {
+	function get_selected_theme() {
+		return $GLOBALS['__test_theme'] ?? 'modern';
+	}
+}
+
 beforeAll(function () {
 	require_once dirname(__DIR__, 2) . '/setup.php';
 	require_once dirname(__DIR__, 2) . '/includes/dashboard.php';
@@ -900,4 +906,75 @@ describe('the Dashboard section', function () {
 		expect($nav['flowview.php:dashboard']['url'])->toBe('flowview.php?action=dashboard')
 			->and($nav['flowview.php:view']['title'])->toBe('Flow Reports');
 	});
+});
+
+describe('the gaps in the flows on the Dashboard', function () {
+	$base = mktime(8, 0, 0, 6, 10, 2026);
+	$at   = fn (int $hour) => flowview_dashboard_partition_name($base + $hour * 3600, true);
+
+	it('warns of a gap above the cards, whatever cards are shown, and lists it on the Raw Partitions card', function () use ($base, $at) {
+		fv_dash_tables([
+			$at(0) => fv_dash_table($at(0), 40),
+			$at(1) => fv_dash_table($at(1), 0),
+			$at(2) => fv_dash_table($at(2), 0),
+			$at(3) => fv_dash_table($at(3), 25),
+		]);
+
+		$notice = flowview_dashboard_gap_notice();
+		$card   = flowview_dashboard_card_partitions(true);
+		$range  = date('Y-m-d H:i', $base + 3600) . ' to ' . date('Y-m-d H:i', $base + 3 * 3600);
+
+		expect($notice)->toContain('class="ccCard ccW8 flowviewDashNotice" data-severity="warn"')
+			->toContain('Gaps in the Flows')->toContain('disk was full')->toContain($range . ' (2 Hours)')
+			->and($card['state'])->toBe('warn')
+			->and($card['body'])->toContain('Gaps in the Flows')->toContain($range);
+	});
+
+	it('shows no notice without a gap', function () use ($at) {
+		fv_dash_tables([$at(0) => fv_dash_table($at(0), 40), $at(1) => fv_dash_table($at(1), 30)]);
+
+		expect(flowview_dashboard_gap_notice())->toBe('');
+	});
+
+	it('names the newest gaps and counts the rest', function () use ($at) {
+		$tables = [];
+
+		for ($hour = 0; $hour <= 10; $hour += 2) {
+			$tables[$at($hour)] = fv_dash_table($at($hour), 5);
+		}
+
+		fv_dash_tables($tables);
+
+		expect(substr_count(flowview_dashboard_gap_notice(), '<li>'))->toBe(4)
+			->and(flowview_dashboard_gap_notice())->toContain('And 2 older gap(s)');
+	});
+});
+
+describe('the Dashboard following the Cacti theme', function () {
+	$root = dirname(__DIR__, 2);
+
+	it('loads its stylesheet and the one of the theme, and keeps its cards inside .flowviewDash', function () {
+		$GLOBALS['__test_theme'] = 'deepness';
+		fv_dash_tables([]);
+
+		ob_start();
+		flowview_dashboard();
+		$html = ob_get_clean();
+
+		unset($GLOBALS['__test_theme']);
+
+		expect($html)->toContain('plugins/flowview/css/dashboard.css')->toContain('plugins/flowview/css/deepness.css')
+			->toMatch('/<div class="flowviewDash"><div class="ccToolbar">.*id="flowview_dashboard" class="ccGrid"/s');
+	});
+
+	// the themes Cacti develop publishes, include/themes/
+	it('has a stylesheet for every published theme that sets the card surfaces and status colours', function ($theme) use ($root) {
+		$css = (string) @file_get_contents($root . '/css/' . $theme . '.css');
+
+		expect($css)->toContain('.flowviewDash,')->toContain('#flowview_dashboard_dialog {');
+
+		foreach (['--cc-card', '--cc-text', '--cc-border', '--cc-header-bg', '--cc-header-fg', '--fv-up-fg', '--fv-warn-fg', '--fv-down-fg', '--fv-none-fg', '--fv-up-wash', '--fv-warn-wash', '--fv-down-wash'] as $variable) {
+			expect($css)->toContain($variable . ':');
+		}
+	})->with(['cacti', 'dark', 'deepness', 'midwinter', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']);
 });

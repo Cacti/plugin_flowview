@@ -1,0 +1,66 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * FlowView Dashboard for the Midwinter theme, see css/dashboard.css.  The
+ * cards use this theme's colour variables, so they follow its dark and light
+ * modes, and the status pills are solid, as Midwinter draws its device status.
+ * The value of a stat tile takes the pill's colour, as its white label would
+ * not read on the card.
+ */
+.flowviewDash,
+#flowview_dashboard_dialog {
+	--cc-card: var(--background-content-element);
+	--cc-text: var(--text-color-light);
+	--cc-border: var(--border-color);
+	--cc-header-bg: var(--background-progress-semilight);
+	--cc-header-image: none;
+	--cc-header-fg: var(--text-color-light);
+	--fv-toolbar-fg: var(--text-color-medium);
+	--fv-muted: var(--text-color-medium);
+	--fv-tile-border: var(--border-color-light);
+	--fv-pill-radius: 4px;
+	--fv-up-bg: #009d00;
+	--fv-up-border: #009d00;
+	--fv-up-fg: whitesmoke;
+	--fv-up-solid: #009d00;
+	--fv-up-value: #009d00;
+	--fv-up-wash: rgba(0, 157, 0, 0.22);
+	--fv-warn-bg: #aa7807;
+	--fv-warn-border: #aa7807;
+	--fv-warn-fg: whitesmoke;
+	--fv-warn-solid: #aa7807;
+	--fv-warn-value: #aa7807;
+	--fv-warn-wash: rgba(170, 120, 7, 0.3);
+	--fv-down-bg: #ff0000;
+	--fv-down-border: #ff0000;
+	--fv-down-fg: whitesmoke;
+	--fv-down-solid: #ff0000;
+	--fv-down-value: #ff0000;
+	--fv-down-wash: rgba(255, 0, 0, 0.22);
+	--fv-none-bg: #a1a1a1;
+	--fv-none-border: #a1a1a1;
+	--fv-none-fg: whitesmoke;
+	--fv-none-solid: var(--background-highlight);
+	--fv-none-wash: transparent;
+}

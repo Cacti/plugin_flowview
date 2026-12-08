@@ -843,6 +843,64 @@ function flowview_dashboard_partitions(array $tables): array {
 }
 
 /**
+ * The gaps in the flows, see flowview_data_gaps(), of the tables this request read.
+ *
+ * @return array<mixed>|null null when the tables can not be read
+ */
+function flowview_dashboard_data_gaps(): ?array {
+	$tables = flowview_dashboard_tables();
+
+	if ($tables === null) {
+		return null;
+	}
+
+	return flowview_data_gaps(flowview_partition_row_counts(array_map(fn ($table) => (int) $table['rows'], $tables)));
+}
+
+/**
+ * The time a gap in the flows covers, as start to end.
+ *
+ * @param array<mixed> $gap
+ *
+ * @return string
+ */
+function flowview_dashboard_gap_range(array $gap): string {
+	return __('%s to %s', date('Y-m-d H:i', $gap['start']), date('Y-m-d H:i', $gap['end']), 'flowview');
+}
+
+/**
+ * The notice above the cards that there are gaps in the flows, so it is known
+ * the reports covering them are incomplete, whatever cards are shown.  The
+ * newest gaps are named, the Raw Partitions card has them all.
+ *
+ * @return string The notice HTML, or '' without gaps
+ */
+function flowview_dashboard_gap_notice(): string {
+	$gaps = flowview_dashboard_data_gaps();
+
+	if (!cacti_sizeof($gaps)) {
+		return '';
+	}
+
+	$items  = '';
+	$newest = array_reverse($gaps);
+
+	foreach (array_slice($newest, 0, 3) as $gap) {
+		$items .= '<li>' . html_escape(flowview_dashboard_gap_range($gap) . ' (' . flowview_data_gap_duration($gap) . ')') . '</li>';
+	}
+
+	if (cacti_sizeof($gaps) > 3) {
+		$items .= '<li>' . html_escape(__('And %d older gap(s), listed in the Raw Partitions card', cacti_sizeof($gaps) - 3, 'flowview')) . '</li>';
+	}
+
+	return '<section class="ccCard ccW8 flowviewDashNotice" data-severity="' . flowview_dashboard_severity('warn') . '" role="status">'
+		. '<header class="ccCardHeader"><h2 class="ccTitle">' . __esc('Gaps in the Flows', 'flowview') . '</h2></header>'
+		. '<div class="ccCardBody"><p>' . __esc('No flows were stored for these times, so reports covering them are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.  Each gap is also logged in the Cacti log.', 'flowview') . '</p>'
+		. '<ul>' . $items . '</ul></div>'
+		. '</section>';
+}
+
+/**
  * The Raw Partitions card.
  *
  * @param bool $expanded
@@ -871,6 +929,11 @@ function flowview_dashboard_card_partitions(bool $expanded): array {
 
 	// cleanup keeps the retention, so partitions much older than it mean it is not running
 	$state = time() - $start > ($retention + 2) * 86400 ? 'warn' : 'up';
+	$gaps  = flowview_dashboard_data_gaps() ?? [];
+
+	if (cacti_sizeof($gaps)) {
+		$state = 'warn';
+	}
 
 	$largest = $partitions;
 
@@ -892,6 +955,16 @@ function flowview_dashboard_card_partitions(bool $expanded): array {
 		__('Retention', 'flowview')    => html_escape(__('%d Days', $retention, 'flowview')),
 		__('Partitioning', 'flowview') => html_escape($hourly ? __('Hourly', 'flowview') : __('Daily', 'flowview')),
 	]) . flowview_dashboard_table([__('Largest Partitions', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, '');
+
+	if (cacti_sizeof($gaps)) {
+		$gap_rows = [];
+
+		foreach (array_reverse($gaps) as $gap) {
+			$gap_rows[] = [html_escape(flowview_dashboard_gap_range($gap)), html_escape(flowview_data_gap_duration($gap)), flowview_dashboard_num(cacti_sizeof($gap['partitions']))];
+		}
+
+		$html .= flowview_dashboard_table([__('Gaps in the Flows', 'flowview'), '>' . __('Duration', 'flowview'), '>' . __('Empty Partitions', 'flowview')], $gap_rows, '');
+	}
 
 	return ['state' => $state, 'body' => $html];
 }
@@ -1848,6 +1921,15 @@ function flowview_dashboard(): void {
 
 	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . $config['url_path'] . 'plugins/flowview/js/flowview_dashboard.js?v=' . filemtime($config['base_path'] . '/plugins/flowview/js/flowview_dashboard.js') . '"></script>';
 
+	// the cards follow the theme through its stylesheet, loaded here as well, as a page reached through Cacti's ajax navigation keeps the head it had
+	print get_md5_include_css('plugins/flowview/css/dashboard.css');
+
+	$theme = preg_replace('/[^a-z0-9_-]/i', '', (string) get_selected_theme());
+
+	if ($theme != '' && file_exists($config['base_path'] . '/plugins/flowview/css/' . $theme . '.css')) {
+		print get_md5_include_css('plugins/flowview/css/' . $theme . '.css');
+	}
+
 	// Cacti's footer turns this into the page timer globals, which outlive its
 	// ajax navigation; flowviewDashGuardPageTimer() resets them once the
 	// Dashboard has left the screen.
@@ -1855,6 +1937,7 @@ function flowview_dashboard(): void {
 		set_page_refresh(['seconds' => $current, 'page' => $page, 'logout' => 'false']);
 	}
 
+	print '<div class="flowviewDash">';
 	print '<div class="ccToolbar">';
 	print '<label class="ccToolbarLabel" for="flowview_dashboard_add">' . __esc('Add card', 'flowview') . '</label>';
 	print '<select id="flowview_dashboard_add" class="ccAdd"><option value="">' . __esc('Add a card…', 'flowview') . '</option>';
@@ -1881,12 +1964,15 @@ function flowview_dashboard(): void {
 	print '<span class="flowviewDashSaveStatus" role="status" aria-live="polite" hidden></span>';
 	print '</div>';
 
+	print flowview_dashboard_gap_notice();
+
 	print '<div id="flowview_dashboard" class="ccGrid" data-page="flowview.php" data-reload="flowview.php?action=dashboard" data-core-timer="' . html_escape((string) json_encode(flowview_dashboard_core_timer())) . '">';
 
 	foreach ($layout['order'] as $key) {
 		print flowview_dashboard_render_card($key, !empty($layout['expanded'][$key]));
 	}
 
+	print '</div>';
 	print '</div>';
 	print '<div id="flowview_dashboard_dialog" style="display:none"></div>';
 

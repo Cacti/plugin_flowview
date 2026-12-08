@@ -388,6 +388,25 @@ change), Cancelling, Up to date, Failed or Required, with when it was queued or
 started, and why it failed or who cancelled it, in its tip.  A partition that is
 not cold yet is not materialized automatically, so it does not count.
 
+A partition without flows, such as one of the hours the collector could not
+store flows while its database's disk was full, is materialized too: its empty
+result is cached, and kept while the partition stays empty, so it does not
+leave its Filters Required.  When a materialization fails, its tip names the
+partitions it failed on and the error the materialization worker gave, such as
+the Maximum Run Time, which the Cacti log has in full.  The scan of a partition
+that fails, such as on an SQL error, is not cached: the materialization tries
+it again in a smaller batch, and then fails, naming it.
+
+### Gaps in the flows
+
+A time without flows between times with flows, an empty or a missing raw
+partition, means the reports covering it are incomplete, as when the collector
+was stopped or its database could not store the flows.  The poller logs each
+gap once in the Cacti log, with its time and its empty partitions, when the
+flows after it arrive; the first cycle logs the gaps in the flows kept, the
+newest ten one by one.  The Dashboard shows them above its cards, and the Raw
+Partitions card lists them all.
+
 When you save a
 Filter in a way that changes the data it materializes, such as its report,
 device, exporter, or any address, port, interface, AS, protocol, flag or TOS
@@ -464,7 +483,8 @@ management pages are shown only to users who also have NetFlow Admin.
 * **Raw Partitions** - the number, size, rows and the oldest and newest raw
   partition, the retention and partitioning settings, and the largest
   partitions.  It warns when partitions are older than the retention allows,
-  which means the cleanup is not running.
+  which means the cleanup is not running, and when there are gaps in the flows,
+  which it lists.
 * **Table Sizes** - the largest FlowView tables, and the space taken by the
   raw partitions, the materialized and cache tables, the IRR and registry
   tables and the rest.
@@ -482,6 +502,13 @@ management pages are shown only to users who also have NetFlow Admin.
   number, length and support.
 * **Exporter Options** - the sampling rate and the interface names each
   exporter told about in its options records.
+
+The Dashboard follows the Cacti theme.  `css/dashboard.css` draws the status
+pills, tiles, bars and title bar washes of the cards from variables that the
+theme's own stylesheet, `css/<theme>.css`, sets from the theme's title bar,
+surfaces, text and device status pills, for every theme Cacti publishes
+(cacti, dark, deepness, midwinter, modern, paper-plane, paw, raspberry and
+sunrise).  A theme without one of its own keeps the light card defaults.
 
 The collector counts the packets, bytes, records, decode errors and data sets
 of unknown templates of each exporter in memory, and writes them, with the

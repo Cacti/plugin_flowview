@@ -5,6 +5,12 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Materialize the partitions of the hours the collector could not store flows, such as while its database's disk was full: an empty partition was never cached, which left its Filters Required forever, and a batch of only empty partitions was taken for a failure, which ended a Materialize as Failed; their empty result is now cached and kept while they stay empty
+* issue: Say why a materialization Failed: its tip names the partitions it failed on and the error of the materialization worker, instead of only that it did not finish
+* issue: Do not cache the scan of a partition that failed, such as on an SQL error, as the partition's empty result; its parallel query is marked failed, so a materialization retries it and then fails naming it, and the request is run again rather than reused
+* feature: Log each gap in the flows, a time without flows between flows, once in the Cacti log, and show the gaps on the Dashboard, above the cards and on the Raw Partitions card, so it is known that the reports of that time are incomplete
+* issue: Draw the Dashboard in the Cacti theme: a stylesheet for every theme Cacti publishes sets the card surfaces, text and title bars, and status pills, tiles and bars in the hues of the theme's own device status, where the cards were light with dark text on the dark themes
+
 * issue: Preserve Filter IDs when translating materializer rejection messages (#390)
 * issue: Identify invalid saved IP Filters on the Dashboard, skip them quietly in shared planning, reject invalid queue requests and workers, and validate IP fields consistently in reports and before saving (#390)
 * issue: Match NBAR chart filters to Conversations, label the top-100 row limit, and link chart applications to matching conversations (#386)
