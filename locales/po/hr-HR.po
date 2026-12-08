@@ -1559,7 +1559,7 @@ msgstr "UDP/TCP priključak"
 msgid "Source IP"
 msgstr "Izvorišni IP"
 
-#: includes/arrays.php nbar_report.php
+#: includes/arrays.php includes/functions.php nbar_report.php
 msgid "Destination IP"
 msgstr "Odredišni IP"
 
@@ -3304,22 +3304,6 @@ msgid "Invalid dates, End Date/Time is earlier than Start Date/Time!"
 msgstr "Nevažeći datumi, završni datum/vrijeme je prije početnog datuma/vremena!"
 
 #: includes/functions.php
-msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "Nevažeća IP adresa za izvorišnu adresu!<br>(Mora biti u obliku '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Nevažeća podmreža za izvorišnu adresu!<br>(Mora biti u obliku '192.168.0.1/255.255.255.0' ili '192.168.0.1/24')"
-
-#: includes/functions.php
-msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
-msgstr "Nevažeća IP adresa za odredišnu adresu!<br>(Mora biti u obliku '192.168.0.1')"
-
-#: includes/functions.php
-msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
-msgstr "Nevažeća podmreža za odredišnu adresu!<br>(Mora biti u obliku '192.168.0.1/255.255.255.0' ili '192.168.0.1/24')"
-
-#: includes/functions.php
 msgid "Invalid value for Source Interface!"
 msgstr "Nevažeća vrijednost za izvorišno sučelje!"
 
@@ -4372,6 +4356,50 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "Izvorna IP adresa nakon NAT-a"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "Odredišna IP adresa nakon NAT-a"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "Opći filtri"
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
+
+#~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "Nevažeća IP adresa za izvorišnu adresu!<br>(Mora biti u obliku '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Source Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Nevažeća podmreža za izvorišnu adresu!<br>(Mora biti u obliku '192.168.0.1/255.255.255.0' ili '192.168.0.1/24')"
+
+#~ msgid "Invalid IP for the Destination Address!<br>(Must be in the form of '192.168.0.1')"
+#~ msgstr "Nevažeća IP adresa za odredišnu adresu!<br>(Mora biti u obliku '192.168.0.1')"
+
+#~ msgid "Invalid subnet for the Destination Address!<br>(Must be in the form of '192.168.0.1/255.255.255.0' or '192.168.0.1/24')"
+#~ msgstr "Nevažeća podmreža za odredišnu adresu!<br>(Mora biti u obliku '192.168.0.1/255.255.255.0' ili '192.168.0.1/24')"
 
 #, php-format
 #~ msgid "Materialization of %d Filter(s) was started in the background.  %d Filter(s) are already being materialized.  Its results are reported in the Cacti log."
