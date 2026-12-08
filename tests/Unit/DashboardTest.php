@@ -930,6 +930,13 @@ describe('the gaps in the flows on the Dashboard', function () {
 			->and($card['body'])->toContain('Gaps in the Flows')->toContain($range);
 	});
 
+	it('shows no notice when the partitions can not be read', function () {
+		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
+
+		expect(flowview_dashboard_data_gaps())->toBeNull()
+			->and(flowview_dashboard_gap_notice())->toBe('');
+	});
+
 	it('shows no notice without a gap', function () use ($at) {
 		fv_dash_tables([$at(0) => fv_dash_table($at(0), 40), $at(1) => fv_dash_table($at(1), 30)]);
 

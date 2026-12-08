@@ -3164,6 +3164,13 @@ describe('finding the gaps in the flows', function () {
 			->and($GLOBALS['__test_cacti_log'][0])->toContain('2 older gap(s)');
 	});
 
+	it('reads the estimates from information_schema when it is not given them', function () use ($at) {
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('name' => $at(0), 'rows' => '40'), array('name' => 'plugin_flowview_queries', 'rows' => '3')));
+
+		expect(flowview_partition_row_counts())->toBe(array($at(0) => 40))
+			->and(plugin_test_db_calls('db_fetch_assoc', 'information_schema.TABLES')[0]['sql'])->toContain('plugin_flowview_raw_%');
+	});
+
 	it('looks at a partition information_schema says is empty, as InnoDB only estimates it', function () use ($at) {
 		plugin_test_queue_db_result('db_fetch_cell', '1');
 
