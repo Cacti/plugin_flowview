@@ -5103,6 +5103,11 @@ function flowview_filter_state_schema_upgrade(): bool {
  * @return bool
  */
 function flowview_shard_cache_is_current(array $cached, array $current): bool {
+	// a failed scan was once cached as false, which is no result of the partition at all
+	if (array_key_exists('results', $cached) && !is_array(json_decode((string) $cached['results'], true))) {
+		return false;
+	}
+
 	// an empty partition has no bounds, so what is cached for it is current while it is still empty
 	if (flowview_partition_is_empty($current)) {
 		return flowview_partition_is_empty($cached) && array_key_exists('max_sequence', $cached);
@@ -5153,7 +5158,8 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 	$removed   = 0;
 	$current   = [];
 	$signature = flowview_shard_cache_has_signature();
-	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '');
+	// a failed scan was once cached as false, so it is told apart without reading the results
+	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '') . ", results IN ('false', 'null') AS failed_scan";
 
 	if (cacti_sizeof($only)) {
 		$cache = flowview_db_fetch_assoc_prepared('SELECT ' . $columns . '
@@ -5181,7 +5187,7 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 				}
 			}
 
-			if (cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
+			if (empty($entry['failed_scan']) && cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
 				$kept++;
 
 				continue;
@@ -8021,8 +8027,8 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 			}
 
 			if (!cacti_sizeof($exists) && !$live_reused) {
-				// what is cached is scanned where its signature was read, as a replica behind MaxScale may lag
-				$results = flowview_db_fetch_assoc_prepared("{$shard['map_query']}", json_decode($shard['map_params']), false, $cacheable ? false : $max_cnn);
+				// what is cached is scanned where its signature was read, as a replica behind MaxScale may lag; an SQL error is logged, as the warning below points to it
+				$results = flowview_db_fetch_assoc_prepared("{$shard['map_query']}", json_decode($shard['map_params']), true, $cacheable ? false : $max_cnn);
 
 				// a scan that failed has no result, which must not be cached as the partition's, and fails its request
 				if ($results === false) {
@@ -8033,7 +8039,8 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 					$scan_failed = true;
 				}
 
-				if ($live_key != '') {
+				// nor kept for the other workers of the live partition, which would take it for one without flows
+				if ($live_key != '' && !$scan_failed) {
 					if (is_array($results)) {
 						flowview_live_shard_save($live_key, $shard['map_table'], $results);
 					}

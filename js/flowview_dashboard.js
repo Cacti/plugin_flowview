@@ -287,6 +287,13 @@ function initFlowviewDashboard() {
 					icon.classList.add('fa-spin');
 				}
 
+				// the notice of the gaps in the flows sits above the grid, so it is refreshed with the cards; the html is escaped server side
+				$.post(cfg.page, flowviewDashPost({action: cfg.cardAction, card: 'gaps', expanded: '0'}), null, 'json').done(function(d) {
+					if (d && typeof d.html === 'string') {
+						$('.flowviewDashNoticeSlot').html(d.html);
+					}
+				});
+
 				cards.forEach(function(card) {
 					var wasExpanded = card.classList.contains('ccCardExpanded');
 					fetchCard(card.dataset.card, wasExpanded).then(function(html) {

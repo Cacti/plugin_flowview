@@ -1846,6 +1846,11 @@ function flowview_dashboard_card_ajax(): string {
 
 	$key = isset_request_var('card') ? (string) get_nfilter_request_var('card') : '';
 
+	// the notice of the gaps in the flows is refreshed with the cards, and is empty without a gap
+	if ($key === 'gaps') {
+		return (string) json_encode(['card' => $key, 'html' => flowview_dashboard_gap_notice()]);
+	}
+
 	if (!in_array($key, flowview_dashboard_available_cards(), true)) {
 		return (string) json_encode(['error' => __('Unknown card.', 'flowview')]);
 	}
@@ -1964,7 +1969,7 @@ function flowview_dashboard(): void {
 	print '<span class="flowviewDashSaveStatus" role="status" aria-live="polite" hidden></span>';
 	print '</div>';
 
-	print flowview_dashboard_gap_notice();
+	print '<div class="flowviewDashNoticeSlot">' . flowview_dashboard_gap_notice() . '</div>';
 
 	print '<div id="flowview_dashboard" class="ccGrid" data-page="flowview.php" data-reload="flowview.php?action=dashboard" data-core-timer="' . html_escape((string) json_encode(flowview_dashboard_core_timer())) . '">';
 

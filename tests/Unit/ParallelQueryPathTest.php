@@ -925,6 +925,17 @@ describe('a shard worker on a partition without flows, or whose scan fails', fun
 			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard')[1]['params'][0])->toBe('failed')
 			->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('could not scan plugin_flowview_raw_2024002 for Parallel Query 5');
 	});
+
+	it('does not keep a failed scan of the live partition for its other workers', function () use ($query, $shard) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 0, 'map_partition' => 'live')));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		parallel_database_child_runner(5, 2);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO parallel_database_query_shard_cache'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query_shard')[1]['params'][0])->toBe('failed');
+	});
 });
 
 describe('the rest of the partition bookkeeping', function () {

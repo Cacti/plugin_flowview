@@ -804,6 +804,28 @@ describe('the card chrome, layout and endpoints', function () {
 			->and($reply['html'])->toContain('ccCardExpanded');
 	});
 
+	it('refreshes the notice of the gaps in the flows with the cards', function () {
+		$GLOBALS['__test_csrf_valid'] = true;
+		$_SERVER['REQUEST_METHOD']    = 'POST';
+		$_REQUEST['card']             = 'gaps';
+
+		$at = fn (int $hour) => flowview_dashboard_partition_name(mktime(8, 0, 0, 6, 10, 2026) + $hour * 3600, true);
+
+		fv_dash_tables([$at(0) => fv_dash_table($at(0), 4), $at(1) => fv_dash_table($at(1), 0), $at(2) => fv_dash_table($at(2), 3)]);
+
+		$reply = json_decode(flowview_dashboard_card_ajax(), true);
+
+		expect($reply['card'])->toBe('gaps')->and($reply['html'])->toContain('flowviewDashNotice');
+
+		fv_dash_tables([$at(0) => fv_dash_table($at(0), 4)]);
+
+		// without a gap the notice is cleared, not left as it was
+		expect(json_decode(flowview_dashboard_card_ajax(), true))->toBe(['card' => 'gaps', 'html' => ''])
+			->and((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'))->toContain("card: 'gaps'")->toContain("$('.flowviewDashNoticeSlot').html(d.html)");
+
+		unset($_REQUEST['card']);
+	});
+
 	it('renders the Dashboard page with the cards of the layout', function () {
 		$GLOBALS['__test_user_settings']['flowview_dashboard_layout']  = json_encode(['order' => ['options'], 'expanded' => ['options' => true]]);
 		$GLOBALS['__test_user_settings']['flowview_dashboard_refresh'] = 60;
@@ -971,7 +993,7 @@ describe('the Dashboard following the Cacti theme', function () {
 		unset($GLOBALS['__test_theme']);
 
 		expect($html)->toContain('plugins/flowview/css/dashboard.css')->toContain('plugins/flowview/css/deepness.css')
-			->toMatch('/<div class="flowviewDash"><div class="ccToolbar">.*id="flowview_dashboard" class="ccGrid"/s');
+			->toMatch('/<div class="flowviewDash"><div class="ccToolbar">.*<div class="flowviewDashNoticeSlot"><\\/div>.*id="flowview_dashboard" class="ccGrid"/s');
 	});
 
 	// the themes Cacti develop publishes, include/themes/

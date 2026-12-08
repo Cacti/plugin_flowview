@@ -300,6 +300,25 @@ it('keeps accurate cached partitions and removes ones that changed or were dropp
 		->and($requests[0]['params'])->toBe(array(9));
 });
 
+it('removes a failed scan that was cached as false, even when its partition is unchanged', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', array(
+		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'failed_scan' => '1'),
+	));
+	plugin_test_queue_db_result('db_fetch_cell', 1);
+	plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'));
+
+	expect(flowview_invalidate_stale_shard_cache())->toBe(array('kept' => 0, 'removed' => 1))
+		->and(plugin_test_db_calls('db_fetch_assoc', 'FROM parallel_database_query_shard_cache')[0]['sql'])->toContain("results IN ('false', 'null') AS failed_scan")
+		->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache')[0]['params'])->toBe(array('aaa', 'plugin_flowview_raw_2024001', ''));
+});
+
+it('does not reuse a failed scan that was cached as false, but keeps a cached empty result', function () {
+	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00');
+
+	expect(flowview_shard_cache_is_current(array_merge($bounds, array('results' => 'false')), $bounds))->toBeFalse()
+		->and(flowview_shard_cache_is_current(array_merge($bounds, array('results' => '[]')), $bounds))->toBeTrue();
+});
+
 it('leaves finished requests alone when every cached partition is still accurate', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', array(
 		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'),
