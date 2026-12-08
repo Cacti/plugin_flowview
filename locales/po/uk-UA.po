@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-07 09:53-0500\n"
+"POT-Creation-Date: 2026-12-08 10:52-0500\n"
 "PO-Revision-Date: 2026-11-25 06:55+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Ukrainian\n"
@@ -16,6 +16,16 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: cli/materialize_queries.php
+#, php-format
+msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
+msgstr ""
+
+#: cli/materialize_queries.php includes/functions.php
+#, php-format
+msgid "Invalid IP address or CIDR in: %s"
+msgstr ""
 
 #: flowview.php
 msgid "Unable to find Raw Data for to Export"
@@ -1000,6 +1010,10 @@ msgstr "Фільтр видалено"
 #| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
 msgstr "Зміни в цьому фільтрі впливають на його кешовані результати, тому у фоновому режимі запущено його матеріалізацію. Перебіг виконання відображається на сторінці «Фільтри», а результати записуються до журналу Cacti."
+
+#: flowview_filters.php
+msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
+msgstr ""
 
 #: flowview_filters.php
 #, fuzzy, php-format
@@ -2333,6 +2347,24 @@ msgid "The collector statistics are not available until the FlowView upgrade has
 msgstr ""
 
 #: includes/dashboard.php
+#, php-format
+msgid "%s to %s"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "And %d older gap(s), listed in the Raw Partitions card"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Gaps in the Flows"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "No flows were stored for these times, so reports covering them are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.  Each gap is also logged in the Cacti log."
+msgstr ""
+
+#: includes/dashboard.php
 #, fuzzy
 #| msgid "Destination"
 msgid "Partition information"
@@ -2396,6 +2428,18 @@ msgstr ""
 #: includes/dashboard.php
 msgid "Size"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Authorization"
+msgid "Duration"
+msgstr "Авторизація"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Empty Partitions"
+msgstr "Розділи"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2501,6 +2545,12 @@ msgstr ""
 #| msgid "Required"
 msgid "Required: %d"
 msgstr "Необхідний"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "General Filters"
+msgid "Invalid IP filters"
+msgstr "Загальні фільтри"
 
 #: includes/dashboard.php
 msgid "Manage"
@@ -3069,6 +3119,18 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Source IP"
+msgid "Post NAT Source IP"
+msgstr "IP джерела після NAT"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Post-NAT Dest IP"
+msgid "Post NAT Destination IP"
+msgstr "IP призначення після NAT"
+
+#: includes/functions.php
 #, fuzzy, php-format
 #| msgid "Subnet Filter: %s is not a value CIDR format"
 msgid "Subnet Filter: %s is not a valid CIDR format"
@@ -3146,6 +3208,23 @@ msgstr "Тип обслуговування"
 #: includes/functions.php
 msgid "Bytes/Packet"
 msgstr "Байт/пакет"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "%s Days"
+msgstr "%d днів"
+
+#: includes/functions.php setup.php
+#, php-format
+msgid "%d Hours"
+msgstr "%d Годин"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "%d Hours"
+msgid "1 Hour"
+msgstr "%d Годин"
 
 #: includes/functions.php
 #, php-format
@@ -4318,11 +4397,6 @@ msgstr "Як довго FlowView повинен зберігати кешова�
 
 #: setup.php
 #, php-format
-msgid "%d Hours"
-msgstr "%d Годин"
-
-#: setup.php
-#, php-format
 msgid "%d Day"
 msgstr "%d день"
 
@@ -4357,38 +4431,6 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
-
-#: includes/functions.php
-#, fuzzy
-#| msgid "Post-NAT Source IP"
-msgid "Post NAT Source IP"
-msgstr "IP джерела після NAT"
-
-#: includes/functions.php
-#, fuzzy
-#| msgid "Post-NAT Dest IP"
-msgid "Post NAT Destination IP"
-msgstr "IP призначення після NAT"
-
-#: includes/dashboard.php
-#, fuzzy
-#| msgid "General Filters"
-msgid "Invalid IP filters"
-msgstr "Загальні фільтри"
-
-#: cli/materialize_queries.php includes/functions.php
-#, php-format
-msgid "Invalid IP address or CIDR in: %s"
-msgstr ""
-
-#: cli/materialize_queries.php
-#, php-format
-msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
-msgstr ""
-
-#: flowview_filters.php
-msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
-msgstr ""
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "Неприпустима IP-адреса джерела!<br>(Має бути у форматі '192.168.0.1')"
