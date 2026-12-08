@@ -566,8 +566,9 @@ if (!function_exists('set_request_var')) {
 }
 
 if (!function_exists('is_ipaddress')) {
+	// as Cacti 1.2.31 does, an IPv6 zone index is stripped before validating
 	function is_ipaddress($value) {
-		return filter_var($value, FILTER_VALIDATE_IP) !== false;
+		return filter_var(explode('%', (string) $value, 2)[0], FILTER_VALIDATE_IP) !== false;
 	}
 }
 

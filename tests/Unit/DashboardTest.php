@@ -537,7 +537,17 @@ describe('the Filters card', function () {
 		['sourceip', '192.0.2.1/33'], ['sourceip', '192.0.2.1/'],
 		['sourceip', '192.0.2.1/1.5'], ['sourceip', '192.0.2.1/24/1'],
 		['sourceip', 'invalid/24'], ['destip', '2001:db8::/999999999999999999999999'],
+		['sourceip', 'fe80::1%eth0'], ['destip', '-fe80::1%eth0/64'], ['postnatsourceip', '192.0.2.1%1'],
 	]);
+
+	it('refuses an IPv6 zone in a report, which no flow record has', function ($value) {
+		$params = [];
+
+		expect(get_ip_filter('', $params, $value, 'src_addr'))->toContain('1 = 0')
+			->and($params)->toBe([])
+			->and($GLOBALS['__test_messages'])->not->toBeEmpty()
+			->and(flowview_is_ipv6_filter_address(explode('/', ltrim($value, '-'), 2)))->toBeFalse();
+	})->with(['fe80::1%eth0', 'fe80::1%eth0/64', '-fe80::1%25']);
 
 	it('accepts valid IPv4 and IPv6 addresses, networks and exclusions', function () {
 		expect(flowview_filter_ip_errors([

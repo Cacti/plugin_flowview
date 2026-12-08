@@ -2862,7 +2862,8 @@ function flowview_filter_entries($value): array {
 function flowview_ip_filter_entry_is_valid(string $part): bool {
 	$parts = explode('/', $part, 2);
 
-	if (!is_ipaddress($parts[0])) {
+	// a flow record has no zone, which Cacti 1.2.31 is_ipaddress() accepts by removing it, but the query can not
+	if (strpos($part, '%') !== false || !is_ipaddress($parts[0])) {
 		return false;
 	}
 
