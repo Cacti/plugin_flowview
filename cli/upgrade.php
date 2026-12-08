@@ -173,6 +173,8 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to upgrade the shard cache schema');
 	}
 
+	flowview_shard_cache_remove_failed_scans();
+
 	if (!flowview_filter_state_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the enabled column to the Filters');
 	}

@@ -5063,6 +5063,53 @@ function flowview_shard_cache_schema_upgrade(): bool {
 }
 
 /**
+ * flowview_shard_cache_remove_failed_scans - Remove the scans that failed and
+ * were once cached as false or null, and the finished CLI requests (user 0)
+ * that may have been built from them.  Testing results reads every cached
+ * result in full, so it is done by the background upgrade rather than by
+ * each materialization.
+ *
+ * @return int The number of failed scans removed
+ */
+function flowview_shard_cache_remove_failed_scans(): int {
+	if (!flowview_db_table_exists('parallel_database_query_shard_cache', false)) {
+		return 0;
+	}
+
+	$failed = flowview_db_fetch_assoc_prepared('SELECT md5sum, map_table, map_partition
+		FROM parallel_database_query_shard_cache
+		WHERE results IN (?, ?)',
+		['false', 'null']);
+
+	if (!cacti_sizeof($failed)) {
+		return 0;
+	}
+
+	// removed by key, so the cache is not locked while every result is read
+	foreach ($failed as $entry) {
+		flowview_db_execute_prepared('DELETE FROM parallel_database_query_shard_cache
+			WHERE md5sum = ?
+			AND map_table = ?
+			AND map_partition = ?',
+			[$entry['md5sum'], $entry['map_table'], $entry['map_partition']]);
+	}
+
+	$requests = flowview_db_fetch_assoc_prepared('SELECT id
+		FROM parallel_database_query
+		WHERE user_id = 0
+		AND status = ?',
+		['complete']);
+
+	foreach ($requests as $request) {
+		parallel_database_query_cleanup($request['id'], true);
+	}
+
+	cacti_log(sprintf('Removed %d failed scan(s) from the parallel_database_query_shard_cache table, so their partitions are scanned again.', cacti_sizeof($failed)), true, 'FLOWVIEW');
+
+	return cacti_sizeof($failed);
+}
+
+/**
  * flowview_filter_state_schema_upgrade - Give the Filters the enabled column
  * that the Enable and Disable actions of the Filters page set.  The Filters
  * saved before it are enabled.  The table is left as it is when it does not
@@ -5098,14 +5145,15 @@ function flowview_filter_state_schema_upgrade(): bool {
  * An empty partition has no bounds.  What is cached for it is current while
  * the partition is still empty, and the cache kept it as empty.
  *
- * @param array $cached  The min_date and max_date stored with the cached shard
+ * @param array $cached  The min_date and max_date stored with the cached shard,
+ *                       and its results as stored or decoded, when given
  * @param array $current The min_date and max_date the partition reports now
  *
  * @return bool
  */
 function flowview_shard_cache_is_current(array $cached, array $current): bool {
-	// a failed scan was once cached as false, which is no result of the partition at all
-	if (array_key_exists('results', $cached) && !is_array(json_decode((string) $cached['results'], true))) {
+	// a failed scan was once cached as false, which is no result of the partition at all; the caller may have decoded the results already
+	if (array_key_exists('results', $cached) && !is_array(is_string($cached['results']) ? json_decode($cached['results'], true) : $cached['results'])) {
 		return false;
 	}
 
@@ -5159,8 +5207,9 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 	$removed   = 0;
 	$current   = [];
 	$signature = flowview_shard_cache_has_signature();
-	// a failed scan was once cached as false, so it is told apart without reading the results
-	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '') . ", results IN ('false', 'null') AS failed_scan";
+	// any expression on results, even one guarded by LENGTH(), makes InnoDB read every cached result in full, so it is not selected
+	// a failed scan once cached as false is removed by the upgrade, see flowview_shard_cache_remove_failed_scans(), and is never reused
+	$columns   = 'md5sum, map_table, map_partition, min_date, max_date' . ($signature ? ', max_sequence, row_count' : '');
 
 	if (cacti_sizeof($only)) {
 		$cache = flowview_db_fetch_assoc_prepared('SELECT ' . $columns . '
@@ -5188,7 +5237,7 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 				}
 			}
 
-			if (empty($entry['failed_scan']) && cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
+			if (cacti_sizeof($current[$table]) && flowview_shard_cache_is_current($entry, $current[$table])) {
 				$kept++;
 
 				continue;
@@ -7978,6 +8027,12 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 					]
 				);
 
+				// decoded once, for the check below and the cache hit; anything but an array is no result of the partition
+				if (cacti_sizeof($exists)) {
+					$decoded           = json_decode($exists['results'], true);
+					$exists['results'] = is_array($decoded) ? $decoded : false;
+				}
+
 				if (cacti_sizeof($exists) && !flowview_shard_cache_is_current($exists, $signature)) {
 					cacti_log("FLOWVIEW: Cached shard of {$shard['map_table']} is out of date, as flows were added since, scanning it again", false, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
@@ -8018,6 +8073,11 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 							$shard['map_partition']
 						]
 					) : [];
+
+					if (cacti_sizeof($exists)) {
+						$decoded           = json_decode($exists['results'], true);
+						$exists['results'] = is_array($decoded) ? $decoded : false;
+					}
 
 					// what the other request cached is out of date, so it is removed, as the scan below takes its place
 					if (cacti_sizeof($exists) && !flowview_shard_cache_is_current($exists, $signature)) {
@@ -8068,7 +8128,7 @@ function parallel_database_child_runner($query_id, $shard_id): void {
 					WHERE id = ?',
 					[$query_id]);
 
-				$results = json_decode($exists['results'], true);
+				$results = $exists['results'];
 			}
 
 			if ($live_locked) {
