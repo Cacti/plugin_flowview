@@ -92,6 +92,9 @@ if (date('z', $last) != date('z', time())) {
 	$maint = true;
 }
 
+/* the Send Intervals of Schedules saved when a week was 5 days, before they are queued */
+flowview_schedule_correct_intervals();
+
 $queued_reports = array_rekey(
 	db_fetch_assoc('SELECT rq.source_id
  		FROM reports_queued AS rq
@@ -109,15 +112,15 @@ if (cacti_sizeof($queued_reports)) {
 
 $sql_params[] = $t;
 
-/* a Schedule whose Filter is disabled is not queued, it would only be skipped; until the upgrade adds the column every Filter is enabled */
+/* a Schedule whose Filter is gone or disabled is not queued, it would only be skipped; until the upgrade adds the column every Filter is enabled */
 $filter_enabled = flowview_filter_enabled_sql('fq');
 
 $schedules = flowview_db_fetch_assoc_prepared("SELECT fs.*
 	FROM plugin_flowview_schedules AS fs
-	LEFT JOIN plugin_flowview_queries AS fq
+	INNER JOIN plugin_flowview_queries AS fq
 	ON fq.id = fs.query_id
 	WHERE fs.enabled = 'on'
-	" . ($filter_enabled != '' ? "AND (fq.id IS NULL OR $filter_enabled)" : '') . "
+	" . ($filter_enabled != '' ? "AND $filter_enabled" : '') . "
 	$sql_where
 	AND (? - fs.sendinterval > fs.lastsent)",
 	$sql_params);

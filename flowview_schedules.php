@@ -478,6 +478,16 @@ function save_schedules(): void {
 		raise_message('notify_failed', __('You must specify Emails, a Notification List or both!', 'flowview'), MESSAGE_LEVEL_ERROR);
 	}
 
+	// a Schedule without a Filter could never be sent
+	if (!flowview_db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM plugin_flowview_queries
+		WHERE id = ?',
+		[(int) $save['query_id']])) {
+		$_SESSION['sess_error_fields']['query_id'] = 'query_id';
+
+		raise_message('sched_filter', __('You must select a Filter for the Schedule!', 'flowview'), MESSAGE_LEVEL_ERROR);
+	}
+
 	$t = time();
 	$i = (int) $save['sendinterval'];
 
@@ -1018,7 +1028,10 @@ function show_schedules(): void {
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$results = flowview_db_fetch_assoc("SELECT pfs.*, pfq.name
+	// the Filter's own enabled, as the runner skips a Schedule of a disabled Filter; before the upgrade adds it every Filter is enabled
+	$filter_enabled = flowview_db_column_exists('plugin_flowview_queries', 'enabled', false) ? 'pfq.enabled' : "'on'";
+
+	$results = flowview_db_fetch_assoc("SELECT pfs.*, pfq.name, pfq.id AS filter_id, $filter_enabled AS filter_enabled
 		FROM plugin_flowview_schedules AS pfs
 		LEFT JOIN plugin_flowview_queries AS pfq
 		ON pfs.query_id = pfq.id
@@ -1049,6 +1062,11 @@ function show_schedules(): void {
 			'display' => __('Filter Name', 'flowview'),
 			'sort' => 'ASC'
 		),
+		'enabled' => array(
+			'display' => __('Status', 'flowview'),
+			'tip' => __('Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists.', 'flowview'),
+			'sort' => 'ASC'
+		),
 		'sendinterval' => array(
 			'display' => __('Interval', 'flowview'),
 			'sort' => 'ASC'
@@ -1069,12 +1087,6 @@ function show_schedules(): void {
 			'display' => __('Logged Sends', 'flowview'),
 			'align' => 'right',
 			'sort' => 'DESC'
-		),
-		'enabled' => array(
-			'display' => __('Status', 'flowview'),
-			'align' => 'right',
-			'tip' => __('Stale is a Schedule that is enabled, but was not sent when it was due.', 'flowview'),
-			'sort' => 'ASC'
 		)
 	);
 
@@ -1100,8 +1112,15 @@ function show_schedules(): void {
 			form_alternate_row('line' . $row['id'], true);
 
 			form_selectable_cell('<a class="linkEditMain" href="' . html_escape('flowview_schedules.php?tab=general&action=edit&id=' . $row['id']) . '">' . html_escape($row['title']) . '</a>', $row['id']);
-			form_selectable_cell(html_escape($row['name']), $row['id']);
-			form_selectable_cell($sendinterval_arr[$row['sendinterval']] ?? __('%s Seconds', number_format_i18n($row['sendinterval'], 0), 'flowview'), $row['id']);
+
+			if (empty($row['filter_id'])) {
+				form_selectable_cell('<span class="ccPill ccPill--down" title="' . __esc('Filter %s no longer exists.  Edit the Schedule to choose another Filter.', $row['query_id'], 'flowview') . '">' . __esc('Filter Missing', 'flowview') . '</span>', $row['id']);
+			} else {
+				form_selectable_cell(html_escape($row['name']), $row['id']);
+			}
+
+			form_selectable_cell(flowview_schedule_status_pill($row, $now), $row['id']);
+			form_selectable_cell(html_escape(flowview_schedule_interval_label((int) $row['sendinterval'], $sendinterval_arr)), $row['id']);
 			form_selectable_cell($row['start'], $row['id']);
 			form_selectable_cell(date('Y-m-d H:i:00', $row['lastsent']+$row['sendinterval']), $row['id']);
 			form_selectable_cell(html_escape($row['email']), $row['id']);
@@ -1112,8 +1131,7 @@ function show_schedules(): void {
 				form_selectable_cell('-', $row['id'], '', 'right');
 			}
 
-			form_selectable_cell(flowview_schedule_status_pill($row, $now), $row['id'], '', 'right');
-			form_checkbox_cell($row['name'], $row['id']);
+			form_checkbox_cell($row['title'], $row['id']);
 
 			form_end_row();
 		}

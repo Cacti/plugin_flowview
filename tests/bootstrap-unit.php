@@ -535,6 +535,13 @@ if (!function_exists('raise_message')) {
 	}
 }
 
+// the levels of raise_message(), as include/global_constants.php has them
+foreach (['MESSAGE_LEVEL_NONE' => 0, 'MESSAGE_LEVEL_INFO' => 1, 'MESSAGE_LEVEL_WARN' => 2, 'MESSAGE_LEVEL_ERROR' => 3] as $level => $value) {
+	if (!defined($level)) {
+		define($level, $value);
+	}
+}
+
 if (!function_exists('get_request_var')) {
 	function get_request_var($name, $default = '') {
 		return isset($_REQUEST[$name]) ? $_REQUEST[$name] : $default;

@@ -203,6 +203,17 @@ describe('saving a Filter from its editor', function () {
 		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_materialize_queue')[0]['params'])->toBe(array(4));
 	});
 
+	it('keeps a Filter a Scheduled Report sends, and its Schedules', function () {
+		$_REQUEST['query'] = '4';
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => 4, 'title' => 'Nightly')));
+
+		expect(fn () => flowview_delete_filter())->toThrow(FlowviewTestExit::class);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM'))->toBeEmpty()
+			->and($GLOBALS['__test_messages'][0][1])->toContain('as a Scheduled Report sends it');
+	});
+
 	it('saves the timespan that is picked in the editor', function () {
 		unset($_REQUEST['timespan']);
 		$_REQUEST['predefined_timespan'] = '5';

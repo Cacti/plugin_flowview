@@ -136,15 +136,28 @@ function actions_filters(): void {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') {
+				// a Filter a Schedule sends is kept, as the Schedule could not be sent without it
+				$used    = flowview_filter_schedules($selected_items);
+				$deleted = [];
+
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
+					if (isset($used[(int) $selected_items[$i]])) {
+						continue;
+					}
+
 					flowview_db_execute_prepared('DELETE FROM plugin_flowview_queries WHERE id = ?', [$selected_items[$i]]);
 
-					// as when a single Filter is deleted, its Schedules go with it
-					flowview_db_execute_prepared('DELETE FROM plugin_flowview_schedules WHERE query_id = ?', [$selected_items[$i]]);
+					$deleted[] = $selected_items[$i];
+				}
+
+				if (cacti_sizeof($used)) {
+					raise_message('flowview_filter_in_use', __('%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first.', cacti_sizeof($used), 'flowview'), MESSAGE_LEVEL_WARN);
 				}
 
 				// a run working on one of them sees its queue row is gone and stops
-				flowview_materialize_forget($selected_items);
+				if (cacti_sizeof($deleted)) {
+					flowview_materialize_forget($deleted);
+				}
 			} elseif (get_nfilter_request_var('drp_action') == '3') {
 				for ($i=0; $i<cacti_count($selected_items); $i++) {
 					flowview_db_execute_prepared("UPDATE plugin_flowview_queries SET enabled='' WHERE id = ?", [$selected_items[$i]]);
@@ -211,6 +224,8 @@ function actions_filters(): void {
 
 	/* setup some variables */
 	$filter_list = '';
+	$in_use      = '';
+	$checked     = [];
 
 	/* loop through each of the devices selected on the previous page and get more info about them */
 	foreach($_POST as $var => $val) {
@@ -219,9 +234,22 @@ function actions_filters(): void {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			$filter_list .= '<li>' . html_escape(flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_queries
-				WHERE id = ?', [$matches[1]])) . '</li>';
-			$filter_array[] = $matches[1];
+			$checked[] = (int) $matches[1];
+		}
+	}
+
+	// a Filter a Schedule sends can not be deleted, so it is named apart and left out
+	$used = get_nfilter_request_var('drp_action') == '1' ? flowview_filter_schedules($checked) : [];
+
+	foreach ($checked as $id) {
+		$name = html_escape((string) flowview_db_fetch_cell_prepared('SELECT name FROM plugin_flowview_queries
+			WHERE id = ?', [$id]));
+
+		if (isset($used[$id])) {
+			$in_use .= '<li>' . $name . ' (' . html_escape(implode(', ', $used[$id])) . ')</li>';
+		} else {
+			$filter_list .= '<li>' . $name . '</li>';
+			$filter_array[] = $id;
 		}
 	}
 
@@ -232,12 +260,23 @@ function actions_filters(): void {
 	html_start_box($sched_actions[get_nfilter_request_var('drp_action')], '60%', false, 3, 'center', '');
 
 	if (get_nfilter_request_var('drp_action') == '1') { /* Delete */
-		print "<tr>
-			<td colspan='2' class='textArea'>
-				<p>" . __('Click \'Continue\' to delete the following Filter(s) and all matching Filter.', 'flowview') . "</p>
-				<ul>$filter_list</ul>
-			</td>
-		</tr>";
+		if ($filter_list != '') {
+			print "<tr>
+				<td colspan='2' class='textArea'>
+					<p>" . __('Click \'Continue\' to delete the following Filter(s).', 'flowview') . "</p>
+					<ul>$filter_list</ul>
+				</td>
+			</tr>";
+		}
+
+		if ($in_use != '') {
+			print "<tr>
+				<td colspan='2' class='textArea'>
+					<p><span class='textError'>" . __('The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first.', 'flowview') . "</span></p>
+					<ul>$in_use</ul>
+				</td>
+			</tr>";
+		}
 	} elseif (get_nfilter_request_var('drp_action') == '3') { /* Disable */
 		print "<tr>
 			<td colspan='2' class='textArea'>
@@ -269,7 +308,11 @@ function actions_filters(): void {
 	}
 
 	if (!isset($filter_array)) {
-		print "<tr><td><span class='textError'>" . __('You must select at least one Filter.', 'flowview') . "</span></td></tr>\n";
+		// the Filters chosen to delete are all in use, which is said above
+		if ($in_use == '') {
+			print "<tr><td><span class='textError'>" . __('You must select at least one Filter.', 'flowview') . "</span></td></tr>\n";
+		}
+
 		$save_html = '';
 	} else {
 		$save_html = "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'>" . __esc('Continue', 'flowview') . '</button>';

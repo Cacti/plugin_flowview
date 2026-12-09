@@ -1116,22 +1116,27 @@ function flowview_seed_filter_request_vars(array $filter): void {
 }
 
 /**
+ * Deletes a saved flow query filter, refusing to while a Scheduled Report
+ * sends it.
+ *
  * @return void
  */
 function flowview_delete_filter(): void {
 	global $config;
 
-	flowview_db_execute_prepared('DELETE FROM plugin_flowview_queries
-		WHERE id = ?',
-		array(get_filter_request_var('query')));
+	$query = (int) get_filter_request_var('query');
 
-	flowview_db_execute_prepared('DELETE FROM plugin_flowview_schedules
-		WHERE query_id = ?',
-		array(get_filter_request_var('query')));
+	if (cacti_sizeof(flowview_filter_schedules([$query]))) {
+		raise_message('flow_delete', __('Unable to Delete the Flow Filter, as a Scheduled Report sends it.', 'flowview'), MESSAGE_LEVEL_WARN);
+	} else {
+		flowview_db_execute_prepared('DELETE FROM plugin_flowview_queries
+			WHERE id = ?',
+			[$query]);
 
-	flowview_materialize_forget([(int) get_filter_request_var('query')]);
+		flowview_materialize_forget([$query]);
 
-	raise_message('flow_deleted');
+		raise_message('flow_deleted');
+	}
 
 	header('Location: flowview.php?header=false');
 	flowview_exit();
@@ -2584,8 +2589,13 @@ function flowview_dashboard_cache_set(string $name, mixed $data, int $now): bool
 function flowview_schedule_status_pill(array $schedule, int $now): string {
 	$next = (int) $schedule['lastsent'] + (int) $schedule['sendinterval'];
 
-	if (($schedule['enabled'] ?? '') != 'on') {
+	// the runner skips a Schedule whose Filter is gone or disabled, see plugin_flowview_run_schedule()
+	if (array_key_exists('filter_id', $schedule) && empty($schedule['filter_id'])) {
+		[$text, $severity, $title] = [__('Error', 'flowview'), 'down', __('Its Filter no longer exists, so it is not sent.  Choose another Filter for it.', 'flowview')];
+	} elseif (($schedule['enabled'] ?? '') != 'on') {
 		[$text, $severity, $title] = [__('Disabled', 'flowview'), 'none', __('This Schedule is not sent until it is enabled.', 'flowview')];
+	} elseif (array_key_exists('filter_enabled', $schedule) && ($schedule['filter_enabled'] ?? 'on') != 'on') {
+		[$text, $severity, $title] = [__('Filter Disabled', 'flowview'), 'warn', __('Its Filter is disabled, so it is not sent until the Filter is enabled.', 'flowview')];
 	} elseif ($now - $next > 900) {
 		[$text, $severity, $title] = [__('Stale', 'flowview'), 'warn', __('It was due at %s but was not sent.  Check that the Cacti poller is running FlowView.', date('Y-m-d H:i', $next), 'flowview')];
 	} else {
@@ -2593,6 +2603,109 @@ function flowview_schedule_status_pill(array $schedule, int $now): string {
 	}
 
 	return '<span class="ccPill ccPill--' . $severity . '" title="' . html_escape($title) . '">' . html_escape($text) . '</span>';
+}
+
+/**
+ * The name of a Schedule's Send Interval: the one it is offered under, or
+ * for any other, such as one saved before the intervals were corrected, in
+ * the largest whole unit it is a number of.
+ *
+ * @param int                $seconds
+ * @param array<int, string> $intervals The intervals offered, see $sendinterval_arr
+ *
+ * @return string
+ */
+function flowview_schedule_interval_label(int $seconds, array $intervals): string {
+	if (isset($intervals[$seconds])) {
+		return $intervals[$seconds];
+	}
+
+	foreach ([604800 => 'Weeks', 86400 => 'Days', 3600 => 'Hours', 60 => 'Minutes'] as $unit => $name) {
+		if ($seconds >= $unit && $seconds % $unit === 0) {
+			$count = $seconds / $unit;
+
+			switch ($name) {
+				case 'Weeks':
+					return $count === 1 ? __('Every Week', 'flowview') : __('Every %d Weeks', $count, 'flowview');
+				case 'Days':
+					return $count === 1 ? __('Every Day', 'flowview') : __('Every %d Days', $count, 'flowview');
+				case 'Hours':
+					return $count === 1 ? __('Every Hour', 'flowview') : __('Every %d Hours', $count, 'flowview');
+				default:
+					return __('Every %d Minutes', $count, 'flowview');
+			}
+		}
+	}
+
+	return __('Every %s Seconds', number_format_i18n($seconds, 0), 'flowview');
+}
+
+/**
+ * Correct the Send Intervals of the Schedules saved when the week, two week
+ * and month intervals were 5, 10 and 20 days, keeping each one's next send
+ * where it is.  Cheap and a no-op once done, so it runs with every poller
+ * run, as an install upgraded before the correction was added never ran it.
+ *
+ * @return int The Schedules corrected
+ */
+function flowview_schedule_correct_intervals(): int {
+	$interval_map = [
+		432000  => 604800,
+		864000  => 1209600,
+		1728000 => 2592000,
+	];
+
+	$short = flowview_db_fetch_assoc('SELECT id, sendinterval, lastsent
+		FROM plugin_flowview_schedules
+		WHERE sendinterval IN (' . implode(', ', array_keys($interval_map)) . ')', false);
+
+	if (!is_array($short) || !cacti_sizeof($short)) {
+		return 0;
+	}
+
+	cacti_log('Correcting the Week, 2 Week and Month Send Intervals in the plugin_flowview_schedules table.', true, 'FLOWVIEW');
+
+	foreach ($short as $schedule) {
+		$old = (int) $schedule['sendinterval'];
+		$new = $interval_map[$old];
+
+		flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
+			SET sendinterval = ?, lastsent = ?
+			WHERE id = ?',
+			[$new, flowview_schedule_rebase_lastsent((int) $schedule['lastsent'], $old, $new), $schedule['id']]);
+	}
+
+	return cacti_sizeof($short);
+}
+
+/**
+ * The Schedules that send each of some Filters, which may not be deleted
+ * while they do.
+ *
+ * @param array<mixed> $filter_ids
+ *
+ * @return array<int, string[]> The titles of the Schedules, by Filter
+ */
+function flowview_filter_schedules(array $filter_ids): array {
+	$filter_ids = array_values(array_unique(array_map('intval', $filter_ids)));
+
+	if (!cacti_sizeof($filter_ids)) {
+		return [];
+	}
+
+	$rows = flowview_db_fetch_assoc_prepared('SELECT query_id, title
+		FROM plugin_flowview_schedules
+		WHERE query_id IN (' . implode(', ', array_fill(0, cacti_sizeof($filter_ids), '?')) . ')
+		ORDER BY title',
+		$filter_ids);
+
+	$used = [];
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		$used[(int) $row['query_id']][] = (string) $row['title'];
+	}
+
+	return $used;
 }
 
 /**
