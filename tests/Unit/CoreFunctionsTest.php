@@ -3233,6 +3233,41 @@ describe('finding the gaps in the flows', function () {
 			->and($GLOBALS['__test_cacti_log'][0])->toContain('2 older gap(s)');
 	});
 
+	it('keeps when the poller found each gap, the newest only, and not again once logged', function () use ($base, $at) {
+		$counts = [$at(0) => 10, $at(1) => 0, $at(2) => 12];
+		$before = time();
+
+		flowview_log_data_gaps($counts);
+
+		$found = flowview_data_gap_found();
+		$key   = ($base + 3600) . ':' . ($base + 2 * 3600);
+
+		expect(array_keys($found))->toBe([$key])
+			->and($found[$key])->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual(time());
+
+		// a gap found earlier keeps its time
+		$GLOBALS['__test_config']['flowview_data_gap_found']  = json_encode([$key => 5, 'junk' => 'x']);
+		$GLOBALS['__test_config']['flowview_data_gap_logged'] = 0;
+
+		flowview_log_data_gaps($counts);
+
+		expect(flowview_data_gap_found())->toBe([$key => 5]);
+
+		$counts                                               = [];
+		$GLOBALS['__test_config']['flowview_data_gap_logged'] = 0;
+
+		for ($hour = 0; $hour <= 2 * (FLOWVIEW_DATA_GAP_FOUND_MAX + 5); $hour += 2) {
+			$counts[$at($hour)] = 1;
+		}
+
+		flowview_log_data_gaps($counts);
+
+		$found = flowview_data_gap_found();
+
+		expect($found)->toHaveCount(FLOWVIEW_DATA_GAP_FOUND_MAX)
+			->and(array_key_first($found))->toBe(($base + (2 * (FLOWVIEW_DATA_GAP_FOUND_MAX + 5) - 1) * 3600) . ':' . ($base + 2 * (FLOWVIEW_DATA_GAP_FOUND_MAX + 5) * 3600));
+	});
+
 	it('reads the estimates from information_schema when it is not given them', function () use ($at) {
 		plugin_test_queue_db_result('db_fetch_assoc', array(array('name' => $at(0), 'rows' => '40'), array('name' => 'plugin_flowview_queries', 'rows' => '3')));
 

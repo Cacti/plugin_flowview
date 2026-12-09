@@ -5,6 +5,11 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* feature: An Events card on the Dashboard, which can be removed and added back like any card, replaces the notice of the gaps in the flows above the cards: it lists each gap in the flows with when the poller found it, now kept as each gap is logged, and, for those who may read the Cacti log, the FlowView errors and warnings it logged in the last day, read in the timezone Cacti logs in, each message once with how often and when it was first and last seen; when only part of the day could be read from the end of a large log, the card says so
+* issue: Lay the Dashboard cards out on the 8 columns their widths are given in, where the grid had 4 and half width cards such as Database Storage, Raw Partitions and Table Sizes came out at odd widths; order the default layout so the half width cards pair up, and give the table columns room
+* issue: Stop the "show more" fade of a Dashboard card washing out the last row of a table that is not clipped, and leave more room under it
+* issue: Group the left aligned columns of the Templates card, and of a template's fields, before the right aligned ones, where a number ran into the text beside it
+* feature: Rename the Cisco Apps (NBAR) tab to Application Usage, and offer it only once an application is tracked
 * issue: Check the cached partitions before a materialization without reading their cached results, which every run read in full to find a scan that failed and was once cached as false; the upgrade removes those failed scans instead, and a shard worker decodes a cached result once (#394)
 * issue: Refuse an IP Filter entry with an IPv6 zone, such as fe80::1%eth0, which Cacti 1.2.31 accepts as an address but a report can not query, as a flow record has no zone (#395)
 * issue: Keep the Listener Templates tab on the tab when its Go button is pressed, where the filter form was also submitted and returned to the Listeners list; right align the Bind Address header on the Listeners list to match its data; and refresh the Databases, DNS Cache and Routes tabs once, not twice, when their Go button is pressed

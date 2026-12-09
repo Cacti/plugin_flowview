@@ -31,6 +31,33 @@ if (!function_exists('get_selected_theme')) {
 	}
 }
 
+// Cacti's log file and timezone switches, as lib/functions.php has them from 1.2.19
+if (!function_exists('cacti_log_file')) {
+	function cacti_log_file() {
+		return read_config_option('path_cactilog');
+	}
+}
+
+if (!function_exists('cacti_system_zone_set')) {
+	function cacti_system_zone_set() {
+		$GLOBALS['__test_zone_calls'][] = 'system';
+
+		if (isset($GLOBALS['__test_system_tz'])) {
+			date_default_timezone_set($GLOBALS['__test_system_tz']);
+		}
+	}
+}
+
+if (!function_exists('cacti_browser_zone_set')) {
+	function cacti_browser_zone_set() {
+		$GLOBALS['__test_zone_calls'][] = 'browser';
+
+		if (isset($GLOBALS['__test_browser_tz'])) {
+			date_default_timezone_set($GLOBALS['__test_browser_tz']);
+		}
+	}
+}
+
 beforeAll(function () {
 	require_once dirname(__DIR__, 2) . '/setup.php';
 	require_once dirname(__DIR__, 2) . '/includes/dashboard.php';
@@ -612,6 +639,9 @@ describe('the Templates and Exporter Options cards', function () {
 
 		expect($card['state'])->toBe('warn')
 			->and($card['body'])->toContain('Not Supported')->toContain('<details><summary>2</summary>')->toContain('sourceIPv4Address')->toContain('5951')
+			// the left aligned columns first, then the right aligned ones, in the card and in a template's fields
+			->and($card['body'])->toMatch('/>Exporter<.*>Type<.*>Supported<.*>Application<.*>Domain<.*>Template<.*>Fields<.*>Updated</s')
+			->and($card['body'])->toMatch('/>Name<.*>Supported<.*>Field ID<.*>Enterprise<.*>Length</s')
 			->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->not->toContain('domain_id')
 			->and($GLOBALS['flow_fieldids'])->toBeArray();
 
@@ -728,7 +758,12 @@ describe('the card chrome, layout and endpoints', function () {
 
 		expect(flowview_dashboard_layout()['order'])->toBe(flowview_dashboard_available_cards());
 
+		// a layout saved before the Events card shows it first, until a save knows of it
 		$GLOBALS['__test_user_settings']['flowview_dashboard_layout'] = json_encode(['order' => ['storage']]);
+
+		expect(flowview_dashboard_layout())->toBe(['order' => ['events', 'storage'], 'expanded' => []]);
+
+		$GLOBALS['__test_user_settings']['flowview_dashboard_layout'] = json_encode(['order' => ['storage'], 'known' => flowview_dashboard_available_cards()]);
 
 		expect(flowview_dashboard_layout())->toBe(['order' => ['storage'], 'expanded' => []]);
 	});
@@ -748,7 +783,7 @@ describe('the card chrome, layout and endpoints', function () {
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
 		expect(json_decode(flowview_dashboard_layout_save(), true))->toBe(['ok' => true])
-			->and($GLOBALS['__test_user_settings']['flowview_dashboard_layout'])->toBe('{"order":["tables"],"expanded":{"tables":true}}');
+			->and(json_decode($GLOBALS['__test_user_settings']['flowview_dashboard_layout'], true))->toBe(['order' => ['tables'], 'expanded' => ['tables' => true], 'known' => flowview_dashboard_available_cards()]);
 
 		$_REQUEST['layout'] = str_repeat('x', 4097);
 
@@ -758,7 +793,7 @@ describe('the card chrome, layout and endpoints', function () {
 
 		flowview_dashboard_layout_save();
 
-		expect($GLOBALS['__test_user_settings']['flowview_dashboard_layout'])->toBe('{"order":[],"expanded":[]}');
+		expect(json_decode($GLOBALS['__test_user_settings']['flowview_dashboard_layout'], true))->toMatchArray(['order' => [], 'expanded' => []]);
 	});
 
 	it('saves only an offered refresh interval', function () {
@@ -812,30 +847,6 @@ describe('the card chrome, layout and endpoints', function () {
 
 		expect($reply['card'])->toBe('options')
 			->and($reply['html'])->toContain('ccCardExpanded');
-	});
-
-	it('refreshes the notice of the gaps in the flows with the cards', function () {
-		$GLOBALS['__test_csrf_valid'] = true;
-		$_SERVER['REQUEST_METHOD']    = 'POST';
-		$_REQUEST['card']             = 'gaps';
-
-		$at = fn (int $hour) => flowview_dashboard_partition_name(mktime(8, 0, 0, 6, 10, 2026) + $hour * 3600, true);
-
-		fv_dash_tables([$at(0) => fv_dash_table($at(0), 4), $at(1) => fv_dash_table($at(1), 0), $at(2) => fv_dash_table($at(2), 3)]);
-
-		$reply = json_decode(flowview_dashboard_card_ajax(), true);
-
-		expect($reply['card'])->toBe('gaps')->and($reply['html'])->toContain('flowviewDashNotice');
-
-		fv_dash_tables([$at(0) => fv_dash_table($at(0), 4)]);
-
-		// without a gap the notice is cleared, not left as it was
-		expect(json_decode(flowview_dashboard_card_ajax(), true))->toBe(['card' => 'gaps', 'html' => ''])
-			->and((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'))->toContain("card: 'gaps'")->toContain("$('.flowviewDashNoticeSlot').html(d.html)")
-			// refreshed before the guard that returns when the layout has no cards
-			->and(strpos((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'), "card: 'gaps'"))->toBeLessThan(strpos((string) file_get_contents(dirname(__DIR__, 2) . '/js/flowview_dashboard.js'), 'if (!pending) {'));
-
-		unset($_REQUEST['card']);
 	});
 
 	it('renders the Dashboard page with the cards of the layout', function () {
@@ -913,15 +924,50 @@ describe('the Dashboard page timer', function () {
 
 describe('the Dashboard section', function () {
 	it('puts the Dashboard tab first', function () {
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_nbar_hours');
+		plugin_test_queue_db_result('db_fetch_cell', '1');
+
 		ob_start();
 		fv_section_navigation('dashboard');
 		$html = ob_get_clean();
 
 		expect($html)->toContain('<li><a class="selected" aria-current="page" href="flowview.php?action=dashboard">Dashboard</a></li>')
 			->and(strpos($html, 'Dashboard'))->toBeLessThan(strpos($html, 'Flow Reports'))
-			->and(strpos($html, 'Flow Reports'))->toBeLessThan(strpos($html, 'Cisco Apps'));
+			->and(strpos($html, 'Flow Reports'))->toBeLessThan((int) strpos($html, 'Application Usage'))
+			->and($html)->not->toContain('Cisco Apps');
 
 		expect(fv_section_url('dashboard'))->toBe('flowview.php?action=dashboard');
+	});
+
+	it('offers Application Usage only while applications are tracked, or while it is shown', function () {
+		$tab = function (string $selected): string {
+			ob_start();
+			fv_section_navigation($selected);
+
+			return (string) ob_get_clean();
+		};
+
+		// no hour with an application, and no template that carries one
+		$GLOBALS['__test_columns']['plugin_flowview_device_templates']['has_app'] = true;
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_nbar_hours');
+		plugin_test_queue_db_result('db_fetch_cell', '');
+		plugin_test_queue_db_result('db_fetch_cell', '');
+
+		expect($tab('flows'))->not->toContain('Application Usage')
+			->and($tab('nbar'))->toContain('aria-current="page"')->toContain('Application Usage');
+
+		// an exporter sends an application template, before any flow with one is stored
+		plugin_test_queue_db_result('db_fetch_cell', '');
+		plugin_test_queue_db_result('db_fetch_cell', '1');
+
+		expect($tab('flows'))->toContain('Application Usage')
+			->and(plugin_test_db_calls('db_fetch_cell', 'has_app = 1'))->not->toBeEmpty();
+
+		// before the upgrade, without the tables or the column
+		unset($GLOBALS['__test_columns']['plugin_flowview_device_templates']);
+		plugin_test_queue_db_result('db_fetch_cell', '');
+
+		expect(fv_section_apps_tracked())->toBeFalse();
 	});
 
 	it('opens the Dashboard on a bare entry, and restores a report section for action=view', function () {
@@ -942,11 +988,19 @@ describe('the Dashboard section', function () {
 	});
 });
 
-describe('the gaps in the flows on the Dashboard', function () {
+describe('the Events card', function () {
 	$base = mktime(8, 0, 0, 6, 10, 2026);
 	$at   = fn (int $hour) => flowview_dashboard_partition_name($base + $hour * 3600, true);
 
-	it('warns of a gap above the cards, whatever cards are shown, and lists it on the Raw Partitions card', function () use ($base, $at) {
+	$log = function (array $lines): string {
+		$file = tempnam(sys_get_temp_dir(), 'fvlog');
+
+		file_put_contents($file, implode("\n", $lines) . "\n");
+
+		return $file;
+	};
+
+	it('lists a gap in the flows as an event, with when the poller found it, and it on the Raw Partitions card', function () use ($base, $at) {
 		fv_dash_tables([
 			$at(0) => fv_dash_table($at(0), 40),
 			$at(1) => fv_dash_table($at(1), 0),
@@ -954,40 +1008,137 @@ describe('the gaps in the flows on the Dashboard', function () {
 			$at(3) => fv_dash_table($at(3), 25),
 		]);
 
-		$notice = flowview_dashboard_gap_notice();
+		$events = flowview_dashboard_card_events(false);
 		$card   = flowview_dashboard_card_partitions(true);
 		$range  = date('Y-m-d H:i', $base + 3600) . ' to ' . date('Y-m-d H:i', $base + 3 * 3600);
 
-		expect($notice)->toContain('class="ccCard ccW8 flowviewDashNotice" data-severity="warn"')
-			->toContain('Gaps in the Flows')->toContain('disk was full')->toContain($range . ' (2 Hours)')
+		// found before the times were kept, so not taken for the partition boundary
+		expect($events['state'])->toBe('warn')
+			->and($events['body'])->toContain('Flow Gap')->toContain($range . ' (2 Hours)')->toContain('>Unknown</td>')->toContain('disk was full')
+			->not->toContain(date('Y-m-d H:i:s', $base + 3 * 3600))
 			->and($card['state'])->toBe('warn')
 			->and($card['body'])->toContain('Gaps in the Flows')->toContain($range);
+
+		$found = $base + 3 * 3600 + 37 * 60;
+
+		$GLOBALS['__test_config']['flowview_data_gap_found'] = json_encode([($base + 3600) . ':' . ($base + 3 * 3600) => $found]);
+
+		expect(flowview_dashboard_card_events(false)['body'])->toContain(date('Y-m-d H:i:s', $found))->not->toContain('>Unknown</td>');
+
+		expect(flowview_dashboard_render_card('events'))->toContain('data-card="events"')->toContain('ccW8')->toContain('data-tool="remove"');
 	});
 
-	it('shows no notice when the partitions can not be read', function () {
-		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
-
-		expect(flowview_dashboard_data_gaps())->toBeNull()
-			->and(flowview_dashboard_gap_notice())->toBe('');
-	});
-
-	it('shows no notice without a gap', function () use ($at) {
+	it('is up and empty without a gap or a logged problem, and when the partitions can not be read', function () use ($at) {
 		fv_dash_tables([$at(0) => fv_dash_table($at(0), 40), $at(1) => fv_dash_table($at(1), 30)]);
 
-		expect(flowview_dashboard_gap_notice())->toBe('');
+		expect(flowview_dashboard_card_events(false))->toBe(['state' => 'up', 'body' => '<div class="ccEmpty">No FlowView events in the last day.</div>']);
+
+		flowview_dashboard_reset();
+		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
+
+		expect(flowview_dashboard_card_events(false)['state'])->toBe('up');
 	});
 
-	it('names the newest gaps and counts the rest', function () use ($at) {
-		$tables = [];
+	it('reads the FlowView problems of the last day from the Cacti log, counting a repeat once', function () use ($log) {
+		$now  = time();
+		$file = $log([
+			date('Y-m-d H:i:s', $now - 90000) . ' - FLOWVIEW FATAL: Flowview Listener unable to open port 2055!',
+			date('Y-m-d H:i:s', $now - 600) . ' - FLOWVIEW FATAL: Flowview Listener unable to open port 2055!',
+			date('Y-m-d H:i:s', $now - 300) . ' - FLOWVIEW FATAL: Flowview Listener unable to open port 2055!',
+			date('Y-m-d H:i:s', $now - 200) . ' - FLOWVIEW WARNING: FlowView stored no flows from 2026-06-10 09:00 to 2026-06-10 11:00 (2 Hours)',
+			date('Y-m-d H:i:s', $now - 120) . ' - FLOWVIEW WARNING: FlowView Query Service unavailable',
+			date('Y-m-d H:i:s', $now - 100) . ' - CMDPHP PHP ERROR: Undefined index in file: /var/www/cacti/plugins/flowview/flowview.php',
+			date('Y-m-d H:i:s', $now - 60) . ' - SYSTEM STATS: Time:1.2 Method:spine',
+			date('Y-m-d H:i:s', $now - 50) . ' - THOLD ERROR: not FlowView',
+			date('Y-m-d H:i:s', $now - 40) . ' - FLOWVIEW STATS: no problem',
+			'not a log line',
+		]);
 
-		for ($hour = 0; $hour <= 10; $hour += 2) {
-			$tables[$at($hour)] = fv_dash_table($at($hour), 5);
+		$read   = flowview_dashboard_log_events($file, $now - 86400);
+		$events = $read['events'];
+
+		expect($read['partial'])->toBeFalse()
+			->and($read['oldest'])->toBe($now - 90000)
+			->and($events)->toHaveCount(3)
+			->and($events[0])->toBe(['first' => $now - 600, 'last' => $now - 300, 'count' => 2, 'severity' => 'down', 'message' => 'FATAL: Flowview Listener unable to open port 2055!'])
+			->and($events[1]['severity'])->toBe('warn')->and($events[1]['message'])->toBe('WARNING: FlowView Query Service unavailable')
+			->and($events[2]['message'])->toStartWith('CMDPHP PHP ERROR')
+			->and(flowview_dashboard_log_events($file . '.missing', 0))->toBeNull();
+
+		// only those who may read the Cacti log see it on the card
+		$GLOBALS['__test_config']['path_cactilog'] = $file;
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_card_events(false)['body'])->not->toContain('Cacti Log');
+
+		$GLOBALS['__test_realm_admin'] = true;
+		$card                          = flowview_dashboard_card_events(false);
+
+		expect($card['state'])->toBe('down')
+			->and($card['body'])->toContain('Cacti Log')->toContain('unable to open port 2055!')->toContain('>2</td>')->not->toContain('were read')
+			->and(strpos($card['body'], 'PHP ERROR'))->toBeLessThan(strpos($card['body'], 'open port'));
+
+		$GLOBALS['__test_config']['path_cactilog'] = $file . '.missing';
+
+		expect(flowview_dashboard_card_events(false)['body'])->toContain('The Cacti log could not be read');
+
+		unlink($file);
+	});
+
+	it('reads the log in the timezone Cacti writes it in, not the one of the request', function () use ($log) {
+		$now   = time();
+		$zone  = new DateTimeZone('Pacific/Kiritimati');
+		$stamp = (new DateTime('@' . ($now - 120)))->setTimezone($zone)->format('Y-m-d H:i:s');
+		$file  = $log([$stamp . ' - FLOWVIEW ERROR: Unable to query Databases', 'not a time - FLOWVIEW ERROR: no time']);
+
+		expect(flowview_dashboard_log_time($stamp, $zone))->toBe($now - 120)
+			->and(flowview_dashboard_log_time('not a time', $zone))->toBeNull()
+			->and(flowview_dashboard_log_events($file, $now - 86400, $zone)['events'])->toHaveCount(1)
+			->and(flowview_dashboard_log_events($file, $now - 86400, $zone)['events'][0]['first'])->toBe($now - 120);
+
+		// the zone is the system's, Cacti switches to while it logs, and the request goes back to the browser's
+		$request = date_default_timezone_get();
+
+		$GLOBALS['__test_zone_calls'] = [];
+		$GLOBALS['__test_system_tz']  = 'Pacific/Kiritimati';
+		$GLOBALS['__test_browser_tz'] = 'America/New_York';
+
+		try {
+			expect(flowview_dashboard_log_zone()->getName())->toBe('Pacific/Kiritimati')
+				->and(date_default_timezone_get())->toBe('America/New_York')
+				->and($GLOBALS['__test_zone_calls'])->toBe(['system', 'browser'])
+				->and(flowview_dashboard_log_events($file, $now - 86400)['events'][0]['first'])->toBe($now - 120);
+		} finally {
+			unset($GLOBALS['__test_system_tz'], $GLOBALS['__test_browser_tz']);
+			date_default_timezone_set($request);
+			unlink($file);
 		}
+	});
 
-		fv_dash_tables($tables);
+	it('reads only the end of a large log, from the first whole line, and says when that end is not the whole day', function () use ($log) {
+		$now  = time();
+		$line = date('Y-m-d H:i:s', $now - 60) . ' - FLOWVIEW ERROR: Unable to query Databases';
+		$file = $log([str_repeat('x', FLOWVIEW_DASHBOARD_LOG_BYTES), $line]);
+		$read = flowview_dashboard_log_events($file, $now - 86400);
 
-		expect(substr_count(flowview_dashboard_gap_notice(), '<li>'))->toBe(4)
-			->and(flowview_dashboard_gap_notice())->toContain('And 2 older gap(s)');
+		expect($read['events'])->toHaveCount(1)
+			->and($read['partial'])->toBeTrue()
+			->and($read['oldest'])->toBe($now - 60);
+
+		$GLOBALS['__test_config']['path_cactilog'] = $file;
+		$GLOBALS['__test_realm_admin']             = true;
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_card_events(false)['body'])->toContain('Only the last 4.0 MB of the Cacti log were read, back to ' . date('Y-m-d H:i:s', $now - 60));
+
+		unlink($file);
+
+		// the end read reaches back past the day asked for
+		$file = $log([str_repeat('x', FLOWVIEW_DASHBOARD_LOG_BYTES), date('Y-m-d H:i:s', $now - 90000) . ' - SYSTEM STATS: x', $line]);
+
+		expect(flowview_dashboard_log_events($file, $now - 86400)['partial'])->toBeFalse();
+
+		unlink($file);
 	});
 });
 
@@ -1005,7 +1156,7 @@ describe('the Dashboard following the Cacti theme', function () {
 		unset($GLOBALS['__test_theme']);
 
 		expect($html)->toContain('plugins/flowview/css/dashboard.css')->toContain('plugins/flowview/css/deepness.css')
-			->toMatch('/<div class="flowviewDash"><div class="ccToolbar">.*<div class="flowviewDashNoticeSlot"><\\/div>.*id="flowview_dashboard" class="ccGrid"/s');
+			->toMatch('/<div class="flowviewDash"><div class="ccToolbar">.*<\\/div><div id="flowview_dashboard" class="ccGrid"/s');
 	});
 
 	// the themes Cacti develop publishes, include/themes/
