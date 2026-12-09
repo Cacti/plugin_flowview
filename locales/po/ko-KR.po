@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 13:03-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/flowview/ko/>\n"
@@ -1011,6 +1011,11 @@ msgstr "필터의 캐시 키를 계산할 수 없어 아무것도 정리되지 �
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "어떤 필터와도 일치하지 않는 캐시된 샤드 %s개를 정리했습니다."
 
+#: flowview_filters.php
+#, php-format
+msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
+
 #: flowview_filters.php includes/materialize_queue.php
 #, fuzzy
 #| msgid "The Filter has been Deleted"
@@ -1060,8 +1065,14 @@ msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr "선택한 필터가 이미 구체화(materialization) 중입니다. 완료된 후 다시 시도하세요."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
-msgstr "다음 일정을 삭제하려면 '계속'을 클릭하십시오."
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following Filters(s)."
+msgid "Click 'Continue' to delete the following Filter(s)."
+msgstr "다음 일정을 사용하려면 '계속'을 클릭하십시오."
+
+#: flowview_filters.php
+msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1209,24 +1220,24 @@ msgstr "닫기"
 msgid "Send Now"
 msgstr "보내기"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Hour"
 msgstr "매시간"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, php-format
 msgid "Every %d Hours"
 msgstr "%d시간마다"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Day"
 msgstr "매일"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Week"
 msgstr "매주"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, fuzzy, php-format
 #| msgid "Every %d Weeks, 2"
 msgid "Every %d Weeks"
@@ -1370,6 +1381,12 @@ msgstr "이메일, 알림 목록 또는 둘 다 지정해야 합니다!"
 
 #: flowview_schedules.php
 #, fuzzy
+#| msgid "You must select at least one schedule."
+msgid "You must select a Filter for the Schedule!"
+msgstr "하나 이상의 일정을 선택해야합니다."
+
+#: flowview_schedules.php
+#, fuzzy
 #| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
 msgstr "하나 이상의 장치를 선택해야합니다."
@@ -1467,6 +1484,10 @@ msgid "FlowView Schedules [ Add Devices before Schedules ]"
 msgstr "FlowView 일정 [장치를 먼저 추가]"
 
 #: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
+msgstr ""
+
+#: flowview_schedules.php
 msgid "Interval"
 msgstr "간격"
 
@@ -1487,8 +1508,19 @@ msgid "Logged Sends"
 msgstr "기록된 전송"
 
 #: flowview_schedules.php
-msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+#, php-format
+msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
 msgstr ""
+
+#: flowview_schedules.php
+msgid "The Schedule was saved without a Filter.  Edit it to choose one."
+msgstr ""
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "Filters"
+msgid "Filter Missing"
+msgstr "필터"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2425,7 +2457,7 @@ msgstr ""
 msgid "Cacti Log"
 msgstr "Cacti"
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Error"
 msgstr ""
 
@@ -2953,6 +2985,12 @@ msgid "The changes to this Filter affect its cached results, so it has been queu
 msgstr "이 필터에 대한 변경 사항이 캐시된 결과에 영향을 미치므로 백그라운드에서 구체화(materialization)가 시작되었습니다. 진행 상황은 필터 페이지에 표시되며 결과는 Cacti 로그에 보고됩니다."
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
+msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
+msgstr "예약된 보고서에서 사용 중인 흐름 필터 '%s'를 삭제할 수 없습니다."
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr "정의되지 않은 필터 [세부 정보를 보려면 필터 선택]"
 
@@ -3237,7 +3275,21 @@ msgid "Unknown (%s)"
 msgstr "알 수 없음 (%s)"
 
 #: includes/functions.php
+msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
+msgstr ""
+
+#: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "Filter Disabled"
+msgstr "필터가 삭제되었습니다"
+
+#: includes/functions.php
+msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
 msgstr ""
 
 #: includes/functions.php
@@ -3250,6 +3302,40 @@ msgstr ""
 #| msgid "Start Date"
 msgid "Next sent at %s."
 msgstr "시작일"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Every Day"
+msgid "Every %d Days"
+msgstr "매일"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "Every %d Minutes"
+msgstr "%d 분"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Minute"
+msgstr "매월"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%s Seconds"
+msgid "Every %s Seconds"
+msgstr "%s초"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Second"
+msgstr "매월"
+
+#: includes/functions.php
+msgid "Filter Missing - Choose a Filter"
+msgstr ""
 
 #: includes/functions.php
 #, php-format
@@ -4573,6 +4659,9 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
+#~ msgstr "다음 일정을 삭제하려면 '계속'을 클릭하십시오."
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "소스 주소의 IP가 잘못되었습니다! <br> ( '192.168.0.1'형식이어야 함)"
