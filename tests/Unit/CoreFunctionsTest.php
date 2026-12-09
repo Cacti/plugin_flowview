@@ -2471,7 +2471,12 @@ describe('the enabled state of a Filter', function () {
 
 		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
 
-		expect(flowview_schedule_filter_choices(0))->toBe(array(3 => 'Top Talkers'));
+		expect(flowview_schedule_filter_choices(0))->toBe(array(0 => 'Filter Missing - Choose a Filter', 3 => 'Top Talkers'));
+
+		// a new Schedule is offered the Filters alone
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
+
+		expect(flowview_schedule_filter_choices(0, false))->toBe(array(3 => 'Top Talkers'));
 	});
 });
 

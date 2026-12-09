@@ -206,7 +206,8 @@ it('corrects the intervals saved when a week was 5 days, keeping the next send, 
 
 	$updates = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_schedules');
 
-	expect(array_column($updates, 'params'))->toBe([[604800, $base - 604800, 7], [2592000, $base - 2592000, 8]]);
+	expect(array_column($updates, 'params'))->toBe([[604800, $base - 604800, 7, 432000, $base - 432000], [2592000, $base - 2592000, 8, 1728000, $base - 1728000]])
+		->and($updates[0]['sql'])->toContain('AND sendinterval = ?')->toContain('AND lastsent = ?');
 
 	plugin_test_reset();
 	plugin_test_queue_db_result('db_fetch_assoc', []);

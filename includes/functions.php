@@ -2669,10 +2669,13 @@ function flowview_schedule_correct_intervals(): int {
 		$old = (int) $schedule['sendinterval'];
 		$new = $interval_map[$old];
 
+		// only while it is as read, so a send the runner records meanwhile is kept
 		flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
 			SET sendinterval = ?, lastsent = ?
-			WHERE id = ?',
-			[$new, flowview_schedule_rebase_lastsent((int) $schedule['lastsent'], $old, $new), $schedule['id']]);
+			WHERE id = ?
+			AND sendinterval = ?
+			AND lastsent = ?',
+			[$new, flowview_schedule_rebase_lastsent((int) $schedule['lastsent'], $old, $new), $schedule['id'], $old, $schedule['lastsent']]);
 	}
 
 	return cacti_sizeof($short);
@@ -2680,17 +2683,20 @@ function flowview_schedule_correct_intervals(): int {
 
 /**
  * The Filters a Schedule can send, keeping its own when it is disabled.  When
- * its Filter is gone, that is shown first, so the Schedule is not quietly
- * saved with another Filter; save_schedules() refuses it until one is chosen.
+ * the Filter of a saved Schedule is gone, or it was saved without one, that
+ * is shown first, so the Schedule is not quietly saved with another Filter;
+ * save_schedules() refuses it until one is chosen.  A new Schedule is offered
+ * the Filters alone.
  *
- * @param int $query_id The Schedule's Filter
+ * @param int  $query_id The Schedule's Filter
+ * @param bool $saved    Whether the Schedule is saved already
  *
  * @return array<int|string, string>
  */
-function flowview_schedule_filter_choices(int $query_id): array {
+function flowview_schedule_filter_choices(int $query_id, bool $saved = true): array {
 	$choices = flowview_get_filter_choices($query_id);
 
-	if ($query_id > 0 && !isset($choices[$query_id])) {
+	if ($saved && !isset($choices[$query_id])) {
 		$choices = [$query_id => __('Filter Missing - Choose a Filter', 'flowview')] + $choices;
 	}
 

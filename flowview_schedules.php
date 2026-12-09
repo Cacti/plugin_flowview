@@ -844,9 +844,9 @@ function edit_log($header_label, $report): void {
 function edit_general($header_label, $report): void {
 	global $config, $schedule_edit;
 
-	// a schedule keeps its Filter in the choices after the Filter is disabled, and says when it is gone
-	if (is_array($report) && !empty($report['query_id'])) {
-		$schedule_edit['query_id']['array'] = flowview_schedule_filter_choices((int) $report['query_id']);
+	// a saved schedule keeps its Filter in the choices after the Filter is disabled, and says when it is gone or was never chosen
+	if (is_array($report) && !empty($report['id'])) {
+		$schedule_edit['query_id']['array'] = flowview_schedule_filter_choices((int) ($report['query_id'] ?? 0));
 	}
 
 	form_start('flowview_schedules.php?tab=general', 'chk');
@@ -1114,7 +1114,9 @@ function show_schedules(): void {
 			form_selectable_cell('<a class="linkEditMain" href="' . html_escape('flowview_schedules.php?tab=general&action=edit&id=' . $row['id']) . '">' . html_escape($row['title']) . '</a>', $row['id']);
 
 			if (empty($row['filter_id'])) {
-				form_selectable_cell('<span class="ccPill ccPill--down" title="' . __esc('Filter %s no longer exists.  Edit the Schedule to choose another Filter.', $row['query_id'], 'flowview') . '">' . __esc('Filter Missing', 'flowview') . '</span>', $row['id']);
+				$missing = (int) $row['query_id'] > 0 ? __('Filter %s no longer exists.  Edit the Schedule to choose another Filter.', $row['query_id'], 'flowview') : __('The Schedule was saved without a Filter.  Edit it to choose one.', 'flowview');
+
+				form_selectable_cell('<span class="ccPill ccPill--down" title="' . html_escape($missing) . '">' . __esc('Filter Missing', 'flowview') . '</span>', $row['id']);
 			} else {
 				form_selectable_cell(html_escape($row['name']), $row['id']);
 			}
