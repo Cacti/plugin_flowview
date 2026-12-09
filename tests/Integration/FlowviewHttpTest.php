@@ -545,6 +545,40 @@ describe('removing an Inbound Stream', function () {
 });
 
 /* ------------------------------------------------------------------ */
+/* Dashboard page timer                                                */
+/* ------------------------------------------------------------------ */
+
+describe('the Dashboard page timer', function () {
+	afterEach(function () {
+		flowview_e2e_client('e2e_fv_user')->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_refresh', 'refresh' => '0']);
+	});
+
+	// the page Cacti's timer reloads, as global_session.php prints it
+	$timer = function (string $body): string {
+		return preg_match("/refreshPage\s*=\s*'([^']*)'/", $body, $m) ? $m[1] : '';
+	};
+
+	it('points the timer at the Dashboard on the Dashboard only, never on a page shown after it', function () use ($timer) {
+		$client = flowview_e2e_client('e2e_fv_user');
+
+		expect(json_decode($client->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_refresh', 'refresh' => '60'])['body'], true))->toBe(['ok' => true]);
+
+		$dashboard = $client->get('/plugins/flowview/flowview.php?action=dashboard&header=false');
+
+		// a card refreshed by hand on the way, which arms no timer of its own
+		$card = $client->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_card', 'card' => 'storage', 'refresh' => '1']);
+
+		$reports = $client->get('/plugins/flowview/flowview.php?action=view&section=flows&header=false');
+		$console = $client->get('/index.php');
+
+		expect($timer($dashboard['body']))->toContain('flowview.php?action=dashboard')
+			->and($card['body'])->not->toContain('refreshPage')
+			->and($timer($reports['body']))->not->toContain('action=dashboard')
+			->and($timer($console['body']))->not->toContain('action=dashboard');
+	});
+});
+
+/* ------------------------------------------------------------------ */
 /* CLI scripts                                                         */
 /* ------------------------------------------------------------------ */
 
