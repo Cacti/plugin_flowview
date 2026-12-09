@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 13:03-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -1010,6 +1010,11 @@ msgstr "Enweghị ike ịchọpụta igodo cache nke Nzacha ndị ahụ, ya mere
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Kpachara shard echekwara %s na-adabaghị na Nzacha ọ bụla."
 
+#: flowview_filters.php
+#, php-format
+msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
+
 #: flowview_filters.php includes/materialize_queue.php
 #, fuzzy
 #| msgid "The Filter has been Deleted"
@@ -1059,8 +1064,14 @@ msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr "A na-emepụtarị Nzacha ahọpụtara. Biko nwaa ọzọ ozugbo nke ahụ gwụchara."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
-msgstr "Pịa 'Gaa n'ihu' iji hichapụ Nzacha ndị na-esonụ na Nzacha niile dakọtara."
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following Filters(s)."
+msgid "Click 'Continue' to delete the following Filter(s)."
+msgstr "Pịa 'Gaa n'ihu' iji Gbanye Nzacha ndị na-esonụ."
+
+#: flowview_filters.php
+msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1208,24 +1219,24 @@ msgstr "Mechie"
 msgid "Send Now"
 msgstr "Zipu Ugbu A"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Hour"
 msgstr "Elekere Ọ bụla"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, php-format
 msgid "Every %d Hours"
 msgstr "Elekere %d Ọ bụla"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Day"
 msgstr "Kwa Ụbọchị"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Week"
 msgstr "Kwa Izu"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, fuzzy, php-format
 #| msgid "Every %d Weeks, 2"
 msgid "Every %d Weeks"
@@ -1369,6 +1380,12 @@ msgstr "Ị ga-akọwapụta Ozi-e, Ndepụta Ọkwa ma ọ bụ ha abụọ!"
 
 #: flowview_schedules.php
 #, fuzzy
+#| msgid "You must select at least one schedule."
+msgid "You must select a Filter for the Schedule!"
+msgstr "Ị ga-ahọrọ opekata mpe otu usoro oge."
+
+#: flowview_schedules.php
+#, fuzzy
 #| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
 msgstr "Ị ga-ahọrọ opekata mpe otu Nzacha."
@@ -1466,6 +1483,10 @@ msgid "FlowView Schedules [ Add Devices before Schedules ]"
 msgstr "Nhazi Oge FlowView [ Tinye Ngwaọrụ tupu Nhazi Oge ]"
 
 #: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
+msgstr ""
+
+#: flowview_schedules.php
 msgid "Interval"
 msgstr "Oge etiti"
 
@@ -1486,8 +1507,19 @@ msgid "Logged Sends"
 msgstr "Nzipu E Dekọrọ"
 
 #: flowview_schedules.php
-msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+#, php-format
+msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
 msgstr ""
+
+#: flowview_schedules.php
+msgid "The Schedule was saved without a Filter.  Edit it to choose one."
+msgstr ""
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "Filters"
+msgid "Filter Missing"
+msgstr "Nzacha Gasị"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2422,7 +2454,7 @@ msgstr ""
 msgid "Cacti Log"
 msgstr "Cacti"
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Error"
 msgstr ""
 
@@ -2950,6 +2982,12 @@ msgid "The changes to this Filter affect its cached results, so it has been queu
 msgstr "Mgbanwe na Nzacha a na-emetụta nsonaazụ cache ya, ya mere ebidola mmepụta ya na ndabere.  A na-egosi ọganihu ya na peeji Nzacha ma na-akọwa nsonaazụ ya na ndekọ Cacti."
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
+msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
+msgstr "Enweghị ike ịhichapụ Nzacha Flow '%s' maka na a na-eji ya na Mkpesa A Haziri."
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr "Nzacha A Kọwapụtaghị [ Họrọ Nzacha iji nweta Nkọwa ]"
 
@@ -3234,7 +3272,21 @@ msgid "Unknown (%s)"
 msgstr "Amaghị (%s)"
 
 #: includes/functions.php
+msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
+msgstr ""
+
+#: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "Filter Disabled"
+msgstr "Ehichapụla Nzacha ahụ"
+
+#: includes/functions.php
+msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
 msgstr ""
 
 #: includes/functions.php
@@ -3245,6 +3297,40 @@ msgstr ""
 #: includes/functions.php
 #, php-format
 msgid "Next sent at %s."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Every Day"
+msgid "Every %d Days"
+msgstr "Kwa Ụbọchị"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "Every %d Minutes"
+msgstr "Nkeji %d"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Minute"
+msgstr "Ọnwa Ọ Bụla"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%s Seconds"
+msgid "Every %s Seconds"
+msgstr "Sekọnd %s"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Second"
+msgstr "Ọnwa Ọ Bụla"
+
+#: includes/functions.php
+msgid "Filter Missing - Choose a Filter"
 msgstr ""
 
 #: includes/functions.php
@@ -4565,6 +4651,9 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
+#~ msgstr "Pịa 'Gaa n'ihu' iji hichapụ Nzacha ndị na-esonụ na Nzacha niile dakọtara."
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "IP adịghị mma maka Adreesị Isi Iyi!<br>(Ọ ga-adịrịrị n'ụdị '192.168.0.1')"
