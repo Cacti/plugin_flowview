@@ -186,6 +186,10 @@ describe('reading what the cards show', function () {
 
 		expect(flowview_dashboard_cache_set('log', NAN, time()))->toBeFalse()
 			->and(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO'))->toBeEmpty();
+
+		// a log line that is not UTF-8 is still kept, so the log is not read again on every view
+		expect(flowview_dashboard_cache_set('log', ['events' => [['message' => "bad \xC3\x28 byte"]]], time()))->toBeTrue()
+			->and(json_decode(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO')[0]['params'][1], true))->toBe(['events' => [['message' => "bad \u{FFFD}( byte"]]]);
 	});
 
 	it('keeps the events of each log under its own host and path, as a remote poller has a log of its own', function () {
@@ -212,6 +216,15 @@ describe('reading what the cards show', function () {
 		unlink($log);
 		unlink($other);
 		unset($GLOBALS['__test_config']['path_cactilog']);
+	});
+
+	it('keeps the Dashboard data in the poller after the maintenance, and never lets it stop the poller', function () {
+		$source  = (string) file_get_contents(dirname(__DIR__, 2) . '/flowview_process.php');
+		$refresh = strpos($source, "try {\n\tflowview_dashboard_cache_refresh();\n} catch (Throwable \$e) {");
+
+		expect($refresh)->not->toBeFalse()
+			->and($refresh)->toBeGreaterThan((int) strpos($source, 'if ($maint) {'))
+			->and(substr_count($source, 'flowview_dashboard_cache_refresh();'))->toBe(1);
 	});
 
 	it('works out again for the poller what the Dashboard keeps', function () {

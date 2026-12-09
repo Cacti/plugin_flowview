@@ -2558,7 +2558,8 @@ function flowview_dashboard_cache_get(string $name, int $max_age, int $now): ?ar
  * @return bool false when it could not be kept
  */
 function flowview_dashboard_cache_set(string $name, mixed $data, int $now): bool {
-	$json = json_encode($data);
+	// a Cacti log line need not be UTF-8, which would otherwise keep the log from being kept at all
+	$json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE);
 
 	if ($json === false || !flowview_dashboard_cache_create()) {
 		return false;

@@ -219,9 +219,6 @@ flowview_log_data_gaps();
 /* the exporters of deleted listeners, which no listener prunes */
 flowview_stream_prune_orphans();
 
-/* what the Dashboard is slow to work out, such as the sizes of the FlowView tables, kept for its pages */
-flowview_dashboard_cache_refresh();
-
 if ($maint) {
 	flowview_debug('Performing Table Maintenance');
 
@@ -300,6 +297,18 @@ if ($maint) {
 	if (read_config_option('flowview_download_irr') == 'on') {
 		flowview_check_databases();
 	}
+}
+
+/*
+ * What the Dashboard is slow to work out, such as the sizes of the FlowView
+ * tables, kept for its pages.  After the maintenance, so the sizes leave out
+ * the partitions it dropped, and so a failure here can never keep it from
+ * running.
+ */
+try {
+	flowview_dashboard_cache_refresh();
+} catch (Throwable $e) {
+	cacti_log('WARNING: The FlowView Dashboard data could not be kept for its pages: ' . $e->getMessage(), false, 'FLOWVIEW');
 }
 
 $end = microtime(true);

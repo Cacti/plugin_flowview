@@ -1088,8 +1088,6 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 			}
 		}
 
-		$update_time = date('Y-m-d H:i:s');
-
 		$name = gethostbyaddr($ex_addr);
 
 		/* the PTR record is the exporter's to choose, only keep a real hostname */
@@ -1101,13 +1099,14 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 			$name = sprintf('Stream [%s]', $ex_addr);
 		}
 
+		// the database's clock, which the stale checks of the Dashboard and Inbound Streams compare it with
 		flowview_db_execute_prepared("INSERT INTO `plugin_flowview_device_streams`
-			(device_id, ex_addr, name, version, last_updated) VALUES (?, ?, IF(name = '', ?, name), ?, ?)
+			(device_id, ex_addr, name, version, last_updated) VALUES (?, ?, IF(name = '', ?, name), ?, NOW())
 			ON DUPLICATE KEY UPDATE
 				version = VALUES(version),
 				name = VALUES(name),
 				last_updated = VALUES(last_updated)",
-			[$listener_id, $ex_addr, $name, $db_version, $update_time]);
+			[$listener_id, $ex_addr, $name, $db_version]);
 
 		flowview_stream_stats_flush((int) $listener_id, $ex_addr);
 
