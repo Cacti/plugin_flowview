@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 13:03-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Amharic\n"
@@ -1012,6 +1012,11 @@ msgstr "የማጣሪያዎቹ የመሸጎጫ ቁልፎች (cache keys) ሊሰ�
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "ከማንኛውም ማጣሪያ ጋር የማይዛመዱ %s የተሸጎጡ ሻርድ(ዶች) ጸድተዋል።"
 
+#: flowview_filters.php
+#, php-format
+msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
+
 #: flowview_filters.php includes/materialize_queue.php
 #, fuzzy
 #| msgid "The Filter has been Deleted"
@@ -1061,8 +1066,14 @@ msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr "የተመረጠው ማጣሪያ(ዎች) ቀድሞውኑ እየተተገበሩ ነው።  ያ ካለቀ በኋላ እባክዎ እንደገና ይሞክሩ።"
 
 #: flowview_filters.php
-msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
-msgstr "የሚከተሉትን ማጣሪያ(ዎች) እና ሁሉንም ተዛማጅ ማጣሪያ ለመሰረዝ 'ቀጥል' የሚለውን ጠቅ ያድርጉ።"
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following Filters(s)."
+msgid "Click 'Continue' to delete the following Filter(s)."
+msgstr "የሚከተሉትን ማጣሪያ(ዎች) ለማንቃት 'ቀጥል' የሚለውን ጠቅ ያድርጉ።"
+
+#: flowview_filters.php
+msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1210,24 +1221,24 @@ msgstr "ዝጋ"
 msgid "Send Now"
 msgstr "አሁን ላክ"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Hour"
 msgstr "በየሰዓቱ"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, php-format
 msgid "Every %d Hours"
 msgstr "በየ %d ሰዓታት"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Day"
 msgstr "በየቀኑ"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Week"
 msgstr "በየሳምንቱ"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, fuzzy, php-format
 #| msgid "Every %d Weeks, 2"
 msgid "Every %d Weeks"
@@ -1371,6 +1382,12 @@ msgstr "ኢሜይሎችን፣ የማሳወቂያ ዝርዝርን ወይም ሁ�
 
 #: flowview_schedules.php
 #, fuzzy
+#| msgid "You must select at least one schedule."
+msgid "You must select a Filter for the Schedule!"
+msgstr "ቢያንስ አንድ መርሐግብር መምረጥ አለብዎት።"
+
+#: flowview_schedules.php
+#, fuzzy
 #| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
 msgstr "ቢያንስ አንድ ማጣሪያ መምረጥ አለብዎት።"
@@ -1468,6 +1485,10 @@ msgid "FlowView Schedules [ Add Devices before Schedules ]"
 msgstr "የFlowView መርሃ ግብሮች [ ከመርሃ ግብሮች በፊት መሳሪያዎችን ያክሉ ]"
 
 #: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
+msgstr ""
+
+#: flowview_schedules.php
 msgid "Interval"
 msgstr "የጊዜ ክፍተት"
 
@@ -1488,8 +1509,19 @@ msgid "Logged Sends"
 msgstr "የተመዘገቡ መላኪያዎች"
 
 #: flowview_schedules.php
-msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+#, php-format
+msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
 msgstr ""
+
+#: flowview_schedules.php
+msgid "The Schedule was saved without a Filter.  Edit it to choose one."
+msgstr ""
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "Filters"
+msgid "Filter Missing"
+msgstr "ማጣሪያዎች"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2424,7 +2456,7 @@ msgstr ""
 msgid "Cacti Log"
 msgstr "Cacti"
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Error"
 msgstr ""
 
@@ -2952,6 +2984,12 @@ msgid "The changes to this Filter affect its cached results, so it has been queu
 msgstr "በዚህ ማጣሪያ ላይ የተደረጉት ለውጦች በተሸጎጡ ውጤቶቹ ላይ ተጽዕኖ ስለሚያሳድሩ፣ ውጤቱን የማዘጋጀት (materialization) ሂደት ከጀርባ ተጀምሯል። ሂደቱ በማጣሪያዎች ገጽ ላይ የሚታይ ሲሆን ውጤቶቹም በCacti መዝገብ (log) ውስጥ ሪፖርት ይደረጋሉ።"
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
+msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
+msgstr "የፍሰት ማጣሪያ '%s' በታቀደ ሪፖርት ውስጥ ጥቅም ላይ ስለዋለ መሰረዝ አልተቻለም።"
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr "ያልተገለጸ ማጣሪያ [ ዝርዝሮችን ለማግኘት ማጣሪያ ይምረጡ ]"
 
@@ -3236,7 +3274,21 @@ msgid "Unknown (%s)"
 msgstr "ያልታወቀ (%s)"
 
 #: includes/functions.php
+msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
+msgstr ""
+
+#: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "Filter Disabled"
+msgstr "ማጣሪያው ተሰርዟል"
+
+#: includes/functions.php
+msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
 msgstr ""
 
 #: includes/functions.php
@@ -3247,6 +3299,40 @@ msgstr ""
 #: includes/functions.php
 #, php-format
 msgid "Next sent at %s."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Every Day"
+msgid "Every %d Days"
+msgstr "በየቀኑ"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "Every %d Minutes"
+msgstr "%d ደቂቃዎች"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Minute"
+msgstr "በየወሩ"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%s Seconds"
+msgid "Every %s Seconds"
+msgstr "%s ሰከንዶች"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Second"
+msgstr "በየወሩ"
+
+#: includes/functions.php
+msgid "Filter Missing - Choose a Filter"
 msgstr ""
 
 #: includes/functions.php
@@ -4567,6 +4653,9 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
+#~ msgstr "የሚከተሉትን ማጣሪያ(ዎች) እና ሁሉንም ተዛማጅ ማጣሪያ ለመሰረዝ 'ቀጥል' የሚለውን ጠቅ ያድርጉ።"
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "ለምንጭ አድራሻ ልክ ያልሆነ IP!<br>(በ'192.168.0.1' መልክ መሆን አለበት)"
