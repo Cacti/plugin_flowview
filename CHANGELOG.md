@@ -5,7 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
-* issue: Keep a Filter a Scheduled Report sends: deleting it from the Filters page, or with flowview_delete_filter(), deleted the Schedules with it, where deleting it from the Flow Reports page was refused; it is now refused everywhere, naming the Schedules, and a Schedule can no longer be saved without a Filter
+* issue: Keep a Filter a Scheduled Report sends: deleting it from the Filters page, or with flowview_delete_filter(), deleted the Schedules with it, where deleting it from the Flow Reports page was refused; it is now refused everywhere, naming the Schedules, and a Schedule can no longer be saved without a Filter; editing a Schedule whose Filter is gone shows Filter Missing in its Filter choices, where the first Filter was shown and could be saved unseen
 * issue: Show a Schedule whose Filter is gone with a Filter Missing pill and an Error status, and one whose Filter is disabled as Filter Disabled, as neither is sent; the poller no longer queues a Schedule whose Filter is gone, which the runner only skipped
 * issue: Correct the Send Interval of a Schedule saved when a week was 5 days with every poller run, where only an upgrade to a new version corrected it, so one upgraded before shows Every Week, not 432,000 Seconds; any interval not offered is named in its largest whole unit, such as Every 5 Days
 * issue: Show a Schedule's Status beside its Filter Name

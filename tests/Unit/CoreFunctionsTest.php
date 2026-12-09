@@ -2459,6 +2459,20 @@ describe('the enabled state of a Filter', function () {
 			->and(plugin_test_db_calls('db_fetch_assoc', 'FROM plugin_flowview_queries')[0]['sql'])->toContain("WHERE (enabled = 'on' OR id = 7)")
 			->and(flowview_filter_enabled_sql('fq'))->toBe("fq.enabled = 'on'");
 	});
+
+	it('shows a Schedule whose Filter is gone that it is, first, so another is not saved for it unseen', function () {
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
+
+		expect(flowview_schedule_filter_choices(9))->toBe(array(9 => 'Filter Missing - Choose a Filter', 3 => 'Top Talkers'));
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
+
+		expect(flowview_schedule_filter_choices(3))->toBe(array(3 => 'Top Talkers'));
+
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('id' => 3, 'name' => 'Top Talkers')));
+
+		expect(flowview_schedule_filter_choices(0))->toBe(array(3 => 'Top Talkers'));
+	});
 });
 
 it('caches a whole partition only while all of its flows lie inside the range of the query', function ($signature, $expected) {

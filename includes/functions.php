@@ -2679,6 +2679,25 @@ function flowview_schedule_correct_intervals(): int {
 }
 
 /**
+ * The Filters a Schedule can send, keeping its own when it is disabled.  When
+ * its Filter is gone, that is shown first, so the Schedule is not quietly
+ * saved with another Filter; save_schedules() refuses it until one is chosen.
+ *
+ * @param int $query_id The Schedule's Filter
+ *
+ * @return array<int|string, string>
+ */
+function flowview_schedule_filter_choices(int $query_id): array {
+	$choices = flowview_get_filter_choices($query_id);
+
+	if ($query_id > 0 && !isset($choices[$query_id])) {
+		$choices = [$query_id => __('Filter Missing - Choose a Filter', 'flowview')] + $choices;
+	}
+
+	return $choices;
+}
+
+/**
  * The Schedules that send each of some Filters, which may not be deleted
  * while they do.
  *

@@ -844,9 +844,9 @@ function edit_log($header_label, $report): void {
 function edit_general($header_label, $report): void {
 	global $config, $schedule_edit;
 
-	// a schedule keeps its Filter in the choices after the Filter is disabled
+	// a schedule keeps its Filter in the choices after the Filter is disabled, and says when it is gone
 	if (is_array($report) && !empty($report['query_id'])) {
-		$schedule_edit['query_id']['array'] = flowview_get_filter_choices((int) $report['query_id']);
+		$schedule_edit['query_id']['array'] = flowview_schedule_filter_choices((int) $report['query_id']);
 	}
 
 	form_start('flowview_schedules.php?tab=general', 'chk');
