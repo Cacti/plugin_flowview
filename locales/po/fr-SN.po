@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-08 16:20-0500\n"
+"POT-Creation-Date: 2026-12-09 13:03-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: French (Senegal)\n"
@@ -190,7 +190,8 @@ msgstr "E-mail"
 msgid "Address"
 msgstr "Adresse"
 
-#: flowview_databases.php flowview_devices.php includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Status"
 msgstr "État"
 
@@ -821,12 +822,26 @@ msgid "Active Streams update every 5 minutes"
 msgstr "Les flux actifs sont mis à jour toutes les 5 minutes"
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Actions"
+msgstr "Actions"
+
+#: flowview_devices.php
+msgid "A Stream that has sent nothing for 10 minutes can be removed, with its Templates.  An Exporter that starts sending again comes back."
+msgstr ""
+
+#: flowview_devices.php
 #, php-format
 msgid "Auto Detect (%s)"
 msgstr ""
 
 #: flowview_devices.php
 msgid "Upgrade Pending"
+msgstr ""
+
+#: flowview_devices.php
+msgid "Remove this Stream"
 msgstr ""
 
 #: flowview_devices.php
@@ -1153,13 +1168,11 @@ msgstr "Zone de tri :"
 msgid "Resolution"
 msgstr "Résolution"
 
-#: flowview_filters.php flowview_schedules.php includes/arrays.php
-#: includes/dashboard.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Yes"
 msgstr "Oui"
 
-#: flowview_filters.php flowview_schedules.php includes/arrays.php
-#: includes/dashboard.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "No"
 msgstr "Non"
 
@@ -1474,6 +1487,10 @@ msgstr "E-mail/Liste"
 msgid "Logged Sends"
 msgstr "Envois journalisés"
 
+#: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+msgstr ""
+
 #: flowview_sections.php
 #, fuzzy
 #| msgid "FlowView Listeners"
@@ -1739,7 +1756,7 @@ msgstr "Heure de début"
 msgid "End Time"
 msgstr "Heure de fin"
 
-#: includes/arrays.php includes/dashboard.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
 msgid "Active"
 msgstr "Actif"
 
@@ -2212,7 +2229,7 @@ msgstr ""
 msgid "No Data"
 msgstr "Utiliser les données NAT"
 
-#: includes/dashboard.php setup.php
+#: includes/dashboard.php includes/functions.php setup.php
 msgid "Disabled"
 msgstr "Désactivé"
 
@@ -2291,8 +2308,32 @@ msgid "Exporter information"
 msgstr "Destination"
 
 #: includes/dashboard.php
+msgid "Its Listener was deleted, so it is removed at the next poller run."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Orphaned"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Nothing received for over %d minutes.  Open its Listener to remove it."
+msgstr ""
+
+#: includes/dashboard.php includes/functions.php
 msgid "Stale"
 msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Nothing received for over %d minutes."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Delete"
+msgid "Deleted (#%d)"
+msgstr "Supprimer"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2544,6 +2585,22 @@ msgstr ""
 #, php-format
 msgid "%s used of %s, %s free"
 msgstr ""
+
+#: includes/dashboard.php
+msgid "Volume Free"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Volume Used"
+msgstr "non résolu"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Volume Size"
+msgstr "Tableau"
 
 #: includes/dashboard.php
 msgid "FlowView Data and Index"
@@ -3177,6 +3234,20 @@ msgstr "icmp (0)"
 #, php-format
 msgid "Unknown (%s)"
 msgstr "Inconnu (%s)"
+
+#: includes/functions.php
+msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "It was due at %s but was not sent.  Check that the Cacti poller is running FlowView."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Next sent at %s."
+msgstr ""
 
 #: includes/functions.php
 #, php-format
