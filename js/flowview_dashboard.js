@@ -325,8 +325,9 @@ function initFlowviewDashboard() {
 		syncAddOptions();
 		flowviewDashWatchClipping(grid);
 
-		// links in the cards, also those of a card refreshed after Cacti bound its own links, load without a whole page
-		$(grid).off('click.flowviewNav').on('click.flowviewNav', '.ccCardBody a[href]', function(event) {
+		// links in the cards, also those of a card refreshed after Cacti bound its own links, load without a whole page;
+		// a card maximized into the dialog is outside the grid, as jQuery UI moves the dialog to the body
+		var followLink = function(event) {
 			if (typeof window.flowviewLoadPage !== 'function' || !flowviewNavClick(event) || !flowviewNavLocal(this)) {
 				return;
 			}
@@ -334,8 +335,17 @@ function initFlowviewDashboard() {
 			event.preventDefault();
 			event.stopPropagation();
 
+			var dialog = $('#flowview_dashboard_dialog');
+
+			if (dialog.length && dialog.dialog('instance')) {
+				dialog.dialog('close');
+			}
+
 			flowviewLoadPage($(this).attr('href'));
-		});
+		};
+
+		$(grid).off('click.flowviewNav').on('click.flowviewNav', '.ccCardBody a[href]', followLink);
+		$('#flowview_dashboard_dialog').off('click.flowviewNav').on('click.flowviewNav', '.ccDialogBody a[href]', followLink);
 
 		// Cacti 1.2.x upgrades the Add card <select> to Select2, which emits a
 		// jQuery 'change' but not the native event the shared controller listens
