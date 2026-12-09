@@ -162,7 +162,7 @@ function flowviewDashMarkClipped(grid) {
 			if (bottom > 0) {
 				body.css({
 					'padding-bottom': 0,
-					'max-height': Math.floor(body.css('box-sizing') === 'border-box' ? bottom : bottom - (parseFloat(body.css('padding-top')) || 0)) + 'px'
+					'max-height': Math.floor(body.css('box-sizing') === 'border-box' ? bottom : bottom - (Number.parseFloat(body.css('padding-top')) || 0)) + 'px'
 				});
 			}
 		}
