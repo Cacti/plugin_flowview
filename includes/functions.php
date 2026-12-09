@@ -2490,6 +2490,56 @@ function flowview_schedule_advance_lastsent(int $lastsent, int $interval, int $n
 }
 
 /**
+ * Record that a schedule is being sent: move its lastsent anchor on by its
+ * interval and note when.  The update only applies while the schedule is as
+ * read, so one corrected (flowview_schedule_correct_intervals()) or sent by
+ * another run meanwhile is read again and moved on from there, rather than
+ * from what it was.
+ *
+ * @param int $id  The schedule
+ * @param int $now
+ *
+ * @return bool false when the schedule is gone, or kept changing
+ */
+function flowview_schedule_record_send(int $id, int $now): bool {
+	for ($try = 0; $try < 3; $try++) {
+		$row = flowview_db_fetch_row_prepared('SELECT sendinterval, lastsent
+			FROM plugin_flowview_schedules
+			WHERE id = ?',
+			[$id]);
+
+		if (!is_array($row) || !cacti_sizeof($row)) {
+			return false;
+		}
+
+		$next = flowview_schedule_advance_lastsent((int) $row['lastsent'], (int) $row['sendinterval'], $now);
+
+		flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
+			SET lastsent = ?, start = ?
+			WHERE id = ?
+			AND sendinterval = ?
+			AND lastsent = ?',
+			[$next, date('Y-m-d H:i:s', $now), $id, $row['sendinterval'], $row['lastsent']]);
+
+		if (flowview_db_affected_rows() > 0) {
+			return true;
+		}
+
+		// no row changed either when it was changed meanwhile, or when it already holds what was written
+		$now_row = flowview_db_fetch_row_prepared('SELECT sendinterval, lastsent
+			FROM plugin_flowview_schedules
+			WHERE id = ?',
+			[$id]);
+
+		if (is_array($now_row) && cacti_sizeof($now_row) && (int) $now_row['lastsent'] === $next && (int) $now_row['sendinterval'] === (int) $row['sendinterval']) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Rebase lastsent for a schedule whose send interval is changing, so the
  * next send (lastsent + interval) stays where the old interval put it.
  *

@@ -216,6 +216,60 @@ it('corrects the intervals saved when a week was 5 days, keeping the next send, 
 		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toBeEmpty();
 });
 
+it('records a send from the schedule as it is, reading it again when it changed meanwhile', function () {
+	$base = strtotime('2026-01-10 08:00:00');
+	$now  = $base + 3600 + 120;
+
+	// recorded at once
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $base]);
+	plugin_test_queue_db_result('db_affected_rows', 1);
+
+	expect(flowview_schedule_record_send(5, $now))->toBeTrue();
+
+	$update = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_schedules');
+
+	expect($update[0]['sql'])->toContain('AND sendinterval = ?')->toContain('AND lastsent = ?')
+		->and($update[0]['params'])->toBe([$base + 3600, date('Y-m-d H:i:s', $now), 5, 3600, $base]);
+
+	// the poller corrected the interval meanwhile, so it is moved on from the corrected schedule
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 432000, 'lastsent' => $base]);
+	plugin_test_queue_db_result('db_affected_rows', 0);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 604800, 'lastsent' => $base - 172800]);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 604800, 'lastsent' => $base - 172800]);
+	plugin_test_queue_db_result('db_affected_rows', 1);
+
+	expect(flowview_schedule_record_send(5, $base + 432000))->toBeTrue()
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_schedules'), 'params')[1])->toBe([$base - 172800 + 604800, date('Y-m-d H:i:s', $base + 432000), 5, 604800, $base - 172800]);
+
+	// nothing changed, as it already held what was written, such as a manual send before its first slot in the same second
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $now + 60]);
+	plugin_test_queue_db_result('db_affected_rows', 0);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $now + 60]);
+
+	expect(flowview_schedule_record_send(5, $now))->toBeTrue()
+		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toHaveCount(1);
+
+	// gone
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+
+	expect(flowview_schedule_record_send(5, $now))->toBeFalse();
+
+	// it kept changing
+	plugin_test_reset();
+
+	for ($i = 0; $i < 3; $i++) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $base + $i]);
+		plugin_test_queue_db_result('db_affected_rows', 0);
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $base + 100 + $i]);
+	}
+
+	expect(flowview_schedule_record_send(5, $now))->toBeFalse()
+		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toHaveCount(3);
+});
+
 it('tells which Schedules send each Filter', function () {
 	expect(flowview_filter_schedules([]))->toBe([]);
 
