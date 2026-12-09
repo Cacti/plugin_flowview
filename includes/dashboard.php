@@ -1153,12 +1153,16 @@ function flowview_dashboard_can_read_log(): bool {
 /**
  * The FlowView events of the Cacti log of the last day, see
  * flowview_dashboard_log_events(), as kept, see flowview_dashboard_cached().
- * Who may read them is left to the card.
+ * Each host keeps those of its own log, as a remote poller sharing the
+ * FlowView database has a log of its own.  Who may read them is left to the
+ * card.
  *
  * @return array{events: array<mixed>, partial: bool, oldest: int|null}|null null when the log can not be read
  */
 function flowview_dashboard_log_cached(): ?array {
-	return flowview_dashboard_cached('log', fn () => flowview_dashboard_log_events(flowview_dashboard_log_file(), time() - FLOWVIEW_DASHBOARD_LOG_WINDOW));
+	$file = flowview_dashboard_log_file();
+
+	return flowview_dashboard_cached('log_' . substr(md5(php_uname('n') . '|' . $file), 0, 12), fn () => flowview_dashboard_log_events($file, time() - FLOWVIEW_DASHBOARD_LOG_WINDOW));
 }
 
 /**

@@ -188,6 +188,32 @@ describe('reading what the cards show', function () {
 			->and(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO'))->toBeEmpty();
 	});
 
+	it('keeps the events of each log under its own host and path, as a remote poller has a log of its own', function () {
+		$key = function (string $path): string {
+			plugin_test_reset();
+			flowview_dashboard_reset();
+
+			$GLOBALS['__test_config']['path_cactilog'] = $path;
+			$GLOBALS['flowview_dashboard_refresh']     = true;
+
+			flowview_dashboard_log_cached();
+
+			return (string) (plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO plugin_flowview_dashboard_cache')[0]['params'][0] ?? '');
+		};
+
+		$log   = tempnam(sys_get_temp_dir(), 'fvlog');
+		$other = tempnam(sys_get_temp_dir(), 'fvlog');
+		$own   = $key($log);
+
+		expect($own)->toBe('log_' . substr(md5(php_uname('n') . '|' . $log), 0, 12))
+			->and($key($other))->toStartWith('log_')->not->toBe($own)
+			->and($key($log))->toBe($own);
+
+		unlink($log);
+		unlink($other);
+		unset($GLOBALS['__test_config']['path_cactilog']);
+	});
+
 	it('works out again for the poller what the Dashboard keeps', function () {
 		flowview_dashboard_cache_refresh();
 
