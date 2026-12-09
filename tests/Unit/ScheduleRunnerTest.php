@@ -194,6 +194,8 @@ it('names an interval as it is offered, and any other in its largest whole unit'
 		->and(flowview_schedule_interval_label(3600, []))->toBe('Every Hour')
 		->and(flowview_schedule_interval_label(10800, []))->toBe('Every 3 Hours')
 		->and(flowview_schedule_interval_label(300, []))->toBe('Every 5 Minutes')
+		->and(flowview_schedule_interval_label(60, []))->toBe('Every Minute')
+		->and(flowview_schedule_interval_label(1, []))->toBe('Every Second')
 		->and(flowview_schedule_interval_label(45, []))->toBe('Every 45 Seconds');
 });
 

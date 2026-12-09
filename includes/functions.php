@@ -2682,12 +2682,12 @@ function flowview_schedule_interval_label(int $seconds, array $intervals): strin
 				case 'Hours':
 					return $count === 1 ? __('Every Hour', 'flowview') : __('Every %d Hours', $count, 'flowview');
 				default:
-					return __('Every %d Minutes', $count, 'flowview');
+					return $count === 1 ? __('Every Minute', 'flowview') : __('Every %d Minutes', $count, 'flowview');
 			}
 		}
 	}
 
-	return __('Every %s Seconds', number_format_i18n($seconds, 0), 'flowview');
+	return $seconds === 1 ? __('Every Second', 'flowview') : __('Every %s Seconds', number_format_i18n($seconds, 0), 'flowview');
 }
 
 /**

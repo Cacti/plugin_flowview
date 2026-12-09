@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 16:46-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -3118,8 +3118,16 @@ msgid "Every %d Minutes"
 msgstr ""
 
 #: includes/functions.php
+msgid "Every Minute"
+msgstr ""
+
+#: includes/functions.php
 #, php-format
 msgid "Every %s Seconds"
+msgstr ""
+
+#: includes/functions.php
+msgid "Every Second"
 msgstr ""
 
 #: includes/functions.php
