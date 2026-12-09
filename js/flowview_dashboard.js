@@ -132,6 +132,54 @@ function flowviewDashGuardPageTimer(grid, gridSelector, match) {
 	window.flowviewDashTimerGuard = observer;
 }
 
+/* Flag the collapsed expandable cards whose body really overflows its clipped
+ * height, so dashboard.css draws the "show more" fade only on those and never
+ * over a last row that fits. */
+function flowviewDashMarkClipped(grid) {
+	$(grid).find('.ccCardExpandable').each(function() {
+		var card    = $(this);
+		var body    = card.children('.ccCardBody');
+		var clipped = body.length > 0 && !card.hasClass('ccCardExpanded') && body.prop('scrollHeight') > body.prop('clientHeight') + 1;
+
+		if (card.hasClass('flowviewDashClipped') !== clipped) {
+			card.toggleClass('flowviewDashClipped', clipped);
+		}
+	});
+}
+
+/* Re-check the clipping when cards are added, refreshed, expanded or
+ * collapsed, when a <details> in a card opens or closes, and when the window
+ * is resized, at most once per frame. */
+function flowviewDashWatchClipping(grid) {
+	var queued   = false;
+	var schedule = function() {
+		if (queued) {
+			return;
+		}
+
+		queued = true;
+
+		(window.requestAnimationFrame || setTimeout)(function() {
+			queued = false;
+			flowviewDashMarkClipped(grid);
+		});
+	};
+
+	flowviewDashMarkClipped(grid);
+
+	if (typeof window.MutationObserver === 'function') {
+		new MutationObserver(schedule).observe(grid, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-expanded', 'open']});
+	}
+
+	$(window).off('resize.flowviewDashClip').on('resize.flowviewDashClip', function() {
+		if ($.contains(document.documentElement, grid)) {
+			schedule();
+		} else {
+			$(window).off('resize.flowviewDashClip');
+		}
+	});
+}
+
 /* Wire the dashboard grid to the shared card chrome. */
 function initFlowviewDashboard() {
 	$(function() {
@@ -243,6 +291,7 @@ function initFlowviewDashboard() {
 
 		CactiCards.init(grid, adapter);
 		syncAddOptions();
+		flowviewDashWatchClipping(grid);
 
 		// Cacti 1.2.x upgrades the Add card <select> to Select2, which emits a
 		// jQuery 'change' but not the native event the shared controller listens
@@ -279,13 +328,6 @@ function initFlowviewDashboard() {
 				var cards = Array.prototype.slice.call(grid.querySelectorAll('.ccCard'));
 				var pending = cards.length;
 
-				// the notice of the gaps in the flows sits above the grid, so it is refreshed even without cards; the html is escaped server side
-				$.post(cfg.page, flowviewDashPost({action: cfg.cardAction, card: 'gaps', expanded: '0'}), null, 'json').done(function(d) {
-					if (d && typeof d.html === 'string') {
-						$('.flowviewDashNoticeSlot').html(d.html);
-					}
-				});
-
 				if (!pending) {
 					return;
 				}
@@ -314,5 +356,5 @@ function initFlowviewDashboard() {
 
 /* Lets the Node regression test (tests/js/page_timer_guard.cjs) load the guard. */
 if (typeof module !== 'undefined' && module.exports) {
-	module.exports = {flowviewDashGuardPageTimer: flowviewDashGuardPageTimer};
+	module.exports = {flowviewDashGuardPageTimer: flowviewDashGuardPageTimer, flowviewDashMarkClipped: flowviewDashMarkClipped};
 }

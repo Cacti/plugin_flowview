@@ -18,7 +18,7 @@ it('renders report boundaries without leaking unsafe parameters', function ($sce
 			expect($stdout)->toBe('');
 			expect($result['footer'])->toBeFalse();
 			parse_str(parse_url($result['redirect'], PHP_URL_QUERY), $redirect);
-			expect($redirect['section'])->toBe($scenario === 'nav-redirect-fragment-flows' ? 'flows' : 'nbar');
+			expect($redirect['section'])->toBe(in_array($scenario, ['nav-redirect-fragment-flows', 'nav-redirect-fragment-untracked'], true) ? 'flows' : 'nbar');
 
 			if (str_contains($scenario, 'fragment')) {
 				expect($redirect['header'])->toBe('false');
@@ -44,7 +44,7 @@ it('renders report boundaries without leaking unsafe parameters', function ($sce
 		rmdir($directory);
 	}
 })->with([
-	['nav-dashboard', ''], ['nav-dashboard-header', ''], ['nav-redirect-fragment', ''], ['nav-redirect-fragment-header', ''], ['nav-redirect-fragment-flows', ''], ['nav-select', 'Cisco Apps'], ['combine', 'Combined routers'],
+	['nav-dashboard', ''], ['nav-dashboard-header', ''], ['nav-redirect-fragment', ''], ['nav-redirect-fragment-header', ''], ['nav-redirect-fragment-flows', ''], ['nav-redirect-fragment-untracked', ''], ['nav-select', 'Application Usage'], ['combine', 'Combined routers'],
 	['default', 'Last Half Hour'], ['invalid', 'Fixture router'], ['retention', 'outside the 7-day'],
 	['fallback-span', 'Last Hour'], ['all-history', 'Last 7 Days'], ['clamped', 'Dates adjusted'],
 	['legacy', 'Last Hour'], ['drilldown', 'Back to conversations'], ['conversations', 'Internal Host'],

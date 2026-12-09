@@ -52,6 +52,11 @@ if (!defined('FLOWVIEW_DATA_GAP_LOG_MAX')) {
 	define('FLOWVIEW_DATA_GAP_LOG_MAX', 10);
 }
 
+if (!defined('FLOWVIEW_DATA_GAP_FOUND_MAX')) {
+	// the most gaps in the flows whose discovery time is kept, the newest, see flowview_data_gap_found()
+	define('FLOWVIEW_DATA_GAP_FOUND_MAX', 50);
+}
+
 // reports_run()/reports_queue()/reports_log_and_notify() became native in
 // Cacti 1.3. Whether core will declare them is fixed by the Cacti version at
 // bootstrap, so gate the pre-1.3 shims on that rather than on function_exists():
@@ -5680,11 +5685,37 @@ function flowview_data_gap_duration(array $gap): string {
 }
 
 /**
+ * flowview_data_gap_key - What a gap in the flows is known by: its start and
+ * end.
+ *
+ * @param array $gap A gap, see flowview_data_gaps()
+ *
+ * @return string
+ */
+function flowview_data_gap_key(array $gap): string {
+	return (int) $gap['start'] . ':' . (int) $gap['end'];
+}
+
+/**
+ * flowview_data_gap_found - When the poller found each gap in the flows, as
+ * it logged it, see flowview_log_data_gaps().  A gap logged before the times
+ * were kept, or older than the newest FLOWVIEW_DATA_GAP_FOUND_MAX, has none.
+ *
+ * @return array<string, int> The time each gap was found, by flowview_data_gap_key()
+ */
+function flowview_data_gap_found(): array {
+	$found = json_decode((string) read_config_option('flowview_data_gap_found'), true);
+
+	return is_array($found) ? array_map('intval', array_filter($found, 'is_numeric')) : [];
+}
+
+/**
  * flowview_log_data_gaps - Log the gaps in the flows, see flowview_data_gaps(),
  * that are not logged yet, so it is known that the reports of that time are
- * incomplete.  Called every poller cycle.  A gap is known once the flows after
- * it arrive, and it is logged then, once.  The first cycle logs the gaps in
- * the flows that are kept, up to FLOWVIEW_DATA_GAP_LOG_MAX of the newest.
+ * incomplete, and keep when each was found, see flowview_data_gap_found().
+ * Called every poller cycle.  A gap is known once the flows after it arrive,
+ * and it is logged then, once.  The first cycle logs the gaps in the flows
+ * that are kept, up to FLOWVIEW_DATA_GAP_LOG_MAX of the newest.
  *
  * @param array|null $counts The flows of each partition table, by name, or
  *                           null to read them
@@ -5723,6 +5754,17 @@ function flowview_log_data_gaps(?array $counts = null): int {
 	}
 
 	set_config_option('flowview_data_gap_logged', min(time(), max(array_column($gaps, 'end'))));
+
+	$found = flowview_data_gap_found();
+
+	foreach ($gaps as $gap) {
+		$found[flowview_data_gap_key($gap)] ??= time();
+	}
+
+	// the newest gaps, by their end, so the setting stays small
+	uksort($found, fn ($a, $b) => (int) explode(':', $b)[1] <=> (int) explode(':', $a)[1]);
+
+	set_config_option('flowview_data_gap_found', json_encode(array_slice($found, 0, FLOWVIEW_DATA_GAP_FOUND_MAX, true)));
 
 	return cacti_sizeof($gaps);
 }
