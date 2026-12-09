@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 13:03-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Zulu\n"
@@ -1012,6 +1012,11 @@ msgstr "Okhiye be-cache Bezihlungi abakwazanga ukutholakala, ngakho akukho okwas
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Kuthenwe ama-shard agciniwe angu-%s angahambisani nanoma yisiphi Isihlungi."
 
+#: flowview_filters.php
+#, php-format
+msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
+
 #: flowview_filters.php includes/materialize_queue.php
 #, fuzzy
 #| msgid "The Filter has been Deleted"
@@ -1061,8 +1066,14 @@ msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr "Isihlungi (Izihlungi) ezikhethiwe sezivele ziyakhiwa. Sicela uzame futhi uma lokho sekuqedile."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
-msgstr "Chofoza u-'Qhubeka' ukuze ususe Izihlungi ezilandelayo kanye nazo zonke Izihlungi ezifanayo."
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following Filters(s)."
+msgid "Click 'Continue' to delete the following Filter(s)."
+msgstr "Chofoza u-'Qhubeka' ukuze unike amandla Isihlungi(Izihlungi) esilandelayo."
+
+#: flowview_filters.php
+msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1210,24 +1221,24 @@ msgstr "Vala"
 msgid "Send Now"
 msgstr "Thumela Manje"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Hour"
 msgstr "Njalo ngehora"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, php-format
 msgid "Every %d Hours"
 msgstr "Njalo ngamahora angu-%d"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Day"
 msgstr "Nsuku Zonke"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Week"
 msgstr "Njalo Ngeviki"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, fuzzy, php-format
 #| msgid "Every %d Weeks, 2"
 msgid "Every %d Weeks"
@@ -1371,6 +1382,12 @@ msgstr "Kufanele ucacise Ama-imeyili, Uhlu Lwezaziso noma kokubili!"
 
 #: flowview_schedules.php
 #, fuzzy
+#| msgid "You must select at least one schedule."
+msgid "You must select a Filter for the Schedule!"
+msgstr "Kufanele ukhethe okungenani uhlelo olulodwa."
+
+#: flowview_schedules.php
+#, fuzzy
 #| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
 msgstr "Kufanele ukhethe okungenani Isihlungi esisodwa."
@@ -1468,6 +1485,10 @@ msgid "FlowView Schedules [ Add Devices before Schedules ]"
 msgstr "Amashejuli E-FlowView [ Engeza Amadivayisi ngaphambi Kwamashejuli ]"
 
 #: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
+msgstr ""
+
+#: flowview_schedules.php
 msgid "Interval"
 msgstr "Isikhawu"
 
@@ -1488,8 +1509,19 @@ msgid "Logged Sends"
 msgstr "Okuthunyelwe Okufakwe Elogini"
 
 #: flowview_schedules.php
-msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+#, php-format
+msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
 msgstr ""
+
+#: flowview_schedules.php
+msgid "The Schedule was saved without a Filter.  Edit it to choose one."
+msgstr ""
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "Filters"
+msgid "Filter Missing"
+msgstr "Izihlungi"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2424,7 +2456,7 @@ msgstr ""
 msgid "Cacti Log"
 msgstr "Cacti"
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Error"
 msgstr ""
 
@@ -2952,6 +2984,12 @@ msgid "The changes to this Filter affect its cached results, so it has been queu
 msgstr "Izinguquko kulesi Sihlungi zithinta imiphumela yaso egcinwe ku-cache, ngakho ukwenziwa kwaso kuqaliwe ngemuva. Inqubekelaphambili yaso iboniswa ekhasini Lezihlungi futhi imiphumela yaso ibikwa kulogi ye-Cacti."
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
+msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
+msgstr "Ayikwazi Ukususa Isihlungi Sokugeleza '%s' njengoba sisetshenziswa Embikweni Ohleliwe."
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr "Isihlungi Esingachaziwe [ Khetha Isihlungi ukuze uthole Imininingwane ]"
 
@@ -3236,7 +3274,21 @@ msgid "Unknown (%s)"
 msgstr "Akwaziwa (%s)"
 
 #: includes/functions.php
+msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
+msgstr ""
+
+#: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "Filter Disabled"
+msgstr "Isihlungi Sisusiwe"
+
+#: includes/functions.php
+msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
 msgstr ""
 
 #: includes/functions.php
@@ -3247,6 +3299,40 @@ msgstr ""
 #: includes/functions.php
 #, php-format
 msgid "Next sent at %s."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Every Day"
+msgid "Every %d Days"
+msgstr "Nsuku Zonke"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "Every %d Minutes"
+msgstr "%d Imizuzu"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Minute"
+msgstr "Njalo Ngenyanga"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%s Seconds"
+msgid "Every %s Seconds"
+msgstr "Amasekhondi angu-%s"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Second"
+msgstr "Njalo Ngenyanga"
+
+#: includes/functions.php
+msgid "Filter Missing - Choose a Filter"
 msgstr ""
 
 #: includes/functions.php
@@ -4567,6 +4653,9 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
+#~ msgstr "Chofoza u-'Qhubeka' ukuze ususe Izihlungi ezilandelayo kanye nazo zonke Izihlungi ezifanayo."
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "I-IP engavumelekile Yekheli Lomthombo!<br>(Kufanele ibe ngesimo esithi '192.168.0.1')"
