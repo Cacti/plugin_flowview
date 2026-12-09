@@ -31,6 +31,7 @@ global $config;
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/flowview_security.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
 
 flowview_connect();
 
@@ -124,6 +125,10 @@ switch (get_request_var('action')) {
 		save_stream_host();
 
 		break;
+	case 'stream_remove':
+		remove_stream();
+
+		break;
 	case 'save':
 		save_device();
 
@@ -196,6 +201,35 @@ function save_stream_host(): void {
 	$saved = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && flowview_if_save_stream_host((int) get_filter_request_var('id'), get_nfilter_request_var('ex_addr'), get_nfilter_request_var('host_id'));
 
 	print json_encode(['saved' => $saved]);
+
+	exit;
+}
+
+/**
+ * Removes a stale inbound stream of a listener, with its templates, sampling
+ * and interface names, sent by the Remove button of the Inbound Streams
+ * table.  A stream that is still sending is kept, as it would come back at
+ * the next refresh.  Called from this script's main request-dispatch switch
+ * when action=stream_remove.
+ *
+ * @return void
+ */
+function remove_stream(): void {
+	$device_id = (int) get_filter_request_var('id');
+	$ex_addr   = get_nfilter_request_var('ex_addr');
+
+	header('Content-Type: application/json');
+
+	// Cacti checks the CSRF token of a POST only, so a change of state is never taken from a GET
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !is_string($ex_addr) || $ex_addr === '') {
+		print json_encode(['removed' => false]);
+
+		exit;
+	}
+
+	$removed = flowview_stream_forget_stale($device_id, $ex_addr, 600);
+
+	print json_encode(['removed' => $removed]);
 
 	exit;
 }
@@ -296,6 +330,8 @@ function actions_devices(): void {
 				foreach ($selected_items as $item) {
 					flowview_db_execute_prepared('DELETE FROM plugin_flowview_devices
 						WHERE id = ?', [$item]);
+
+					flowview_stream_forget((int) $item);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') {
 				foreach ($selected_items as $item) {
@@ -532,7 +568,7 @@ function edit_device(): void {
 		form_save_button('flowview_devices.php', 'return');
 
 		if (cacti_sizeof($device)) {
-			$streams = flowview_db_fetch_assoc_prepared('SELECT ds.*, SUM(dt.templates) AS templates
+			$streams = flowview_db_fetch_assoc_prepared('SELECT ds.*, UNIX_TIMESTAMP(ds.last_updated) AS updated_at, SUM(dt.templates) AS templates
 				FROM plugin_flowview_device_streams AS ds
 				LEFT JOIN (
 					SELECT device_id, ex_addr, COUNT(*) AS templates
@@ -582,6 +618,11 @@ function edit_device(): void {
 					'display' => __('Last Updated', 'flowview'),
 					'align'   => 'right',
 					'tip'     => __('Active Streams update every 5 minutes', 'flowview')
+				),
+				array(
+					'display' => __('Actions', 'flowview'),
+					'align'   => 'right',
+					'tip'     => __('A Stream that has sent nothing for 10 minutes can be removed, with its Templates.  An Exporter that starts sending again comes back.', 'flowview')
 				)
 			);
 
@@ -596,7 +637,8 @@ function edit_device(): void {
 				$i = 0;
 
 				foreach ($streams as $row) {
-					if (time()-strtotime($row['last_updated']) < 600) {
+					// the database tells the time it was refreshed, so a timezone PHP and the database differ in does not matter
+					if (time() - (int) $row['updated_at'] < 600) {
 						$status = 3;
 					} else {
 						$status = 1;
@@ -645,6 +687,13 @@ function edit_device(): void {
 					form_selectable_cell($has_hosts ? flowview_if_stream_host_select($row, $hosts) : __('Upgrade Pending', 'flowview'), $i);
 
 					form_selectable_cell($row['last_updated'], $i, '', 'right');
+
+					if ($status == 1) {
+						form_selectable_cell('<a class="pic fvStreamRemove" href="#" data-ex-addr="' . html_escape($row['ex_addr']) . '" title="' . __esc('Remove this Stream', 'flowview') . '"><i class="deviceDown fas fa-trash-alt" aria-hidden="true"></i></a>', $i, '', 'right');
+					} else {
+						form_selectable_cell('', $i, '', 'right');
+					}
+
 					form_end_row();
 
 					$i++;
@@ -675,6 +724,34 @@ function edit_device(): void {
 						host_id: $(this).val()
 					});
 				});
+
+				$('.fvStreamRemove').off('click').on('click', function(event) {
+					var row = $(this).closest('tr');
+
+					event.preventDefault();
+					event.stopPropagation();
+
+					$.post('flowview_devices.php?action=stream_remove', {
+						__csrf_magic: csrfMagicToken,
+						id: <?php print (int) $device['id']; ?>,
+						ex_addr: $(this).data('ex-addr')
+					}, null, 'json').done(function(data) {
+						if (data && data.removed) {
+							row.remove();
+						}
+					});
+				});
+
+				// the Stream the Dashboard linked to
+				var stream = <?php print json_encode((string) get_nfilter_request_var('stream', ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+
+				if (stream !== '') {
+					$('.fvStreamRemove, .fvAppProfile, .fvStreamHost').filter(function() {
+						return $(this).data('ex-addr') === stream;
+					}).first().closest('tr').addClass('selected').each(function() {
+						this.scrollIntoView({block: 'center'});
+					});
+				}
 			});
 			</script>
 			<?php

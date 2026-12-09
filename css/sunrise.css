@@ -33,7 +33,8 @@
  * status hues.
  */
 .flowviewDash,
-#flowview_dashboard_dialog {
+#flowview_dashboard_dialog,
+.fvPills {
 	--cc-card: rgba(0, 0, 0, 0.35);
 	--cc-text: lightgrey;
 	--cc-border: rgba(255, 255, 255, 0.2);

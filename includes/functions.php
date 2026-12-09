@@ -2506,6 +2506,115 @@ function flowview_schedule_rebase_lastsent(int $lastsent, int $old_interval, int
 }
 
 /**
+ * Create the table the Dashboard keeps what is slow to work out in, such as
+ * the sizes of the FlowView tables, as JSON by name.
+ *
+ * @return bool false when it could not be created
+ */
+function flowview_dashboard_cache_create(): bool {
+	return flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_dashboard_cache` (
+		name varchar(64) NOT NULL default '',
+		data mediumtext NOT NULL,
+		last_update int unsigned NOT NULL default '0',
+		PRIMARY KEY (name))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - What the Dashboard is slow to work out, kept by the poller'", false) !== false;
+}
+
+/**
+ * What the Dashboard keeps under a name, while it is recent.
+ *
+ * @param string $name
+ * @param int    $max_age The most seconds since it was kept
+ * @param int    $now
+ *
+ * @return array{data: mixed, last_update: int}|null null when nothing recent is kept
+ */
+function flowview_dashboard_cache_get(string $name, int $max_age, int $now): ?array {
+	$row = flowview_db_fetch_row_prepared('SELECT data, last_update
+		FROM plugin_flowview_dashboard_cache
+		WHERE name = ?',
+		[$name], false);
+
+	if (!is_array($row) || !cacti_sizeof($row) || $now - (int) $row['last_update'] > $max_age) {
+		return null;
+	}
+
+	$data = json_decode((string) $row['data'], true);
+
+	return $data === null ? null : ['data' => $data, 'last_update' => (int) $row['last_update']];
+}
+
+/**
+ * Keep what the Dashboard worked out under a name.  The table is created
+ * when it is not there yet, as the poller may keep something before the
+ * upgrade has run.
+ *
+ * @param string $name
+ * @param mixed  $data Anything json_encode() takes
+ * @param int    $now
+ *
+ * @return bool false when it could not be kept
+ */
+function flowview_dashboard_cache_set(string $name, mixed $data, int $now): bool {
+	// a Cacti log line need not be UTF-8, which would otherwise keep the log from being kept at all
+	$json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE);
+
+	if ($json === false || !flowview_dashboard_cache_create()) {
+		return false;
+	}
+
+	return flowview_db_execute_prepared('REPLACE INTO plugin_flowview_dashboard_cache
+		(name, data, last_update)
+		VALUES (?, ?, ?)',
+		[$name, $json, $now], false) !== false;
+}
+
+/**
+ * The status of a schedule, as a status pill: Disabled, Active, or Stale when
+ * it is enabled but its next send is more than 15 minutes overdue, so the
+ * poller is not sending it.
+ *
+ * @param array<string, mixed> $schedule A row of plugin_flowview_schedules
+ * @param int                  $now
+ *
+ * @return string The pill HTML
+ */
+function flowview_schedule_status_pill(array $schedule, int $now): string {
+	$next = (int) $schedule['lastsent'] + (int) $schedule['sendinterval'];
+
+	if (($schedule['enabled'] ?? '') != 'on') {
+		[$text, $severity, $title] = [__('Disabled', 'flowview'), 'none', __('This Schedule is not sent until it is enabled.', 'flowview')];
+	} elseif ($now - $next > 900) {
+		[$text, $severity, $title] = [__('Stale', 'flowview'), 'warn', __('It was due at %s but was not sent.  Check that the Cacti poller is running FlowView.', date('Y-m-d H:i', $next), 'flowview')];
+	} else {
+		[$text, $severity, $title] = [__('Active', 'flowview'), 'up', __('Next sent at %s.', date('Y-m-d H:i', $next), 'flowview')];
+	}
+
+	return '<span class="ccPill ccPill--' . $severity . '" title="' . html_escape($title) . '">' . html_escape($text) . '</span>';
+}
+
+/**
+ * Print the stylesheets of the status pills and the Dashboard cards: the
+ * shared one and the one of the Cacti theme.  They are printed with the page,
+ * as a page reached through Cacti's ajax navigation keeps the head it had.
+ *
+ * @return void
+ */
+function flowview_status_styles(): void {
+	global $config;
+
+	print get_md5_include_css('plugins/flowview/css/dashboard.css');
+
+	$theme = preg_replace('/[^a-z0-9_-]/i', '', (string) get_selected_theme());
+
+	if ($theme != '' && file_exists($config['base_path'] . '/plugins/flowview/css/' . $theme . '.css')) {
+		print get_md5_include_css('plugins/flowview/css/' . $theme . '.css');
+	}
+}
+
+/**
  * flowview_schedule_queue_id - The reports_queued entry a scheduled report
  * child is run for.  Cacti 1.3's reports_run() passes the schedule as
  * --report-id and the queue entry as --queue-id, while FlowView's own

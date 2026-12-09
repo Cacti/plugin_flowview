@@ -5,6 +5,15 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Remove the exporters of a Listener when it is deleted, with their templates, sampling and interface names, and have the poller remove any left from Listeners deleted before, which no Listener pruned, so they showed as stale on the Dashboard for ever; a stale Stream can also be removed from the Inbound Streams of its Listener
+* issue: Show each exporter of the Dashboard's Exporters card on one line, its address in brackets after its name; mark one whose Listener was deleted Orphaned, and link a stale one to its Listener, where it can be removed
+* issue: Lay out the Database Storage card in two name and value pairs a row, adding the free, used and total space of the volume the database is stored on, where a single pair a row left most of the card empty
+* issue: Clip a collapsed Dashboard card after its last whole row, under a "Show more" bar, where a fade washed out the last rows shown
+* feature: Show the status of each Schedule as a pill, Active, Disabled, or Stale when it is enabled but was not sent within 15 minutes of when it was due, in place of the Enabled column
+* issue: Load the Dashboard cards in a fraction of the time: the poller keeps what is slow to work out, the sizes of the FlowView tables (which information_schema opens every table to tell, seconds with a partition an hour), the FlowView events of the Cacti log and how far each Filter is materialized, and a card reads that, working it out again when its refresh is pressed or the poller has not kept it for 15 minutes; a card checks which tables exist by their names alone, and the Cacti log is searched for FlowView lines before any of their times are read
+* issue: Move between the Dashboard, Flow Reports and Application Usage, and follow the links of a Dashboard card, through Cacti's ajax page loader, where each was a whole page load, and use loadUrl() on Cacti 1.3, where loadPageNoHeader() is deprecated
+* feature: Tell where the time of a Dashboard card went in a Server-Timing header, shown under Timing in the browser's network tools
+
 * feature: An Events card on the Dashboard, which can be removed and added back like any card, replaces the notice of the gaps in the flows above the cards: it lists each gap in the flows with when the poller found it, now kept as each gap is logged, and, for those who may read the Cacti log, the FlowView errors and warnings it logged in the last day, read in the timezone Cacti logs in, each message once with how often and when it was first and last seen; when only part of the day could be read from the end of a large log, the card says so
 * issue: Lay the Dashboard cards out on the 8 columns their widths are given in, where the grid had 4 and half width cards such as Database Storage, Raw Partitions and Table Sizes came out at odd widths; order the default layout so the half width cards pair up, and give the table columns room
 * issue: Stop the "show more" fade of a Dashboard card washing out the last row of a table that is not clipped, and leave more room under it

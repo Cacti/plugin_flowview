@@ -27,7 +27,8 @@
  * colour-matched labels, as the light themes draw their device status.
  */
 .flowviewDash,
-#flowview_dashboard_dialog {
+#flowview_dashboard_dialog,
+.fvPills {
 	--cc-card: snow;
 	--cc-text: rgb(68, 68, 68);
 	--cc-border: #d4d4d4;

@@ -33,7 +33,8 @@
  * fallbacks are the theme's defaults.
  */
 .flowviewDash,
-#flowview_dashboard_dialog {
+#flowview_dashboard_dialog,
+.fvPills {
 	--cc-card: var(--dp-panel, #11161d);
 	--cc-text: var(--dp-text, #e6edf3);
 	--cc-border: var(--dp-border, #263040);

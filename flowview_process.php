@@ -30,6 +30,8 @@ global $config;
 require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/dashboard.php');
 
 flowview_connect();
 
@@ -214,6 +216,9 @@ flowview_materialize_rotated_partitions();
 /* a time without flows between flows means the reports of it are incomplete, so it is logged once */
 flowview_log_data_gaps();
 
+/* the exporters of deleted listeners, which no listener prunes */
+flowview_stream_prune_orphans();
+
 if ($maint) {
 	flowview_debug('Performing Table Maintenance');
 
@@ -292,6 +297,18 @@ if ($maint) {
 	if (read_config_option('flowview_download_irr') == 'on') {
 		flowview_check_databases();
 	}
+}
+
+/*
+ * What the Dashboard is slow to work out, such as the sizes of the FlowView
+ * tables, kept for its pages.  After the maintenance, so the sizes leave out
+ * the partitions it dropped, and so a failure here can never keep it from
+ * running.
+ */
+try {
+	flowview_dashboard_cache_refresh();
+} catch (Throwable $e) {
+	cacti_log('WARNING: The FlowView Dashboard data could not be kept for its pages: ' . $e->getMessage(), false, 'FLOWVIEW');
 }
 
 $end = microtime(true);

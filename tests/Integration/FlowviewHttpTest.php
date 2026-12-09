@@ -331,6 +331,8 @@ function flowview_e2e_cleanup(): void {
 	flowview_e2e_exec("DELETE FROM plugin_flowview_arin_information WHERE name = 'e2e'");
 	flowview_e2e_exec("DELETE FROM reports_queued WHERE source = 'flowview' AND name LIKE 'e2e %'");
 	flowview_e2e_exec("DELETE FROM plugin_flowview_schedules WHERE title LIKE 'e2e %'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_device_streams WHERE ex_addr LIKE '192.0.2.5_'");
+	flowview_e2e_exec("DELETE FROM plugin_flowview_device_templates WHERE ex_addr LIKE '192.0.2.5_'");
 }
 
 beforeAll(function () {
@@ -472,6 +474,107 @@ describe('the Filters page', function () {
 
 		expect(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->filter]))->toBe(0)
 			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->other]))->toBe(1);
+	});
+});
+
+/* ------------------------------------------------------------------ */
+/* Inbound Streams of a Listener                                       */
+/* ------------------------------------------------------------------ */
+
+describe('removing an Inbound Stream', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+
+		$this->listener = flowview_e2e_insert('INSERT INTO plugin_flowview_devices (name, port) VALUES (?, ?)', ['e2e-streams', 2056]);
+		$this->other    = flowview_e2e_insert('INSERT INTO plugin_flowview_devices (name, port) VALUES (?, ?)', ['e2e-streams-other', 2057]);
+
+		$stream   = 'INSERT INTO plugin_flowview_device_streams (device_id, ex_addr, name, version, last_updated) VALUES (?, ?, ?, ?, FROM_UNIXTIME(?))';
+		$template = 'INSERT INTO plugin_flowview_device_templates (device_id, ex_addr, template_id) VALUES (?, ?, 256)';
+
+		// a stale and an active stream, and a stale stream of the same exporter on another listener
+		foreach ([[$this->listener, '192.0.2.50', time() - 3600], [$this->listener, '192.0.2.51', time()], [$this->other, '192.0.2.50', time() - 3600]] as [$device, $addr, $seen]) {
+			flowview_e2e_exec($stream, [$device, $addr, 'e2e', 'v9', $seen]);
+			flowview_e2e_exec($template, [$device, $addr]);
+		}
+	});
+
+	$remove = function (string $user, int $listener, string $addr, ?string $token = null, string $method = 'POST'): array {
+		$client = flowview_e2e_client($user);
+
+		// the token of a page the user may open, so a refusal is for the realm, not the token
+		$page = $client->get($user === 'e2e_fv_admin' ? '/plugins/flowview/flowview_devices.php?action=edit&id=' . $listener : '/plugins/flowview/flowview.php');
+
+		preg_match('/csrfMagicToken\s*=\s*[\'"]([^\'"]+)[\'"]/', $page['body'], $m);
+
+		$fields = ['id' => $listener, 'ex_addr' => $addr, '__csrf_magic' => $token ?? ($m[1] ?? '')];
+
+		if ($method === 'GET') {
+			return $client->get('/plugins/flowview/flowview_devices.php?action=stream_remove&' . http_build_query($fields));
+		}
+
+		return $client->request('POST', '/plugins/flowview/flowview_devices.php?action=stream_remove', $fields);
+	};
+
+	$count = fn (int $device, string $addr, string $table = 'plugin_flowview_device_streams') => (int) flowview_e2e_cell("SELECT COUNT(*) FROM $table WHERE device_id = ? AND ex_addr = ?", [$device, $addr]);
+
+	it('removes a stale stream and its templates, of that listener only', function () use ($remove, $count) {
+		$result = $remove('e2e_fv_admin', $this->listener, '192.0.2.50');
+
+		expect(json_decode($result['body'], true))->toBe(['removed' => true])
+			->and($count($this->listener, '192.0.2.50'))->toBe(0)
+			->and($count($this->listener, '192.0.2.50', 'plugin_flowview_device_templates'))->toBe(0)
+			->and($count($this->other, '192.0.2.50'))->toBe(1)
+			->and($count($this->other, '192.0.2.50', 'plugin_flowview_device_templates'))->toBe(1)
+			->and($count($this->listener, '192.0.2.51'))->toBe(1);
+	});
+
+	it('keeps a stream that is still sending', function () use ($remove, $count) {
+		expect(json_decode($remove('e2e_fv_admin', $this->listener, '192.0.2.51')['body'], true))->toBe(['removed' => false])
+			->and($count($this->listener, '192.0.2.51'))->toBe(1)
+			->and($count($this->listener, '192.0.2.51', 'plugin_flowview_device_templates'))->toBe(1);
+	});
+
+	it('removes nothing on a GET, a bad CSRF token, or for a user without the NetFlow Admin realm', function () use ($remove, $count) {
+		$remove('e2e_fv_admin', $this->listener, '192.0.2.50', null, 'GET');
+		$remove('e2e_fv_admin', $this->listener, '192.0.2.50', 'sid:bogus,0');
+		$remove('e2e_fv_user', $this->listener, '192.0.2.50');
+
+		expect($count($this->listener, '192.0.2.50'))->toBe(1)
+			->and($count($this->listener, '192.0.2.50', 'plugin_flowview_device_templates'))->toBe(1);
+	});
+});
+
+/* ------------------------------------------------------------------ */
+/* Dashboard page timer                                                */
+/* ------------------------------------------------------------------ */
+
+describe('the Dashboard page timer', function () {
+	afterEach(function () {
+		flowview_e2e_client('e2e_fv_user')->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_refresh', 'refresh' => '0']);
+	});
+
+	// the page Cacti's timer reloads, as global_session.php prints it
+	$timer = function (string $body): string {
+		return preg_match("/refreshPage\s*=\s*'([^']*)'/", $body, $m) ? $m[1] : '';
+	};
+
+	it('points the timer at the Dashboard on the Dashboard only, never on a page shown after it', function () use ($timer) {
+		$client = flowview_e2e_client('e2e_fv_user');
+
+		expect(json_decode($client->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_refresh', 'refresh' => '60'])['body'], true))->toBe(['ok' => true]);
+
+		$dashboard = $client->get('/plugins/flowview/flowview.php?action=dashboard&header=false');
+
+		// a card refreshed by hand on the way, which arms no timer of its own
+		$card = $client->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_card', 'card' => 'storage', 'refresh' => '1']);
+
+		$reports = $client->get('/plugins/flowview/flowview.php?action=view&section=flows&header=false');
+		$console = $client->get('/index.php');
+
+		expect($timer($dashboard['body']))->toContain('flowview.php?action=dashboard')
+			->and($card['body'])->not->toContain('refreshPage')
+			->and($timer($reports['body']))->not->toContain('action=dashboard')
+			->and($timer($console['body']))->not->toContain('action=dashboard');
 	});
 });
 

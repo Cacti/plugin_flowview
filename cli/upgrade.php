@@ -693,6 +693,10 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to add the collector counter columns to the Streams, the upgrade will run again');
 	}
 
+	if (!flowview_dashboard_cache_create()) {
+		throw new RuntimeException('Unable to create the table the Dashboard keeps what is slow to work out in, the upgrade will run again');
+	}
+
 	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
 }
 

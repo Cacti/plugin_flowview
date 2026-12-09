@@ -48,11 +48,16 @@ function flowviewDashPost(extra) {
 
 /* Re-render the dashboard in place through Cacti's ajax page loader. Forced so
  * reloading the current URL (e.g. after changing the refresh interval) still
- * reloads. */
+ * reloads. Cacti 1.3 loads with loadUrl() and deprecates loadPageNoHeader(),
+ * which Cacti 1.2 has alone. */
 function flowviewDashLoad(url) {
 	var sep = url.indexOf('?') === -1 ? '?' : '&';
 
-	loadPageNoHeader(url + sep + 'header=false', false, true);
+	if (typeof window.loadUrl === 'function') {
+		window.loadUrl({url: url + sep + 'header=false', loadType: 'noheader', force: true});
+	} else {
+		loadPageNoHeader(url + sep + 'header=false', false, true);
+	}
 }
 
 /* Show (or clear) a layout-save error in the toolbar's live-region status span
@@ -133,13 +138,39 @@ function flowviewDashGuardPageTimer(grid, gridSelector, match) {
 }
 
 /* Flag the collapsed expandable cards whose body really overflows its clipped
- * height, so dashboard.css draws the "show more" fade only on those and never
- * over a last row that fits. */
+ * height, so dashboard.css shows the "Show more" bar only on those, and clip
+ * such a body after its last whole table row, so no row is cut through or
+ * covered. */
 function flowviewDashMarkClipped(grid) {
 	$(grid).find('.ccCardExpandable').each(function() {
-		var card    = $(this);
-		var body    = card.children('.ccCardBody');
+		var card = $(this);
+		var body = card.children('.ccCardBody');
+
+		body.css({'max-height': '', 'padding-bottom': ''});
+
 		var clipped = body.length > 0 && !card.hasClass('ccCardExpanded') && body.prop('scrollHeight') > body.prop('clientHeight') + 1;
+
+		if (clipped) {
+			var top    = body.get(0).getBoundingClientRect().top;
+			var limit  = body.prop('clientHeight');
+			var bottom = 0;
+
+			body.find('tr').each(function() {
+				var end = this.getBoundingClientRect().bottom - top;
+
+				if (end <= limit && end > bottom) {
+					bottom = end;
+				}
+			});
+
+			// overflow shows in the padding, so the body ends at the row with none
+			if (bottom > 0) {
+				body.css({
+					'padding-bottom': 0,
+					'max-height': Math.floor(body.css('box-sizing') === 'border-box' ? bottom : bottom - (Number.parseFloat(body.css('padding-top')) || 0)) + 'px'
+				});
+			}
+		}
 
 		if (card.hasClass('flowviewDashClipped') !== clipped) {
 			card.toggleClass('flowviewDashClipped', clipped);
@@ -227,8 +258,8 @@ function initFlowviewDashboard() {
 			});
 		}
 
-		function fetchCard(id, expanded) {
-			return $.post(cfg.page, flowviewDashPost({action: cfg.cardAction, card: id, expanded: expanded ? '1' : '0'}), null, 'json').then(function(d) {
+		function fetchCard(id, expanded, refresh) {
+			return $.post(cfg.page, flowviewDashPost({action: cfg.cardAction, card: id, expanded: expanded ? '1' : '0', refresh: refresh ? '1' : '0'}), null, 'json').then(function(d) {
 				return d && d.html ? d.html : null;
 			});
 		}
@@ -257,8 +288,9 @@ function initFlowviewDashboard() {
 		var adapter = {
 			addControl: 'flowview_dashboard_add',
 
+			// the card's own refresh, which works out again what the poller kept for it
 			fetchCard: function(id, state) {
-				return fetchCard(id, state && state.expanded);
+				return fetchCard(id, state && state.expanded, true);
 			},
 
 			onAddCard: function(id) {
@@ -292,6 +324,28 @@ function initFlowviewDashboard() {
 		CactiCards.init(grid, adapter);
 		syncAddOptions();
 		flowviewDashWatchClipping(grid);
+
+		// links in the cards, also those of a card refreshed after Cacti bound its own links, load without a whole page;
+		// a card maximized into the dialog is outside the grid, as jQuery UI moves the dialog to the body
+		var followLink = function(event) {
+			if (typeof window.flowviewLoadPage !== 'function' || !flowviewNavClick(event) || !flowviewNavLocal(this)) {
+				return;
+			}
+
+			event.preventDefault();
+			event.stopPropagation();
+
+			var dialog = $('#flowview_dashboard_dialog');
+
+			if (dialog.length && dialog.dialog('instance')) {
+				dialog.dialog('close');
+			}
+
+			flowviewLoadPage($(this).attr('href'));
+		};
+
+		$(grid).off('click.flowviewNav').on('click.flowviewNav', '.ccCardBody a[href]', followLink);
+		$('#flowview_dashboard_dialog').off('click.flowviewNav').on('click.flowviewNav', '.ccDialogBody a[href]', followLink);
 
 		// Cacti 1.2.x upgrades the Add card <select> to Select2, which emits a
 		// jQuery 'change' but not the native event the shared controller listens
@@ -338,7 +392,7 @@ function initFlowviewDashboard() {
 
 				cards.forEach(function(card) {
 					var wasExpanded = card.classList.contains('ccCardExpanded');
-					fetchCard(card.dataset.card, wasExpanded).then(function(html) {
+					fetchCard(card.dataset.card, wasExpanded, true).then(function(html) {
 						if (html && card.parentNode && window.CactiCards) {
 							CactiCards.replaceCard(grid, adapter, card, html, wasExpanded);
 						}

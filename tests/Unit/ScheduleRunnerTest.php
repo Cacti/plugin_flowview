@@ -162,6 +162,15 @@ it('rebases lastsent so a corrected interval keeps the next send', function () {
 		->and(flowview_schedule_rebase_lastsent(100000, 432000, 604800))->toBe(100000);
 });
 
+it('marks a schedule Stale once its send is over 15 minutes overdue, unless it is disabled', function () {
+	$now = strtotime('2026-01-10 08:00:00');
+	$row = ['enabled' => 'on', 'lastsent' => $now - 3600, 'sendinterval' => 3600];
+
+	expect(flowview_schedule_status_pill($row, $now + 900))->toContain('ccPill--up')->toContain('>Active<')
+		->and(flowview_schedule_status_pill($row, $now + 901))->toContain('ccPill--warn')->toContain('>Stale<')->toContain('due at 2026-01-10 08:00')
+		->and(flowview_schedule_status_pill(['enabled' => ''] + $row, $now + 86400))->toContain('ccPill--none')->toContain('>Disabled<');
+});
+
 it('falls back to the run minute without a usable anchor', function () {
 	$now = strtotime('2026-01-01 08:07:42');
 

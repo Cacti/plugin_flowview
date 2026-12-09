@@ -36,7 +36,7 @@
 }
 
 /* status pills, drawn like the theme's own device status pills */
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill {
 	display: inline-block;
 	padding: 1px 9px;
 	border: 1px solid transparent;
@@ -47,25 +47,25 @@
 	white-space: nowrap;
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--up {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--up {
 	background: var(--fv-up-bg, rgba(46, 125, 50, 0.16));
 	border-color: var(--fv-up-border, rgba(46, 125, 50, 0.55));
 	color: var(--fv-up-fg, #1b5e20);
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--warn {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--warn {
 	background: var(--fv-warn-bg, rgba(230, 126, 34, 0.16));
 	border-color: var(--fv-warn-border, rgba(230, 126, 34, 0.55));
 	color: var(--fv-warn-fg, #a04000);
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--down {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--down {
 	background: var(--fv-down-bg, rgba(198, 40, 40, 0.16));
 	border-color: var(--fv-down-border, rgba(198, 40, 40, 0.55));
 	color: var(--fv-down-fg, #b71c1c);
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--none {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--none {
 	background: var(--fv-none-bg, rgba(97, 97, 97, 0.16));
 	border-color: var(--fv-none-border, rgba(97, 97, 97, 0.5));
 	color: var(--fv-none-fg, #424242);
@@ -169,9 +169,37 @@
 
 /*
  * cards.css fades the bottom of every collapsed expandable card to hint at
- * clipped content, which washes out the last row of a table that fits.  Keep
- * the fade only on cards flowview_dashboard.js finds really clipped.
+ * clipped content, which washes out the rows under it.  Instead,
+ * flowview_dashboard.js clips a card it finds really clipped after its last
+ * whole row, and a "Show more" bar under it says there is more.
  */
-.flowviewDash .ccCardExpandable:not(.ccCardExpanded):not(.flowviewDashClipped) .ccCardBody::after {
+.flowviewDash .ccCardExpandable .ccCardBody::after {
 	display: none;
+}
+
+.flowviewDash .ccCard .fvDashMore {
+	display: none;
+	width: 100%;
+	padding: 4px 12px;
+	border: 0;
+	border-top: 1px solid var(--cc-border, color-mix(in srgb, currentColor 18%, transparent));
+	border-radius: 0 0 4px 4px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+	font-size: 11px;
+	text-align: center;
+}
+
+.flowviewDash .ccCard.flowviewDashClipped:not(.ccCardExpanded) .fvDashMore {
+	display: block;
+}
+
+/* name and value pairs side by side, each pair set apart from the one before it */
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashKvCols td + th {
+	padding-left: 16px;
+	border-left: 1px solid var(--cc-border, color-mix(in srgb, currentColor 18%, transparent));
+}
+
+/* a link around a status pill takes no underline */
+.flowviewDash a.fvDashPillLink {
+	text-decoration: none;
 }
