@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 13:03-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Croatian <developers@cacti.net>\n"
@@ -1013,6 +1013,11 @@ msgstr "Ključevi predmemorije filtara nisu se mogli odrediti pa ništa nije ukl
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Uklonjeno je %s predmemoriranih dijelova koji nisu odgovarali nijednom filtru."
 
+#: flowview_filters.php
+#, php-format
+msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
+
 #: flowview_filters.php includes/materialize_queue.php
 #, fuzzy
 #| msgid "The Filter has been Deleted"
@@ -1062,8 +1067,14 @@ msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr "Odabrani filtar/filtri već se materijaliziraju. Pokušajte ponovno nakon završetka."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
-msgstr "Kliknite 'Nastavi' za brisanje sljedećih filtara i svih odgovarajućih filtara."
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following Filters(s)."
+msgid "Click 'Continue' to delete the following Filter(s)."
+msgstr "Kliknite 'Nastavi' za omogućavanje sljedećih filtara."
+
+#: flowview_filters.php
+msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1211,24 +1222,24 @@ msgstr "Zatvori"
 msgid "Send Now"
 msgstr "Pošalji sada"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Hour"
 msgstr "Svaki sat"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, php-format
 msgid "Every %d Hours"
 msgstr "Svakih %d sati"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Day"
 msgstr "Svaki dan"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Week"
 msgstr "Svaki tjedan"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, fuzzy, php-format
 #| msgid "Every %d Weeks, 2"
 msgid "Every %d Weeks"
@@ -1372,6 +1383,12 @@ msgstr "Morate navesti adrese e-pošte, popis obavijesti ili oboje!"
 
 #: flowview_schedules.php
 #, fuzzy
+#| msgid "You must select at least one schedule."
+msgid "You must select a Filter for the Schedule!"
+msgstr "Morate odabrati barem jedan raspored."
+
+#: flowview_schedules.php
+#, fuzzy
 #| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
 msgstr "Morate odabrati barem jedan filtar."
@@ -1469,6 +1486,10 @@ msgid "FlowView Schedules [ Add Devices before Schedules ]"
 msgstr "FlowView rasporedi [ Dodajte uređaje prije rasporeda ]"
 
 #: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
+msgstr ""
+
+#: flowview_schedules.php
 msgid "Interval"
 msgstr "Interval"
 
@@ -1489,8 +1510,19 @@ msgid "Logged Sends"
 msgstr "Zabilježena slanja"
 
 #: flowview_schedules.php
-msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+#, php-format
+msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
 msgstr ""
+
+#: flowview_schedules.php
+msgid "The Schedule was saved without a Filter.  Edit it to choose one."
+msgstr ""
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "Filters"
+msgid "Filter Missing"
+msgstr "Filtri"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2425,7 +2457,7 @@ msgstr ""
 msgid "Cacti Log"
 msgstr "Cacti"
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Error"
 msgstr ""
 
@@ -2953,6 +2985,12 @@ msgid "The changes to this Filter affect its cached results, so it has been queu
 msgstr "Promjene ovog filtra utječu na njegove predmemorirane rezultate, stoga je u pozadini pokrenuta njegova materijalizacija. Njezin napredak prikazan je na stranici Filtri, a rezultati se bilježe u zapisnik sustava Cacti."
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
+msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
+msgstr "Nije moguće izbrisati filtar toka '%s' jer se koristi u zakazanom izvješću."
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr "Nedefinirani filtar [ Odaberite filtar za pojedinosti ]"
 
@@ -3237,7 +3275,21 @@ msgid "Unknown (%s)"
 msgstr "Nepoznato (%s)"
 
 #: includes/functions.php
+msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
+msgstr ""
+
+#: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "Filter Disabled"
+msgstr "Filtar je izbrisan"
+
+#: includes/functions.php
+msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
 msgstr ""
 
 #: includes/functions.php
@@ -3248,6 +3300,40 @@ msgstr ""
 #: includes/functions.php
 #, php-format
 msgid "Next sent at %s."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Every Day"
+msgid "Every %d Days"
+msgstr "Svaki dan"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "Every %d Minutes"
+msgstr "%d minuta"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Minute"
+msgstr "Svaki mjesec"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%s Seconds"
+msgid "Every %s Seconds"
+msgstr "%s sekundi"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Second"
+msgstr "Svaki mjesec"
+
+#: includes/functions.php
+msgid "Filter Missing - Choose a Filter"
 msgstr ""
 
 #: includes/functions.php
@@ -4568,6 +4654,9 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
+#~ msgstr "Kliknite 'Nastavi' za brisanje sljedećih filtara i svih odgovarajućih filtara."
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "Nevažeća IP adresa za izvorišnu adresu!<br>(Mora biti u obliku '192.168.0.1')"
