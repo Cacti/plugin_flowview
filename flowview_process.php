@@ -31,6 +31,7 @@ require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/dashboard.php');
 
 flowview_connect();
 
@@ -217,6 +218,9 @@ flowview_log_data_gaps();
 
 /* the exporters of deleted listeners, which no listener prunes */
 flowview_stream_prune_orphans();
+
+/* what the Dashboard is slow to work out, such as the sizes of the FlowView tables, kept for its pages */
+flowview_dashboard_cache_refresh();
 
 if ($maint) {
 	flowview_debug('Performing Table Maintenance');

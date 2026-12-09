@@ -568,7 +568,7 @@ function edit_device(): void {
 		form_save_button('flowview_devices.php', 'return');
 
 		if (cacti_sizeof($device)) {
-			$streams = flowview_db_fetch_assoc_prepared('SELECT ds.*, SUM(dt.templates) AS templates
+			$streams = flowview_db_fetch_assoc_prepared('SELECT ds.*, UNIX_TIMESTAMP(ds.last_updated) AS updated_at, SUM(dt.templates) AS templates
 				FROM plugin_flowview_device_streams AS ds
 				LEFT JOIN (
 					SELECT device_id, ex_addr, COUNT(*) AS templates
@@ -637,7 +637,8 @@ function edit_device(): void {
 				$i = 0;
 
 				foreach ($streams as $row) {
-					if (time()-strtotime($row['last_updated']) < 600) {
+					// the database tells the time it was refreshed, so a timezone PHP and the database differ in does not matter
+					if (time() - (int) $row['updated_at'] < 600) {
 						$status = 3;
 					} else {
 						$status = 1;

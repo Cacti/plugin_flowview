@@ -155,6 +155,9 @@ function fv_section_navigation(string $selected): void {
 		print '<li><a class="' . ($key === $selected ? 'selected' : '') . '"' . ($key === $selected ? ' aria-current="page"' : '') . ' href="' . htmlspecialchars(fv_section_url($key), ENT_QUOTES, 'UTF-8') . '">' . html_escape($label) . '</a></li>';
 	}
 	print '</ul></nav>';
+
+	// the tabs load through Cacti's ajax page loader, not as a whole page
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . plugin_flowview_escape_attr($config['url_path'] . 'plugins/flowview/js/flowview_nav.js?v=' . (int) @filemtime(__DIR__ . '/js/flowview_nav.js')) . '"></script>';
 }
 /**
  * Where a request without report fields goes: a bare GET, as from the

@@ -40,6 +40,11 @@ if (!defined('FLOWVIEW_DASHBOARD_STALE')) {
 	define('FLOWVIEW_DASHBOARD_STALE', 900);
 }
 
+/* the most what the poller kept for the Dashboard may be behind before it is worked out on the page instead */
+if (!defined('FLOWVIEW_DASHBOARD_CACHE_AGE')) {
+	define('FLOWVIEW_DASHBOARD_CACHE_AGE', 900);
+}
+
 /* the largest layout a user can save */
 if (!defined('FLOWVIEW_DASHBOARD_LAYOUT_MAX')) {
 	define('FLOWVIEW_DASHBOARD_LAYOUT_MAX', 4096);
@@ -60,28 +65,131 @@ if (!defined('FLOWVIEW_DASHBOARD_LOG_BYTES')) {
  * @return void
  */
 function flowview_dashboard_reset(): void {
-	unset($GLOBALS['flowview_dashboard_cache']);
+	unset($GLOBALS['flowview_dashboard_cache'], $GLOBALS['flowview_dashboard_timing'], $GLOBALS['flowview_dashboard_refresh']);
 }
 
 /**
- * The FlowView tables with their sizes, read once per request from
- * information_schema of the FlowView database.
+ * What is slow to work out, kept by the poller (flowview_dashboard_cache_refresh())
+ * and read from there while it is recent.  When it is not, or a card is
+ * refreshed by hand, it is worked out now and kept for the next page.
+ *
+ * @param string        $name    What it is kept under, a Server-Timing token
+ * @param callable      $compute Works it out, null when it can not be
+ * @param callable|null $usable  Whether what is kept still answers, given it
+ *
+ * @return mixed What was worked out, or null when it can not be
+ */
+function flowview_dashboard_cached(string $name, callable $compute, ?callable $usable = null): mixed {
+	$now = time();
+
+	if (empty($GLOBALS['flowview_dashboard_refresh'])) {
+		$start = microtime(true);
+		$kept  = flowview_dashboard_cache_get($name, FLOWVIEW_DASHBOARD_CACHE_AGE, $now);
+
+		flowview_dashboard_time($name . '_cached', $start);
+
+		if ($kept !== null && ($usable === null || $usable($kept['data']))) {
+			return $kept['data'];
+		}
+	}
+
+	$start = microtime(true);
+	$data  = $compute();
+
+	flowview_dashboard_time($name . '_live', $start);
+
+	if ($data !== null) {
+		flowview_dashboard_cache_set($name, $data, $now);
+	}
+
+	return $data;
+}
+
+/**
+ * Work out again what the Dashboard keeps, for the poller: the sizes of the
+ * FlowView tables, the FlowView events of the Cacti log and how far each
+ * Filter is materialized.
+ *
+ * @return void
+ */
+function flowview_dashboard_cache_refresh(): void {
+	flowview_dashboard_reset();
+
+	$GLOBALS['flowview_dashboard_refresh'] = true;
+
+	flowview_dashboard_tables();
+	flowview_dashboard_log_cached();
+	flowview_dashboard_card_filters(false);
+
+	flowview_dashboard_reset();
+}
+
+/**
+ * The sizes of the FlowView tables, from information_schema, which opens
+ * every table to tell them, so takes seconds with a partition an hour.
+ *
+ * @return array<mixed>|null The tables by name, or null when they can not be read
+ */
+function flowview_dashboard_table_sizes(): ?array {
+	$rows = flowview_db_fetch_assoc_prepared('SELECT TABLE_NAME AS name, ENGINE AS engine, TABLE_ROWS AS `rows`,
+		DATA_LENGTH AS data_length, INDEX_LENGTH AS index_length, DATA_FREE AS data_free
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND (TABLE_NAME LIKE ? OR TABLE_NAME LIKE ?)',
+		['plugin\_flowview\_%', 'parallel\_database\_query%'], false);
+
+	return is_array($rows) ? array_column($rows, null, 'name') : null;
+}
+
+/**
+ * The FlowView tables with their sizes, read once per request.  The tables
+ * are read live, which is quick, so one created or dropped since the sizes
+ * were kept is shown as it is; the sizes are kept, see flowview_dashboard_cached().
  *
  * @return array<mixed>|null The tables by name, or null when they can not be read
  */
 function flowview_dashboard_tables(): ?array {
 	if (!array_key_exists('tables', $GLOBALS['flowview_dashboard_cache'] ?? [])) {
-		$rows = flowview_db_fetch_assoc_prepared('SELECT TABLE_NAME AS name, ENGINE AS engine, TABLE_ROWS AS `rows`,
-			DATA_LENGTH AS data_length, INDEX_LENGTH AS index_length, DATA_FREE AS data_free
+		$names  = flowview_dashboard_table_names();
+		$sizes  = $names === null ? null : flowview_dashboard_cached('tables', 'flowview_dashboard_table_sizes');
+		$tables = null;
+
+		if (is_array($sizes)) {
+			$tables = [];
+
+			foreach (array_keys($names) as $name) {
+				// a table created since the sizes were kept has none yet
+				$tables[$name] = $sizes[$name] ?? ['name' => $name, 'engine' => '', 'rows' => 0, 'data_length' => 0, 'index_length' => 0, 'data_free' => 0];
+			}
+		}
+
+		$GLOBALS['flowview_dashboard_cache']['tables'] = $tables;
+	}
+
+	return $GLOBALS['flowview_dashboard_cache']['tables'];
+}
+
+/**
+ * The names of the FlowView tables, read once per request.  Only the names
+ * are read, which information_schema answers without opening the tables.
+ *
+ * @return array<string, true>|null The names, or null when they can not be read
+ */
+function flowview_dashboard_table_names(): ?array {
+	if (!array_key_exists('names', $GLOBALS['flowview_dashboard_cache'] ?? [])) {
+		$start = microtime(true);
+		$rows  = flowview_db_fetch_assoc_prepared('SELECT TABLE_NAME AS name
 			FROM information_schema.TABLES
 			WHERE TABLE_SCHEMA = DATABASE()
 			AND (TABLE_NAME LIKE ? OR TABLE_NAME LIKE ?)',
 			['plugin\_flowview\_%', 'parallel\_database\_query%'], false);
 
-		$GLOBALS['flowview_dashboard_cache']['tables'] = is_array($rows) ? array_column($rows, null, 'name') : null;
+		$GLOBALS['flowview_dashboard_cache']['names'] = is_array($rows) ? array_fill_keys(array_column($rows, 'name'), true) : null;
+
+		flowview_dashboard_time('names', $start);
 	}
 
-	return $GLOBALS['flowview_dashboard_cache']['tables'];
+	return $GLOBALS['flowview_dashboard_cache']['names'];
 }
 
 /**
@@ -92,7 +200,7 @@ function flowview_dashboard_tables(): ?array {
  * @return bool
  */
 function flowview_dashboard_has_table(string $table): bool {
-	return isset(flowview_dashboard_tables()[$table]);
+	return isset(flowview_dashboard_table_names()[$table]);
 }
 
 /**
@@ -989,7 +1097,15 @@ function flowview_dashboard_log_events(string $file, int $since, ?DateTimeZone $
 	$events = [];
 	$oldest = null;
 
+	// the time of the oldest line read, for when the end read starts after the time asked for
 	foreach ($lines as $line) {
+		if (preg_match('/^(.+?) - /', $line, $parts) && ($oldest = flowview_dashboard_log_time($parts[1], $zone)) !== null) {
+			break;
+		}
+	}
+
+	// only the lines that can be events are parsed, as parsing every time of a large log takes seconds
+	foreach (preg_grep('/(?:\bFLOWVIEW\b|plugins\/flowview\/).*\b(?:FATAL|ERROR|WARNING)\b|\b(?:FATAL|ERROR|WARNING)\b.*(?:\bFLOWVIEW\b|plugins\/flowview\/)/i', $lines) as $line) {
 		if (!preg_match('/^(.+?) - (.+)$/', rtrim($line, "\r"), $parts)) {
 			continue;
 		}
@@ -1000,8 +1116,7 @@ function flowview_dashboard_log_events(string $file, int $since, ?DateTimeZone $
 			continue;
 		}
 
-		$oldest ??= $time;
-		$text     = trim($parts[2]);
+		$text = trim($parts[2]);
 
 		if ($time < $since || (!preg_match('/^FLOWVIEW\b/', $text) && stripos($text, 'plugins/flowview/') === false)) {
 			continue;
@@ -1033,6 +1148,17 @@ function flowview_dashboard_log_events(string $file, int $since, ?DateTimeZone $
  */
 function flowview_dashboard_can_read_log(): bool {
 	return function_exists('api_user_realm_auth') && api_user_realm_auth('clog.php');
+}
+
+/**
+ * The FlowView events of the Cacti log of the last day, see
+ * flowview_dashboard_log_events(), as kept, see flowview_dashboard_cached().
+ * Who may read them is left to the card.
+ *
+ * @return array{events: array<mixed>, partial: bool, oldest: int|null}|null null when the log can not be read
+ */
+function flowview_dashboard_log_cached(): ?array {
+	return flowview_dashboard_cached('log', fn () => flowview_dashboard_log_events(flowview_dashboard_log_file(), time() - FLOWVIEW_DASHBOARD_LOG_WINDOW));
 }
 
 /**
@@ -1070,7 +1196,7 @@ function flowview_dashboard_card_events(bool $expanded): array {
 	}
 
 	if (flowview_dashboard_can_read_log()) {
-		$logged = flowview_dashboard_log_events(flowview_dashboard_log_file(), $now - FLOWVIEW_DASHBOARD_LOG_WINDOW);
+		$logged = flowview_dashboard_log_cached();
 
 		if ($logged === null) {
 			$notes .= '<p class="fvDashNote">' . __esc('The Cacti log could not be read, so its FlowView events are not shown.', 'flowview') . '</p>';
@@ -1447,7 +1573,11 @@ function flowview_dashboard_disk_severity(float $used_percent): string {
  */
 function flowview_dashboard_card_storage(bool $expanded): array {
 	$tables = flowview_dashboard_tables() ?? [];
+	$start  = microtime(true);
 	$disk   = flowview_dashboard_disk();
+
+	flowview_dashboard_time('disk', $start);
+
 	$state  = 'none';
 	$size   = 0.0;
 	$free   = 0.0;
@@ -1498,16 +1628,26 @@ function flowview_dashboard_materialization(array $ids): array {
 		return $counts;
 	}
 
+	$start    = microtime(true);
 	$cold     = flowview_get_cold_partitions(flowview_get_partition_tables());
 	$rows     = flowview_mq_rows();
 	$requests = flowview_get_running_requests();
 	$md5sums  = [];
 
+	flowview_dashboard_time('queue', $start);
+
+	$start = microtime(true);
+
 	foreach ($ids as $id) {
 		$md5sums[$id] = flowview_get_filter_md5sums($id);
 	}
 
+	flowview_dashboard_time('plan', $start);
+
+	$start  = microtime(true);
 	$cached = flowview_get_cached_shard_tables_for($md5sums);
+
+	flowview_dashboard_time('cache', $start);
 
 	foreach ($ids as $id) {
 		$row   = $rows[$id] ?? null;
@@ -1590,7 +1730,8 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 	$state = cacti_sizeof($filters) ? 'up' : 'none';
 
 	if (flowview_dashboard_has_table('parallel_database_query_shard_cache')) {
-		$counts = flowview_dashboard_materialization($valid);
+		// kept for the Filters it was worked out for, so adding or removing one works it out again
+		$counts = flowview_dashboard_cached('materialization', fn () => ['ids' => $valid, 'counts' => flowview_dashboard_materialization($valid)], fn ($kept) => ($kept['ids'] ?? null) === $valid)['counts'];
 		$state  = $counts['required'] + $counts['failed'] > 0 ? 'warn' : $state;
 
 		$pairs[__('Materialization', 'flowview')] = flowview_dashboard_pill(__('Up to date: %d', $counts['current'], 'flowview'), 'up') . ' '
@@ -2082,8 +2223,48 @@ function flowview_dashboard_card_ajax(): string {
 	}
 
 	$expanded = isset_request_var('expanded') && get_nfilter_request_var('expanded') === '1';
+	$start    = microtime(true);
 
-	return (string) json_encode(['card' => $key, 'html' => flowview_dashboard_render_card($key, $expanded)]);
+	// a card refreshed by hand works out again what the poller kept for it
+	$GLOBALS['flowview_dashboard_refresh'] = isset_request_var('refresh') && get_nfilter_request_var('refresh') === '1';
+
+	$html = flowview_dashboard_render_card($key, $expanded);
+
+	flowview_dashboard_time('total', $start);
+
+	// where the time of the card went, shown under Timing in the browser's network tools
+	if (!headers_sent()) {
+		header('Server-Timing: ' . flowview_dashboard_server_timing());
+	}
+
+	return (string) json_encode(['card' => $key, 'html' => $html]);
+}
+
+/**
+ * Count the time since a start against a part of rendering a card.
+ *
+ * @param string $part  A name as Server-Timing takes it, a token
+ * @param float  $start From microtime(true)
+ *
+ * @return void
+ */
+function flowview_dashboard_time(string $part, float $start): void {
+	$GLOBALS['flowview_dashboard_timing'][$part] = ($GLOBALS['flowview_dashboard_timing'][$part] ?? 0.0) + (microtime(true) - $start) * 1000;
+}
+
+/**
+ * The parts timed of this request, as a Server-Timing header value.
+ *
+ * @return string
+ */
+function flowview_dashboard_server_timing(): string {
+	$parts = [];
+
+	foreach ($GLOBALS['flowview_dashboard_timing'] ?? [] as $part => $ms) {
+		$parts[] = $part . ';dur=' . number_format($ms, 1, '.', '');
+	}
+
+	return implode(', ', $parts);
 }
 
 /**

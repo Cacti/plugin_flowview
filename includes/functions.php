@@ -2506,6 +2506,71 @@ function flowview_schedule_rebase_lastsent(int $lastsent, int $old_interval, int
 }
 
 /**
+ * Create the table the Dashboard keeps what is slow to work out in, such as
+ * the sizes of the FlowView tables, as JSON by name.
+ *
+ * @return bool false when it could not be created
+ */
+function flowview_dashboard_cache_create(): bool {
+	return flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_dashboard_cache` (
+		name varchar(64) NOT NULL default '',
+		data mediumtext NOT NULL,
+		last_update int unsigned NOT NULL default '0',
+		PRIMARY KEY (name))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - What the Dashboard is slow to work out, kept by the poller'", false) !== false;
+}
+
+/**
+ * What the Dashboard keeps under a name, while it is recent.
+ *
+ * @param string $name
+ * @param int    $max_age The most seconds since it was kept
+ * @param int    $now
+ *
+ * @return array{data: mixed, last_update: int}|null null when nothing recent is kept
+ */
+function flowview_dashboard_cache_get(string $name, int $max_age, int $now): ?array {
+	$row = flowview_db_fetch_row_prepared('SELECT data, last_update
+		FROM plugin_flowview_dashboard_cache
+		WHERE name = ?',
+		[$name], false);
+
+	if (!is_array($row) || !cacti_sizeof($row) || $now - (int) $row['last_update'] > $max_age) {
+		return null;
+	}
+
+	$data = json_decode((string) $row['data'], true);
+
+	return $data === null ? null : ['data' => $data, 'last_update' => (int) $row['last_update']];
+}
+
+/**
+ * Keep what the Dashboard worked out under a name.  The table is created
+ * when it is not there yet, as the poller may keep something before the
+ * upgrade has run.
+ *
+ * @param string $name
+ * @param mixed  $data Anything json_encode() takes
+ * @param int    $now
+ *
+ * @return bool false when it could not be kept
+ */
+function flowview_dashboard_cache_set(string $name, mixed $data, int $now): bool {
+	$json = json_encode($data);
+
+	if ($json === false || !flowview_dashboard_cache_create()) {
+		return false;
+	}
+
+	return flowview_db_execute_prepared('REPLACE INTO plugin_flowview_dashboard_cache
+		(name, data, last_update)
+		VALUES (?, ?, ?)',
+		[$name, $json, $now], false) !== false;
+}
+
+/**
  * The status of a schedule, as a status pill: Disabled, Active, or Stale when
  * it is enabled but its next send is more than 15 minutes overdue, so the
  * poller is not sending it.

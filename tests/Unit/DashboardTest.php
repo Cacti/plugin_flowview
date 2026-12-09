@@ -88,6 +88,7 @@ function fv_dash_tables(array $names): void {
 	}
 
 	$GLOBALS['flowview_dashboard_cache']['tables'] = $tables;
+	$GLOBALS['flowview_dashboard_cache']['names']  = array_fill_keys(array_keys($tables), true);
 }
 
 /* a stream row as flowview_dashboard_streams() returns it */
@@ -100,8 +101,8 @@ function fv_dash_stream(array $values = []): array {
 }
 
 describe('reading what the cards show', function () {
-	it('reads the FlowView tables once, and copes with information_schema failing', function () {
-		plugin_test_queue_db_result('db_fetch_assoc_prepared', [fv_dash_table('plugin_flowview_devices', 3)]);
+	it('checks which tables exist from their names alone, and copes with information_schema failing', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_devices']]);
 
 		expect(flowview_dashboard_has_table('plugin_flowview_devices'))->toBeTrue()
 			->and(flowview_dashboard_has_table('plugin_flowview_queries'))->toBeFalse()
@@ -109,14 +110,90 @@ describe('reading what the cards show', function () {
 
 		$call = plugin_test_db_calls('db_fetch_assoc_prepared', 'information_schema.TABLES')[0];
 
-		expect($call['sql'])->toContain('TABLE_SCHEMA = DATABASE()')
+		// the sizes would have every table opened
+		expect($call['sql'])->toContain('TABLE_SCHEMA = DATABASE()')->not->toContain('DATA_LENGTH')
 			->and($call['params'])->toBe(['plugin\_flowview\_%', 'parallel\_database\_query%']);
 
 		flowview_dashboard_reset();
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
 
+		expect(flowview_dashboard_has_table('plugin_flowview_devices'))->toBeFalse();
+	});
+
+	it('takes what is slow from what the poller kept, and works it out when that is old or a card is refreshed', function () {
+		$kept = fn (int $age) => ['data' => json_encode(['plugin_flowview_devices' => fv_dash_table('plugin_flowview_devices', 3), 'plugin_flowview_dropped' => fv_dash_table('plugin_flowview_dropped', 9)]), 'last_update' => time() - $age];
+
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_devices'], ['name' => 'plugin_flowview_raw_202634300']]);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $kept(60));
+
+		// a table dropped since is left out, one created since has no sizes yet
+		expect(flowview_dashboard_tables())->toBe([
+			'plugin_flowview_devices'       => fv_dash_table('plugin_flowview_devices', 3),
+			'plugin_flowview_raw_202634300' => ['name' => 'plugin_flowview_raw_202634300', 'engine' => '', 'rows' => 0, 'data_length' => 0, 'index_length' => 0, 'data_free' => 0],
+		])->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'DATA_LENGTH'))->toBeEmpty()
+			->and(flowview_dashboard_server_timing())->toContain('names;dur=')->toContain('tables_cached;dur=')->not->toContain('tables_live');
+
+		// kept too long ago, so read and kept again
+		plugin_test_reset();
+		flowview_dashboard_reset();
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_devices']]);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $kept(FLOWVIEW_DASHBOARD_CACHE_AGE + 1));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [fv_dash_table('plugin_flowview_devices', 7)]);
+
+		expect(flowview_dashboard_tables())->toBe(['plugin_flowview_devices' => fv_dash_table('plugin_flowview_devices', 7)])
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'DATA_LENGTH'))->toHaveCount(1)
+			->and($replace = plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO plugin_flowview_dashboard_cache'))->toHaveCount(1)
+			->and($replace[0]['params'][0])->toBe('tables')
+			->and(json_decode($replace[0]['params'][1], true))->toBe(['plugin_flowview_devices' => fv_dash_table('plugin_flowview_devices', 7)]);
+
+		// a card refreshed by hand does not look at what was kept
+		plugin_test_reset();
+		flowview_dashboard_reset();
+		$GLOBALS['flowview_dashboard_refresh'] = true;
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_devices']]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [fv_dash_table('plugin_flowview_devices', 8)]);
+
+		expect(flowview_dashboard_tables()['plugin_flowview_devices']['rows'])->toBe(8)
+			->and(plugin_test_db_calls('db_fetch_row_prepared', 'plugin_flowview_dashboard_cache'))->toBeEmpty();
+
+		// the sizes can not be read, and nothing is kept
+		plugin_test_reset();
+		flowview_dashboard_reset();
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_devices']]);
+		plugin_test_queue_db_result('db_fetch_row_prepared', []);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
 		expect(flowview_dashboard_tables())->toBeNull()
-			->and(flowview_dashboard_has_table('plugin_flowview_devices'))->toBeFalse();
+			->and(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO'))->toBeEmpty();
+	});
+
+	it('works out again what was kept when it no longer answers, such as for other Filters', function () {
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['data' => json_encode(['ids' => [1], 'counts' => 'old']), 'last_update' => time()]);
+
+		expect(flowview_dashboard_cached('materialization', fn () => ['ids' => [1, 2], 'counts' => 'new'], fn ($kept) => $kept['ids'] === [1, 2]))->toBe(['ids' => [1, 2], 'counts' => 'new']);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['data' => json_encode(['ids' => [1, 2], 'counts' => 'kept']), 'last_update' => time()]);
+
+		expect(flowview_dashboard_cached('materialization', fn () => ['ids' => [1, 2], 'counts' => 'new'], fn ($kept) => $kept['ids'] === [1, 2]))->toBe(['ids' => [1, 2], 'counts' => 'kept']);
+
+		// what can not be decoded is worked out again
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['data' => '{', 'last_update' => time()]);
+
+		expect(flowview_dashboard_cached('log', fn () => ['events' => []]))->toBe(['events' => []]);
+
+		// what can not be encoded is not kept
+		plugin_test_reset();
+
+		expect(flowview_dashboard_cache_set('log', NAN, time()))->toBeFalse()
+			->and(plugin_test_db_calls('db_execute_prepared', 'REPLACE INTO'))->toBeEmpty();
+	});
+
+	it('works out again for the poller what the Dashboard keeps', function () {
+		flowview_dashboard_cache_refresh();
+
+		expect(plugin_test_db_calls('db_fetch_row_prepared', 'plugin_flowview_dashboard_cache'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'DATA_LENGTH'))->toHaveCount(1)
+			->and($GLOBALS)->not->toHaveKey('flowview_dashboard_refresh');
 	});
 
 	it('reads the Listeners only when their table exists', function () {
@@ -933,6 +1010,18 @@ describe('the Dashboard page timer', function () {
 		}
 
 		exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../js/page_timer_guard.cjs') . ' 2>&1', $output, $status);
+
+		expect($status)->toBe(0, implode("\n", $output));
+	});
+
+	it('loads the FlowView pages through Cacti\'s ajax page loader', function () {
+		$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+		if ($node === '') {
+			$this->markTestSkipped('Node.js is not installed');
+		}
+
+		exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../js/flowview_nav.cjs') . ' 2>&1', $output, $status);
 
 		expect($status)->toBe(0, implode("\n", $output));
 	});
