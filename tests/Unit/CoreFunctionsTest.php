@@ -300,23 +300,69 @@ it('keeps accurate cached partitions and removes ones that changed or were dropp
 		->and($requests[0]['params'])->toBe(array(9));
 });
 
-it('removes a failed scan that was cached as false, even when its partition is unchanged', function () {
+it('checks the cached partitions without reading their results', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', array(
-		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00', 'failed_scan' => '1'),
+		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'),
 	));
 	plugin_test_queue_db_result('db_fetch_cell', 1);
 	plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'));
 
-	expect(flowview_invalidate_stale_shard_cache())->toBe(array('kept' => 0, 'removed' => 1))
-		->and(plugin_test_db_calls('db_fetch_assoc', 'FROM parallel_database_query_shard_cache')[0]['sql'])->toContain("results IN ('false', 'null') AS failed_scan")
-		->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache')[0]['params'])->toBe(array('aaa', 'plugin_flowview_raw_2024001', ''));
+	expect(flowview_invalidate_stale_shard_cache())->toBe(array('kept' => 1, 'removed' => 0))
+		->and(plugin_test_db_calls('db_fetch_assoc', 'FROM parallel_database_query_shard_cache')[0]['sql'])->not->toContain('results');
+
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => '', 'min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'),
+	));
+	plugin_test_queue_db_result('db_fetch_cell', 1);
+	plugin_test_queue_db_result('db_fetch_row', array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00'));
+
+	expect(flowview_invalidate_stale_shard_cache(array('plugin_flowview_raw_2024001')))->toBe(array('kept' => 1, 'removed' => 0))
+		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM parallel_database_query_shard_cache')[0]['sql'])->not->toContain('results');
+});
+
+it('removes the failed scans that were cached as false or null in the upgrade', function () {
+	// the cache table exists, two failed scans, then one finished CLI request
+	plugin_test_queue_db_result('db_fetch_cell', 1);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
+		array('md5sum' => 'aaa', 'map_table' => 'plugin_flowview_raw_2024001', 'map_partition' => ''),
+		array('md5sum' => 'bbb', 'map_table' => 'plugin_flowview_raw_2024002', 'map_partition' => ''),
+	));
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('id' => 9)));
+
+	expect(flowview_shard_cache_remove_failed_scans())->toBe(2)
+		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM parallel_database_query_shard_cache')[0]['params'])->toBe(array('false', 'null'))
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache'), 'params'))->toBe(array(
+			array('aaa', 'plugin_flowview_raw_2024001', ''),
+			array('bbb', 'plugin_flowview_raw_2024002', ''),
+		))
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query'), 'params'))->toContain(array(9))
+		->and(plugin_test_read_source('cli/upgrade.php'))->toMatch('/flowview_shard_cache_schema_upgrade\(\).*?flowview_shard_cache_remove_failed_scans\(\);/s');
+
+	// nothing failed, so the finished requests are kept
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_cell', 1);
+
+	expect(flowview_shard_cache_remove_failed_scans())->toBe(0)
+		->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM'))->toBeEmpty();
+
+	// a cache table that is not there yet has none
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_cell', 0);
+
+	expect(flowview_shard_cache_remove_failed_scans())->toBe(0)
+		->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM parallel_database_query_shard_cache'))->toBeEmpty();
 });
 
 it('does not reuse a failed scan that was cached as false, but keeps a cached empty result', function () {
 	$bounds = array('min_date' => '2024-01-02 00:00:00', 'max_date' => '2024-01-02 23:00:00');
 
 	expect(flowview_shard_cache_is_current(array_merge($bounds, array('results' => 'false')), $bounds))->toBeFalse()
-		->and(flowview_shard_cache_is_current(array_merge($bounds, array('results' => '[]')), $bounds))->toBeTrue();
+		->and(flowview_shard_cache_is_current(array_merge($bounds, array('results' => '[]')), $bounds))->toBeTrue()
+		// the child runner passes the results it decoded once
+		->and(flowview_shard_cache_is_current(array_merge($bounds, array('results' => false)), $bounds))->toBeFalse()
+		->and(flowview_shard_cache_is_current(array_merge($bounds, array('results' => null)), $bounds))->toBeFalse()
+		->and(flowview_shard_cache_is_current(array_merge($bounds, array('results' => array())), $bounds))->toBeTrue();
 });
 
 it('leaves finished requests alone when every cached partition is still accurate', function () {

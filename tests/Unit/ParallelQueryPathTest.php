@@ -751,8 +751,26 @@ describe('a shard worker on the live partition', function () {
 		parallel_database_child_runner(5, 2);
 
 		expect(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toHaveCount(1)
-			->and(plugin_test_lock_events())->toBeEmpty();
+			->and(plugin_test_lock_events())->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute', 'INSERT INTO parallel_database_query_map_5'))->toHaveCount(1);
 	});
+
+	it('scans a cold partition again when what is cached for it is no result, such as a failed scan once cached as false', function ($cached) use ($query, $shard, $inside) {
+		plugin_test_queue_db_result('db_fetch_row', $inside);
+		plugin_test_queue_db_result('db_fetch_row', $inside);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $query);
+		plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($shard, array('full_scan' => 1, 'map_partition' => '')));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array('min_date' => $inside['min_date'], 'max_date' => $inside['max_date'], 'results' => $cached));
+		plugin_test_queue_db_result('db_fetch_row_prepared', array());
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('src_addr' => '10.0.0.1', 'bytes' => 5)));
+
+		parallel_database_child_runner(5, 2);
+
+		expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM parallel_database_query_shard_cache')[0]['params'])->toBe(array('abc', 'plugin_flowview_raw_2024002', ''))
+			->and(plugin_test_db_calls('db_execute_prepared', 'SET cached_shards = cached_shards + 1'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT 1'))->toHaveCount(1)
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard_cache'))->toHaveCount(1);
+	})->with(array('false', 'null', '"[1]"'));
 
 	it('scans a whole cold partition and caches it for the next report', function () use ($query, $shard, $inside) {
 		// read before it waits for the partition, and again once it holds it
