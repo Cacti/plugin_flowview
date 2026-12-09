@@ -465,6 +465,29 @@ describe('the Filters page', function () {
 			->and($page['body'])->not->toContain('<i>first</i>');
 	});
 
+	it('keeps a Filter a Scheduled Report sends, and the Schedule, and names it apart on the confirmation', function () {
+		$schedule = flowview_e2e_insert('INSERT INTO plugin_flowview_schedules (title, enabled, sendinterval, lastsent, email, query_id) VALUES (?, ?, 86400, 0, ?, ?)', ['e2e kept schedule', 'on', 'e2e@example.invalid', $this->filter]);
+
+		$confirm = flowview_e2e_client('e2e_fv_admin')->post('/plugins/flowview/flowview_filters.php', [
+			'action'               => 'actions',
+			'drp_action'           => '1',
+			'chk_' . $this->filter => 'on',
+			'chk_' . $this->other  => 'on',
+		]);
+
+		expect($confirm['body'])->toContain('can not be deleted')->toContain('e2e kept schedule');
+
+		flowview_e2e_client('e2e_fv_admin')->post('/plugins/flowview/flowview_filters.php', [
+			'action'         => 'actions',
+			'drp_action'     => '1',
+			'selected_items' => serialize([(string) $this->filter, (string) $this->other]),
+		]);
+
+		expect(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->filter]))->toBe(1)
+			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_schedules WHERE id = ?', [$schedule]))->toBe(1)
+			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->other]))->toBe(0);
+	});
+
 	it('deletes only the selected Filter', function () {
 		flowview_e2e_client('e2e_fv_admin')->post('/plugins/flowview/flowview_filters.php', [
 			'action'         => 'actions',
@@ -636,11 +659,15 @@ describe('the FlowView poller', function () {
 		flowview_e2e_cleanup();
 	});
 
-	it('queues the schedules that are due and not already queued', function () {
-		$schedule = 'INSERT INTO plugin_flowview_schedules (title, enabled, sendinterval, lastsent, email, query_id) VALUES (?, ?, 60, 0, ?, 0)';
+	it('queues the schedules that are due and not already queued, and not those whose Filter is gone', function () {
+		$filter = flowview_e2e_insert('INSERT INTO plugin_flowview_queries (name, device_id, startdate, enddate, tosfields, tcpflags, sourceip, sourceport, sourceinterface, sourceas, destip, destport, destinterface, destas, statistics, printed, includeif, sortfield, cutofflines, cutoffoctets, resolve)
+			VALUES (?, 0, "", "", "", "", "", "", "", "", "", "", "", "", 2, 0, 0, "bytes", "20", "", "N")', ['e2e schedule filter']);
 
-		$queued = flowview_e2e_insert($schedule, ['e2e queued schedule', 'on', 'e2e@example.invalid']);
-		$due    = flowview_e2e_insert($schedule, ['e2e due schedule', 'on', 'e2e@example.invalid']);
+		$schedule = 'INSERT INTO plugin_flowview_schedules (title, enabled, sendinterval, lastsent, email, query_id) VALUES (?, ?, 60, 0, ?, ?)';
+
+		$queued = flowview_e2e_insert($schedule, ['e2e queued schedule', 'on', 'e2e@example.invalid', $filter]);
+		$due    = flowview_e2e_insert($schedule, ['e2e due schedule', 'on', 'e2e@example.invalid', $filter]);
+		$orphan = flowview_e2e_insert($schedule, ['e2e orphaned schedule', 'on', 'e2e@example.invalid', $filter + 100000]);
 
 		flowview_e2e_exec("INSERT INTO reports_queued (name, source, source_id, status, run_command) VALUES ('e2e queued schedule', 'flowview', ?, 'pending', '')", [$queued]);
 
@@ -656,6 +683,7 @@ describe('the FlowView poller', function () {
 
 		expect($run['status'])->toBe(0, $run['output'])
 			->and($log)->toContain("The Report 'e2e due schedule' from source flowview with id $due is scheduled to run!")
-			->and($log)->not->toContain("The Report 'e2e queued schedule' from source flowview with id $queued is scheduled to run!");
+			->and($log)->not->toContain("The Report 'e2e queued schedule' from source flowview with id $queued is scheduled to run!")
+			->and($log)->not->toContain("with id $orphan is scheduled to run!");
 	});
 });

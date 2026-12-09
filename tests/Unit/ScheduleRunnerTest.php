@@ -171,6 +171,116 @@ it('marks a schedule Stale once its send is over 15 minutes overdue, unless it i
 		->and(flowview_schedule_status_pill(['enabled' => ''] + $row, $now + 86400))->toContain('ccPill--none')->toContain('>Disabled<');
 });
 
+it('marks a schedule whose Filter is gone an Error, and one whose Filter is disabled, as neither is sent', function () {
+	$now = strtotime('2026-01-10 08:00:00');
+	$row = ['enabled' => 'on', 'lastsent' => $now - 3600, 'sendinterval' => 3600, 'filter_id' => 4, 'filter_enabled' => 'on'];
+
+	expect(flowview_schedule_status_pill($row, $now))->toContain('>Active<')
+		->and(flowview_schedule_status_pill(['filter_id' => null] + $row, $now))->toContain('ccPill--down')->toContain('>Error<')->toContain('Its Filter no longer exists')
+		->and(flowview_schedule_status_pill(['filter_id' => null, 'enabled' => ''] + $row, $now))->toContain('>Error<')
+		->and(flowview_schedule_status_pill(['filter_enabled' => ''] + $row, $now))->toContain('ccPill--warn')->toContain('>Filter Disabled<')
+		->and(flowview_schedule_status_pill(['filter_enabled' => '', 'enabled' => ''] + $row, $now))->toContain('>Disabled<');
+});
+
+it('names an interval as it is offered, and any other in its largest whole unit', function () {
+	$offered = [86400 => 'Every Day', 604800 => 'Every Week'];
+
+	expect(flowview_schedule_interval_label(604800, $offered))->toBe('Every Week')
+		->and(flowview_schedule_interval_label(432000, $offered))->toBe('Every 5 Days')
+		->and(flowview_schedule_interval_label(1209600, $offered))->toBe('Every 2 Weeks')
+		->and(flowview_schedule_interval_label(604800 * 3, []))->toBe('Every 3 Weeks')
+		->and(flowview_schedule_interval_label(604800, []))->toBe('Every Week')
+		->and(flowview_schedule_interval_label(86400, []))->toBe('Every Day')
+		->and(flowview_schedule_interval_label(3600, []))->toBe('Every Hour')
+		->and(flowview_schedule_interval_label(10800, []))->toBe('Every 3 Hours')
+		->and(flowview_schedule_interval_label(300, []))->toBe('Every 5 Minutes')
+		->and(flowview_schedule_interval_label(60, []))->toBe('Every Minute')
+		->and(flowview_schedule_interval_label(1, []))->toBe('Every Second')
+		->and(flowview_schedule_interval_label(45, []))->toBe('Every 45 Seconds');
+});
+
+it('corrects the intervals saved when a week was 5 days, keeping the next send, and does nothing once done', function () {
+	$base = strtotime('2026-01-10 08:00:00');
+
+	plugin_test_queue_db_result('db_fetch_assoc', [['id' => 7, 'sendinterval' => 432000, 'lastsent' => $base - 432000], ['id' => 8, 'sendinterval' => 1728000, 'lastsent' => $base - 1728000]]);
+
+	expect(flowview_schedule_correct_intervals())->toBe(2);
+
+	$updates = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_schedules');
+
+	expect(array_column($updates, 'params'))->toBe([[604800, $base - 604800, 7, 432000, $base - 432000], [2592000, $base - 2592000, 8, 1728000, $base - 1728000]])
+		->and($updates[0]['sql'])->toContain('AND sendinterval = ?')->toContain('AND lastsent = ?');
+
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_assoc', []);
+
+	expect(flowview_schedule_correct_intervals())->toBe(0)
+		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toBeEmpty();
+});
+
+it('records a send from the schedule as it is, reading it again when it changed meanwhile', function () {
+	$base = strtotime('2026-01-10 08:00:00');
+	$now  = $base + 3600 + 120;
+
+	// recorded at once
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $base]);
+	plugin_test_queue_db_result('db_affected_rows', 1);
+
+	expect(flowview_schedule_record_send(5, $now))->toBeTrue();
+
+	$update = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_schedules');
+
+	expect($update[0]['sql'])->toContain('AND sendinterval = ?')->toContain('AND lastsent = ?')
+		->and($update[0]['params'])->toBe([$base + 3600, date('Y-m-d H:i:s', $now), 5, 3600, $base]);
+
+	// the poller corrected the interval meanwhile, so it is moved on from the corrected schedule
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 432000, 'lastsent' => $base]);
+	plugin_test_queue_db_result('db_affected_rows', 0);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 604800, 'lastsent' => $base - 172800]);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 604800, 'lastsent' => $base - 172800]);
+	plugin_test_queue_db_result('db_affected_rows', 1);
+
+	expect(flowview_schedule_record_send(5, $base + 432000))->toBeTrue()
+		->and(array_column(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_schedules'), 'params')[1])->toBe([$base - 172800 + 604800, date('Y-m-d H:i:s', $base + 432000), 5, 604800, $base - 172800]);
+
+	// nothing changed, as it already held what was written, such as a manual send before its first slot in the same second
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $now + 60]);
+	plugin_test_queue_db_result('db_affected_rows', 0);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $now + 60]);
+
+	expect(flowview_schedule_record_send(5, $now))->toBeTrue()
+		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toHaveCount(1);
+
+	// gone
+	plugin_test_reset();
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+
+	expect(flowview_schedule_record_send(5, $now))->toBeFalse();
+
+	// it kept changing
+	plugin_test_reset();
+
+	for ($i = 0; $i < 3; $i++) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $base + $i]);
+		plugin_test_queue_db_result('db_affected_rows', 0);
+		plugin_test_queue_db_result('db_fetch_row_prepared', ['sendinterval' => 3600, 'lastsent' => $base + 100 + $i]);
+	}
+
+	expect(flowview_schedule_record_send(5, $now))->toBeFalse()
+		->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE'))->toHaveCount(3);
+});
+
+it('tells which Schedules send each Filter', function () {
+	expect(flowview_filter_schedules([]))->toBe([]);
+
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['query_id' => '4', 'title' => 'Daily'], ['query_id' => '4', 'title' => 'Weekly'], ['query_id' => '9', 'title' => 'Hourly']]);
+
+	expect(flowview_filter_schedules(['4', 9, 4, 12]))->toBe([4 => ['Daily', 'Weekly'], 9 => ['Hourly']])
+		->and(end($GLOBALS['__test_db_calls'])['params'])->toBe([4, 9, 12]);
+});
+
 it('falls back to the run minute without a usable anchor', function () {
 	$now = strtotime('2026-01-01 08:07:42');
 

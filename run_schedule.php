@@ -177,12 +177,10 @@ if ($scheduled == true) {
 			[$id]);
 
 		if (cacti_sizeof($schedule)) {
-			$r = flowview_schedule_advance_lastsent((int) $schedule['lastsent'], (int) $schedule['sendinterval'], $t);
-
-			flowview_db_execute_prepared('UPDATE plugin_flowview_schedules
-				SET lastsent = ?, start = ?
-				WHERE id = ?',
-				array($r, date('Y-m-d H:i:s'), $id));
+			// moved on from the schedule as it is, should the poller have corrected its interval meanwhile
+			if (!flowview_schedule_record_send((int) $id, $t)) {
+				cacti_log(sprintf('WARNING: FlowView Schedule %s could not be recorded as sent, as it kept changing.', $id), false, 'FLOWVIEW');
+			}
 
 			plugin_flowview_run_schedule($id, $report_id);
 

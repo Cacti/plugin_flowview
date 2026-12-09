@@ -5,6 +5,10 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Keep a Filter a Scheduled Report sends: deleting it from the Filters page, or with flowview_delete_filter(), deleted the Schedules with it, where deleting it from the Flow Reports page was refused; it is now refused everywhere, naming the Schedules, and a Schedule can no longer be saved without a Filter; editing a Schedule whose Filter is gone shows Filter Missing in its Filter choices, where the first Filter was shown and could be saved unseen
+* issue: Show a Schedule whose Filter is gone with a Filter Missing pill and an Error status, and one whose Filter is disabled as Filter Disabled, as neither is sent; the poller no longer queues a Schedule whose Filter is gone, which the runner only skipped
+* issue: Correct the Send Interval of a Schedule saved when a week was 5 days with every poller run, where only an upgrade to a new version corrected it, so one upgraded before shows Every Week, not 432,000 Seconds; any interval not offered is named in its largest whole unit, such as Every 5 Days
+* issue: Show a Schedule's Status beside its Filter Name
 * issue: Remove the exporters of a Listener when it is deleted, with their templates, sampling and interface names, and have the poller remove any left from Listeners deleted before, which no Listener pruned, so they showed as stale on the Dashboard for ever; a stale Stream can also be removed from the Inbound Streams of its Listener
 * issue: Show each exporter of the Dashboard's Exporters card on one line, its address in brackets after its name; mark one whose Listener was deleted Orphaned, and link a stale one to its Listener, where it can be removed
 * issue: Lay out the Database Storage card in two name and value pairs a row, adding the free, used and total space of the volume the database is stored on, where a single pair a row left most of the card empty
