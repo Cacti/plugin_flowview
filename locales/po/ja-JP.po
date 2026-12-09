@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-08 16:20-0500\n"
+"POT-Creation-Date: 2026-12-09 13:03-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Japanese <https://translate.cacti.net/projects/cacti/flowview/ja/>\n"
@@ -191,7 +191,8 @@ msgstr "メールアドレス"
 msgid "Address"
 msgstr "住所"
 
-#: flowview_databases.php flowview_devices.php includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Status"
 msgstr "状態"
 
@@ -820,12 +821,26 @@ msgid "Active Streams update every 5 minutes"
 msgstr "アクティブ ストリームは 5 分ごとに更新されます"
 
 #: flowview_devices.php
+#, fuzzy
+#| msgid "(actions)"
+msgid "Actions"
+msgstr "(操作)"
+
+#: flowview_devices.php
+msgid "A Stream that has sent nothing for 10 minutes can be removed, with its Templates.  An Exporter that starts sending again comes back."
+msgstr ""
+
+#: flowview_devices.php
 #, php-format
 msgid "Auto Detect (%s)"
 msgstr ""
 
 #: flowview_devices.php
 msgid "Upgrade Pending"
+msgstr ""
+
+#: flowview_devices.php
+msgid "Remove this Stream"
 msgstr ""
 
 #: flowview_devices.php
@@ -1152,13 +1167,11 @@ msgstr "ソートフィールド："
 msgid "Resolution"
 msgstr "解像度"
 
-#: flowview_filters.php flowview_schedules.php includes/arrays.php
-#: includes/dashboard.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Yes"
 msgstr "はい"
 
-#: flowview_filters.php flowview_schedules.php includes/arrays.php
-#: includes/dashboard.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "No"
 msgstr "いいえ"
 
@@ -1473,6 +1486,10 @@ msgstr "メール/リスト"
 msgid "Logged Sends"
 msgstr "記録済み送信"
 
+#: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+msgstr ""
+
 #: flowview_sections.php
 #, fuzzy
 #| msgid "FlowView Listeners"
@@ -1740,7 +1757,7 @@ msgstr "開始時間"
 msgid "End Time"
 msgstr "終了時間"
 
-#: includes/arrays.php includes/dashboard.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
 msgid "Active"
 msgstr "アクティブ"
 
@@ -2213,7 +2230,7 @@ msgstr ""
 msgid "No Data"
 msgstr "NAT データを使用"
 
-#: includes/dashboard.php setup.php
+#: includes/dashboard.php includes/functions.php setup.php
 msgid "Disabled"
 msgstr "無効"
 
@@ -2292,8 +2309,32 @@ msgid "Exporter information"
 msgstr "宛先"
 
 #: includes/dashboard.php
+msgid "Its Listener was deleted, so it is removed at the next poller run."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Orphaned"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Nothing received for over %d minutes.  Open its Listener to remove it."
+msgstr ""
+
+#: includes/dashboard.php includes/functions.php
 msgid "Stale"
 msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Nothing received for over %d minutes."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "Delete"
+msgid "Deleted (#%d)"
+msgstr "削除"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2545,6 +2586,22 @@ msgstr ""
 #, php-format
 msgid "%s used of %s, %s free"
 msgstr ""
+
+#: includes/dashboard.php
+msgid "Volume Free"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Volume Used"
+msgstr "未解決"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Table Panel"
+msgid "Volume Size"
+msgstr "テーブル"
 
 #: includes/dashboard.php
 msgid "FlowView Data and Index"
@@ -3178,6 +3235,21 @@ msgstr "icmp（0）"
 #, php-format
 msgid "Unknown (%s)"
 msgstr "不明 (%s)"
+
+#: includes/functions.php
+msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "It was due at %s but was not sent.  Check that the Cacti poller is running FlowView."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Start Date"
+msgid "Next sent at %s."
+msgstr "開始日"
 
 #: includes/functions.php
 #, php-format
