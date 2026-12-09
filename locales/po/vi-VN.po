@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 13:03-0500\n"
+"POT-Creation-Date: 2026-12-09 17:00-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Vietnamese <https://translate.cacti.net/projects/cacti/flowview/vi/>\n"
@@ -1011,6 +1011,11 @@ msgstr "Không thể xác định khóa bộ nhớ đệm của các Bộ lọc,
 msgid "Pruned %s cached shard(s) that did not match any Filter."
 msgstr "Đã dọn bớt %s phân đoạn đã lưu đệm không khớp với bất kỳ Bộ lọc nào."
 
+#: flowview_filters.php
+#, php-format
+msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
+
 #: flowview_filters.php includes/materialize_queue.php
 #, fuzzy
 #| msgid "The Filter has been Deleted"
@@ -1060,8 +1065,14 @@ msgid "None of the selected Filter(s) are queued or being materialized."
 msgstr "Các Bộ lọc đã chọn hiện đang được tạo dữ liệu lưu sẵn. Vui lòng thử lại sau khi quá trình đó hoàn tất."
 
 #: flowview_filters.php
-msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
-msgstr "Nhấp vào 'Tiếp tục' để xóa (các) Bộ lọc sau và tất cả các Bộ lọc khớp."
+#, fuzzy
+#| msgid "Click 'Continue' to Enable the following Filters(s)."
+msgid "Click 'Continue' to delete the following Filter(s)."
+msgstr "Nhấp vào 'Tiếp tục' để bật (các) Lịch biểu sau."
+
+#: flowview_filters.php
+msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
+msgstr ""
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1209,24 +1220,24 @@ msgstr "Đóng"
 msgid "Send Now"
 msgstr "Gửi ngay"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Hour"
 msgstr "Mỗi tiếng"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, php-format
 msgid "Every %d Hours"
 msgstr "Mỗi %d giờ"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Day"
 msgstr "Hàng Ngày"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 msgid "Every Week"
 msgstr "Mỗi tuần"
 
-#: flowview_schedules.php
+#: flowview_schedules.php includes/functions.php
 #, fuzzy, php-format
 #| msgid "Every %d Weeks, 2"
 msgid "Every %d Weeks"
@@ -1370,6 +1381,12 @@ msgstr "Bạn phải chỉ định Email, Danh sách thông báo hoặc cả hai
 
 #: flowview_schedules.php
 #, fuzzy
+#| msgid "You must select at least one schedule."
+msgid "You must select a Filter for the Schedule!"
+msgstr "Bạn phải chọn ít nhất một lịch trình."
+
+#: flowview_schedules.php
+#, fuzzy
 #| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
 msgstr "Bạn phải chọn ít nhất một Bộ lọc."
@@ -1467,6 +1484,10 @@ msgid "FlowView Schedules [ Add Devices before Schedules ]"
 msgstr "Lịch biểu FlowView [Thêm thiết bị trước lịch biểu]"
 
 #: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
+msgstr ""
+
+#: flowview_schedules.php
 msgid "Interval"
 msgstr "Khoảng thời gian"
 
@@ -1487,8 +1508,19 @@ msgid "Logged Sends"
 msgstr "Các lần gửi đã ghi nhật ký"
 
 #: flowview_schedules.php
-msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+#, php-format
+msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
 msgstr ""
+
+#: flowview_schedules.php
+msgid "The Schedule was saved without a Filter.  Edit it to choose one."
+msgstr ""
+
+#: flowview_schedules.php
+#, fuzzy
+#| msgid "Filters"
+msgid "Filter Missing"
+msgstr "Bộ lọc"
 
 #: flowview_sections.php
 #, fuzzy
@@ -2425,7 +2457,7 @@ msgstr ""
 msgid "Cacti Log"
 msgstr "Cacti"
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Error"
 msgstr ""
 
@@ -2953,6 +2985,12 @@ msgid "The changes to this Filter affect its cached results, so it has been queu
 msgstr "Các thay đổi đối với Bộ lọc này ảnh hưởng đến kết quả đã lưu trong bộ nhớ đệm, vì vậy quá trình tạo dữ liệu cụ thể cho nó đã được bắt đầu chạy ngầm.  Tiến trình được hiển thị trên trang Bộ lọc và kết quả được ghi trong nhật ký Cacti."
 
 #: includes/functions.php
+#, fuzzy
+#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
+msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
+msgstr "Không thể xóa bộ lọc luồng '%s' khi nó được sử dụng trong Báo cáo theo lịch."
+
+#: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
 msgstr "Bộ lọc không xác định [Chọn Bộ lọc để nhận chi tiết]"
 
@@ -3237,7 +3275,21 @@ msgid "Unknown (%s)"
 msgstr "Không xác định (%s)"
 
 #: includes/functions.php
+msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
+msgstr ""
+
+#: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "The Filter has been Deleted"
+msgid "Filter Disabled"
+msgstr "Bộ lọc đã bị xóa"
+
+#: includes/functions.php
+msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
 msgstr ""
 
 #: includes/functions.php
@@ -3250,6 +3302,40 @@ msgstr ""
 #| msgid "Start Date"
 msgid "Next sent at %s."
 msgstr "Ngày bắt đầu"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "Every Day"
+msgid "Every %d Days"
+msgstr "Hàng Ngày"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "Every %d Minutes"
+msgstr "%d phút"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Minute"
+msgstr "Hằng tháng"
+
+#: includes/functions.php
+#, fuzzy, php-format
+#| msgid "%s Seconds"
+msgid "Every %s Seconds"
+msgstr "%s Giây"
+
+#: includes/functions.php
+#, fuzzy
+#| msgid "Every Month"
+msgid "Every Second"
+msgstr "Hằng tháng"
+
+#: includes/functions.php
+msgid "Filter Missing - Choose a Filter"
+msgstr ""
 
 #: includes/functions.php
 #, php-format
@@ -4573,6 +4659,9 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
+#~ msgstr "Nhấp vào 'Tiếp tục' để xóa (các) Bộ lọc sau và tất cả các Bộ lọc khớp."
 
 #~ msgid "Invalid IP for the Source Address!<br>(Must be in the form of '192.168.0.1')"
 #~ msgstr "IP không hợp lệ cho Địa chỉ nguồn! <br> (Phải ở dạng '192.168.0.1')"
