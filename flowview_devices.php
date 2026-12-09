@@ -227,18 +227,9 @@ function remove_stream(): void {
 		exit;
 	}
 
-	$stale = (int) flowview_db_fetch_cell_prepared('SELECT COUNT(*)
-		FROM plugin_flowview_device_streams
-		WHERE device_id = ?
-		AND ex_addr = ?
-		AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP()-600)',
-		[$device_id, $ex_addr]) > 0;
+	$removed = flowview_stream_forget_stale($device_id, $ex_addr, 600);
 
-	if ($stale) {
-		flowview_stream_forget($device_id, $ex_addr);
-	}
-
-	print json_encode(['removed' => $stale]);
+	print json_encode(['removed' => $removed]);
 
 	exit;
 }

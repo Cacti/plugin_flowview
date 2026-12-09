@@ -323,9 +323,14 @@ describe('the cards', function () {
 			fv_dash_stream(['device_id' => 9, 'name' => '', 'ex_addr' => '192.0.2.9', 'last_packet' => 0, 'last_updated' => time() - 3600]),
 			fv_dash_stream(['ex_addr' => '192.0.2.3', 'has_stats' => false]),
 			fv_dash_stream(['name' => 'old', 'ex_addr' => '192.0.2.4', 'last_packet' => 0, 'last_updated' => time() - 3600]),
+			fv_dash_stream(['device_id' => 8, 'ex_addr' => '192.0.2.8']),
 		];
 
 		$card = flowview_dashboard_card_streams(true);
+
+		// an exporter of a deleted listener is Orphaned however recently it was heard from
+		expect(substr_count($card['body'], '>Orphaned<'))->toBe(2)
+			->and($card['body'])->toContain('Deleted (#8)');
 
 		// one line per exporter, its address in brackets, a stale one linked to its Listener to remove it
 		expect($card['state'])->toBe('warn')

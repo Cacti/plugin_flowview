@@ -711,16 +711,16 @@ function flowview_dashboard_card_streams(bool $expanded): array {
 		$fresh    = flowview_dashboard_is_fresh($stream, $now);
 		$rates    = flowview_dashboard_stream_rates($stream, $now);
 		$stats    = $stream['has_stats'];
-		$severity = $fresh ? flowview_dashboard_error_severity((int) $stream['decode_errors'], (int) $stream['records']) : 'warn';
-		$sevs[]   = $severity;
 		$listener = isset($names[$stream['device_id']]);
+		$severity = $fresh && $listener ? flowview_dashboard_error_severity((int) $stream['decode_errors'], (int) $stream['records']) : 'warn';
+		$sevs[]   = $severity;
 		$url      = 'flowview_devices.php?action=edit&id=' . (int) $stream['device_id'];
 
-		if ($fresh) {
-			$status = flowview_dashboard_pill(__('Active', 'flowview'), $severity);
-		} elseif (!$listener) {
+		if (!$listener) {
 			// the poller forgets the exporters of a deleted listener
 			$status = '<span title="' . __esc('Its Listener was deleted, so it is removed at the next poller run.', 'flowview') . '">' . flowview_dashboard_pill(__('Orphaned', 'flowview'), $severity) . '</span>';
+		} elseif ($fresh) {
+			$status = flowview_dashboard_pill(__('Active', 'flowview'), $severity);
 		} elseif (flowview_dashboard_is_admin()) {
 			$status = '<a class="fvDashPillLink" href="' . html_escape($url . '&stream=' . rawurlencode((string) $stream['ex_addr'])) . '" title="' . __esc('Nothing received for over %d minutes.  Open its Listener to remove it.', FLOWVIEW_DASHBOARD_STALE / 60, 'flowview') . '">' . flowview_dashboard_pill(__('Stale', 'flowview'), $severity) . '</a>';
 		} else {

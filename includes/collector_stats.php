@@ -284,6 +284,39 @@ function flowview_stream_forget(int $listener_id, ?string $ex_addr = null): void
 }
 
 /**
+ * Forget an exporter of a listener only when its stream has not been
+ * refreshed for a while.  The check is part of the delete of the stream, so
+ * a refresh by the collector at the same time can not have an active stream
+ * removed, and what else is known of it is forgotten only once its stream is.
+ *
+ * @param int    $listener_id The listener
+ * @param string $ex_addr     The exporter
+ * @param int    $idle        The seconds since the last refresh of a stale stream
+ *
+ * @return bool Whether the stream was stale and forgotten
+ */
+function flowview_stream_forget_stale(int $listener_id, string $ex_addr, int $idle): bool {
+	flowview_db_execute_prepared('DELETE FROM plugin_flowview_device_streams
+		WHERE device_id = ?
+		AND ex_addr = ?
+		AND last_updated < FROM_UNIXTIME(UNIX_TIMESTAMP() - ?)',
+		[$listener_id, $ex_addr, $idle]);
+
+	if (flowview_db_affected_rows() < 1) {
+		return false;
+	}
+
+	foreach (array_slice(flowview_stream_tables(), 1) as $table) {
+		flowview_db_execute_prepared("DELETE FROM $table
+			WHERE device_id = ?
+			AND ex_addr = ?",
+			[$listener_id, $ex_addr], false);
+	}
+
+	return true;
+}
+
+/**
  * Forget the exporters of listeners that were deleted, which no listener
  * prunes, so they would show as stale for ever.
  *
