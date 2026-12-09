@@ -139,3 +139,32 @@ it('keeps the streams a Cacti Device was chosen for, and forgets options data no
 
 	expect(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_device_streams')[0]['sql'])->toContain('AND host_id = 0');
 });
+
+it('forgets one exporter of a listener, or all of them, and those of deleted listeners', function () {
+	$sql = fn (string $function) => array_map(fn ($call) => [preg_replace('/\s+/', ' ', $call['sql']), $call['params'] ?? null], plugin_test_db_calls($function, 'DELETE FROM'));
+
+	flowview_stream_forget(4, '192.0.2.1');
+	flowview_stream_forget(5);
+
+	expect($sql('db_execute_prepared'))->toBe([
+		['DELETE FROM plugin_flowview_device_streams WHERE device_id = ? AND ex_addr = ?', [4, '192.0.2.1']],
+		['DELETE FROM plugin_flowview_device_templates WHERE device_id = ? AND ex_addr = ?', [4, '192.0.2.1']],
+		['DELETE FROM plugin_flowview_exporter_sampling WHERE device_id = ? AND ex_addr = ?', [4, '192.0.2.1']],
+		['DELETE FROM plugin_flowview_exporter_interfaces WHERE device_id = ? AND ex_addr = ?', [4, '192.0.2.1']],
+		['DELETE FROM plugin_flowview_device_streams WHERE device_id = ?', [5]],
+		['DELETE FROM plugin_flowview_device_templates WHERE device_id = ?', [5]],
+		['DELETE FROM plugin_flowview_exporter_sampling WHERE device_id = ?', [5]],
+		['DELETE FROM plugin_flowview_exporter_interfaces WHERE device_id = ?', [5]],
+	]);
+
+	// nothing is forgotten while the listeners can not be read
+	plugin_test_reset();
+	flowview_stream_prune_orphans();
+
+	expect(plugin_test_db_calls('db_execute', 'DELETE FROM'))->toBeEmpty();
+
+	plugin_test_queue_db_result('db_fetch_cell', 1);
+	flowview_stream_prune_orphans();
+
+	expect(array_column($sql('db_execute'), 0))->toBe(array_map(fn ($table) => "DELETE FROM $table WHERE device_id NOT IN (SELECT id FROM plugin_flowview_devices)", flowview_stream_tables()));
+});

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-08 16:20-0500\n"
+"POT-Creation-Date: 2026-12-09 12:03-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -817,12 +817,24 @@ msgid "Active Streams update every 5 minutes"
 msgstr ""
 
 #: flowview_devices.php
+msgid "Actions"
+msgstr ""
+
+#: flowview_devices.php
+msgid "A Stream that has sent nothing for 10 minutes can be removed, with its Templates.  An Exporter that starts sending again comes back."
+msgstr ""
+
+#: flowview_devices.php
 #, php-format
 msgid "Auto Detect (%s)"
 msgstr ""
 
 #: flowview_devices.php
 msgid "Upgrade Pending"
+msgstr ""
+
+#: flowview_devices.php
+msgid "Remove this Stream"
 msgstr ""
 
 #: flowview_devices.php
@@ -2214,7 +2226,30 @@ msgid "Exporter information"
 msgstr ""
 
 #: includes/dashboard.php
+msgid "Its Listener was deleted, so it is removed at the next poller run."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Orphaned"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Nothing received for over %d minutes.  Open its Listener to remove it."
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Stale"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Nothing received for over %d minutes."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Deleted (#%d)"
 msgstr ""
 
 #: includes/dashboard.php
@@ -2428,6 +2463,18 @@ msgstr ""
 #: includes/dashboard.php
 #, php-format
 msgid "%s used of %s, %s free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Volume Free"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Volume Used"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Volume Size"
 msgstr ""
 
 #: includes/dashboard.php

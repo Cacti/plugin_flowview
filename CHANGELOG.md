@@ -5,6 +5,11 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Remove the exporters of a Listener when it is deleted, with their templates, sampling and interface names, and have the poller remove any left from Listeners deleted before, which no Listener pruned, so they showed as stale on the Dashboard for ever; a stale Stream can also be removed from the Inbound Streams of its Listener
+* issue: Show each exporter of the Dashboard's Exporters card on one line, its address in brackets after its name; mark one whose Listener was deleted Orphaned, and link a stale one to its Listener, where it can be removed
+* issue: Lay out the Database Storage card in two name and value pairs a row, adding the free, used and total space of the volume the database is stored on, where a single pair a row left most of the card empty
+* issue: Clip a collapsed Dashboard card after its last whole row, under a "Show more" bar, where a fade washed out the last rows shown
+
 * feature: An Events card on the Dashboard, which can be removed and added back like any card, replaces the notice of the gaps in the flows above the cards: it lists each gap in the flows with when the poller found it, now kept as each gap is logged, and, for those who may read the Cacti log, the FlowView errors and warnings it logged in the last day, read in the timezone Cacti logs in, each message once with how often and when it was first and last seen; when only part of the day could be read from the end of a large log, the card says so
 * issue: Lay the Dashboard cards out on the 8 columns their widths are given in, where the grid had 4 and half width cards such as Database Storage, Raw Partitions and Table Sizes came out at odd widths; order the default layout so the half width cards pair up, and give the table columns room
 * issue: Stop the "show more" fade of a Dashboard card washing out the last row of a table that is not clipped, and leave more room under it

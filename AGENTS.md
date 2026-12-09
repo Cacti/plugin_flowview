@@ -264,7 +264,7 @@ Document all changes in `CHANGELOG.md`; use descriptive commit messages referenc
 
 - The Dashboard uses Cacti's shared card API (`cards.js`, `cards.css`, `card-widgets.css`). From Cacti 1.2.32 these come from core; the plugin's copies load only on older releases. Put FlowView-specific behaviour and styling in `js/flowview_dashboard.js` and `css/dashboard.css`, which always load, not in the plugin's copies of the shared files.
 - Card widths in `flowview_dashboard_card_meta()` are out of 8 columns, and `css/dashboard.css` sets `--cc-cols: 8` on the grid to match (the shared grid defaults to 4). Keep the default order so the half-width (span 4) cards pair up in full rows.
-- Anything that depends on a card's rendered size (such as the `flowviewDashClipped` marker that limits the "show more" fade to cards that really overflow) must be recomputed whenever the size can change: a card is added or refreshed, expanded or collapsed, a `<details>` in it opens or closes, or the window is resized.
+- Anything that depends on a card's rendered size (such as the `flowviewDashClipped` marker, which clips a card that really overflows after its last whole row and shows the "Show more" bar under it; the shared fade is never shown, as it washes out the rows under it) must be recomputed whenever the size can change: a card is added or refreshed, expanded or collapsed, a `<details>` in it opens or closes, or the window is resized.
 - In table cards, put left-aligned (text) columns before right-aligned (numeric) ones, so a number never sits directly against the text column beside it.
 - Adding a card: new cards are added to saved layouts once through the layout's `known` list (see `flowview_dashboard_layout()`), so a user's saved layout does not hide them.
 

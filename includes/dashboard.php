@@ -553,17 +553,26 @@ function flowview_dashboard_table(array $headers, array $rows, string $empty): s
 }
 
 /**
- * Label and value pairs.  The values are HTML, escaped by the caller.
+ * Label and value pairs, in as many pairs per row as asked for, filled row
+ * by row.  The values are HTML, escaped by the caller.
  *
  * @param array<string, string> $pairs
+ * @param int                   $columns The pairs per row
  *
  * @return string
  */
-function flowview_dashboard_kv(array $pairs): string {
-	$html = '<table class="cactiTable flowviewDashKv"><tbody>';
+function flowview_dashboard_kv(array $pairs, int $columns = 1): string {
+	$columns = max(1, $columns);
+	$html    = '<table class="cactiTable flowviewDashKv' . ($columns > 1 ? ' flowviewDashKvCols' : '') . '"><tbody>';
 
-	foreach ($pairs as $label => $value) {
-		$html .= '<tr><th class="left">' . html_escape($label) . '</th><td class="right">' . $value . '</td></tr>';
+	foreach (array_chunk($pairs, $columns, true) as $chunk) {
+		$html .= '<tr>';
+
+		foreach ($chunk as $label => $value) {
+			$html .= '<th class="left">' . html_escape((string) $label) . '</th><td class="right">' . $value . '</td>';
+		}
+
+		$html .= str_repeat('<th></th><td></td>', $columns - cacti_sizeof($chunk)) . '</tr>';
 	}
 
 	return $html . '</tbody></table>';
@@ -704,12 +713,25 @@ function flowview_dashboard_card_streams(bool $expanded): array {
 		$stats    = $stream['has_stats'];
 		$severity = $fresh ? flowview_dashboard_error_severity((int) $stream['decode_errors'], (int) $stream['records']) : 'warn';
 		$sevs[]   = $severity;
+		$listener = isset($names[$stream['device_id']]);
+		$url      = 'flowview_devices.php?action=edit&id=' . (int) $stream['device_id'];
+
+		if ($fresh) {
+			$status = flowview_dashboard_pill(__('Active', 'flowview'), $severity);
+		} elseif (!$listener) {
+			// the poller forgets the exporters of a deleted listener
+			$status = '<span title="' . __esc('Its Listener was deleted, so it is removed at the next poller run.', 'flowview') . '">' . flowview_dashboard_pill(__('Orphaned', 'flowview'), $severity) . '</span>';
+		} elseif (flowview_dashboard_is_admin()) {
+			$status = '<a class="fvDashPillLink" href="' . html_escape($url . '&stream=' . rawurlencode((string) $stream['ex_addr'])) . '" title="' . __esc('Nothing received for over %d minutes.  Open its Listener to remove it.', FLOWVIEW_DASHBOARD_STALE / 60, 'flowview') . '">' . flowview_dashboard_pill(__('Stale', 'flowview'), $severity) . '</a>';
+		} else {
+			$status = '<span title="' . __esc('Nothing received for over %d minutes.', FLOWVIEW_DASHBOARD_STALE / 60, 'flowview') . '">' . flowview_dashboard_pill(__('Stale', 'flowview'), $severity) . '</span>';
+		}
 
 		$rows[] = [
-			html_escape($stream['name'] != '' ? $stream['name'] : $stream['ex_addr']) . '<br><small>' . html_escape($stream['ex_addr']) . '</small>',
-			html_escape($names[$stream['device_id']] ?? '#' . $stream['device_id']),
+			html_escape($stream['name'] != '' && $stream['name'] != $stream['ex_addr'] ? $stream['name'] . ' [' . $stream['ex_addr'] . ']' : $stream['ex_addr']),
+			$listener ? flowview_dashboard_admin_link($names[$stream['device_id']], $url) : html_escape(__('Deleted (#%d)', (int) $stream['device_id'], 'flowview')),
 			html_escape($stream['version']),
-			flowview_dashboard_pill($fresh ? __('Active', 'flowview') : __('Stale', 'flowview'), $severity),
+			$status,
 			$stats ? flowview_dashboard_rate($rates['rps']) : '-',
 			$stats ? flowview_dashboard_rate($rates['pps']) : '-',
 			$stats ? html_escape(flowview_dashboard_bytes($rates['bps']) . '/s') : '-',
@@ -1427,6 +1449,15 @@ function flowview_dashboard_card_storage(bool $expanded): array {
 	$tables = flowview_dashboard_tables() ?? [];
 	$disk   = flowview_dashboard_disk();
 	$state  = 'none';
+	$size   = 0.0;
+	$free   = 0.0;
+
+	foreach ($tables as $table) {
+		$size += (float) $table['data_length'] + (float) $table['index_length'];
+		$free += strcasecmp((string) $table['engine'], 'InnoDB') === 0 ? (float) $table['data_free'] : 0.0;
+	}
+
+	$pairs = [];
 
 	if ($disk['source'] === 'none') {
 		$html = flowview_dashboard_empty(__('The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host.', 'flowview'));
@@ -1434,27 +1465,21 @@ function flowview_dashboard_card_storage(bool $expanded): array {
 		$used  = ($disk['total'] - $disk['free']) / $disk['total'] * 100;
 		$state = flowview_dashboard_disk_severity($used);
 		$html  = flowview_dashboard_bar($used, __('%s used of %s, %s free', flowview_dashboard_num($used, 1) . '%', flowview_dashboard_bytes($disk['total']), flowview_dashboard_bytes($disk['free']), 'flowview'), $state);
+
+		$pairs[__('Volume Free', 'flowview')] = flowview_dashboard_pill(flowview_dashboard_bytes($disk['free']), $state);
+		$pairs[__('Volume Used', 'flowview')] = html_escape(flowview_dashboard_num($used, 1) . '%');
+		$pairs[__('Volume Size', 'flowview')] = html_escape(flowview_dashboard_bytes($disk['total']));
 	}
 
-	$size = 0.0;
-	$free = 0.0;
-
-	foreach ($tables as $table) {
-		$size += (float) $table['data_length'] + (float) $table['index_length'];
-		$free += strcasecmp((string) $table['engine'], 'InnoDB') === 0 ? (float) $table['data_free'] : 0.0;
-	}
-
-	$pairs = [
-		__('FlowView Data and Index', 'flowview') => html_escape(flowview_dashboard_bytes($size)),
-		__('InnoDB Free (data_free)', 'flowview') => html_escape(flowview_dashboard_bytes($free)),
-		__('Source', 'flowview')                  => html_escape($disk['source'] === 'disks' ? 'information_schema.DISKS' : ($disk['source'] === 'local' ? __('Local file system', 'flowview') : __('None', 'flowview'))),
-	];
+	$pairs[__('FlowView Data and Index', 'flowview')] = html_escape(flowview_dashboard_bytes($size));
+	$pairs[__('InnoDB Free (data_free)', 'flowview')] = html_escape(flowview_dashboard_bytes($free));
+	$pairs[__('Source', 'flowview')]                  = html_escape($disk['source'] === 'disks' ? 'information_schema.DISKS' : ($disk['source'] === 'local' ? __('Local file system', 'flowview') : __('None', 'flowview')));
 
 	if (flowview_dashboard_is_admin() && $disk['path'] !== '') {
 		$pairs[__('Data Directory', 'flowview')] = html_escape($disk['path']);
 	}
 
-	return ['state' => $state, 'body' => $html . flowview_dashboard_kv($pairs)];
+	return ['state' => $state, 'body' => $html . flowview_dashboard_kv($pairs, 2)];
 }
 
 /**
@@ -1886,6 +1911,7 @@ function flowview_dashboard_card_chrome(string $key, string $title, int $span, b
 		. '<span class="ccTools">' . $tools . '</span>'
 		. '</header>'
 		. '<div class="ccCardBody">' . $body . '</div>'
+		. ($expandable ? '<button type="button" class="ccTool fvDashMore" data-tool="expand">' . __esc('Show more', 'flowview') . ' <i class="fas fa-chevron-down" aria-hidden="true"></i></button>' : '')
 		. '</section>';
 }
 

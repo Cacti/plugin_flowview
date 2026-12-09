@@ -133,13 +133,39 @@ function flowviewDashGuardPageTimer(grid, gridSelector, match) {
 }
 
 /* Flag the collapsed expandable cards whose body really overflows its clipped
- * height, so dashboard.css draws the "show more" fade only on those and never
- * over a last row that fits. */
+ * height, so dashboard.css shows the "Show more" bar only on those, and clip
+ * such a body after its last whole table row, so no row is cut through or
+ * covered. */
 function flowviewDashMarkClipped(grid) {
 	$(grid).find('.ccCardExpandable').each(function() {
-		var card    = $(this);
-		var body    = card.children('.ccCardBody');
+		var card = $(this);
+		var body = card.children('.ccCardBody');
+
+		body.css({'max-height': '', 'padding-bottom': ''});
+
 		var clipped = body.length > 0 && !card.hasClass('ccCardExpanded') && body.prop('scrollHeight') > body.prop('clientHeight') + 1;
+
+		if (clipped) {
+			var top    = body.get(0).getBoundingClientRect().top;
+			var limit  = body.prop('clientHeight');
+			var bottom = 0;
+
+			body.find('tr').each(function() {
+				var end = this.getBoundingClientRect().bottom - top;
+
+				if (end <= limit && end > bottom) {
+					bottom = end;
+				}
+			});
+
+			// overflow shows in the padding, so the body ends at the row with none
+			if (bottom > 0) {
+				body.css({
+					'padding-bottom': 0,
+					'max-height': Math.floor(body.css('box-sizing') === 'border-box' ? bottom : bottom - (parseFloat(body.css('padding-top')) || 0)) + 'px'
+				});
+			}
+		}
 
 		if (card.hasClass('flowviewDashClipped') !== clipped) {
 			card.toggleClass('flowviewDashClipped', clipped);

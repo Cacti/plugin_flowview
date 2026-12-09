@@ -316,18 +316,26 @@ describe('the cards', function () {
 
 	it('shows each exporter with its rates, and warns of stale ones', function () {
 		fv_dash_tables(['plugin_flowview_devices', 'plugin_flowview_device_streams']);
+		$GLOBALS['__test_realm_admin'] = true;
 		$GLOBALS['flowview_dashboard_cache']['listeners'] = [['id' => 1, 'name' => 'Edge']];
 		$GLOBALS['flowview_dashboard_cache']['streams']   = [
 			fv_dash_stream(),
 			fv_dash_stream(['device_id' => 9, 'name' => '', 'ex_addr' => '192.0.2.9', 'last_packet' => 0, 'last_updated' => time() - 3600]),
 			fv_dash_stream(['ex_addr' => '192.0.2.3', 'has_stats' => false]),
+			fv_dash_stream(['name' => 'old', 'ex_addr' => '192.0.2.4', 'last_packet' => 0, 'last_updated' => time() - 3600]),
 		];
 
 		$card = flowview_dashboard_card_streams(true);
 
+		// one line per exporter, its address in brackets, a stale one linked to its Listener to remove it
 		expect($card['state'])->toBe('warn')
-			->and($card['body'])->toContain('router<br><small>192.0.2.1</small>')->toContain('192.0.2.9<br>')
-			->toContain('#9')->toContain('Edge')->toContain('Stale')->toContain('14.6 KB/s');
+			->and($card['body'])->toContain('<td class="left">router [192.0.2.1]</td>')->toContain('<td class="left">192.0.2.9</td>')->not->toContain('<br>')
+			->toContain('Deleted (#9)')->toContain('Orphaned')->toContain('flowview_devices.php?action=edit&amp;id=1">Edge</a>')
+			->toContain('href="flowview_devices.php?action=edit&amp;id=1&amp;stream=192.0.2.4"')->toContain('Stale')->toContain('14.6 KB/s');
+
+		$GLOBALS['__test_realm_admin'] = false;
+
+		expect(flowview_dashboard_card_streams(true)['body'])->not->toContain('href=')->toContain('Stale');
 
 		$GLOBALS['flowview_dashboard_cache']['streams'] = [];
 
@@ -507,7 +515,10 @@ describe('the free space of the database', function () {
 
 		expect($card['state'])->toBe('down')
 			->and($card['body'])->toContain('95.0% used of 100.0 KB, 5.0 KB free')->toContain('3.0 KB')->toContain('4.0 KB')
-			->toContain('information_schema.DISKS')->toContain('/var/lib/mysql');
+			->toContain('information_schema.DISKS')->toContain('/var/lib/mysql')
+			// two pairs a row, the free space of the volume first
+			->toContain('flowviewDashKvCols')->toContain('<tr><th class="left">Volume Free</th><td class="right"><span class="ccPill ccPill--down">5.0 KB</span></td><th class="left">Volume Used</th><td class="right">95.0%</td></tr>')
+			->toContain('<tr><th class="left">Data Directory</th><td class="right">/var/lib/mysql</td><th></th><td></td></tr>');
 
 		plugin_test_reset();
 		flowview_dashboard_reset();
@@ -738,9 +749,9 @@ describe('the card chrome, layout and endpoints', function () {
 		$html = flowview_dashboard_card_chrome('tables', 'Table <Sizes>', 4, true, true, 'recovering', '<p>x</p>');
 
 		expect($html)->toStartWith('<section class="ccCard ccW4 ccCardExpandable ccCardExpanded" data-card="tables" data-severity="none" data-expandable="1" data-expanded="1">')
-			->toContain('data-tool="expand"')->toContain('data-tool="maximize"')->toContain('Table &lt;Sizes&gt;')->toContain('<div class="ccCardBody"><p>x</p></div>');
+			->toContain('data-tool="expand"')->toContain('data-tool="maximize"')->toContain('Table &lt;Sizes&gt;')->toContain('<div class="ccCardBody"><p>x</p></div><button type="button" class="ccTool fvDashMore" data-tool="expand">Show more');
 
-		expect(flowview_dashboard_card_chrome('rates', 'Rates', 4, false, false, 'down', ''))->not->toContain('data-tool="expand"')->toContain('data-severity="down"');
+		expect(flowview_dashboard_card_chrome('rates', 'Rates', 4, false, false, 'down', ''))->not->toContain('data-tool="expand"')->not->toContain('fvDashMore')->toContain('data-severity="down"');
 
 		expect(flowview_dashboard_render_card('bogus'))->toBe('');
 

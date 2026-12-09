@@ -169,9 +169,37 @@
 
 /*
  * cards.css fades the bottom of every collapsed expandable card to hint at
- * clipped content, which washes out the last row of a table that fits.  Keep
- * the fade only on cards flowview_dashboard.js finds really clipped.
+ * clipped content, which washes out the rows under it.  Instead,
+ * flowview_dashboard.js clips a card it finds really clipped after its last
+ * whole row, and a "Show more" bar under it says there is more.
  */
-.flowviewDash .ccCardExpandable:not(.ccCardExpanded):not(.flowviewDashClipped) .ccCardBody::after {
+.flowviewDash .ccCardExpandable .ccCardBody::after {
 	display: none;
+}
+
+.flowviewDash .ccCard .fvDashMore {
+	display: none;
+	width: 100%;
+	padding: 4px 12px;
+	border: 0;
+	border-top: 1px solid var(--cc-border, color-mix(in srgb, currentColor 18%, transparent));
+	border-radius: 0 0 4px 4px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+	font-size: 11px;
+	text-align: center;
+}
+
+.flowviewDash .ccCard.flowviewDashClipped:not(.ccCardExpanded) .fvDashMore {
+	display: block;
+}
+
+/* name and value pairs side by side, each pair set apart from the one before it */
+:is(.flowviewDash, #flowview_dashboard_dialog) .flowviewDashKvCols td + th {
+	padding-left: 16px;
+	border-left: 1px solid var(--cc-border, color-mix(in srgb, currentColor 18%, transparent));
+}
+
+/* a link around a status pill takes no underline */
+.flowviewDash a.fvDashPillLink {
+	text-decoration: none;
 }

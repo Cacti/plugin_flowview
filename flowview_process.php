@@ -30,6 +30,7 @@ global $config;
 require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
 
 flowview_connect();
 
@@ -213,6 +214,9 @@ flowview_materialize_rotated_partitions();
 
 /* a time without flows between flows means the reports of it are incomplete, so it is logged once */
 flowview_log_data_gaps();
+
+/* the exporters of deleted listeners, which no listener prunes */
+flowview_stream_prune_orphans();
 
 if ($maint) {
 	flowview_debug('Performing Table Maintenance');
