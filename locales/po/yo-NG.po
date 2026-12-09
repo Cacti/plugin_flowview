@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-08 10:52-0500\n"
+"POT-Creation-Date: 2026-12-08 16:20-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Yoruba\n"
@@ -1478,10 +1478,6 @@ msgstr "Àwọn Ìfìránṣẹ́ Tí A Kọ Sílẹ̀"
 msgid "FlowView sections"
 msgstr "Àwọn Olùtẹ́tísílẹ̀ FlowView"
 
-#: flowview_sections.php
-msgid "Cisco Apps (NBAR)"
-msgstr ""
-
 #: flowview_sections.php setup.php
 msgid "Dashboard"
 msgstr "Pátákó Àkóso"
@@ -1491,6 +1487,10 @@ msgstr "Pátákó Àkóso"
 #| msgid "Report"
 msgid "Flow Reports"
 msgstr "Ìjábọ̀"
+
+#: flowview_sections.php
+msgid "Application Usage"
+msgstr ""
 
 #: includes/applications.php
 msgid "Auto Detect"
@@ -2348,16 +2348,75 @@ msgid "%s to %s"
 msgstr ""
 
 #: includes/dashboard.php
+#, fuzzy
+#| msgid "Flows Panel"
+msgid "Flow Gap"
+msgstr "Pánẹ́lì Àwọn Ìṣàn"
+
+#: includes/dashboard.php
 #, php-format
-msgid "And %d older gap(s), listed in the Raw Partitions card"
+msgid "No flows were stored from %s (%s), so reports covering that time are incomplete."
 msgstr ""
 
 #: includes/dashboard.php
-msgid "Gaps in the Flows"
+msgid "A Flow Gap is a time no flows were stored: the collector was not running, or the database could not store the flows, such as when its disk was full.  The poller finds it once flows arrive again, and logs it in the Cacti log.  A gap found before this was kept is Unknown."
 msgstr ""
 
 #: includes/dashboard.php
-msgid "No flows were stored for these times, so reports covering them are incomplete.  The collector was not running, or the database could not store the flows, such as when its disk was full.  Each gap is also logged in the Cacti log."
+msgid "The Cacti log could not be read, so its FlowView events are not shown."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Only the last %s of the Cacti log were read, back to %s, so older FlowView events of the last day are not shown."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "no whole line"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Cacti"
+msgid "Cacti Log"
+msgstr "Cacti"
+
+#: includes/dashboard.php
+msgid "Error"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Partitions"
+msgid "Warning"
+msgstr "Àwọn Ìpín"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Unknown (%s)"
+msgid "Unknown"
+msgstr "Àìmọ̀ (%s)"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Country"
+msgid "Count"
+msgstr "Orílẹ̀-èdè"
+
+#: includes/dashboard.php
+msgid "Discovered"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Event"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Severity"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "No FlowView events in the last day."
 msgstr ""
 
 #: includes/dashboard.php
@@ -2436,6 +2495,10 @@ msgstr "Ìfọwọ́sí"
 #| msgid "Partitions"
 msgid "Empty Partitions"
 msgstr "Àwọn Ìpín"
+
+#: includes/dashboard.php
+msgid "Gaps in the Flows"
+msgstr ""
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2633,6 +2696,10 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Sampling"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Events"
 msgstr ""
 
 #: includes/dashboard.php
