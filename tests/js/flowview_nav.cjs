@@ -1,8 +1,8 @@
 /*
  * The navigation helpers of js/flowview_nav.js: which clicks and links are
  * followed through Cacti's ajax page loader, and that a page is loaded with
- * loadUrl() where Cacti has it (1.3) and with loadPageNoHeader() or
- * loadPage() where it does not (1.2).  Exits non-zero on failure.
+ * loadUrl() where Cacti has it (1.3) and loadPage() where it does not (1.2).
+ * Exits non-zero on failure.
  */
 'use strict';
 
@@ -50,33 +50,21 @@ let calls = [];
 
 global.loadUrl = (options) => calls.push(options);
 
-nav.flowviewLoadNoHeader('flowview.php?action=view&section=flows');
-nav.flowviewLoadNoHeader('flowview.php', true);
 nav.flowviewLoadPage('flowview_devices.php?action=edit&id=1');
 
-assert.deepStrictEqual(calls, [
-	{url: 'flowview.php?action=view&section=flows&header=false', loadType: 'noheader', force: false},
-	{url: 'flowview.php?header=false', loadType: 'noheader', force: true},
-	{url: 'flowview_devices.php?action=edit&id=1', loadType: 'loadPage'},
-]);
+assert.deepStrictEqual(calls, [{url: 'flowview_devices.php?action=edit&id=1', loadType: 'loadPage'}]);
 
 // Cacti 1.2
 delete global.loadUrl;
 calls = [];
 
-global.loadPageNoHeader = (...args) => calls.push(['noheader', ...args]);
-global.loadPage         = (...args) => calls.push(['page', ...args]);
+global.loadPage = (...args) => calls.push(args);
 
-nav.flowviewLoadNoHeader('flowview.php?action=dashboard');
 nav.flowviewLoadPage('flowview_devices.php');
 
-assert.deepStrictEqual(calls, [
-	['noheader', 'flowview.php?action=dashboard&header=false', false, false],
-	['page', 'flowview_devices.php'],
-]);
+assert.deepStrictEqual(calls, [['flowview_devices.php']]);
 
 // without Cacti's loader the browser goes to the page
-delete global.loadPageNoHeader;
 delete global.loadPage;
 
 nav.flowviewLoadPage('flowview_devices.php');

@@ -1036,7 +1036,7 @@ describe('the Dashboard section', function () {
 		fv_section_navigation('dashboard');
 		$html = ob_get_clean();
 
-		expect($html)->toContain('<li><a class="selected" aria-current="page" href="flowview.php?action=dashboard">Dashboard</a></li>')
+		expect($html)->toContain('<li><a class="pic selected" aria-current="page" href="flowview.php?action=dashboard">Dashboard</a></li>')
 			->and(strpos($html, 'Dashboard'))->toBeLessThan(strpos($html, 'Flow Reports'))
 			->and(strpos($html, 'Flow Reports'))->toBeLessThan((int) strpos($html, 'Application Usage'))
 			->and($html)->not->toContain('Cisco Apps');
