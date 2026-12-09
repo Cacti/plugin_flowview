@@ -10,6 +10,33 @@ When generating code for this repository:
 4. **Architectural Consistency**: Maintain plugin-based architecture extending Cacti core
 5. **Code Quality**: Prioritize security, maintainability, and compatibility in all generated code
 
+## Before You Push
+
+Read this whole file before changing code; several requirements below are enforced by CI. Then,
+before every push to a pull request:
+
+1. **Translatable strings:** if you added, changed, or removed a string wrapped in an i18n helper
+   (`__()`, `__esc()`, `__n()`, ...), regenerate `locales/po/cacti.pot` (see
+   [Internationalization](#internationalization-i18n)) and commit only that file. Check with
+   `php tests/bin/check-i18n-pot.php origin/develop`, which the integration workflow runs on
+   every PHP version.
+2. **Tests:** run the Pest suite from a Cacti checkout with the plugin copied (not symlinked) into
+   `plugins/flowview`: `include/vendor/bin/pest --configuration=plugins/flowview/phpunit.xml`.
+   Compare any failure with `origin/develop` before treating it as unrelated.
+3. **Coverage of changed lines:** CI requires **100%** of the PHP lines a pull request changes to be
+   covered by the unit tests (`tests/bin/patch-coverage.php`, run on every PHP version). Run the
+   suite with Xdebug and `--coverage-clover=plugins/flowview/coverage/clover.xml`, then
+   `php tests/bin/patch-coverage.php <clover.xml> $(git merge-base origin/develop HEAD) 100`
+   from the plugin's git checkout. Add tests for each new branch. Do not guard Cacti core
+   functions that exist in the minimum supported release (1.2.29) with `function_exists()`: the
+   fallback branch can never run under test and fails the gate. Stub such functions in the test
+   file instead.
+4. **Style:** run `php-cs-fixer fix --dry-run --diff` with Cacti core's `.php-cs-fixer.php` on the
+   files you changed, and fix what your change adds (compare with `origin/develop`).
+5. **Manifest:** run `php tests/bin/validate-manifest.php` when you add, move, or remove a
+   top-level file or directory.
+6. **CHANGELOG:** add an entry to `CHANGELOG.md`.
+
 ## Technology Stack
 
 ### Core Technologies
@@ -165,10 +192,6 @@ are needed once the support note lives in `README.md`.
 documentation states this "is experimental and should not be relied upon in production systems."
 No MariaDB version currently offers production-supported Aria replication under Galera.
 
-## Internationalization
-
-ALL user-facing strings MUST use `__()` with the `'flowview'` text domain.
-
 ## Plugin Architecture
 
 ### Plugin Hooks
@@ -225,9 +248,25 @@ Document all changes in `CHANGELOG.md`; use descriptive commit messages referenc
 
 ## Internationalization (i18n)
 
+- ALL user-facing strings MUST use `__()` (or `__esc()`, `__n()`, ...) with the `'flowview'` text domain.
 - Translatable strings are managed with GNU gettext via `locales/build_gettext.sh`. `locales/po/cacti.pot` is the source template; Weblate owns syncing the per-language `.po`/`.mo` files from it.
 - **Never commit the per-language `.po` or compiled `.mo` files** (`locales/po/*.po`, `locales/LC_MESSAGES/*.mo`) in a plugin PR. Weblate is the sole owner of those catalogs, and regenerating them here produces spurious diffs and merge conflicts. `locales/po/cacti.pot` is the ONLY translation artifact a PR may add or modify.
-- When a pull request adds or changes a string wrapped in `__()`/`__n()`/`__esc()`/`__x()`/`__xn()`/`__gettext()`, run `locales/build_gettext.sh` before pushing and stage `locales/po/cacti.pot` only. `build_gettext.sh` also rewrites the `.po`/`.mo` files as a side effect; revert those before committing (`git checkout -- locales/po/*.po locales/LC_MESSAGES`), or run only the `xgettext` step that targets `cacti.pot`.
+- When a pull request adds, changes, or removes a string wrapped in `__()`/`__n()`/`__esc()`/`__x()`/`__xn()`/`__gettext()`, run `locales/build_gettext.sh` before pushing and stage `locales/po/cacti.pot` only. `build_gettext.sh` also rewrites the `.po`/`.mo` files as a side effect; revert those before committing (`git checkout -- locales/po/*.po locales/LC_MESSAGES`), or run only the `xgettext` step that targets `cacti.pot`. The plugin has no `include/cacti_version`, so keep the template's existing `Project-Id-Version` header line rather than the one `xgettext` writes.
+- CI fails the integration tests (`tests/bin/check-i18n-pot.php`) when the set of translatable strings changes and `cacti.pot` does not. Renaming a label (for example a section tab) counts as a change.
+
+## Times, Logs and Bounded Reads
+
+- **Cacti writes its log in the system timezone.** `cacti_log()` calls `cacti_system_zone_set()` before it writes the timestamp and `cacti_browser_zone_set()` afterwards, while a web request may run in the user's browser timezone. When you parse Cacti log timestamps, or compare them with `time()`, parse them in the system zone (call `cacti_system_zone_set()`, capture `date_default_timezone_get()`, then call `cacti_browser_zone_set()`), and honour `CACTI_DATE_TIME_FORMAT` when it is defined.
+- **Partition bounds are not event times.** A raw partition's name gives the hour or day it covers, not when anything happened in it. Do not show a partition boundary as the time something was found, started, or resumed. When the real time matters, record it when it happens (for example when the poller first sees it), and say plainly when it is unknown instead of substituting a boundary.
+- **Say when a bounded read falls short.** When a feature reads a bounded slice for performance (the end of a log file, a `LIMIT`, the newest N rows) but presents it as a whole period ("the last day", "all templates"), detect when the slice did not cover that period and tell the user, as the Templates card does with "Showing the first N of M".
+
+## Dashboard Cards
+
+- The Dashboard uses Cacti's shared card API (`cards.js`, `cards.css`, `card-widgets.css`). From Cacti 1.2.32 these come from core; the plugin's copies load only on older releases. Put FlowView-specific behaviour and styling in `js/flowview_dashboard.js` and `css/dashboard.css`, which always load, not in the plugin's copies of the shared files.
+- Card widths in `flowview_dashboard_card_meta()` are out of 8 columns, and `css/dashboard.css` sets `--cc-cols: 8` on the grid to match (the shared grid defaults to 4). Keep the default order so the half-width (span 4) cards pair up in full rows.
+- Anything that depends on a card's rendered size (such as the `flowviewDashClipped` marker that limits the "show more" fade to cards that really overflow) must be recomputed whenever the size can change: a card is added or refreshed, expanded or collapsed, a `<details>` in it opens or closes, or the window is resized.
+- In table cards, put left-aligned (text) columns before right-aligned (numeric) ones, so a number never sits directly against the text column beside it.
+- Adding a card: new cards are added to saved layouts once through the layout's `known` list (see `flowview_dashboard_layout()`), so a user's saved layout does not hide them.
 
 ## References
 
