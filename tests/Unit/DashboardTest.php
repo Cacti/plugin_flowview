@@ -1174,7 +1174,7 @@ describe('the Dashboard following the Cacti theme', function () {
 	it('has a stylesheet for every published theme that sets the card surfaces and status colours', function ($theme) use ($root) {
 		$css = (string) @file_get_contents($root . '/css/' . $theme . '.css');
 
-		expect($css)->toContain('.flowviewDash,')->toContain('#flowview_dashboard_dialog {');
+		expect($css)->toContain('.flowviewDash,')->toContain('#flowview_dashboard_dialog,')->toContain('.fvPills {');
 
 		foreach (['--cc-card', '--cc-text', '--cc-border', '--cc-header-bg', '--cc-header-fg', '--fv-up-fg', '--fv-warn-fg', '--fv-down-fg', '--fv-none-fg', '--fv-up-wash', '--fv-warn-wash', '--fv-down-wash'] as $variable) {
 			expect($css)->toContain($variable . ':');

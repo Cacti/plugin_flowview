@@ -36,7 +36,7 @@
 }
 
 /* status pills, drawn like the theme's own device status pills */
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill {
 	display: inline-block;
 	padding: 1px 9px;
 	border: 1px solid transparent;
@@ -47,25 +47,25 @@
 	white-space: nowrap;
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--up {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--up {
 	background: var(--fv-up-bg, rgba(46, 125, 50, 0.16));
 	border-color: var(--fv-up-border, rgba(46, 125, 50, 0.55));
 	color: var(--fv-up-fg, #1b5e20);
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--warn {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--warn {
 	background: var(--fv-warn-bg, rgba(230, 126, 34, 0.16));
 	border-color: var(--fv-warn-border, rgba(230, 126, 34, 0.55));
 	color: var(--fv-warn-fg, #a04000);
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--down {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--down {
 	background: var(--fv-down-bg, rgba(198, 40, 40, 0.16));
 	border-color: var(--fv-down-border, rgba(198, 40, 40, 0.55));
 	color: var(--fv-down-fg, #b71c1c);
 }
 
-:is(.flowviewDash, #flowview_dashboard_dialog) .ccPill--none {
+:is(.flowviewDash, #flowview_dashboard_dialog, .fvPills) .ccPill--none {
 	background: var(--fv-none-bg, rgba(97, 97, 97, 0.16));
 	border-color: var(--fv-none-border, rgba(97, 97, 97, 0.5));
 	color: var(--fv-none-fg, #424242);

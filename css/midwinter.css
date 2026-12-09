@@ -29,7 +29,8 @@
  * not read on the card.
  */
 .flowviewDash,
-#flowview_dashboard_dialog {
+#flowview_dashboard_dialog,
+.fvPills {
 	--cc-card: var(--background-content-element);
 	--cc-text: var(--text-color-light);
 	--cc-border: var(--border-color);

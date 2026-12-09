@@ -2153,13 +2153,7 @@ function flowview_dashboard(): void {
 	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . $config['url_path'] . 'plugins/flowview/js/flowview_dashboard.js?v=' . filemtime($config['base_path'] . '/plugins/flowview/js/flowview_dashboard.js') . '"></script>';
 
 	// the cards follow the theme through its stylesheet, loaded here as well, as a page reached through Cacti's ajax navigation keeps the head it had
-	print get_md5_include_css('plugins/flowview/css/dashboard.css');
-
-	$theme = preg_replace('/[^a-z0-9_-]/i', '', (string) get_selected_theme());
-
-	if ($theme != '' && file_exists($config['base_path'] . '/plugins/flowview/css/' . $theme . '.css')) {
-		print get_md5_include_css('plugins/flowview/css/' . $theme . '.css');
-	}
+	flowview_status_styles();
 
 	// Cacti's footer turns this into the page timer globals, which outlive its
 	// ajax navigation; flowviewDashGuardPageTimer() resets them once the

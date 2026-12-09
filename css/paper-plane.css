@@ -32,7 +32,8 @@
  * its own light device status pills.  The toolbar is on the dark page.
  */
 .flowviewDash,
-#flowview_dashboard_dialog {
+#flowview_dashboard_dialog,
+.fvPills {
 	--cc-card: #e8e8e8;
 	--cc-text: #333333;
 	--cc-border: #222222;

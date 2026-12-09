@@ -2506,6 +2506,49 @@ function flowview_schedule_rebase_lastsent(int $lastsent, int $old_interval, int
 }
 
 /**
+ * The status of a schedule, as a status pill: Disabled, Active, or Stale when
+ * it is enabled but its next send is more than 15 minutes overdue, so the
+ * poller is not sending it.
+ *
+ * @param array<string, mixed> $schedule A row of plugin_flowview_schedules
+ * @param int                  $now
+ *
+ * @return string The pill HTML
+ */
+function flowview_schedule_status_pill(array $schedule, int $now): string {
+	$next = (int) $schedule['lastsent'] + (int) $schedule['sendinterval'];
+
+	if (($schedule['enabled'] ?? '') != 'on') {
+		[$text, $severity, $title] = [__('Disabled', 'flowview'), 'none', __('This Schedule is not sent until it is enabled.', 'flowview')];
+	} elseif ($now - $next > 900) {
+		[$text, $severity, $title] = [__('Stale', 'flowview'), 'warn', __('It was due at %s but was not sent.  Check that the Cacti poller is running FlowView.', date('Y-m-d H:i', $next), 'flowview')];
+	} else {
+		[$text, $severity, $title] = [__('Active', 'flowview'), 'up', __('Next sent at %s.', date('Y-m-d H:i', $next), 'flowview')];
+	}
+
+	return '<span class="ccPill ccPill--' . $severity . '" title="' . html_escape($title) . '">' . html_escape($text) . '</span>';
+}
+
+/**
+ * Print the stylesheets of the status pills and the Dashboard cards: the
+ * shared one and the one of the Cacti theme.  They are printed with the page,
+ * as a page reached through Cacti's ajax navigation keeps the head it had.
+ *
+ * @return void
+ */
+function flowview_status_styles(): void {
+	global $config;
+
+	print get_md5_include_css('plugins/flowview/css/dashboard.css');
+
+	$theme = preg_replace('/[^a-z0-9_-]/i', '', (string) get_selected_theme());
+
+	if ($theme != '' && file_exists($config['base_path'] . '/plugins/flowview/css/' . $theme . '.css')) {
+		print get_md5_include_css('plugins/flowview/css/' . $theme . '.css');
+	}
+}
+
+/**
  * flowview_schedule_queue_id - The reports_queued entry a scheduled report
  * child is run for.  Cacti 1.3's reports_run() passes the schedule as
  * --report-id and the queue entry as --queue-id, while FlowView's own

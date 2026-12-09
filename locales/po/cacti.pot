@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 12:03-0500\n"
+"POT-Creation-Date: 2026-12-09 12:07-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -191,7 +191,8 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
-#: flowview_databases.php flowview_devices.php includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_schedules.php
+#: includes/dashboard.php
 msgid "Status"
 msgstr ""
 
@@ -1142,13 +1143,11 @@ msgstr ""
 msgid "Resolution"
 msgstr ""
 
-#: flowview_filters.php flowview_schedules.php includes/arrays.php
-#: includes/dashboard.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Yes"
 msgstr ""
 
-#: flowview_filters.php flowview_schedules.php includes/arrays.php
-#: includes/dashboard.php
+#: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "No"
 msgstr ""
 
@@ -1460,6 +1459,10 @@ msgstr ""
 msgid "Logged Sends"
 msgstr ""
 
+#: flowview_schedules.php
+msgid "Stale is a Schedule that is enabled, but was not sent when it was due."
+msgstr ""
+
 #: flowview_sections.php
 msgid "FlowView sections"
 msgstr ""
@@ -1719,7 +1722,7 @@ msgstr ""
 msgid "End Time"
 msgstr ""
 
-#: includes/arrays.php includes/dashboard.php
+#: includes/arrays.php includes/dashboard.php includes/functions.php
 msgid "Active"
 msgstr ""
 
@@ -2165,7 +2168,7 @@ msgstr ""
 msgid "No Data"
 msgstr ""
 
-#: includes/dashboard.php setup.php
+#: includes/dashboard.php includes/functions.php setup.php
 msgid "Disabled"
 msgstr ""
 
@@ -2238,7 +2241,7 @@ msgstr ""
 msgid "Nothing received for over %d minutes.  Open its Listener to remove it."
 msgstr ""
 
-#: includes/dashboard.php
+#: includes/dashboard.php includes/functions.php
 msgid "Stale"
 msgstr ""
 
@@ -3046,6 +3049,20 @@ msgstr ""
 #: includes/functions.php
 #, php-format
 msgid "Unknown (%s)"
+msgstr ""
+
+#: includes/functions.php
+msgid "This Schedule is not sent until it is enabled."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "It was due at %s but was not sent.  Check that the Cacti poller is running FlowView."
+msgstr ""
+
+#: includes/functions.php
+#, php-format
+msgid "Next sent at %s."
 msgstr ""
 
 #: includes/functions.php

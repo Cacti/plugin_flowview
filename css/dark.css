@@ -32,7 +32,8 @@
  * translucent device status pills.
  */
 .flowviewDash,
-#flowview_dashboard_dialog {
+#flowview_dashboard_dialog,
+.fvPills {
 	--cc-card: #161616;
 	--cc-text: #bbbfc2;
 	--cc-border: #333333;

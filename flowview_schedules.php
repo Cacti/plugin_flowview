@@ -1071,8 +1071,9 @@ function show_schedules(): void {
 			'sort' => 'DESC'
 		),
 		'enabled' => array(
-			'display' => __('Enabled', 'flowview'),
+			'display' => __('Status', 'flowview'),
 			'align' => 'right',
+			'tip' => __('Stale is a Schedule that is enabled, but was not sent when it was due.', 'flowview'),
 			'sort' => 'ASC'
 		)
 	);
@@ -1081,6 +1082,10 @@ function show_schedules(): void {
 
 	form_start('flowview_schedules.php', 'chk');
 
+	flowview_status_styles();
+
+	print '<div class="fvPills">';
+
     print $nav;
 
 	html_start_box('', '100%', false, 3, 'center', '');
@@ -1088,6 +1093,8 @@ function show_schedules(): void {
 	html_header_sort_checkbox($display_array, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
 	$i=0;
+	$now = time();
+
 	if (cacti_sizeof($results)) {
 		foreach ($results as $row) {
 			form_alternate_row('line' . $row['id'], true);
@@ -1105,7 +1112,7 @@ function show_schedules(): void {
 				form_selectable_cell('-', $row['id'], '', 'right');
 			}
 
-			form_selectable_cell(($row['enabled'] == 'on' ? "<span class='deviceUp'><b>" . __('Yes', 'flowview') . "</b></span>":"<span class='deviceDown'><b>" . __('No', 'flowview') . "</b></span>"), $row['id'], '', 'right');
+			form_selectable_cell(flowview_schedule_status_pill($row, $now), $row['id'], '', 'right');
 			form_checkbox_cell($row['name'], $row['id']);
 
 			form_end_row();
@@ -1117,6 +1124,8 @@ function show_schedules(): void {
 	if (cacti_sizeof($results)) {
 		print $nav;
 	}
+
+	print '</div>';
 
 	draw_actions_dropdown($sched_actions);
 
