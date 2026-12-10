@@ -145,7 +145,8 @@ function flowview_capture_stop_retired_listeners(): int {
 		}
 
 		if ($state == 'running') {
-			posix_kill($pid, SIGTERM);
+			// the Listeners page calls this, where the web server may have no pcntl signal constants
+			flowview_signal_process($pid, 'SIGTERM');
 
 			cacti_log(sprintf('NOTE: FlowView stopped the collector of Listener %d, as the Listener is disabled or deleted', $id), false, 'FLOWVIEW');
 
@@ -174,7 +175,7 @@ function flowview_capture_reload_listeners(string $cacti_base): array {
 
 	foreach (flowview_capture_collectors() as $process) {
 		if (flowview_capture_process_state((int) $process['pid']) == 'running') {
-			posix_kill((int) $process['pid'], SIGHUP);
+			flowview_signal_process((int) $process['pid'], 'SIGHUP');
 
 			$reloaded++;
 		}
@@ -202,7 +203,7 @@ function flowview_capture_apply_listener_changes(): array {
 
 	return [
 		'stopped' => $stopped,
-		'service' => $pid > 0 && posix_kill($pid, SIGHUP),
+		'service' => flowview_signal_process($pid, 'SIGHUP'),
 	];
 }
 

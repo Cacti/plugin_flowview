@@ -384,13 +384,16 @@ function edit_filter(): void {
 
 	get_timespan($span, time(), get_request_var('predefined_timespan'), read_user_setting('first_weekdayid'));
 
+	// a custom range (timespan 0), saved or typed before a refused save, is kept rather than worked out again
+	$custom = (string) ($report['timespan'] ?? '') === '0' && !empty($report['startdate']) && !empty($report['enddate']);
+
 	$filter_edit['date1'] = [
-		'value'  => $span['current_value_date1'],
+		'value'  => $custom ? $report['startdate'] : $span['current_value_date1'],
 		'method' => 'hidden'
 	];
 
 	$filter_edit['date2'] = [
-		'value'  => $span['current_value_date2'],
+		'value'  => $custom ? $report['enddate'] : $span['current_value_date2'],
 		'method' => 'hidden'
 	];
 
@@ -444,6 +447,7 @@ function edit_filter(): void {
 	var returnPage = '<?php print $page;?>';
 	var saveConfirmed = false;
 	var useSelect2 = <?php print flowview_cacti_uses_select2() ? 'true' : 'false';?>;
+	var keepRange  = <?php print $custom ? 'true' : 'false'; ?>;
 
 	/* Cacti's own form handler posts the form, so this goes through it */
 	function saveFilterForm() {
@@ -622,7 +626,10 @@ function edit_filter(): void {
 
 		changeRType();
 
-		applyTimespan();
+		// a custom range is shown as it is, not replaced by the one of the timespan
+		if (!keepRange) {
+			applyTimespan();
+		}
 
 		$('.tablesorter-resizable-container').hide();
 	});
@@ -8054,7 +8061,7 @@ function flowview_signal_number(string $signal): int {
 		return (int) constant($signal);
 	}
 
-	$numbers = ['SIGINT' => 2, 'SIGKILL' => 9, 'SIGTERM' => 15];
+	$numbers = ['SIGHUP' => 1, 'SIGINT' => 2, 'SIGKILL' => 9, 'SIGTERM' => 15];
 
 	return $numbers[$signal] ?? 15;
 }
@@ -8065,7 +8072,7 @@ function flowview_signal_number(string $signal): int {
  * server, which is not an error here.
  *
  * @param int    $pid    The process
- * @param string $signal SIGTERM, SIGKILL or SIGINT
+ * @param string $signal SIGTERM, SIGKILL, SIGINT or SIGHUP
  *
  * @return bool Whether the signal was sent
  */

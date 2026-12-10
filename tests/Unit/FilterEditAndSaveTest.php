@@ -128,6 +128,24 @@ describe('the Filter editor', function () {
 		expect($GLOBALS['__test_form_values'])->not->toHaveKey('name')
 			->and(isset($_SESSION['flowview_filter_form']))->toBeFalse();
 	});
+
+	it('keeps a custom range in the editor instead of working out the one of the timespan', function ($timespan, $kept) {
+		$_REQUEST['id']                   = 4;
+		$_SESSION['flowview_filter_form'] = plugin_test_stored_filter(['id' => '4', 'sourceip' => 'bogus', 'timespan' => $timespan, 'startdate' => '2026-11-01 08:00', 'enddate' => '2026-11-02 09:30']);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
+
+		ob_start();
+		edit_filter();
+		$output = ob_get_clean();
+
+		expect($GLOBALS['__test_edit_form']['fields']['date1']['value'])->toBe($kept ? '2026-11-01 08:00' : '2026-10-22 00:00')
+			->and($GLOBALS['__test_edit_form']['fields']['date2']['value'])->toBe($kept ? '2026-11-02 09:30' : '2026-10-22 01:00')
+			->and($output)->toContain('var keepRange  = ' . ($kept ? 'true' : 'false') . ';');
+	})->with([
+		'custom'     => ['0', true],
+		'predefined' => ['3', false],
+	]);
 });
 
 describe('saving a Filter from its editor', function () {

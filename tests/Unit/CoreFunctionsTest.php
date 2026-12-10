@@ -2081,6 +2081,7 @@ describe('stopping the processes of a parallel query', function () {
 		expect(flowview_signal_number('SIGTERM'))->toBe(15)
 			->and(flowview_signal_number('SIGKILL'))->toBe(9)
 			->and(flowview_signal_number('SIGINT'))->toBe(2)
+			->and(flowview_signal_number('SIGHUP'))->toBe(1)
 			->and(flowview_signal_number('SIGNOTREAL'))->toBe(15);
 	});
 
