@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue: Stop the Filters page warning of an undefined array key "bytes" for a Summary Filter, which has no sort column but was saved with the default bytes sort field from Save As or the report page; a Filter now saves a sort field its report has, falling back to Bytes or the first column of the report, and the Filters page shows one saved before in the same way
+
 * issue#380: Stop the collector of a Listener that is disabled or deleted, which kept running, bound to its port and storing flows until the service was restarted: the Listeners page stops it, the service stops it on reload and on its periodic check, a collector stops itself on reload when its Listener is gone or disabled, and the service now installs its signal handlers before it starts waiting, so a reload no longer kills it under systemd; the Listeners page says what was done
 * issue: Run flow-capture like a regular service: a SIGHUP reloads the Listeners, starting new or re-enabled ones, stopping disabled or deleted ones and rebinding a changed port, without a restart; `systemctl reload` sends it (`ExecReload=/bin/kill -HUP $MAINPID`) and `systemctl stop` stops the service and its collectors cleanly; the init.d script starts the service in the background as the web user, where it exited once the collectors were launched, so nothing reloaded or relaunched them, and adds `status`; FreeBSD runs the same service, which now registers itself and reloads; `--foreground` replaces `--systemd`, which still works
 * issue: Have the FlowView Query service re-read the Cacti settings at once on SIGHUP, which ended it, and add `ExecReload` to its unit

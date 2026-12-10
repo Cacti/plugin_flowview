@@ -439,6 +439,12 @@ describe('saving a Filter from the report page', function () {
 			->and($params['enddate'])->toBe('2026-10-02 00:00');
 	});
 
+	it('saves the Summary report without the bytes sort field it has no column for', function () use ($save) {
+		list(, $params) = $save(array('sortfield' => 'bytes'), plugin_test_stored_filter(array('statistics' => '99')));
+
+		expect($params['sortfield'])->toBe('-1');
+	});
+
 	it('shows the saved dates on the next visit when they were saved without pressing Go', function () use ($save) {
 		/* what the page last stored for the Filter, before the dates were changed */
 		$_SESSION = array(
@@ -463,6 +469,29 @@ describe('saving a Filter from the report page', function () {
 		expect($_REQUEST['predefined_timespan'])->toBe('0')
 			->and($_REQUEST['date1'])->toBe('2026-10-20 00:00')
 			->and($_REQUEST['date2'])->toBe('2026-10-21 00:00');
+	});
+});
+
+describe('the sort field a Filter keeps for its report', function () {
+	it('keeps a sort field the report has, and otherwise takes bytes or the first column', function ($statistics, $printed, $sortfield, $kept) {
+		/* the report columns are loaded when nothing has loaded them yet */
+		unset($GLOBALS['stat_columns_array'], $GLOBALS['print_columns_array']);
+
+		expect(flowview_report_sortfield($statistics, $printed, $sortfield))->toBe($kept);
+	})->with([
+		'a statistical column'           => [10, 0, 'packets', 'packets'],
+		'a printed column'               => [0, 5, 'flags', 'flags'],
+		'the Summary report'             => [99, 0, 'bytes', '-1'],
+		'a column the report lacks'      => [12, 0, 'src_addr', 'bytes'],
+		'a printed column it lacks'      => [0, 6, 'flags', 'bytes'],
+		'no report'                      => [0, 0, 'bytes', 'bytes'],
+		'a report that is not known'     => [55, 0, 'bytes', 'bytes'],
+	]);
+
+	it('saves the Summary report from the editor without the bytes sort field', function () {
+		$_REQUEST = array_merge(plugin_test_stored_filter(array('statistics' => '99', 'sortfield' => 'bytes')), array('date1' => '', 'date2' => ''));
+
+		expect(flowview_filter_form_values()['sortfield'])->toBe('-1');
 	});
 });
 

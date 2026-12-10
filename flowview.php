@@ -266,6 +266,8 @@ function save_filter_as(): void {
 
 			$save['id'] = 0;
 
+			$save['sortfield'] = flowview_report_sortfield((int) $save['statistics'], (int) $save['printed'], (string) $save['sortfield']);
+
 			$new_id = flowview_sql_save($save, 'plugin_flowview_queries');
 
 			if ($new_id > 0) {
