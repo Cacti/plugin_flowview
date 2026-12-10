@@ -89,10 +89,22 @@ describe('the address of the FlowView Query Service', function () {
 		'https'             => ['https://flowview-query.example:8471/', true],
 		'file'              => ['file:///etc/passwd', false],
 		'gopher'            => ['gopher://127.0.0.1:8471', false],
-		'no host'           => ['http:///run', false],
+		'no host'           => ['https:///run', false],
 		'credentials'       => ['http://user@127.0.0.1:8471', false],
 		'a query'           => ['http://127.0.0.1:8471/?x=1', false],
 		'not a URL'         => ['127.0.0.1:8471', false],
+	]);
+});
+
+describe('the address the FlowView Query Service writes to its port file', function () {
+	it('is a host or bracketed IPv6 address and a port', function ($addr, $valid) {
+		expect(flowview_query_service_valid_address($addr))->toBe($valid);
+	})->with([
+		'IPv4'            => ['127.0.0.1:8471', true],
+		'IPv6'            => ['[::1]:8471', true],
+		'a path'          => ['127.0.0.1:8471/run', false],
+		'credentials'     => ['user@127.0.0.1:8471', false],
+		'no port'         => ['127.0.0.1', false],
 	]);
 });
 

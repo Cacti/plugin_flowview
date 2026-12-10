@@ -1011,12 +1011,24 @@ function flowview_query_service_endpoint(): string {
 	if (is_readable($portfile)) {
 		$addr = trim((string) file_get_contents($portfile));
 
-		if ($addr != '' && flowview_query_service_valid_url('http://' . $addr)) {
+		if ($addr != '' && flowview_query_service_valid_address($addr)) {
 			return 'http://' . $addr;
 		}
 	}
 
 	return '';
+}
+
+/**
+ * flowview_query_service_valid_address - Whether the address the Query Service
+ * wrote to its port file is a host or bracketed IPv6 address and a port.
+ *
+ * @param string $addr The address of the port file
+ *
+ * @return bool
+ */
+function flowview_query_service_valid_address(string $addr): bool {
+	return preg_match('/^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+):[0-9]{1,5}$/', $addr) === 1;
 }
 
 /**
