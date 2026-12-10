@@ -34,15 +34,22 @@ if ($devices === false) {
 	exit(1);
 }
 
+// the Listeners page finds the service through includes/capture.php
+$capture = file_get_contents(__DIR__ . '/../includes/capture.php');
+if ($capture === false) {
+	fwrite(STDERR, "Unable to read includes/capture.php\n");
+	exit(1);
+}
+
 assert_contains(
-	$devices,
+	$capture,
 	"db_fetch_cell_prepared('SELECT pid",
-	'Expected flowview_devices.php process lookup to use db_fetch_cell_prepared().'
+	'Expected includes/capture.php process lookup to use db_fetch_cell_prepared().'
 );
 assert_regex(
-	"/db_fetch_cell_prepared\\s*\\(\\s*'SELECT\\s+pid[\\s\\S]*tasktype\\s*=\\s*\\?[\\s\\S]*taskname\\s*=\\s*\\?[\\s\\S]*array\\(\\s*'flowview'\\s*,\\s*'master'\\s*\\)\\s*\\)/s",
-	$devices,
-	'Expected flowview_devices.php process lookup to bind flowview/master via placeholders.'
+	"/db_fetch_cell_prepared\\s*\\(\\s*'SELECT\\s+pid[\\s\\S]*tasktype\\s*=\\s*\\?[\\s\\S]*taskname\\s*=\\s*\\?[\\s\\S]*(?:array\\(|\\[)\\s*'flowview'\\s*,\\s*'master'\\s*(?:\\)|\\])\\s*\\)/s",
+	$capture,
+	'Expected includes/capture.php process lookup to bind flowview/master via placeholders.'
 );
 
 assert_not_regex(

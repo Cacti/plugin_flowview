@@ -347,6 +347,13 @@ function flowview_decode_field(string $bytes, array $t, int $version): mixed {
 		return $value;
 	}
 
+	// an address only has its natural width, so another length decodes to nothing rather than to part of one
+	$widths = ['ipv4Address' => 4, 'ipv6Address' => 16, 'macAddress' => 6];
+
+	if (isset($widths[$pack]) && strlen($bytes) != $widths[$pack]) {
+		return '';
+	}
+
 	$field = unpack($unpack, $bytes) ?: [];
 
 	if ($pack == 'ipv4Address') {

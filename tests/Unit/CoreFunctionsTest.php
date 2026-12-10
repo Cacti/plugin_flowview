@@ -1947,23 +1947,41 @@ describe('keeping the report of a filter fixed and pruning what no filter caches
 		));
 	});
 
-	it('keeps the cache summary available when a saved Filter has invalid IP fields', function () {
-		$GLOBALS['flowview_filter_md5sums'][4] = ['nat' => ['valid-nat'], 'non_nat' => ['valid-plain']];
+	it('keeps the cache of a saved Filter with an invalid IP field out of what Prune removes', function () use ($filter) {
+		$valid = array_merge($filter, [
+			'sourceip'        => '192.0.2.1',
+			'destip'          => '192.0.2.2',
+			'postnatsourceip' => '192.0.2.3,-192.0.2.9',
+			'postnatdestip'   => '192.0.2.4',
+		]);
+
+		$invalid = array_merge($valid, [
+			'id'              => 5,
+			'sourceip'        => '192.0.2.1,192.0.2.1/-1',
+			'destip'          => '192.0.2.2,bogus',
+			'postnatsourceip' => '192.0.2.3,-192.0.2.9,-bogus',
+			'postnatdestip'   => '192.0.2.4,2001:db8::/129',
+		]);
+
+		// the report of the invalid Filter runs without the invalid entry, so it caches as the valid one does
+		plugin_test_queue_db_result('db_fetch_row_prepared', $valid);
+		$keys = flowview_plan_filter(4, true);
+		plugin_test_reset();
+
 		plugin_test_queue_db_result('db_fetch_assoc', [
-			['md5sum' => 'valid-nat', 'shards' => 3],
+			['md5sum' => $keys[0], 'shards' => 3],
 			['md5sum' => 'old-key', 'shards' => 2],
 		]);
-		plugin_test_queue_db_result('db_fetch_assoc', [
-			['id' => 5, 'statistics' => 10, 'printed' => 0, 'sourceip' => '192.0.2.1/-1'],
-			['id' => 4, 'statistics' => 10, 'printed' => 0, 'sourceip' => '192.0.2.0/24'],
-		]);
+		plugin_test_queue_db_result('db_fetch_assoc', [$invalid]);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $invalid);
+		plugin_test_queue_db_result('db_fetch_row_prepared', $invalid);
 
 		expect(flowview_get_shard_cache_summary())->toBe([
 			'matching' => ['shards' => 3],
 			'other'    => ['shards' => 2, 'md5sums' => ['old-key']],
 		])
 			->and($GLOBALS['__test_messages'])->toBe([])
-			->and($GLOBALS['flowview_filter_md5sums'])->not->toHaveKey(5);
+			->and($GLOBALS['flowview_filter_md5sums'] ?? [])->not->toHaveKey(5);
 	});
 
 	it('does not know the cache keys when a filter that has a report cannot be planned', function () {
@@ -2063,6 +2081,7 @@ describe('stopping the processes of a parallel query', function () {
 		expect(flowview_signal_number('SIGTERM'))->toBe(15)
 			->and(flowview_signal_number('SIGKILL'))->toBe(9)
 			->and(flowview_signal_number('SIGINT'))->toBe(2)
+			->and(flowview_signal_number('SIGHUP'))->toBe(1)
 			->and(flowview_signal_number('SIGNOTREAL'))->toBe(15);
 	});
 
@@ -2935,6 +2954,13 @@ describe('the IRR and ARIN downloads', function () {
 			->and($saved[7])->toBe(strtotime('2021-01-02T00:00:00-05:00'))
 			->and(array_slice($saved, 8, 3))->toBe(array('', 'https://rdap.example/1', 'https://whois.example/1'));
 	});
+
+	it('looks up only an IP address at ARIN', function ($host) {
+		file_put_contents($this->dir . '/secret', json_encode(['net' => ['name' => ['$' => 'LEAKED']]]));
+
+		expect(flowview_get_owner_from_arin($host, 'file://' . $this->dir . '/rest/'))->toBeFalse()
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_arin_information'))->toBe([]);
+	})->with(['../secret', 'example.com', '192.0.2.1/24', '', '0.0.0.0', [['192.0.2.1']]]);
 });
 
 it('escapes the Filter name in a chart title', function () {

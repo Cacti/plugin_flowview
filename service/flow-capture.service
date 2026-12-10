@@ -27,11 +27,11 @@ After=network.target mariadb.service
 User=apache
 TimeoutStartSec=0
 Type=simple
-KillMode=mixed
 WorkingDirectory=/tmp
-ExecStart=/usr/bin/php -q /var/www/html/cacti/plugins/flowview/service/flow-capture --systemd
-ExecStop=/usr/bin/php -q /var/www/html/cacti/plugins/flowview/service/flow-capture stop
-ExecReload=/usr/bin/php -q /var/www/html/cacti/plugins/flowview/service/flow-capture reload
+ExecStart=/usr/bin/php -q /var/www/html/cacti/plugins/flowview/service/flow-capture --foreground
+# A SIGHUP reloads the Listeners: collectors of disabled or deleted ones stop, new ones start
+ExecReload=/bin/kill -HUP $MAINPID
+# systemctl stop sends SIGTERM to the service and its collectors, which each unregister and exit
 Restart=always
 RestartSec=2
  

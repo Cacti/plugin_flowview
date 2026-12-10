@@ -138,6 +138,23 @@ it('keeps the address formats the raw partitions store', function () {
 	expect(flowview_decode_field(inet_pton('192.0.2.1'), flowview_template_field(8, 4, 0, 10), 10))->toBe('192.0.2.1');
 });
 
+// #381
+it('decodes an address field whose template length is not the width of an address to nothing, without a warning', function ($id, $length) {
+	$parsed = flowview_parse_template_set($template = flowview_test_set(2, pack('nn', 300, 2) . pack('nnnn', $id, $length, 12, 4)), 4, strlen($template), 10, false);
+	$record = str_repeat("\x0a", $length) . inet_pton('198.51.100.20');
+	$set    = flowview_test_set(300, $record . $record);
+
+	expect(flowview_decode_data_set($set, 4, strlen($set), $parsed[0]['fields'], $parsed[0]['length'], 10))->toBe([
+		[$id => '', 12 => '198.51.100.20'],
+		[$id => '', 12 => '198.51.100.20'],
+	]);
+})->with([
+	'IPv6 in 4 bytes'  => [27, 4],
+	'IPv4 in 2 bytes'  => [8, 2],
+	'IPv4 in 8 bytes'  => [8, 8],
+	'MAC in 4 bytes'   => [56, 4],
+]);
+
 it('forgets a withdrawn IPFIX template and skips a template that describes no data', function () {
 	$withdraw = flowview_test_set(2, pack('nn', 290, 0));
 	expect(flowview_parse_template_set($withdraw, 4, strlen($withdraw), 10, false))->toBe([['id' => 290, 'fields' => [], 'length' => 0, 'varlen' => false, 'options' => false, 'withdraw' => true]]);

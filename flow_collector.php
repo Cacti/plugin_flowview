@@ -717,6 +717,17 @@ if (cacti_sizeof($listener)) {
 				[$listener_id]);
 
 			$reload = false;
+
+			// a listener that was deleted or disabled stops collecting and releases its port, unless forced from the command line
+			if (!cacti_sizeof($listener) || (!$force && $listener['enabled'] != 'on')) {
+				cacti_log("NOTE: Flowview Listener child_$listener_id is shutting down, as its Listener is disabled or deleted", false, 'FLOWVIEW');
+
+				if (!$force) {
+					unregister_process('flowview', $taskname, $config['poller_id'], (int) getmypid());
+				}
+
+				exit(0);
+			}
 		}
 
 		$protocol = strtolower($listener['protocol']);
@@ -1859,6 +1870,20 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		}
 	} else {
 		cacti_log('The Destination Address is not set', false, 'FLOWVIEW');
+		return false;
+	}
+
+	// an address field whose template length is not the width of an address decodes to nothing
+	if ($src_addr === '' || $dst_addr === '') {
+		static $logged = [];
+
+		// once for each template of an exporter, the rest are counted as decode errors
+		if (!isset($logged[$ex_addr][$fsid])) {
+			$logged[$ex_addr][$fsid] = true;
+
+			cacti_log(sprintf('WARNING: FlowView skipped the records of template %s from %s, as its template gives an address field a length that is not the length of an address', $fsid, $ex_addr), false, 'FLOWVIEW');
+		}
+
 		return false;
 	}
 

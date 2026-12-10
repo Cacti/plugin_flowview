@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 17:00-0500\n"
+"POT-Creation-Date: 2026-12-10 08:39-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -737,6 +737,16 @@ msgstr ""
 #: flowview_devices.php
 #, php-format
 msgid "No Flow Template was found for Device ID:%s and Template ID:%s"
+msgstr ""
+
+#: flowview_devices.php
+#, php-format
+msgid "The Listeners have been updated, and the Flow-Capture service has been told to reload them.  Collectors stopped: %d"
+msgstr ""
+
+#: flowview_devices.php
+#, php-format
+msgid "The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is."
 msgstr ""
 
 #: flowview_devices.php

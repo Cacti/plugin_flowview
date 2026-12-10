@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -166,5 +168,42 @@ func TestSettingsThreadsFloor(t *testing.T) {
 	s := &Settings{threads: 0}
 	if s.Threads() != 1 {
 		t.Fatalf("Threads() should floor at 1, got %d", s.Threads())
+	}
+}
+
+func TestRefreshSettingsOnHUP(t *testing.T) {
+	cacti, mock, cleanup := newMock(t)
+	defer cleanup()
+
+	mock.ExpectQuery("SELECT value FROM settings").
+		WithArgs("flowview_parallel_threads").
+		WillReturnRows(mockSetting("8"))
+	for _, name := range []string{"flowview_parallel_runlimit", "flowview_parallel_time_to_live", "flowview_use_maxscale"} {
+		mock.ExpectQuery("SELECT value FROM settings").WithArgs(name).WillReturnRows(mockSetting(""))
+	}
+
+	s := defaultSettings()
+	hup := make(chan os.Signal, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	// the interval is far off, so only the SIGHUP can read the settings
+	go func() {
+		refreshSettings(ctx, s, cacti, time.Hour, hup)
+		close(done)
+	}()
+
+	hup <- syscall.SIGHUP
+
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Threads() != 8 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	cancel()
+	<-done
+
+	if s.Threads() != 8 {
+		t.Fatalf("threads = %d after SIGHUP, want 8", s.Threads())
 	}
 }

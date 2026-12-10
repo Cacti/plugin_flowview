@@ -336,6 +336,17 @@ function edit_filter(): void {
 		$header_label = __('Filter: [new]', 'flowview');
 	}
 
+	// a save refused for invalid addresses comes back with what was typed, not what is stored
+	if (isset($_SESSION['flowview_filter_form']) && is_array($_SESSION['flowview_filter_form'])) {
+		$typed = $_SESSION['flowview_filter_form'];
+
+		unset($_SESSION['flowview_filter_form']);
+
+		if ((int) ($typed['id'] ?? 0) == (int) get_request_var('id')) {
+			$report = array_merge($report, $typed);
+		}
+	}
+
 	if (cacti_sizeof($report)) {
 		$found = true;
 	} else {
@@ -373,22 +384,25 @@ function edit_filter(): void {
 
 	get_timespan($span, time(), get_request_var('predefined_timespan'), read_user_setting('first_weekdayid'));
 
+	// a custom range (timespan 0), saved or typed before a refused save, is kept rather than worked out again
+	$custom = (string) ($report['timespan'] ?? '') === '0' && !empty($report['startdate']) && !empty($report['enddate']);
+
 	$filter_edit['date1'] = [
-		'value'  => $span['current_value_date1'],
+		'value'  => $custom ? $report['startdate'] : $span['current_value_date1'],
 		'method' => 'hidden'
 	];
 
 	$filter_edit['date2'] = [
-		'value'  => $span['current_value_date2'],
+		'value'  => $custom ? $report['enddate'] : $span['current_value_date2'],
 		'method' => 'hidden'
 	];
 
 	if ($found) {
 		if (cacti_sizeof($report)) {
 			if ($report['statistics'] > 0) {
-				$filter_edit['sortfield']['array'] = $stat_columns_array[$report['statistics']];
+				$filter_edit['sortfield']['array'] = $stat_columns_array[$report['statistics']] ?? $stat_columns_array[10];
 			} else {
-				$filter_edit['sortfield']['array'] = $print_columns_array[$report['printed']];
+				$filter_edit['sortfield']['array'] = $print_columns_array[$report['printed']] ?? $stat_columns_array[10];
 			}
 		} else {
 			$filter_edit['sortfield']['array'] = $stat_columns_array[10];
@@ -433,6 +447,7 @@ function edit_filter(): void {
 	var returnPage = '<?php print $page;?>';
 	var saveConfirmed = false;
 	var useSelect2 = <?php print flowview_cacti_uses_select2() ? 'true' : 'false';?>;
+	var keepRange  = <?php print $custom ? 'true' : 'false'; ?>;
 
 	/* Cacti's own form handler posts the form, so this goes through it */
 	function saveFilterForm() {
@@ -611,7 +626,10 @@ function edit_filter(): void {
 
 		changeRType();
 
-		applyTimespan();
+		// a custom range is shown as it is, not replaced by the one of the timespan
+		if (!keepRange) {
+			applyTimespan();
+		}
 
 		$('.tablesorter-resizable-container').hide();
 	});
@@ -914,22 +932,31 @@ function save_filter(): void {
 	$save = flowview_filter_form_values();
 
 	$id       = (int) ($save['id'] ?? 0);
-	$material = false;
 	$errors   = flowview_filter_ip_errors($save);
 
 	if ($errors) {
 		raise_message('flowview_invalid_ip_filter', __('Invalid IP address or CIDR in: %s', implode(', ', $errors), 'flowview'), MESSAGE_LEVEL_ERROR);
-	} else {
-		// worked out before the save, as it compares with the Filter as it was
-		$material = flowview_filter_form_is_material($save);
 
-		$id = flowview_sql_save($save, 'plugin_flowview_queries', 'id', true);
+		// the editor shows what was typed again, so the rejected save loses nothing
+		$_SESSION['flowview_filter_form'] = array_merge($save, ['rtype' => get_nfilter_request_var('rtype')]);
+		raise_message(2);
 
-		// its cache keys follow from its settings
-		flowview_forget_filter_md5sums((int) $id);
+		$return = isset_request_var('return') && get_request_var('return') != '' ? '&return=' . flowview_return_page(get_nfilter_request_var('return')) : '';
+
+		header('Location: flowview_filters.php?header=false&action=edit&id=' . $id . $return);
+
+		flowview_exit();
 	}
 
-	if ($errors || is_error_message()) {
+	// worked out before the save, as it compares with the Filter as it was
+	$material = flowview_filter_form_is_material($save);
+
+	$id = flowview_sql_save($save, 'plugin_flowview_queries', 'id', true);
+
+	// its cache keys follow from its settings
+	flowview_forget_filter_md5sums((int) $id);
+
+	if (is_error_message()) {
 		raise_message(2);
 
 		if (!isset_request_var('return') || get_request_var('return') == '') {
@@ -3260,10 +3287,11 @@ function get_numeric_filter($sql_where, &$sql_params, $value, $column) {
  * @param mixed $sql_params
  * @param mixed $value
  * @param mixed $column
+ * @param bool  $quiet      Leave out invalid entries without raising a message
  *
  * @return mixed
  */
-function get_ip_filter($sql_where, &$sql_params, $value, $column) {
+function get_ip_filter($sql_where, &$sql_params, $value, $column, bool $quiet = false) {
 	$sql_where = trim($sql_where);
 
 	if ($value == '') {
@@ -3279,6 +3307,10 @@ function get_ip_filter($sql_where, &$sql_params, $value, $column) {
 
 		foreach ($entries[$kind] as $part) {
 			if (!flowview_ip_filter_entry_is_valid($part)) {
+				if ($quiet) {
+					continue;
+				}
+
 				if (strpos($part, '/') !== false) {
 					raise_message('subnet_filter', __('Subnet Filter: %s is not a valid CIDR format', $part, 'flowview'), MESSAGE_LEVEL_ERROR);
 				} else {
@@ -3921,11 +3953,12 @@ function get_category_columns($statistics, $domain) {
  * @param mixed      $end
  * @param bool       $plan_only
  * @param bool|null  $force_nat
- * @param array|null $plan      Set to the cache keys when $plan_only is true
+ * @param array|null $plan            Set to the cache keys when $plan_only is true
+ * @param bool       $plan_invalid_ip Plan a Filter with invalid addresses as its report runs, without them
  *
  * @return mixed
  */
-function run_flow_query($session, $query_id, $start, $end, bool $plan_only = false, ?bool $force_nat = null, ?array &$plan = null) {
+function run_flow_query($session, $query_id, $start, $end, bool $plan_only = false, ?bool $force_nat = null, ?array &$plan = null, bool $plan_invalid_ip = false) {
 	global $stat_columns_array, $print_columns_array;
 
 	global $config, $graph_timespans;
@@ -3963,7 +3996,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 	}
 
 	// All planning callers skip invalid saved Filters without interactive messages.
-	if ($plan_only && flowview_filter_ip_errors($data)) {
+	if ($plan_only && !$plan_invalid_ip && flowview_filter_ip_errors($data)) {
 		$plan = [];
 
 		return false;
@@ -4037,7 +4070,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* source ip filter */
 	if (isset($data['sourceip']) && $data['sourceip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['sourceip'], 'src_addr');
+		$sql_where = get_ip_filter($sql_where, $sql_params, $data['sourceip'], 'src_addr', $plan_only);
 	}
 
 	/* source interface filter */
@@ -4057,7 +4090,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* destination ip filter */
 	if (isset($data['destip']) && $data['destip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['destip'], 'dst_addr');
+		$sql_where = get_ip_filter($sql_where, $sql_params, $data['destip'], 'dst_addr', $plan_only);
 	}
 
 	/* destination interface filter */
@@ -4077,7 +4110,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* post-nat source ip filter */
 	if (isset($data['postnatsourceip']) && $data['postnatsourceip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['postnatsourceip'], 'post_nat_src_addr');
+		$sql_where = get_ip_filter($sql_where, $sql_params, $data['postnatsourceip'], 'post_nat_src_addr', $plan_only);
 	}
 
 	/* post-nat source port filter */
@@ -4087,7 +4120,7 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 
 	/* post-nat destination ip filter */
 	if (isset($data['postnatdestip']) && $data['postnatdestip'] != '') {
-		$sql_where = get_ip_filter($sql_where, $sql_params, $data['postnatdestip'], 'post_nat_dst_addr');
+		$sql_where = get_ip_filter($sql_where, $sql_params, $data['postnatdestip'], 'post_nat_dst_addr', $plan_only);
 	}
 
 	/* post-nat destination port filter */
@@ -6907,16 +6940,17 @@ function flowview_materialize_rotated_partitions(): array {
  * flowview_plan_filter - The cache keys (md5sum_tables) of the map queries a
  * filter runs, with NAT or without.  Nothing is run.
  *
- * @param int  $query_id The FlowView query
- * @param bool $use_nat  Whether it is with NAT
+ * @param int  $query_id        The FlowView query
+ * @param bool $use_nat         Whether it is with NAT
+ * @param bool $plan_invalid_ip Plan it even when a saved address is invalid
  *
  * @return array The cache keys, empty when the filter can not be planned
  */
-function flowview_plan_filter(int $query_id, bool $use_nat): array {
+function flowview_plan_filter(int $query_id, bool $use_nat, bool $plan_invalid_ip = false): array {
 	$plan = [];
 	$now  = time();
 
-	if (run_flow_query(false, $query_id, $now, $now, true, $use_nat, $plan) !== true) {
+	if (run_flow_query(false, $query_id, $now, $now, true, $use_nat, $plan, $plan_invalid_ip) !== true) {
 		return [];
 	}
 
@@ -7004,12 +7038,20 @@ function flowview_get_filter_shard_keys(): ?array {
 
 	foreach (flowview_db_fetch_assoc('SELECT *
 		FROM plugin_flowview_queries') as $filter) {
-		// Invalid Filters have no plan; they must not hide valid cache information.
+		/**
+		 * A Filter saved with an invalid address is not materialized, but its
+		 * report still runs without that address and caches under these keys,
+		 * so they are worked out here only, and never shared with the planners.
+		 */
 		if (flowview_filter_ip_errors($filter)) {
-			continue;
-		}
+			$md5sums = ['nat' => [], 'non_nat' => []];
 
-		$md5sums = flowview_get_filter_md5sums((int) $filter['id']);
+			foreach (['nat' => true, 'non_nat' => false] as $mode => $use_nat) {
+				$md5sums[$mode] = array_values(array_unique(flowview_plan_filter((int) $filter['id'], $use_nat, true)));
+			}
+		} else {
+			$md5sums = flowview_get_filter_md5sums((int) $filter['id']);
+		}
 
 		foreach (['nat', 'non_nat'] as $mode) {
 			if (!cacti_sizeof($md5sums[$mode])) {
@@ -8019,7 +8061,7 @@ function flowview_signal_number(string $signal): int {
 		return (int) constant($signal);
 	}
 
-	$numbers = ['SIGINT' => 2, 'SIGKILL' => 9, 'SIGTERM' => 15];
+	$numbers = ['SIGHUP' => 1, 'SIGINT' => 2, 'SIGKILL' => 9, 'SIGTERM' => 15];
 
 	return $numbers[$signal] ?? 15;
 }
@@ -8030,7 +8072,7 @@ function flowview_signal_number(string $signal): int {
  * server, which is not an error here.
  *
  * @param int    $pid    The process
- * @param string $signal SIGTERM, SIGKILL or SIGINT
+ * @param string $signal SIGTERM, SIGKILL, SIGINT or SIGHUP
  *
  * @return bool Whether the signal was sent
  */
@@ -9878,7 +9920,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	curl_setopt($ch, CURLOPT_HEADER, false);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept:application/json']);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-	curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+	flowview_curl_limit_redirects($ch);
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 120);
 	curl_setopt($ch, CURLOPT_TIMEOUT, 1200);
 
@@ -10408,6 +10450,20 @@ function flowview_is_cidr($cidr): bool {
 }
 
 /**
+ * flowview_curl_limit_redirects - Follow only a few redirects, and only to
+ * HTTPS, so a lookup or download cannot be sent somewhere else.
+ *
+ * @param mixed $ch A curl handle
+ *
+ * @return void
+ */
+function flowview_curl_limit_redirects($ch): void {
+	curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+	curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+	curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+}
+
+/**
  * @param mixed  $host
  * @param string $base_url Where the ARIN REST whois is
  *
@@ -10416,7 +10472,8 @@ function flowview_is_cidr($cidr): bool {
 function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.arin.net/rest/ip/') {
 	static $curlgood = true;
 
-	if ($host == '' || $host == '0.0.0.0') {
+	// only an address is looked up, so nothing else can reach the request path
+	if (!is_string($host) || $host == '0.0.0.0' || filter_var($host, FILTER_VALIDATE_IP) === false) {
 		return false;
 	}
 
@@ -10435,11 +10492,12 @@ function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.a
 	$proxy_user     = read_config_option('settings_proxy_user');
 	$proxy_password = read_config_option('settings_proxy_password');
 
-	curl_setopt($ch, CURLOPT_URL, $base_url . $host);
+	// a colon is valid in a path, and ARIN takes IPv6 addresses with it as they are
+	curl_setopt($ch, CURLOPT_URL, $base_url . str_replace('%3A', ':', rawurlencode($host)));
 	curl_setopt($ch, CURLOPT_HEADER, false);
 	curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept:application/json']);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-	curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+	flowview_curl_limit_redirects($ch);
 	curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 40);
 	curl_setopt($ch, CURLOPT_TIMEOUT, 400);
 

@@ -93,3 +93,130 @@ it('launches nothing when every listener is disabled', function () {
 	expect($launched)->toBe(0)
 		->and($GLOBALS['__test_exec'])->toBe([]);
 });
+
+/**
+ * Start a process that looks like a collector, or the service, as its command
+ * line names what it runs, and return its handle and pid.
+ */
+function capture_test_collector(string $program = 'flow_collector.php'): array {
+	$process = proc_open([PHP_BINARY, '-r', 'sleep(30);', '--', $program], [], $pipes);
+	$pid     = proc_get_status($process)['pid'];
+
+	// wait for the command line to be the one of the program, not of the fork that runs it
+	for ($i = 0; $i < 100 && strpos((string) @file_get_contents("/proc/$pid/cmdline"), $program) === false; $i++) {
+		usleep(10000);
+	}
+
+	return [$process, $pid];
+}
+
+/**
+ * Whether a process from capture_test_collector() ended, and by which signal.
+ *
+ * @param mixed $process
+ */
+function capture_test_signal($process): ?int {
+	for ($i = 0; $i < 100; $i++) {
+		$status = proc_get_status($process);
+
+		if (!$status['running']) {
+			return $status['signaled'] ? $status['termsig'] : 0;
+		}
+
+		usleep(10000);
+	}
+
+	return null;
+}
+
+/**
+ * Answer the lookup of the registered collectors.
+ */
+function capture_test_collectors(array $pids): void {
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', array_map(fn ($id, $pid) => ['taskname' => "child_$id", 'taskid' => 1, 'pid' => $pid], array_keys($pids), $pids));
+}
+
+// #380
+describe('the collectors of disabled or deleted listeners', function () {
+	beforeEach(function () {
+		$GLOBALS['__test_unregistered'] = [];
+	});
+
+	afterEach(function () {
+		foreach ($GLOBALS['capture_test_processes'] ?? [] as [$process]) {
+			proc_terminate($process, SIGKILL);
+			proc_close($process);
+		}
+
+		$GLOBALS['capture_test_processes'] = [];
+	});
+
+	it('are stopped and unregistered, while those of enabled listeners keep running', function () {
+		[$disabled, $disabled_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+		[$enabled, $enabled_pid]   = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+
+		// 1 is disabled, 2 enabled, 3 disabled with its pid now another program, 9 deleted and gone, and 10 deleted before it registered a pid
+		capture_test_collectors([1 => $disabled_pid, 2 => $enabled_pid, 3 => getmypid(), 9 => 999999999, 10 => 0]);
+
+		expect(flowview_capture_stop_retired_listeners())->toBe(1)
+			->and(capture_test_signal($disabled))->toBe(SIGTERM)
+			->and(proc_get_status($enabled)['running'])->toBeTrue()
+			->and($GLOBALS['__test_unregistered'])->toBe([['flowview', 'child_1', 1], ['flowview', 'child_3', 1], ['flowview', 'child_9', 1], ['flowview', 'child_10', 1]])
+			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['params'])->toBe([1]);
+	});
+
+	it('are left registered for the service when they run as another user', function () {
+		if (posix_geteuid() === 0) {
+			$this->markTestSkipped('root may signal every process');
+		}
+
+		capture_test_collectors([1 => 1]);
+
+		expect(flowview_capture_stop_retired_listeners())->toBe(0)
+			->and($GLOBALS['__test_unregistered'])->toBe([]);
+	});
+
+	it('are stopped from the Listeners page, which tells the service to reload the rest', function ($master) {
+		[$service, $service_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector('/cacti/plugins/flowview/service/flow-capture');
+
+		$pids = ['running' => $service_pid, 'stopped' => 0, 'pid used again' => getmypid()];
+
+		capture_test_collectors([]);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', $pids[$master]);
+
+		expect(flowview_capture_apply_listener_changes())->toBe(['stopped' => 0, 'service' => $master == 'running'])
+			->and(capture_test_signal($service))->toBe($master == 'running' ? SIGHUP : null);
+	})->with(['running', 'stopped', 'pid used again']);
+
+	it('finds the service only while it runs', function () {
+		[$service, $service_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector('/cacti/plugins/flowview/service/flow-capture');
+
+		plugin_test_queue_db_result('db_fetch_cell_prepared', $service_pid);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 999999999);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', getmypid());
+
+		expect(flowview_capture_master_pid())->toBe($service_pid)
+			->and(flowview_capture_master_pid())->toBe(0)
+			->and(flowview_capture_master_pid())->toBe(0)
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['params'])->toBe(['flowview', 'master']);
+	});
+
+	it('are stopped when the service reloads, which reloads the others and launches the new ones', function () {
+		[$disabled, $disabled_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+		[$enabled, $enabled_pid]   = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+
+		capture_test_collectors([1 => $disabled_pid, 2 => $enabled_pid]);
+		capture_test_collectors([2 => $enabled_pid, 4 => 999999999]);
+		plugin_test_queue_db_result('db_fetch_assoc', $GLOBALS['__test_db_results']['db_fetch_assoc'][0]);
+		capture_test_registered([2 => $enabled_pid]);
+
+		ob_start();
+		$result = flowview_capture_reload_listeners('/cacti');
+		ob_end_clean();
+
+		expect($result)->toBe(['stopped' => 1, 'reloaded' => 1, 'launched' => 1])
+			->and(capture_test_signal($disabled))->toBe(SIGTERM)
+			->and(capture_test_signal($enabled))->toBe(SIGHUP)
+			->and(capture_test_launched())->toBe([4]);
+	});
+});
