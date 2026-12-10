@@ -517,6 +517,17 @@ packets and records per second since the last write, to
 The upgrade adds the columns for them; until it has run, the cards show what
 they can without them.
 
+The collector keeps at most 1,024 templates for each exporter and source id or
+observation domain, and 16,384 in all; when it is full, it drops the templates
+of the exporter it heard from longest ago, which that exporter sends again
+with its next template refresh.  A packet dated outside the Data Retention
+Policy, or more than a day ahead of the Cacti server, is stored in the
+partition of the current time and logged once an hour, so check the clock of
+an exporter that causes that warning.  A Listener's Allowed From is a comma
+separated list of IPv4 addresses and networks in CIDR form, or 0.0.0.0 for
+every exporter; an entry that is not a valid address or network matches
+nothing.
+
 ## Realms and Menus
 
 The plugin registers two realms, which you grant under Plugin Permissions on the
@@ -524,7 +535,8 @@ Permissions tab of a user or group:
 
 * **NetFlow User** - allows viewing flow reports (`flowview.php`).
 * **NetFlow Admin** - allows managing Listeners, Filters, Schedules and
-  Databases.
+  Databases.  Saving, renaming or deleting a Filter from the report page also
+  needs it; the report page shows those buttons only to users who have it.
 
 Administrators manage the plugin from the **FlowView** menu in the Console,
 which has the entries Listeners, Filters, Schedules and Databases.

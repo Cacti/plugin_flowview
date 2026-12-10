@@ -31,7 +31,7 @@ if (function_exists('pcntl_async_signals')) {
 
 ini_set('output_buffering', 'Off');
 ini_set('max_runtime', '-1');
-ini_set('memory_limit', '-1');
+ini_set('memory_limit', '1024M');
 
 set_time_limit(0);
 ob_implicit_flush();
@@ -118,6 +118,13 @@ $tlengths   = [];
 /** @var array<string, array<int, array{options: bool, flow: bool, app: bool, supported: bool}>> $tmeta */
 $tmeta      = [];
 $tsupported = [];
+
+/* when each template key last sent a packet, to drop the templates seen longest ago first */
+$tseen      = [];
+
+/* the most templates an exporter domain, and the whole collector, keeps */
+const FLOWVIEW_TEMPLATES_PER_KEY = 1024;
+const FLOWVIEW_TEMPLATES_TOTAL   = 16384;
 $start     = 0;
 
 /* the hours that received flows with an application, to rebuild their NBAR summaries */
@@ -1143,34 +1150,7 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
  * @return mixed
  */
 function is_valid_peer($peer, $range) {
-	if (strpos($range, ',') !== false) {
-		$ip_addresses = explode(',', $range);
-		$ip_addresses = array_map('trim', $ip_addresses);
-
-		foreach($ip_addresses as $ip) {
-			if ($peer == $ip) {
-				return true;
-			}
-		}
-
-		return false;
-	} elseif ($range == '0.0.0.0') {
-		return true;
-	} elseif ($peer == $range) {
-		return true;
-	} else {
-		if (strpos($range, '/' ) === false) {
-			$range .= '/32';
-		}
-
-		list($range, $netmask) = explode('/', $range, 2);
-
-		$range_decimal    = ip2long($range);
-		$ip_decimal       = ip2long($peer);
-		$wildcard_decimal = pow(2, (32 - (int) $netmask)) - 1;
-		$netmask_decimal  = ~ $wildcard_decimal;
-		return (($ip_decimal & $netmask_decimal) == ($range_decimal & $netmask_decimal));
-	}
+	return flowview_peer_allowed((string) $peer, (string) $range);
 }
 
 /**
@@ -1239,11 +1219,24 @@ function process_fv5($p, $ex_addr): void {
 
 	/* process header */
 	$header_len  = 24;
+
+	if (strlen($p) < $header_len) {
+		flowview_stream_stats_count($ex_addr, 'decode_errors');
+
+		return;
+	}
+
 	$header = unpack('nversion/ncount/Nsysuptime/Nunix_secs/Nunix_nsecs/Nflow_sequence/Cengine_type/Cengine_id/nsample_int', substr($p, 0, 24)) ?: [];
 
 	/* prepare to process records */
-	$records     = $header['count'];
+	$records     = flowview_v5_record_count(strlen($p), (int) $header['count']);
 	$flows       = 1;
+
+	if ($records < $header['count']) {
+		debug(sprintf('Flow: v5 header counts %d records, the packet holds %d', $header['count'], $records));
+
+		flowview_stream_stats_count($ex_addr, 'decode_errors');
+	}
 	$flowrec_len = 48;
 	$flowtime    = $header['unix_secs'];
 	$sql         = [];
@@ -1386,7 +1379,7 @@ function process_fv9($p, $ex_addr): void {
  * @return void
  */
 function process_template_flows(string $p, string $ex_addr, int $version): void {
-	global $templates, $tlengths, $tmeta, $listener_id;
+	global $templates, $tlengths, $tmeta, $tseen, $listener_id;
 
 	flowview_connect();
 
@@ -1417,6 +1410,8 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 	}
 
 	$tkey = flowview_template_key($ex_addr, (int) $domain);
+
+	$tseen[$tkey] = time();
 
 	if (!isset($templates[$tkey])) {
 		$templates[$tkey] = [];
@@ -1510,7 +1505,7 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
  * @return void
  */
 function flowview_store_template(string $tkey, string $ex_addr, array $template): void {
-	global $templates, $tlengths, $tmeta, $listener_id;
+	global $templates, $tlengths, $tmeta, $tseen, $listener_id;
 
 	$tid = $template['id'];
 
@@ -1518,6 +1513,18 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 		unset($templates[$tkey][$tid], $tlengths[$tkey][$tid], $tmeta[$tkey][$tid]);
 
 		debug("Flow: Template $tid Withdrawn");
+
+		return;
+	}
+
+	if (!flowview_template_cache_room($templates, $tlengths, $tmeta, $tseen, $tkey, (int) $tid, FLOWVIEW_TEMPLATES_PER_KEY, FLOWVIEW_TEMPLATES_TOTAL)) {
+		static $refused = [];
+
+		if (!isset($refused[$tkey])) {
+			$refused[$tkey] = true;
+
+			cacti_log(sprintf('WARNING: Listener:%s Exporter:%s sent more than %d templates, the templates past that are not kept', $listener_id, $tkey, FLOWVIEW_TEMPLATES_PER_KEY), false, 'FLOWVIEW');
+		}
 
 		return;
 	}
@@ -1738,7 +1745,20 @@ function get_sql_prefix($flowtime): string {
 
 	flowview_connect();
 
-	$flowtime = intval($flowtime);
+	$flowtime       = intval($flowtime);
+	$partition_time = flowview_partition_time($flowtime, time(), (int) read_config_option('flowview_retention'));
+
+	if ($partition_time != $flowtime) {
+		static $clock_logged = 0;
+
+		if (time() - $clock_logged >= 3600) {
+			$clock_logged = time();
+
+			cacti_log(sprintf('WARNING: Listener:%s received flows dated %s, outside the Data Retention Policy, and stored them in the partition of the current time. Check the clock of the exporter.', $GLOBALS['listener_id'] ?? 0, date('Y-m-d H:i:s', $flowtime)), false, 'FLOWVIEW');
+		}
+
+		$flowtime = $partition_time;
+	}
 
 	if ($partition == 0) {
 		$suffix = date('Y', $flowtime) . substr('000' . date('z', $flowtime), -3);

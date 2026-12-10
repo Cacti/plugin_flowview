@@ -16,6 +16,12 @@ beforeAll(function () {
 require_once __DIR__ . '/../../setup.php';
 require_once __DIR__ . '/../../includes/functions.php';
 
+	if (!function_exists('api_user_realm_auth')) {
+		function api_user_realm_auth($file) {
+			return !empty($GLOBALS['__test_realm_admin']);
+		}
+	}
+
 	// The full filter render calls a handful of Cacti UI helpers the unit
 	// harness does not otherwise need; stub the ones it does not already define.
 	if (!function_exists('html_start_box'))          { function html_start_box(...$args) {} }
@@ -65,7 +71,8 @@ expect($output)->not->toMatch('/\son(?:click|change)\s*=/i');
 it('does not show the Listener or Stream, which are part of the Filter, and orders New after Edit', function () {
 	plugin_test_reset();
 
-	$_REQUEST['query'] = 4;
+	$_REQUEST['query']             = 4;
+	$GLOBALS['__test_realm_admin'] = true;
 
 	plugin_test_queue_db_result('db_fetch_row_prepared', array('name' => 'Top Talkers', 'statistics' => 10, 'printed' => 0));
 
@@ -211,3 +218,32 @@ it('ends the Save, Cancel and Continue dialog buttons with their label and write
 		->and($output)->not->toContain("alert(1);'")
 		->and($output)->toContain('var graphType = "bar\u0027;alert(1);\u0027";');
 });
+
+
+it('offers the Filter editing buttons only to a user with the Filters realm', function ($admin) {
+	plugin_test_reset();
+
+	$_REQUEST['query']             = 4;
+	$GLOBALS['__test_realm_admin'] = $admin;
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', array('name' => 'Top Talkers', 'statistics' => 10, 'printed' => 0));
+
+	ob_start();
+
+	try {
+		flowview_display_filter();
+	} catch (\Throwable $e) {
+		// the controls that are checked are emitted before any optional helper
+	}
+
+	$output = ob_get_clean();
+
+	foreach (['edit', 'new', 'save', 'saveas', 'rename', 'delete'] as $button) {
+		expect(strpos($output, "id='$button'") !== false)->toBe($admin);
+	}
+
+	unset($GLOBALS['__test_realm_admin']);
+})->with([
+	'a Filters admin' => [true],
+	'a report viewer' => [false],
+]);

@@ -999,7 +999,7 @@ function flowview_query_service_endpoint(): string {
 	$url = trim((string) read_config_option('flowview_query_service_url'));
 
 	if ($url != '') {
-		return rtrim($url, '/');
+		return flowview_query_service_valid_url($url) ? rtrim($url, '/') : '';
 	}
 
 	$portfile = trim((string) read_config_option('flowview_query_service_portfile'));
@@ -1011,12 +1011,32 @@ function flowview_query_service_endpoint(): string {
 	if (is_readable($portfile)) {
 		$addr = trim((string) file_get_contents($portfile));
 
-		if ($addr != '') {
+		if ($addr != '' && flowview_query_service_valid_url('http://' . $addr)) {
 			return 'http://' . $addr;
 		}
 	}
 
 	return '';
+}
+
+/**
+ * flowview_query_service_valid_url - Whether a Query Service address is an
+ * http or https URL with a host and nothing after its path, so the bearer
+ * token is only ever sent to a web server.
+ *
+ * @param string $url The configured URL, or the address of the port file
+ *
+ * @return bool
+ */
+function flowview_query_service_valid_url(string $url): bool {
+	$parts = parse_url($url);
+
+	return is_array($parts)
+		&& in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+		&& ($parts['host'] ?? '') !== ''
+		&& !isset($parts['user'])
+		&& !isset($parts['query'])
+		&& !isset($parts['fragment']);
 }
 
 /**
@@ -1061,6 +1081,8 @@ function flowview_query_service_run($request_ids): bool {
 		CURLOPT_RETURNTRANSFER => true,
 		CURLOPT_CONNECTTIMEOUT => 2,
 		CURLOPT_TIMEOUT        => $timeout,
+		CURLOPT_FOLLOWLOCATION => false,
+		CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
 	));
 
 	$response = curl_exec($ch);

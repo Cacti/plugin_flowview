@@ -649,6 +649,154 @@ function flowview_v5_flow_dates(int|float $first, int|float $last, int|float $sy
 }
 
 /**
+ * The number of NetFlow v5 records to read from a packet: no more than its
+ * header counts, the 30 a v5 export can hold, or the whole 48 byte records
+ * the packet carries after its 24 byte header.
+ *
+ * @param int $length The length of the packet
+ * @param int $count  The record count of its header
+ *
+ * @return int
+ */
+function flowview_v5_record_count(int $length, int $count): int {
+	if ($length < 24) {
+		return 0;
+	}
+
+	return max(0, min($count, 30, intdiv($length - 24, 48)));
+}
+
+/**
+ * The time to choose a raw partition by.  An exporter's clock decides the
+ * partition while it lies within the retention period and a day ahead of the
+ * collector's clock; outside that, the collector's clock decides it, so a
+ * packet can not create a partition the retention drops at once or one far
+ * in the future.
+ *
+ * @param int $flowtime       The time the exporter gives
+ * @param int $now            The collector's time
+ * @param int $retention_days The Data Retention Policy, in days
+ *
+ * @return int
+ */
+function flowview_partition_time(int $flowtime, int $now, int $retention_days): int {
+	$earliest = $now - max(1, $retention_days) * 86400;
+	$latest   = $now + 86400;
+
+	return ($flowtime < $earliest || $flowtime > $latest) ? $now : $flowtime;
+}
+
+/**
+ * Whether a Listener accepts flows from a peer.  The range is a comma
+ * separated list of IPv4 addresses and IPv4 networks in CIDR form, where
+ * 0.0.0.0 allows every peer.  An entry or a peer that is not a valid address,
+ * or a prefix length outside 0 to 32, matches nothing.
+ *
+ * @param string $peer  The exporter address
+ * @param string $range The Listener's Allowed From
+ *
+ * @return bool
+ */
+function flowview_peer_allowed(string $peer, string $range): bool {
+	$peer = trim($peer);
+
+	foreach (explode(',', $range) as $entry) {
+		$entry = trim($entry);
+
+		if ($entry === '0.0.0.0' || $entry === '0.0.0.0/0') {
+			return true;
+		}
+
+		if ($entry === '' || $peer === '') {
+			continue;
+		}
+
+		if (strpos($entry, '/') === false) {
+			if ($entry === $peer) {
+				return true;
+			}
+
+			$entry .= '/32';
+		}
+
+		[$network, $bits] = explode('/', $entry, 2);
+
+		if (!ctype_digit($bits) || (int) $bits > 32) {
+			continue;
+		}
+
+		$network_long = ip2long($network);
+		$peer_long    = ip2long($peer);
+
+		if ($network_long === false || $peer_long === false) {
+			continue;
+		}
+
+		$mask = (int) $bits == 0 ? 0 : (~0 << (32 - (int) $bits)) & 0xFFFFFFFF;
+
+		if (($peer_long & $mask) == ($network_long & $mask)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Make room in the collector's template cache before a template is stored.
+ * An exporter domain keeps at most $per_key templates and the cache at most
+ * $total; once the cache is full, the templates of the domain seen longest
+ * ago are dropped, which an exporter sends again with its next template
+ * refresh.  A domain at its own limit can not store another template.
+ *
+ * @param array  $templates The templates by key and template id
+ * @param array  $tlengths  Their record lengths
+ * @param array  $tmeta     What each template describes
+ * @param array  $tseen     When each key last sent a packet
+ * @param string $tkey      The key the template is stored under
+ * @param int    $tid       The template id
+ * @param int    $per_key   The most templates a key keeps
+ * @param int    $total     The most templates the cache keeps
+ *
+ * @return bool Whether the template may be stored
+ */
+function flowview_template_cache_room(array &$templates, array &$tlengths, array &$tmeta, array &$tseen, string $tkey, int $tid, int $per_key, int $total): bool {
+	if (isset($templates[$tkey][$tid])) {
+		return true;
+	}
+
+	if (isset($templates[$tkey]) && cacti_sizeof($templates[$tkey]) >= $per_key) {
+		return false;
+	}
+
+	$stored = 0;
+
+	foreach ($templates as $key_templates) {
+		$stored += cacti_sizeof($key_templates);
+	}
+
+	while ($stored >= $total) {
+		$oldest = null;
+
+		foreach (array_keys($templates) as $key) {
+			if ($key !== $tkey && cacti_sizeof($templates[$key]) && ($oldest === null || ($tseen[$key] ?? 0) < ($tseen[$oldest] ?? 0))) {
+				$oldest = $key;
+			}
+		}
+
+		if ($oldest === null) {
+			return false;
+		}
+
+		$stored -= cacti_sizeof($templates[$oldest]);
+
+		unset($templates[$oldest], $tlengths[$oldest], $tmeta[$oldest], $tseen[$oldest]);
+	}
+
+	return true;
+}
+
+/**
  * The exporter address of a peer, without the brackets and port of
  * '[addr]:port' or the port of 'a.b.c.d:port'.  A bare address, IPv4 or
  * IPv6, is returned whole.

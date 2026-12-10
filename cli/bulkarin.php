@@ -115,8 +115,6 @@ if (cacti_sizeof($cidrs)) {
 		$cidr    = $row['cidr'];
 		$arin_id = $row['id'];
 
-		$return_var = 0;
-		$output = [];
 		$origin = flowview_db_fetch_cell_prepared('SELECT origin
 			FROM plugin_flowview_irr_route
 			WHERE route = ?',
@@ -124,13 +122,12 @@ if (cacti_sizeof($cidrs)) {
 
 		if ($origin == '') {
 			if (file_exists($whois_path) && is_executable($whois_path) && $whois_provider != '') {
-				$last_line = exec(cacti_escapeshellarg($whois_path) . ' -h ' . cacti_escapeshellarg($whois_provider) . ' ' . cacti_escapeshellarg($cidr) . " | grep 'origin:' | head -1 | awk -F':' '{print \$2}'", $output, $return_var);
+				$origin = flowview_whois_origin((string) $whois_path, (string) $whois_provider, (string) $cidr);
 
 				/* attempt to prevent rate limiting */
 				sleep(1);
 
-				if (cacti_sizeof($output)) {
-					$origin = trim($output[0]);
+				if ($origin != '') {
 
 					print "NOTE: Origin AS Verified for CIDR Address:$cidr and Origin AS:$origin." . PHP_EOL;
 

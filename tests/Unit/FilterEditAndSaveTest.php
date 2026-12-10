@@ -26,6 +26,7 @@ beforeAll(function () {
 	if (!function_exists('form_save_button'))      { function form_save_button($cancel, $type = '') { print "<input type='submit' id='submit'></form>"; } }
 	if (!function_exists('get_selected_theme'))    { function get_selected_theme() { return 'modern'; } }
 	if (!function_exists('title_trim'))            { function title_trim($text, $length = 0) { return (string) $text; } }
+	if (!function_exists('api_user_realm_auth'))   { function api_user_realm_auth($file) { return !empty($GLOBALS['__test_realm_admin']); } }
 
 	if (!function_exists('get_timespan')) {
 		function get_timespan(&$span, $now, $timespan, $first_weekdayid) {
@@ -145,6 +146,48 @@ describe('the Filter editor', function () {
 	})->with([
 		'custom'     => ['0', true],
 		'predefined' => ['3', false],
+	]);
+});
+
+describe('the page a Filter editor returns to', function () {
+	it('returns only to a FlowView page, written into the script as a JSON string', function () {
+		$_REQUEST['id']     = 4;
+		$_REQUEST['return'] = "';alert(document.domain);//</script>";
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
+
+		ob_start();
+		edit_filter();
+		$output = ob_get_clean();
+
+		expect($output)->toContain('var returnPage = "flowview.php";')
+			->and($output)->not->toContain('alert(document.domain)')
+			->and($GLOBALS['__test_form_start'][0])->toBe('flowview.php');
+	});
+});
+
+describe('who may change a Filter from the report page', function () {
+	afterEach(function () {
+		unset($_SERVER['REQUEST_METHOD'], $GLOBALS['__test_realm_admin']);
+	});
+
+	it('allows a POST with a valid token from a user with the Filters realm', function () {
+		$_SERVER['REQUEST_METHOD']      = 'POST';
+		$GLOBALS['__test_realm_admin'] = true;
+
+		expect(flowview_filter_change_allowed())->toBeTrue();
+	});
+
+	it('refuses a GET, a bad token, or a user without the Filters realm', function ($method, $csrf, $admin) {
+		$_SERVER['REQUEST_METHOD']      = $method;
+		$GLOBALS['__test_csrf_valid']  = $csrf;
+		$GLOBALS['__test_realm_admin'] = $admin;
+
+		expect(flowview_filter_change_allowed())->toBeFalse();
+	})->with([
+		'a GET'            => ['GET', true, true],
+		'a bad token'      => ['POST', false, true],
+		'a report viewer'  => ['POST', true, false],
 	]);
 });
 

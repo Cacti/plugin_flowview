@@ -351,7 +351,7 @@ function edit_filter(): void {
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
 	if (isset_request_var('return')) {
-		$page = get_nfilter_request_var('return');
+		$page = flowview_return_page(get_nfilter_request_var('return'));
 	} else {
 		$page = 'flowview_filters.php';
 	}
@@ -476,7 +476,7 @@ function edit_filter(): void {
 	<script type='text/javascript' <?php print plugin_flowview_csp_nonce(); ?>>
 	var date1Open  = false;
 	var date2Open  = false;
-	var returnPage = '<?php print $page;?>';
+	var returnPage = <?php print json_encode($page, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);?>;
 	var saveConfirmed = false;
 	var useSelect2 = <?php print flowview_cacti_uses_select2() ? 'true' : 'false';?>;
 	var keepRange  = <?php print $custom ? 'true' : 'false'; ?>;
@@ -1330,12 +1330,14 @@ function flowview_display_filter(): void {
 						<span>
 							<button type='submit' id='go' class='ui-button ui-corner-all ui-widget ui-state-active' title='<?php print __esc('Apply Filter', 'flowview');?>'><?php print __esc('Go', 'flowview');?></button>
 							<button type='button' id='clear' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Clear Filter', 'flowview');?>'><?php print __esc('Clear', 'flowview');?></button>
+							<?php if (flowview_can_manage_filters()) { ?>
 							<button type='button' id='edit' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Edit the Flow Filter', 'flowview');?>'><?php print __esc('Edit', 'flowview');?></button>
 							<button type='button' id='new' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Create new Flow Filter', 'flowview');?>'><?php print __esc('New', 'flowview');?></button>
 							<button type='button' id='save' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Save the Flow Filter', 'flowview');?>'><?php print __esc('Save', 'flowview');?></button>
 							<button type='button' id='saveas' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Save the existing Flow Filter as new Filter', 'flowview');?>'><?php print __esc('Save As', 'flowview');?></button>
 							<button type='button' id='rename' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Rename the Flow Filter', 'flowview');?>'><?php print __esc('Rename', 'flowview');?></button>
 							<button type='button' id='delete' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Delete the Flow Filter', 'flowview');?>'><?php print __esc('Delete', 'flowview');?></button>
+							<?php } ?>
 						</span>
 					</td>
 				</tr>
@@ -1841,16 +1843,18 @@ function flowview_display_filter(): void {
 			var strURL  = 'flowview.php?action=saveasfilter';
 			var postData = $('#flowview_filter').serializeForm();
 
-			strURL += '&sname='+$('#snewname').val();
+			strURL += '&sname='+encodeURIComponent($('#snewname').val());
 
 			loadPageUsingPost(strURL, postData);
 		}
 
 		function renameFilter() {
 			var strURL  = 'flowview.php?action=renamefilter';
-			strURL += '&query='+$('#query').val();
-			strURL += '&sname='+$('#snewname').val();
-			$.get(strURL, function(data) {
+			$.post(strURL, {
+				__csrf_magic: csrfMagicToken,
+				query: $('#query').val(),
+				sname: $('#snewname').val()
+			}, function(data) {
 				var strURL  = 'flowview.php?query='+$('#query').val()+'&header=false';
 				loadPageNoHeader(strURL);
 			});
@@ -1858,8 +1862,10 @@ function flowview_display_filter(): void {
 
 		function deleteFilter() {
 			var strURL  = 'flowview.php?action=deletefilter';
-			strURL += '&query='+$('#query').val();
-			$.get(strURL, function(data) {
+			$.post(strURL, {
+				__csrf_magic: csrfMagicToken,
+				query: $('#query').val()
+			}, function(data) {
 				var strURL  = 'flowview.php?query=-1&header=false';
 				loadPageNoHeader(strURL);
 			});
@@ -2307,7 +2313,7 @@ function flowview_display_filter(): void {
 	}
 
 	function saveFilter() {
-		$.getJSON(urlPath + 'plugins/flowview/flowview.php' +
+		$.post(urlPath + 'plugins/flowview/flowview.php' +
 			'?action=savefilter' +
 			'&query='        + $('#query').val() +
 			'&domains='      + $('#domains').is(':checked') +
@@ -2325,8 +2331,13 @@ function flowview_display_filter(): void {
 			'&flows='        + $('#flows').is(':checked') +
 			'&exclude='      + $('#exclude').val() +
 			'&graph_type='   + $('#graph_type').val() +
-			'&graph_height=' + $('#graph_height').val(), function(data) {
+			'&graph_height=' + $('#graph_height').val(), {__csrf_magic: csrfMagicToken}, function(data) {
 			Pace.stop();
+
+			if (data['error']) {
+				$('#text').show().text('[ ' + data['error'] + ' ]').fadeOut(5000);
+				return;
+			}
 
 			if (data['rematerialize']) {
 				if (data['queued']) {
@@ -2337,7 +2348,7 @@ function flowview_display_filter(): void {
 			} else {
 				$('#text').show().text('[ ' + <?php print json_encode(__('Filter Settings Saved', 'flowview'));?> + ' ]').fadeOut(2000);
 			}
-		});
+		}, 'json');
 	}
 
 	function updateSession() {
@@ -10500,6 +10511,48 @@ function flowview_curl_limit_redirects($ch): void {
 }
 
 /**
+ * The origin AS a whois provider gives for a network.  whois is run without
+ * a shell, with the network after "--" so it can not be read as an option,
+ * and only for a well formed CIDR.
+ *
+ * @param string $whois_path The whois binary
+ * @param string $provider   The whois provider, such as whois.radb.net
+ * @param string $cidr       The network
+ *
+ * @return string The origin AS, or '' when there is none
+ */
+function flowview_whois_origin(string $whois_path, string $provider, string $cidr): string {
+	if ($provider == '' || !flowview_is_cidr($cidr) || !file_exists($whois_path) || !is_executable($whois_path)) {
+		return '';
+	}
+
+	$pipes   = [];
+	$process = proc_open([$whois_path, '-h', $provider, '--', $cidr], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+
+	if (!is_resource($process)) {
+		return '';
+	}
+
+	$output = (string) stream_get_contents($pipes[1]);
+
+	fclose($pipes[1]);
+	proc_close($process);
+
+	return flowview_whois_parse_origin($output);
+}
+
+/**
+ * The first origin of a whois answer.
+ *
+ * @param string $output The whois answer
+ *
+ * @return string The origin AS, or '' when there is none
+ */
+function flowview_whois_parse_origin(string $output): string {
+	return preg_match('/^origin:[ \t]*(\S+)/mi', $output, $matches) ? $matches[1] : '';
+}
+
+/**
  * @param mixed  $host
  * @param string $base_url Where the ARIN REST whois is
  *
@@ -10595,18 +10648,7 @@ function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.a
 					[$cidr]);
 
 				if ($origin == '') {
-					$return_var = 0;
-					$output = [];
-					$origin = '';
-
-					/* the cidr comes from the ARIN response, only pass a well formed one to the shell */
-					if (file_exists($whois_path) && is_executable($whois_path) && $whois_provider != '' && flowview_is_cidr($cidr)) {
-						$last_line = exec(cacti_escapeshellarg($whois_path) . ' -h ' . cacti_escapeshellarg($whois_provider) . ' ' . cacti_escapeshellarg($cidr) . " | grep 'origin:' | head -1 | awk -F':' '{print \$2}'", $output, $return_var);
-
-						if (cacti_sizeof($output)) {
-							$origin = trim($output[0]);
-						}
-					}
+					$origin = flowview_whois_origin((string) $whois_path, (string) $whois_provider, (string) $cidr);
 				}
 			}
 
@@ -11296,6 +11338,28 @@ function flowview_cli_proceed(array $args, string $warning, callable $version, c
  */
 function flowview_return_page($return): string {
 	return in_array($return, ['flowview.php', 'flowview_filters.php'], true) ? $return : 'flowview.php';
+}
+
+/**
+ * Whether the current user holds the Filters page's realm, which is needed to
+ * create, change, rename or delete a saved Filter.
+ *
+ * @return bool
+ */
+function flowview_can_manage_filters(): bool {
+	return function_exists('api_user_realm_auth') && api_user_realm_auth('flowview_filters.php');
+}
+
+/**
+ * Whether a request may change a saved Filter: a POST with a valid CSRF token
+ * from a user who may manage Filters.
+ *
+ * @return bool
+ */
+function flowview_filter_change_allowed(): bool {
+	return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+		&& function_exists('csrf_check') && csrf_check(false)
+		&& flowview_can_manage_filters();
 }
 
 /**
