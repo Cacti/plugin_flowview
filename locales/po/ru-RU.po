@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 17:00-0500\n"
+"POT-Creation-Date: 2026-12-10 08:39-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Russian <https://translate.cacti.net/projects/cacti/flowview/ru/>\n"
@@ -740,6 +740,17 @@ msgstr "Если отмечено, служба прослушивания бу�
 #, php-format
 msgid "No Flow Template was found for Device ID:%s and Template ID:%s"
 msgstr "Шаблон потока не найден для идентификатора устройства:%s и идентификатора шаблона:%s"
+
+#: flowview_devices.php
+#, php-format
+msgid "The Listeners have been updated, and the Flow-Capture service has been told to reload them.  Collectors stopped: %d"
+msgstr ""
+
+#: flowview_devices.php
+#, fuzzy, php-format
+#| msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
+msgid "The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is."
+msgstr "Сохранить успешно.  Прослушиватель Flowview был сохранен.  Однако захват потока службы не выполняется."
 
 #: flowview_devices.php
 msgid "Click 'Continue' to Delete the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
