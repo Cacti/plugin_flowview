@@ -1053,7 +1053,7 @@ function flowview_template_record(int $device_id, string $ex_addr, int $domain, 
 	static $state = [];
 
 	$spec  = (string) json_encode($fields);
-	$value = sha1(($supported ? '1' : '0') . ($app ? '1' : '0') . ($options ? '1' : '0') . $spec);
+	$value = hash('sha256', ($supported ? '1' : '0') . ($app ? '1' : '0') . ($options ? '1' : '0') . $spec);
 	$key   = $device_id . '|' . flowview_template_key($ex_addr, $domain) . '|' . $tid;
 
 	$now = time();
