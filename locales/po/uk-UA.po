@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 08:39-0500\n"
+"POT-Creation-Date: 2026-12-10 16:21-0500\n"
 "PO-Revision-Date: 2026-11-25 06:55+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Ukrainian\n"
@@ -26,6 +26,12 @@ msgstr ""
 #, php-format
 msgid "Invalid IP address or CIDR in: %s"
 msgstr ""
+
+#: flowview.php
+#, fuzzy
+#| msgid "Rename the Flow Filter"
+msgid "You are not allowed to change Flow Filters."
+msgstr "Перейменувати фільтр Flow"
 
 #: flowview.php
 msgid "Unable to find Raw Data for to Export"
