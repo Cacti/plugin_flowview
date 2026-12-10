@@ -72,6 +72,16 @@ describe('the template cache of the collector', function () {
 			->and(flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, 'b/0', 257, 2, 100))->toBeTrue();
 	});
 
+	it('refuses a template when the cache is full of the templates of its own domain', function () {
+		$templates = ['a/0' => [256 => [], 257 => []]];
+		$tlengths  = ['a/0' => [256 => 4, 257 => 4]];
+		$tmeta     = ['a/0' => [256 => [], 257 => []]];
+		$tseen     = ['a/0' => 30];
+
+		expect(flowview_template_cache_room($templates, $tlengths, $tmeta, $tseen, 'a/0', 258, 10, 2))->toBeFalse()
+			->and(array_keys($templates['a/0']))->toBe([256, 257]);
+	});
+
 	it('drops the templates of the domain seen longest ago once the cache is full', function () {
 		expect(flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, 'd/0', 256, 2, 4))->toBeTrue()
 			->and(array_keys($this->templates))->toBe(['a/0', 'c/0'])

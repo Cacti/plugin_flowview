@@ -10529,14 +10529,14 @@ function flowview_whois_origin(string $whois_path, string $provider, string $cid
 	$pipes   = [];
 	$process = proc_open([$whois_path, '-h', $provider, '--', $cidr], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 
-	if (!is_resource($process)) {
-		return '';
+	$output  = '';
+
+	if (is_resource($process)) {
+		$output = (string) stream_get_contents($pipes[1]);
+
+		fclose($pipes[1]);
+		proc_close($process);
 	}
-
-	$output = (string) stream_get_contents($pipes[1]);
-
-	fclose($pipes[1]);
-	proc_close($process);
 
 	return flowview_whois_parse_origin($output);
 }
