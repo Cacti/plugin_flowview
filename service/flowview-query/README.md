@@ -218,6 +218,10 @@ On start the service logs the bound address and writes it to `port_file`
 (default `/var/run/flowview/flowview-query.port`) so the PHP side can discover
 the ephemeral port.
 
+It re-reads the FlowView settings from Cacti every `settings_refresh` (60s by
+default). `sudo systemctl reload flowview-query` (a SIGHUP) re-reads them at
+once; a change to the config file needs `systemctl restart`.
+
 ## 6. PHP integration
 
 Integration is **selectable from the FlowView settings page** — no code change

@@ -95,15 +95,15 @@ it('launches nothing when every listener is disabled', function () {
 });
 
 /**
- * Start a process that looks like a collector, as its command line names
- * flow_collector.php, and return its handle and pid.
+ * Start a process that looks like a collector, or the service, as its command
+ * line names what it runs, and return its handle and pid.
  */
-function capture_test_collector(): array {
-	$process = proc_open([PHP_BINARY, '-r', 'sleep(30);', '--', 'flow_collector.php'], [], $pipes);
+function capture_test_collector(string $program = 'flow_collector.php'): array {
+	$process = proc_open([PHP_BINARY, '-r', 'sleep(30);', '--', $program], [], $pipes);
 	$pid     = proc_get_status($process)['pid'];
 
-	// wait for the command line to be the one of the collector, not of the fork that runs it
-	for ($i = 0; $i < 100 && strpos((string) @file_get_contents("/proc/$pid/cmdline"), 'flow_collector.php') === false; $i++) {
+	// wait for the command line to be the one of the program, not of the fork that runs it
+	for ($i = 0; $i < 100 && strpos((string) @file_get_contents("/proc/$pid/cmdline"), $program) === false; $i++) {
 		usleep(10000);
 	}
 
@@ -177,14 +177,29 @@ describe('the collectors of disabled or deleted listeners', function () {
 	});
 
 	it('are stopped from the Listeners page, which tells the service to reload the rest', function ($master) {
-		[$service, $service_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+		[$service, $service_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector('/cacti/plugins/flowview/service/flow-capture');
+
+		$pids = ['running' => $service_pid, 'stopped' => 0, 'pid used again' => getmypid()];
 
 		capture_test_collectors([]);
-		plugin_test_queue_db_result('db_fetch_cell_prepared', $master == 'running' ? $service_pid : 0);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', $pids[$master]);
 
 		expect(flowview_capture_apply_listener_changes())->toBe(['stopped' => 0, 'service' => $master == 'running'])
 			->and(capture_test_signal($service))->toBe($master == 'running' ? SIGHUP : null);
-	})->with(['running', 'stopped']);
+	})->with(['running', 'stopped', 'pid used again']);
+
+	it('finds the service only while it runs', function () {
+		[$service, $service_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector('/cacti/plugins/flowview/service/flow-capture');
+
+		plugin_test_queue_db_result('db_fetch_cell_prepared', $service_pid);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', 999999999);
+		plugin_test_queue_db_result('db_fetch_cell_prepared', getmypid());
+
+		expect(flowview_capture_master_pid())->toBe($service_pid)
+			->and(flowview_capture_master_pid())->toBe(0)
+			->and(flowview_capture_master_pid())->toBe(0)
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['params'])->toBe(['flowview', 'master']);
+	});
 
 	it('are stopped when the service reloads, which reloads the others and launches the new ones', function () {
 		[$disabled, $disabled_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector();

@@ -14,6 +14,8 @@ RuntimeDirectoryMode=0750
 
 # The config file holds the database credentials; keep it root:flowview 0640.
 ExecStart=/usr/local/bin/flowview-query -config /etc/flowview/flowview-query.json
+# A SIGHUP re-reads the Cacti settings at once; a change to the config file needs a restart
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=3
 

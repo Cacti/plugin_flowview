@@ -23,67 +23,18 @@
  +-------------------------------------------------------------------------+
 */
 
-$cacti_base = '/var/www/html/cacti';
-if (!file_exists($cacti_base) || !is_dir($cacti_base)) {
-	$cacti_base = '/usr/local/share/cacti';
-} 
-
-/**
- * determine the cacti base directory
+/*
+ * FreeBSD's daemon(8) runs this in the foreground.  It becomes the same
+ * service flow-capture runs on Linux, so it supervises the collectors, and a
+ * SIGHUP to it, as the Listeners page sends, reloads the Listeners.
  */
-$cacti_base = get_cacti_base();
+$service = __DIR__ . '/flow-capture';
 
-if ($cacti_base === false) {
-	print 'FATAL: Cacti install base directory can not be determined' . PHP_EOL;
-	exit(1);
+if (function_exists('pcntl_exec')) {
+	pcntl_exec(PHP_BINARY, ['-q', $service, '--foreground']);
 }
 
-include_once($cacti_base . '/include/cli_check.php');
-include_once($cacti_base . '/lib/poller.php');
-include_once($cacti_base . '/plugins/flowview/setup.php');
-include_once($cacti_base . '/plugins/flowview/includes/functions.php');
+// without pcntl the service runs as a child of this process
+passthru(escapeshellarg(PHP_BINARY) . ' -q ' . escapeshellarg($service) . ' --foreground', $status);
 
-global $global, $cacti_base;
-
-print 'NOTE: Starting Flow Collection' . PHP_EOL;
-
-flowview_connect();
-
-include_once($cacti_base . '/plugins/flowview/includes/capture.php');
-
-/* as on Linux, only the enabled Listeners are launched */
-if (!flowview_capture_launch_listeners($cacti_base, false)) {
-	print 'NOTE: No Flow Capture Listeners configured' . PHP_EOL;
-}
-
-// do not stop this process. Without this, service control will fail
-do {
-	sleep (10);
-}
-while (true);
-
-function get_cacti_base() {
-	$cacti_bases = array(
-		'/var/www/html/cacti',
-		'/usr/local/share/cacti/site',
-		'/usr/local/share/cacti',
-		'/usr/share/cacti',
-		'/var/www/html',
-		'/opt/cacti'
-	);
-
-	/* Lets check for the poller in the standard locations */
-	foreach($cacti_bases as $cacti_base) {
-		if ((file_exists($cacti_base) || is_dir($cacti_base)) && file_exists("$cacti_base/poller.php")) {
-			return $cacti_base;
-		}
-	} 
-
-	/* Lets check if our flowview service directory is in the cacti directory */
-	$dir = implode('/', array_slice(explode('/', dirname(__FILE__)), 0, -3));
-	if (file_exists("$dir/poller.php")) {
-		return $dir;
-	}
-
-	return false;
-}
+exit($status);

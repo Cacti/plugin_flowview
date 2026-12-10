@@ -119,19 +119,12 @@ func runService(cfg *Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// Live-refresh Cacti settings in the background.
-	go func() {
-		t := time.NewTicker(cfg.SettingsRefresh.D())
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				settings.refresh(cacti)
-			}
-		}
-	}()
+	// Live-refresh Cacti settings in the background, and at once on SIGHUP.
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+
+	go refreshSettings(ctx, settings, cacti, cfg.SettingsRefresh.D(), hup)
 
 	// Scheduler goroutine for cache/partition maintenance.
 	go sched.Run(ctx)
@@ -165,6 +158,26 @@ func runService(cfg *Config) error {
 	}
 	logf("stopped")
 	return nil
+}
+
+// refreshSettings re-reads the live Cacti settings every interval, and at once
+// when a SIGHUP, the usual reload signal, arrives on hup, until ctx is done.
+// The config file, with the database credentials and listen address, is only
+// read at start, so a change to it needs a restart.
+func refreshSettings(ctx context.Context, settings *Settings, cacti *sql.DB, every time.Duration, hup <-chan os.Signal) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			settings.refresh(cacti)
+		case <-hup:
+			settings.refresh(cacti)
+			logf("reloaded the Cacti settings (threads=%d)", settings.Threads())
+		}
+	}
 }
 
 // runSelftest demonstrates the service without a database: it exercises the

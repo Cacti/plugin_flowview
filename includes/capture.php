@@ -96,15 +96,16 @@ function flowview_capture_collectors(): array {
 }
 
 /**
- * flowview_capture_collector_state - Whether a registered collector is still
- *   running.  A pid that now belongs to another program, as after the
- *   collector died and the pid was used again, is not the collector.
+ * flowview_capture_process_state - Whether a registered collector, or the
+ *   service, is still running.  A pid that now belongs to another program,
+ *   as after the process died and the pid was used again, is not it.
  *
- * @param int $pid - the registered pid
+ * @param int    $pid     - the registered pid
+ * @param string $program - what its command line runs
  *
  * @return string - 'running', 'gone', or 'foreign' when it can not be signalled from here
  */
-function flowview_capture_collector_state(int $pid): string {
+function flowview_capture_process_state(int $pid, string $program = 'flow_collector.php'): string {
 	if ($pid <= 0) {
 		return 'gone';
 	}
@@ -116,7 +117,7 @@ function flowview_capture_collector_state(int $pid): string {
 
 	$cmdline = @file_get_contents("/proc/$pid/cmdline");
 
-	return $cmdline === false || strpos($cmdline, 'flow_collector.php') !== false ? 'running' : 'gone';
+	return $cmdline === false || strpos($cmdline, $program) !== false ? 'running' : 'gone';
 }
 
 /**
@@ -137,7 +138,7 @@ function flowview_capture_stop_retired_listeners(): int {
 		}
 
 		$pid   = (int) $process['pid'];
-		$state = flowview_capture_collector_state($pid);
+		$state = flowview_capture_process_state($pid);
 
 		if ($state == 'foreign') {
 			continue;
@@ -172,7 +173,7 @@ function flowview_capture_reload_listeners(string $cacti_base): array {
 	$reloaded = 0;
 
 	foreach (flowview_capture_collectors() as $process) {
-		if (flowview_capture_collector_state((int) $process['pid']) == 'running') {
+		if (flowview_capture_process_state((int) $process['pid']) == 'running') {
 			posix_kill((int) $process['pid'], SIGHUP);
 
 			$reloaded++;
@@ -197,14 +198,25 @@ function flowview_capture_reload_listeners(string $cacti_base): array {
  */
 function flowview_capture_apply_listener_changes(): array {
 	$stopped = flowview_capture_stop_retired_listeners();
-
-	$pid = (int) db_fetch_cell_prepared('SELECT pid
-		FROM processes
-		WHERE tasktype = ?
-		AND taskname = ?', ['flowview', 'master']);
+	$pid     = flowview_capture_master_pid();
 
 	return [
 		'stopped' => $stopped,
 		'service' => $pid > 0 && posix_kill($pid, SIGHUP),
 	];
+}
+
+/**
+ * flowview_capture_master_pid - The pid of the flow-capture service, when it
+ *   runs.  The service registers itself as the master of the flowview tasks.
+ *
+ * @return int - its pid, or 0 when it does not run
+ */
+function flowview_capture_master_pid(): int {
+	$pid = (int) db_fetch_cell_prepared('SELECT pid
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?', ['flowview', 'master']);
+
+	return flowview_capture_process_state($pid, 'flow-capture') == 'gone' ? 0 : $pid;
 }

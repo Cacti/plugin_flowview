@@ -61,45 +61,47 @@ include_once($cacti_base . '/plugins/flowview/includes/functions.php');
 include_once($cacti_base . '/plugins/flowview/includes/capture.php');
 
 $shortopts = 'VvHh';
-$longopts = array(
+$longopts  = [
+	'foreground',
 	'systemd',
+	'daemon',
 	'version',
 	'help',
-);
+];
 
 global $options, $reload;
 
 $options = getopt($shortopts, $longopts);
 $reload  = false;
 
-// install signal handlers for UNIX only, before start() waits forever under systemd
-if (function_exists('pcntl_signal')) {
-	pcntl_signal(SIGTERM, 'sig_handler');
-	pcntl_signal(SIGINT, 'sig_handler');
-	pcntl_signal(SIGHUP, 'sig_handler');
-}
+if (isset($options['foreground']) || isset($options['systemd'])) {
+	// run in the foreground, as systemd and FreeBSD's daemon(8) expect
+	run_service();
+} elseif (isset($options['daemon'])) {
+	// started in the background by 'start', in a session of its own
+	if (function_exists('posix_setsid')) {
+		posix_setsid();
+	}
 
-if (isset($options['systemd'])) {
-	start(true);
+	run_service();
 } else {
-	if (isset($_SERVER['argv'][1])) {
-		switch (strtolower($_SERVER['argv'][1])) {
+	switch (strtolower($_SERVER['argv'][1] ?? '')) {
 		case 'start':
-			start(false);
-			break;
+			exit(start());
 		case 'stop':
-			stop('initd');
-			break;
+			exit(stop());
 		case 'restart':
-			restart();
-			break;
+			stop();
+
+			exit(start());
 		case 'reload':
-			reload();
-			break;
+			exit(reload());
+		case 'status':
+			exit(status());
 		default:
-			print 'Usage: /etc/init.d/flow-capture {start|stop|restart}' . PHP_EOL;
-			break;
-		}
+			print 'Usage: /etc/init.d/flow-capture {start|stop|restart|reload|status}' . PHP_EOL;
+
+			exit(2);
 	}
 }
 
@@ -137,25 +139,29 @@ function get_cacti_base() {
 	return false;
 }
 
-function start($systemd = true) {
-	global $config, $cacti_base, $webuser, $reload;
+/**
+ * run_service - the service itself: launch the collectors of the enabled
+ *   Listeners, then supervise them until stopped.  A SIGHUP reloads the
+ *   Listeners at once, stopping the collectors of disabled or deleted ones,
+ *   reloading the rest and launching new ones; every 5 minutes the same is
+ *   checked without a reload.
+ *
+ * @return void
+ */
+function run_service() {
+	global $config, $cacti_base, $reload;
 
 	if (!register_process_start('flowview', 'master', $config['poller_id'], 315360000)) {
+		print 'NOTE: Flow Collection is already running' . PHP_EOL;
+
 		exit(0);
 	}
 
-	if (!$systemd) {
-		$account = posix_getpwnam($webuser);
-
-		// the web user differs by platform, www-data on Debian and Ubuntu
-		if ($account === false) {
-			print "FATAL: The web user '$webuser' does not exist, set \$webuser in this script to the user the web server runs as" . PHP_EOL;
-			exit(1);
-		}
-
-		// the group first, as it can not be changed once the user is dropped
-		posix_setegid($account['gid']);
-		posix_seteuid($account['uid']);
+	// only the service handles these, not the start, stop, reload and status commands
+	if (function_exists('pcntl_signal')) {
+		pcntl_signal(SIGTERM, 'sig_handler');
+		pcntl_signal(SIGINT, 'sig_handler');
+		pcntl_signal(SIGHUP, 'sig_handler');
 	}
 
 	print 'NOTE: Starting Flow Collection' . PHP_EOL;
@@ -166,31 +172,28 @@ function start($systemd = true) {
 		print 'NOTE: No Flow Capture Listeners configured' . PHP_EOL;
 	}
 
-	// Just hang on for a while
-	if ($systemd) {
-		$next = time() + 300;
+	$next = time() + 300;
 
-		while (true) {
-			// a SIGHUP ends the sleep early, so a changed listener is acted on at once
-			sleep(max(1, $next - time()));
+	while (true) {
+		// a SIGHUP ends the sleep early, so a changed listener is acted on at once
+		sleep(max(1, $next - time()));
 
-			flowview_db_check_reconnect(true);
+		flowview_db_check_reconnect(true);
 
-			if ($reload) {
-				$reload = false;
+		if ($reload) {
+			$reload = false;
 
-				$result = flowview_capture_reload_listeners($cacti_base);
+			$result = flowview_capture_reload_listeners($cacti_base);
 
-				cacti_log(sprintf('NOTE: Flow capture reloaded its listeners, collectors stopped: %d, reloaded: %d, launched: %d', $result['stopped'], $result['reloaded'], $result['launched']), false, 'FLOWVIEW');
-			}
+			cacti_log(sprintf('NOTE: Flow capture reloaded its listeners, collectors stopped: %d, reloaded: %d, launched: %d', $result['stopped'], $result['reloaded'], $result['launched']), false, 'FLOWVIEW');
+		}
 
-			if (time() >= $next) {
-				heartbeat_process('flowview', 'master', $config['poller_id']);
+		if (time() >= $next) {
+			heartbeat_process('flowview', 'master', $config['poller_id']);
 
-				check_processes();
+			check_processes();
 
-				$next = time() + 300;
-			}
+			$next = time() + 300;
 		}
 	}
 }
@@ -207,12 +210,80 @@ function check_processes() {
 	flowview_capture_launch_listeners($cacti_base, true);
 }
 
+/**
+ * start - start the service in the background, as the web user, and wait
+ *   for it to register.
+ *
+ * @return int - the exit status, 0 once it runs
+ */
+function start() {
+	global $webuser;
+
+	flowview_connect();
+
+	if (flowview_capture_master_pid() > 0) {
+		print 'NOTE: Flow Collection is already running' . PHP_EOL;
+
+		return 0;
+	}
+
+	if (posix_geteuid() == 0) {
+		$account = posix_getpwnam($webuser);
+
+		// the web user differs by platform, www-data on Debian and Ubuntu
+		if ($account === false) {
+			print "FATAL: The web user '$webuser' does not exist, set \$webuser in this script to the user the web server runs as" . PHP_EOL;
+
+			return 1;
+		}
+
+		// the group first, as it can not be changed once the user is dropped
+		if (!posix_setgid($account['gid']) || !posix_setuid($account['uid'])) {
+			print "FATAL: Unable to run as the web user '$webuser'" . PHP_EOL;
+
+			return 1;
+		}
+	}
+
+	print 'NOTE: Starting Flow Collection' . PHP_EOL;
+
+	exec_background(PHP_BINARY, ' -q ' . cacti_escapeshellarg(__FILE__) . ' --daemon');
+
+	for ($i = 0; $i < 100; $i++) {
+		usleep(100000);
+
+		if (flowview_capture_master_pid() > 0) {
+			return 0;
+		}
+	}
+
+	print 'ERROR: Flow Collection did not start, see the Cacti log' . PHP_EOL;
+
+	return 1;
+}
+
+/**
+ * stop - stop the service, and the collectors it launched.
+ *
+ * @return int - the exit status
+ */
 function stop() {
 	global $config;
 
 	print 'NOTE: Stopping Flow Collection' . PHP_EOL;
 
 	flowview_connect();
+
+	// the service first, so it can not launch a collector again while they stop
+	$master = flowview_capture_master_pid();
+
+	if ($master > 0 && $master != getmypid()) {
+		posix_kill($master, SIGTERM);
+
+		for ($i = 0; $i < 100 && posix_kill($master, 0); $i++) {
+			usleep(100000);
+		}
+	}
 
 	/* only the collectors this service registered, not every flow_collector.php on the host */
 	$children = db_fetch_assoc_prepared('SELECT *
@@ -221,7 +292,7 @@ function stop() {
 		AND taskname LIKE "child_%"
 		AND taskid = ?
 		AND pid != ?',
-		array($config['poller_id'], getmypid()));
+		[$config['poller_id'], getmypid()]);
 
 	foreach ($children as $p) {
 		if ($p['pid'] > 0) {
@@ -232,50 +303,51 @@ function stop() {
 	}
 
 	unregister_process('flowview', 'master', $config['poller_id']);
+
+	return 0;
 }
 
-function restart() {
-	stop();
-	start(false);
-}
-
+/**
+ * reload - tell the running service to reload its Listeners, as a SIGHUP
+ *   does.
+ *
+ * @return int - the exit status, 7 when it is not running
+ */
 function reload() {
-	global $config, $reload;
-
-	$reload = true;
-
 	flowview_connect();
 
-	// a running service reloads its listeners itself, launching new ones too
-	$master = (int) db_fetch_cell_prepared('SELECT pid
-		FROM processes
-		WHERE tasktype = "flowview"
-		AND taskname = "master"
-		AND taskid = ?',
-		[$config['poller_id']]);
+	$master = flowview_capture_master_pid();
 
-	if ($master > 0 && $master != getmypid() && posix_kill($master, SIGHUP)) {
-		cacti_log('Signaling the Flow Capture service to reload its listeners!', false, 'FLOWVIEW');
+	if ($master > 0 && posix_kill($master, SIGHUP)) {
+		print 'NOTE: Reloading Flow Collection' . PHP_EOL;
 
-		return;
+		return 0;
 	}
 
-	// the collectors of disabled or deleted listeners are stopped, not reloaded
-	flowview_capture_stop_retired_listeners();
+	print 'ERROR: Flow Collection is not running' . PHP_EOL;
 
-	$running = db_fetch_assoc_prepared('SELECT * 
-		FROM processes 
-		WHERE tasktype = "flowview" 
-		AND taskname != "master" 
-		AND taskid = ?', 
-		array($config['poller_id']));
+	return 7;
+}
 
-	if (cacti_sizeof($running)) {
-		foreach($running as $task) {
-			cacti_log(sprintf('Signaling Process %s to reload its configuration!', $task['taskname']), false, 'FLOWVIEW');
-			posix_kill($task['pid'], SIGHUP);
-		}
+/**
+ * status - say whether the service runs, and how many collectors it has.
+ *
+ * @return int - the exit status, 0 when it runs and 3 when it does not
+ */
+function status() {
+	flowview_connect();
+
+	$master = flowview_capture_master_pid();
+
+	if ($master > 0) {
+		print sprintf('flow-capture (pid %d) is running, with %d collectors', $master, cacti_sizeof(flowview_capture_collectors())) . PHP_EOL;
+
+		return 0;
 	}
+
+	print 'flow-capture is stopped' . PHP_EOL;
+
+	return 3;
 }
 
 /**
@@ -292,19 +364,19 @@ function sig_handler($signo) {
 		case SIGHUP:
 			cacti_log('NOTE: Flow capture received request to reload!', false, 'FLOWVIEW');
 
-			// start() reloads the listeners once the handler returns
+			// run_service() reloads the listeners once the handler returns
 			$GLOBALS['reload'] = true;
 
 			break;
 		case SIGTERM:
 		case SIGINT:
-			cacti_log("WARNING: Flowview main collector was terminated by user", false, 'FLOWVIEW');
+			cacti_log('NOTE: Flow capture is stopping, as it was asked to', false, 'FLOWVIEW');
 
 			flowview_kill_running_processes();
 			unregister_process('flowview', 'master', $config['poller_id'], getmypid());
 
-			exit(1);
-			break;
+			// a requested stop is a clean one, which systemd expects
+			exit(0);
 		default:
 			/* ignore all other signals */
 	}
@@ -329,9 +401,10 @@ function flowview_kill_running_processes() {
 
 	if (cacti_sizeof($processes)) {
 		foreach($processes as $p) {
-			cacti_log(sprintf('WARNING: Killing FlowView Child: %s PID: %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'FLOWVIEW');
+			cacti_log(sprintf('WARNING: Stopping FlowView Child: %s PID: %d as the service is stopping.', ucfirst($p['taskname']), $p['pid']), false, 'FLOWVIEW');
 
-			posix_kill($p['pid'], SIGKILL);
+			// a collector unregisters itself and exits on SIGTERM
+			posix_kill($p['pid'], SIGTERM);
 
 			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
 		}
