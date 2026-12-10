@@ -1056,7 +1056,7 @@ function flowview_tcp_close(array &$tcp): void {
  * @return void
  */
 function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed, &$templates, $refresh_seconds): void {
-	global $config, $tlengths, $tmeta;
+	global $config, $tlengths, $tmeta, $tseen;
 
 	static $stream_refreshed; // We update the heartbeat every $refresh_seconds per peer
 	static $sstart;           // Array of ex_addr start times
@@ -1077,7 +1077,7 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 		/* only this exporter's templates, every other exporter keeps its own */
 		foreach (array_keys((array) $templates) as $tkey) {
 			if (strpos((string) $tkey, $ex_addr . '/') === 0) {
-				unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey]);
+				unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey], $tseen[$tkey]);
 			}
 		}
 
@@ -1411,10 +1411,9 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
 
 	$tkey = flowview_template_key($ex_addr, (int) $domain);
 
-	$tseen[$tkey] = time();
-
-	if (!isset($templates[$tkey])) {
-		$templates[$tkey] = [];
+	/* a domain is only kept once it has a template, so packets of new domains alone take no memory */
+	if (isset($templates[$tkey])) {
+		$tseen[$tkey] = time();
 	}
 
 	$sql        = [];
@@ -1512,6 +1511,10 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 	if ($template['withdraw']) {
 		unset($templates[$tkey][$tid], $tlengths[$tkey][$tid], $tmeta[$tkey][$tid]);
 
+		if (empty($templates[$tkey])) {
+			unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey], $tseen[$tkey]);
+		}
+
 		debug("Flow: Template $tid Withdrawn");
 
 		return;
@@ -1520,7 +1523,7 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 	if (!flowview_template_cache_room($templates, $tlengths, $tmeta, $tseen, $tkey, (int) $tid, FLOWVIEW_TEMPLATES_PER_KEY, FLOWVIEW_TEMPLATES_TOTAL)) {
 		static $refused = [];
 
-		if (!isset($refused[$tkey])) {
+		if (!isset($refused[$tkey]) && cacti_sizeof($refused) < FLOWVIEW_TEMPLATES_PER_KEY) {
 			$refused[$tkey] = true;
 
 			cacti_log(sprintf('WARNING: Listener:%s Exporter:%s sent more than %d templates, the templates past that are not kept', $listener_id, $tkey, FLOWVIEW_TEMPLATES_PER_KEY), false, 'FLOWVIEW');
@@ -1539,6 +1542,7 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 	// options templates are supported when FlowView learns from them
 	$supported = $template['options'] ? cacti_sizeof(flowview_options_template_kinds($fields)) > 0 : flowview_template_supported($fields, $tid);
 
+	$tseen[$tkey]           = time();
 	$templates[$tkey][$tid] = $fields;
 	$tlengths[$tkey][$tid]  = $template['length'];
 	$tmeta[$tkey][$tid]     = ['options' => $template['options'], 'flow' => $flow, 'app' => $app, 'supported' => $supported];

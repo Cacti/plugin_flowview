@@ -689,8 +689,9 @@ function flowview_partition_time(int $flowtime, int $now, int $retention_days): 
 /**
  * Whether a Listener accepts flows from a peer.  The range is a comma
  * separated list of IPv4 addresses and IPv4 networks in CIDR form, where
- * 0.0.0.0 allows every peer.  An entry or a peer that is not a valid address,
- * or a prefix length outside 0 to 32, matches nothing.
+ * 0.0.0.0 allows every peer.  A peer that is not a valid address is never
+ * allowed, and an entry that is not a valid address, or a prefix length
+ * outside 0 to 32, matches nothing.
  *
  * @param string $peer  The exporter address
  * @param string $range The Listener's Allowed From
@@ -700,6 +701,10 @@ function flowview_partition_time(int $flowtime, int $now, int $retention_days): 
 function flowview_peer_allowed(string $peer, string $range): bool {
 	$peer = trim($peer);
 
+	if (filter_var($peer, FILTER_VALIDATE_IP) === false) {
+		return false;
+	}
+
 	foreach (explode(',', $range) as $entry) {
 		$entry = trim($entry);
 
@@ -707,7 +712,7 @@ function flowview_peer_allowed(string $peer, string $range): bool {
 			return true;
 		}
 
-		if ($entry === '' || $peer === '') {
+		if ($entry === '') {
 			continue;
 		}
 

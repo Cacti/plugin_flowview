@@ -45,6 +45,10 @@ describe('the peers a Listener accepts', function () {
 		expect(flowview_peer_allowed($peer, $range))->toBe($allowed);
 	})->with([
 		'every peer'                    => ['198.51.100.7', '0.0.0.0', true],
+		'every peer, IPv6'              => ['2001:db8::1', '0.0.0.0', true],
+		'an invalid peer, every peer'   => ['bogus', '0.0.0.0', false],
+		'an invalid peer, by name'      => ['bogus', 'bogus', false],
+		'an empty peer'                 => ['', '0.0.0.0', false],
 		'an address'                    => ['198.51.100.7', '198.51.100.7', true],
 		'another address'               => ['198.51.100.8', '198.51.100.7', false],
 		'a network'                     => ['198.51.100.7', '198.51.100.0/24', true],
