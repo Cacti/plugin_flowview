@@ -122,9 +122,13 @@ $tsupported = [];
 /* when each template key last sent a packet, to drop the templates seen longest ago first */
 $tseen      = [];
 
+/* the number of fields each template key keeps, as they take the memory of a template */
+$tfields    = [];
+
 /* the most templates an exporter domain, and the whole collector, keeps */
 const FLOWVIEW_TEMPLATES_PER_KEY = 1024;
 const FLOWVIEW_TEMPLATES_TOTAL   = 16384;
+const FLOWVIEW_TEMPLATE_FIELDS   = 262144;
 $start     = 0;
 
 /* the hours that received flows with an application, to rebuild their NBAR summaries */
@@ -1056,7 +1060,7 @@ function flowview_tcp_close(array &$tcp): void {
  * @return void
  */
 function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed, &$templates, $refresh_seconds): void {
-	global $config, $tlengths, $tmeta, $tseen;
+	global $config, $tlengths, $tmeta, $tseen, $tfields;
 
 	static $stream_refreshed; // We update the heartbeat every $refresh_seconds per peer
 	static $sstart;           // Array of ex_addr start times
@@ -1077,7 +1081,7 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 		/* only this exporter's templates, every other exporter keeps its own */
 		foreach (array_keys((array) $templates) as $tkey) {
 			if (strpos((string) $tkey, $ex_addr . '/') === 0) {
-				unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey], $tseen[$tkey]);
+				unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey], $tseen[$tkey], $tfields[$tkey]);
 			}
 		}
 
@@ -1504,15 +1508,19 @@ function process_template_flows(string $p, string $ex_addr, int $version): void 
  * @return void
  */
 function flowview_store_template(string $tkey, string $ex_addr, array $template): void {
-	global $templates, $tlengths, $tmeta, $tseen, $listener_id;
+	global $templates, $tlengths, $tmeta, $tseen, $tfields, $listener_id;
 
 	$tid = $template['id'];
 
 	if ($template['withdraw']) {
+		if (isset($templates[$tkey][$tid])) {
+			$tfields[$tkey] -= cacti_sizeof($templates[$tkey][$tid]);
+		}
+
 		unset($templates[$tkey][$tid], $tlengths[$tkey][$tid], $tmeta[$tkey][$tid]);
 
 		if (empty($templates[$tkey])) {
-			unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey], $tseen[$tkey]);
+			unset($templates[$tkey], $tlengths[$tkey], $tmeta[$tkey], $tseen[$tkey], $tfields[$tkey]);
 		}
 
 		debug("Flow: Template $tid Withdrawn");
@@ -1520,13 +1528,13 @@ function flowview_store_template(string $tkey, string $ex_addr, array $template)
 		return;
 	}
 
-	if (!flowview_template_cache_room($templates, $tlengths, $tmeta, $tseen, $tkey, (int) $tid, FLOWVIEW_TEMPLATES_PER_KEY, FLOWVIEW_TEMPLATES_TOTAL)) {
+	if (!flowview_template_cache_room($templates, $tlengths, $tmeta, $tseen, $tfields, $tkey, (int) $tid, cacti_sizeof($template['fields']), FLOWVIEW_TEMPLATES_PER_KEY, FLOWVIEW_TEMPLATES_TOTAL, FLOWVIEW_TEMPLATE_FIELDS)) {
 		static $refused = [];
 
 		if (!isset($refused[$tkey]) && cacti_sizeof($refused) < FLOWVIEW_TEMPLATES_PER_KEY) {
 			$refused[$tkey] = true;
 
-			cacti_log(sprintf('WARNING: Listener:%s Exporter:%s sent more than %d templates, the templates past that are not kept', $listener_id, $tkey, FLOWVIEW_TEMPLATES_PER_KEY), false, 'FLOWVIEW');
+			cacti_log(sprintf('WARNING: Listener:%s Exporter:%s sent more templates, or larger ones, than the collector keeps (%d templates for each exporter domain, %d in all, %d fields in all), the templates past that are not kept', $listener_id, $tkey, FLOWVIEW_TEMPLATES_PER_KEY, FLOWVIEW_TEMPLATES_TOTAL, FLOWVIEW_TEMPLATE_FIELDS), false, 'FLOWVIEW');
 		}
 
 		return;

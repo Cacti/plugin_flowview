@@ -137,6 +137,21 @@ describe('templates keyed by exporter and observation domain (#338)', function (
 			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO'))->toHaveCount(4);
 	});
 
+	it('remembers what it wrote for the templates written most recently only', function () {
+		$GLOBALS['__test_columns']['plugin_flowview_device_templates'] = ['domain_id' => true, 'has_app' => true, 'options' => true];
+		flowview_template_columns(true);
+
+		$fields = [['key' => 8, 'field_id' => 8, 'length' => 4]];
+
+		for ($domain = 0; $domain <= FLOWVIEW_TEMPLATE_RECORD_STATE; $domain++) {
+			flowview_template_record(4, '192.0.2.9', $domain, 256, $fields, true, false, false);
+		}
+
+		// the first domain was forgotten when the last was written, so it is written again
+		expect(flowview_template_record(4, '192.0.2.9', FLOWVIEW_TEMPLATE_RECORD_STATE, 256, $fields, true, false, false))->toBeFalse()
+			->and(flowview_template_record(4, '192.0.2.9', 0, 256, $fields, true, false, false))->toBeTrue();
+	});
+
 	it('records a template without the columns an older table lacks', function () {
 		$GLOBALS['__test_columns']['plugin_flowview_device_templates'] = [];
 		flowview_template_columns(true);

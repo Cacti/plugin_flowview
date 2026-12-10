@@ -64,34 +64,59 @@ describe('the peers a Listener accepts', function () {
 
 describe('the template cache of the collector', function () {
 	beforeEach(function () {
-		$this->templates = ['a/0' => [256 => [], 257 => []], 'b/0' => [256 => []], 'c/0' => [256 => []]];
+		// each template holds as many fields as its value has entries
+		$this->templates = ['a/0' => [256 => [1, 2], 257 => [1]], 'b/0' => [256 => [1, 2, 3]], 'c/0' => [256 => [1]]];
 		$this->tlengths  = ['a/0' => [256 => 4, 257 => 4], 'b/0' => [256 => 4], 'c/0' => [256 => 4]];
 		$this->tmeta     = ['a/0' => [256 => [], 257 => []], 'b/0' => [256 => []], 'c/0' => [256 => []]];
 		$this->tseen     = ['a/0' => 30, 'b/0' => 10, 'c/0' => 20];
+		$this->tfields   = ['a/0' => 3, 'b/0' => 3, 'c/0' => 1];
+
+		$this->room = function (string $tkey, int $tid, int $fields, int $per_key = 100, int $total = 100, int $field_total = 100): bool {
+			return flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, $this->tfields, $tkey, $tid, $fields, $per_key, $total, $field_total);
+		};
 	});
 
 	it('refuses another template for a domain at its limit, and replaces one it keeps', function () {
-		expect(flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, 'a/0', 258, 2, 100))->toBeFalse()
-			->and(flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, 'a/0', 257, 2, 100))->toBeTrue()
-			->and(flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, 'b/0', 257, 2, 100))->toBeTrue();
+		expect(($this->room)('a/0', 258, 1, 2))->toBeFalse()
+			->and(($this->room)('a/0', 257, 4, 2))->toBeTrue()
+			->and($this->tfields['a/0'])->toBe(6)
+			->and(($this->room)('b/0', 257, 1, 2))->toBeTrue()
+			->and($this->tfields['b/0'])->toBe(4);
 	});
 
 	it('refuses a template when the cache is full of the templates of its own domain', function () {
-		$templates = ['a/0' => [256 => [], 257 => []]];
-		$tlengths  = ['a/0' => [256 => 4, 257 => 4]];
-		$tmeta     = ['a/0' => [256 => [], 257 => []]];
-		$tseen     = ['a/0' => 30];
+		expect(($this->room)('a/0', 258, 1, 10, 3))->toBeTrue()
+			->and(array_keys($this->templates))->toBe(['a/0']);
 
-		expect(flowview_template_cache_room($templates, $tlengths, $tmeta, $tseen, 'a/0', 258, 10, 2))->toBeFalse()
-			->and(array_keys($templates['a/0']))->toBe([256, 257]);
+		$this->templates['a/0'][258] = [1];
+
+		expect(($this->room)('a/0', 259, 1, 10, 3))->toBeFalse()
+			->and(array_keys($this->templates['a/0']))->toBe([256, 257, 258]);
 	});
 
 	it('drops the templates of the domain seen longest ago once the cache is full', function () {
-		expect(flowview_template_cache_room($this->templates, $this->tlengths, $this->tmeta, $this->tseen, 'd/0', 256, 2, 4))->toBeTrue()
+		expect(($this->room)('d/0', 256, 1, 2, 4))->toBeTrue()
 			->and(array_keys($this->templates))->toBe(['a/0', 'c/0'])
 			->and(array_keys($this->tlengths))->toBe(['a/0', 'c/0'])
 			->and(array_keys($this->tmeta))->toBe(['a/0', 'c/0'])
-			->and(array_keys($this->tseen))->toBe(['a/0', 'c/0']);
+			->and(array_keys($this->tseen))->toBe(['a/0', 'c/0'])
+			->and($this->tfields)->toBe(['a/0' => 3, 'c/0' => 1, 'd/0' => 1]);
+	});
+
+	it('drops the domains seen longest ago until the fields of a large template fit', function () {
+		expect(($this->room)('d/0', 256, 5, 100, 100, 8))->toBeTrue()
+			->and(array_keys($this->templates))->toBe(['a/0'])
+			->and($this->tfields)->toBe(['a/0' => 3, 'd/0' => 5]);
+	});
+
+	it('refuses a template with more fields than the whole cache keeps, or a larger replacement that does not fit', function () {
+		expect(($this->room)('d/0', 256, 11, 100, 100, 10))->toBeFalse()
+			->and(array_keys($this->templates))->toBe(['a/0', 'b/0', 'c/0']);
+
+		unset($this->templates['b/0'], $this->templates['c/0'], $this->tfields['b/0'], $this->tfields['c/0']);
+
+		expect(($this->room)('a/0', 256, 9, 100, 100, 9))->toBeFalse()
+			->and($this->tfields)->toBe(['a/0' => 3]);
 	});
 });
 

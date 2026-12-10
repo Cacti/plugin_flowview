@@ -34,6 +34,11 @@
 
 require_once(__DIR__ . '/applications.php');
 
+/* the most templates flowview_template_record() remembers writing, which saves rewriting them */
+if (!defined('FLOWVIEW_TEMPLATE_RECORD_STATE')) {
+	define('FLOWVIEW_TEMPLATE_RECORD_STATE', 16384);
+}
+
 /**
  * The key a field is stored under in a decoded record.
  *
@@ -749,38 +754,44 @@ function flowview_peer_allowed(string $peer, string $range): bool {
 
 /**
  * Make room in the collector's template cache before a template is stored.
- * An exporter domain keeps at most $per_key templates and the cache at most
- * $total; once the cache is full, the templates of the domain seen longest
- * ago are dropped, which an exporter sends again with its next template
- * refresh.  A domain at its own limit can not store another template.
+ * An exporter domain keeps at most $per_key templates, and the cache at most
+ * $total templates and $field_total fields, as the fields of a template are
+ * what takes its memory.  Once the cache is full, the templates of the
+ * domain seen longest ago are dropped, which an exporter sends again with its
+ * next template refresh.  A domain at its own limit, or a template the cache
+ * can not hold without dropping its own domain, is refused.
  *
- * @param array  $templates The templates by key and template id
- * @param array  $tlengths  Their record lengths
- * @param array  $tmeta     What each template describes
- * @param array  $tseen     When each key last sent a packet
- * @param string $tkey      The key the template is stored under
- * @param int    $tid       The template id
- * @param int    $per_key   The most templates a key keeps
- * @param int    $total     The most templates the cache keeps
+ * @param array  $templates   The templates by key and template id
+ * @param array  $tlengths    Their record lengths
+ * @param array  $tmeta       What each template describes
+ * @param array  $tseen       When each key last stored a template or sent a packet
+ * @param array  $tfields     The number of fields each key keeps
+ * @param string $tkey        The key the template is stored under
+ * @param int    $tid         The template id
+ * @param int    $fields      The number of fields of the template
+ * @param int    $per_key     The most templates a key keeps
+ * @param int    $total       The most templates the cache keeps
+ * @param int    $field_total The most fields the cache keeps
  *
- * @return bool Whether the template may be stored
+ * @return bool Whether the template may be stored, with $tfields counting it
  */
-function flowview_template_cache_room(array &$templates, array &$tlengths, array &$tmeta, array &$tseen, string $tkey, int $tid, int $per_key, int $total): bool {
-	if (isset($templates[$tkey][$tid])) {
-		return true;
-	}
+function flowview_template_cache_room(array &$templates, array &$tlengths, array &$tmeta, array &$tseen, array &$tfields, string $tkey, int $tid, int $fields, int $per_key, int $total, int $field_total): bool {
+	$replaced = isset($templates[$tkey][$tid]);
+	$old      = $replaced ? cacti_sizeof($templates[$tkey][$tid]) : 0;
 
-	if (isset($templates[$tkey]) && cacti_sizeof($templates[$tkey]) >= $per_key) {
+	if ((!$replaced && isset($templates[$tkey]) && cacti_sizeof($templates[$tkey]) >= $per_key) || $fields > $field_total) {
 		return false;
 	}
 
-	$stored = 0;
+	$stored = $replaced ? 0 : 1;
 
 	foreach ($templates as $key_templates) {
 		$stored += cacti_sizeof($key_templates);
 	}
 
-	while ($stored >= $total) {
+	$stored_fields = array_sum($tfields) - $old + $fields;
+
+	while ($stored > $total || $stored_fields > $field_total) {
 		$oldest = null;
 
 		foreach (array_keys($templates) as $key) {
@@ -793,10 +804,13 @@ function flowview_template_cache_room(array &$templates, array &$tlengths, array
 			return false;
 		}
 
-		$stored -= cacti_sizeof($templates[$oldest]);
+		$stored        -= cacti_sizeof($templates[$oldest]);
+		$stored_fields -= $tfields[$oldest] ?? 0;
 
-		unset($templates[$oldest], $tlengths[$oldest], $tmeta[$oldest], $tseen[$oldest]);
+		unset($templates[$oldest], $tlengths[$oldest], $tmeta[$oldest], $tseen[$oldest], $tfields[$oldest]);
 	}
+
+	$tfields[$tkey] = ($tfields[$tkey] ?? 0) - $old + $fields;
 
 	return true;
 }
@@ -1039,13 +1053,20 @@ function flowview_template_record(int $device_id, string $ex_addr, int $domain, 
 	static $state = [];
 
 	$spec  = (string) json_encode($fields);
-	$value = ($supported ? '1' : '0') . ($app ? '1' : '0') . ($options ? '1' : '0') . $spec;
+	$value = sha1(($supported ? '1' : '0') . ($app ? '1' : '0') . ($options ? '1' : '0') . $spec);
 	$key   = $device_id . '|' . flowview_template_key($ex_addr, $domain) . '|' . $tid;
 
 	$now = time();
 
 	if (!$touch && ($state[$key][0] ?? '') === $value && $now - $state[$key][1] < 300) {
 		return false;
+	}
+
+	/* keep a digest of what was last written, for the templates written most recently */
+	unset($state[$key]);
+
+	if (cacti_sizeof($state) >= FLOWVIEW_TEMPLATE_RECORD_STATE) {
+		unset($state[array_key_first($state)]);
 	}
 
 	$state[$key] = [$value, $now];

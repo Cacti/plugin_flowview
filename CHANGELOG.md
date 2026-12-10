@@ -9,7 +9,7 @@
 * security: Escape the flow-export command and file of the legacy flow-tools import, and the scripts the parallel query runner, the Scheduled Report runner and the collector supervisor launch (#249)
 * security: Escape the Listener names, Bind Addresses, Allowed From ranges, exporter addresses and template field names on the Listeners pages
 * security: Escape the whois and wget arguments, check the CIDR from the ARIN response before it reaches the shell, and pass the proxy credentials to wget in a private wgetrc rather than on the command line
-* security: Keep at most 1,024 templates for each exporter domain and 16,384 in all in the collector, dropping those of the exporter seen longest ago first, and limit the collector to 1 GB of memory
+* security: Keep at most 1,024 templates for each exporter domain, and 16,384 templates and 262,144 template fields in all, in the collector, dropping those of the exporter seen longest ago first, and limit the collector to 1 GB of memory
 * security: Match nothing for a peer, network or prefix length in a Listener's Allowed From that is not valid, and match networks as well as addresses in a list
 * security: Move the plugin's remaining inline event handlers to CSP-safe bindings so the pages no longer trip Cacti's Content-Security-Policy script-src-attr directive: confirmation Cancel buttons use the `cactiReturnTo` class, the database/filter selects are bound via change() in their ready blocks, and the main filter's sort/report selects and time-shift icons are bound in flowview_display_filter's ready block
 * security: Purge the DNS Cache only from a POST with a CSRF token

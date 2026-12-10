@@ -518,9 +518,9 @@ The upgrade adds the columns for them; until it has run, the cards show what
 they can without them.
 
 The collector keeps at most 1,024 templates for each exporter and source id or
-observation domain, and 16,384 in all; when it is full, it drops the templates
-of the exporter it heard from longest ago, which that exporter sends again
-with its next template refresh.  A packet dated outside the Data Retention
+observation domain, and 16,384 templates and 262,144 template fields in all;
+when it is full, it drops the templates of the exporter it heard from longest
+ago, which that exporter sends again with its next template refresh.  A packet dated outside the Data Retention
 Policy, or more than a day ahead of the Cacti server, is stored in the
 partition of the current time and logged once an hour, so check the clock of
 an exporter that causes that warning.  A Listener's Allowed From is a comma
