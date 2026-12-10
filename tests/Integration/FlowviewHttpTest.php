@@ -643,14 +643,24 @@ describe('the bulk ARIN loader', function () {
 		rmdir($this->dir);
 	});
 
-	it('passes each value to whois as one argument', function () {
-		$id = flowview_e2e_insert("INSERT INTO plugin_flowview_arin_information (cidr, name, origin) VALUES (?, 'e2e', '')", ['192.0.2.0/24 e2e']);
+	it('passes the network to whois as one argument, after "--"', function () {
+		$id = flowview_e2e_insert("INSERT INTO plugin_flowview_arin_information (cidr, name, origin) VALUES (?, 'e2e', '')", ['192.0.2.0/24']);
 
 		$run = flowview_e2e_cli('cli/bulkarin.php', ['--proceed', '--origins']);
 
 		expect($run['status'])->toBe(0, $run['output'])
-			->and(file($this->args, FILE_IGNORE_NEW_LINES))->toBe(['-h', 'whois.example.invalid', '192.0.2.0/24 e2e'])
+			->and(file($this->args, FILE_IGNORE_NEW_LINES))->toBe(['-h', 'whois.example.invalid', '--', '192.0.2.0/24'])
 			->and(flowview_e2e_cell('SELECT origin FROM plugin_flowview_arin_information WHERE id = ?', [$id]))->toBe('AS64500');
+	});
+
+	it('does not run whois for a network that is not a CIDR', function () {
+		$id = flowview_e2e_insert("INSERT INTO plugin_flowview_arin_information (cidr, name, origin) VALUES (?, 'e2e', '')", ['192.0.2.0/24 -e2e']);
+
+		$run = flowview_e2e_cli('cli/bulkarin.php', ['--proceed', '--origins']);
+
+		expect($run['status'])->toBe(0, $run['output'])
+			->and(is_file($this->args))->toBeFalse()
+			->and(flowview_e2e_cell('SELECT origin FROM plugin_flowview_arin_information WHERE id = ?', [$id]))->toBe('');
 	});
 });
 

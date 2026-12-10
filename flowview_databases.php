@@ -51,8 +51,10 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'purge':
-		flowview_db_execute('TRUNCATE plugin_flowview_dnscache');
-		raise_message('flowview_dns_purge', __('DNS Cache has been purged.  It will refill as records come in.', 'flowview'), MESSAGE_LEVEL_INFO);
+		if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && function_exists('csrf_check') && csrf_check(false)) {
+			flowview_db_execute('TRUNCATE plugin_flowview_dnscache');
+			raise_message('flowview_dns_purge', __('DNS Cache has been purged.  It will refill as records come in.', 'flowview'), MESSAGE_LEVEL_INFO);
+		}
 	default:
 		top_header();
 
@@ -901,8 +903,9 @@ function view_db_table($tab, &$tabs): void {
 			}
 
 			function purgeFilter() {
-				strURL = 'flowview_databases.php?tab='+tab+'&action=purge&header=false';
-				loadPageNoHeader(strURL);
+				$.post('flowview_databases.php?action=purge', {__csrf_magic: csrfMagicToken}, function() {
+					loadPageNoHeader('flowview_databases.php?tab='+tab+'&header=false');
+				});
 			}
 
 			function initializeTips() {
@@ -1278,8 +1281,9 @@ function view_dns_cache(): void {
 			}
 
 			function purgeFilter() {
-				strURL = 'flowview_databases.php?tab=dns_cache&action=purge&header=false';
-				loadPageNoHeader(strURL);
+				$.post('flowview_databases.php?action=purge', {__csrf_magic: csrfMagicToken}, function() {
+					loadPageNoHeader('flowview_databases.php?tab=dns_cache&header=false');
+				});
 			}
 
 			$(function() {

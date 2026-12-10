@@ -2925,7 +2925,7 @@ describe('the IRR and ARIN downloads', function () {
 		expect($owner)->toBe(array('dns_name' => 'ip-192-0-2-1.example-net.net', 'arin_id' => 11))
 			->and(array_slice($saved, 0, 6))->toBe(array('192.0.2.0/24', '192.0.2.0/24 - 192.0.2.255', 'EXAMPLE-NET', '', 'Direct Allocation', 'AS64500'))
 			->and(array_slice($saved, 6, 5))->toBe(array(0, 0, '', '', ''))
-			->and(file($this->dir . '/args', FILE_IGNORE_NEW_LINES))->toBe(array('-h', 'whois.example;touch ' . $this->dir . '/pwned', '192.0.2.0/24'))
+			->and(file($this->dir . '/args', FILE_IGNORE_NEW_LINES))->toBe(array('-h', 'whois.example;touch ' . $this->dir . '/pwned', '--', '192.0.2.0/24'))
 			->and(file_exists($this->dir . '/pwned'))->toBeFalse();
 	});
 

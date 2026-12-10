@@ -844,7 +844,7 @@ function edit_device(): void {
 								print "<option value='0' " . (get_request_var('template') == '0' ? 'selected':'') . '>' . __('All', 'flowview') . '</option>';
 
 								foreach($addrs as $a) {
-									print "<option value='{$a['ex_addr']}' " . (get_request_var('ex_addr') == $a['ex_addr'] ? 'selected':'') . '>' . $a['ex_addr'] . '</option>';
+									print "<option value='" . html_escape($a['ex_addr']) . "' " . (get_request_var('ex_addr') == $a['ex_addr'] ? 'selected':'') . '>' . html_escape($a['ex_addr']) . '</option>';
 								}
 								?>
 							</select>
@@ -1010,7 +1010,7 @@ function edit_device(): void {
 							form_selectable_cell((int) ($row['domain_id'] ?? 0), $i, '', 'right');
 							form_selectable_cell($row['template_id'], $i);
 							form_selectable_cell(!empty($row['options']) ? __('Options', 'flowview') : __('Data', 'flowview'), $i);
-							form_selectable_cell($ti['name'], $i);
+							form_selectable_cell(html_escape($ti['name']), $i);
 							form_selectable_cell(get_colored_field_column($ti['key'] ?? (int) $ti['field_id']), $i);
 							form_selectable_cell($ti['key'] ?? $ti['field_id'], $i, '', 'right');
 							form_selectable_cell($ti['pack'], $i, '', 'right');
@@ -1322,10 +1322,10 @@ function show_devices(): void {
 			}
 
 			form_alternate_row('line' . $row['id'], true);
-			form_selectable_cell('<a class="linkEditMain" href="flowview_devices.php?action=edit&id=' . $row['id'] . '">' . $row['name'] . '</a>', $row['id']);
+			form_selectable_cell('<a class="linkEditMain" href="flowview_devices.php?action=edit&id=' . $row['id'] . '">' . html_escape($row['name']) . '</a>', $row['id']);
 			form_selectable_cell(__('Cacti', 'flowview'), $row['id']);
-			form_selectable_cell($row['bind_address'], $row['id'], '', 'right');
-			form_selectable_cell($row['allowfrom'], $row['id'], '', 'right');
+			form_selectable_cell(html_escape($row['bind_address']), $row['id'], '', 'right');
+			form_selectable_cell(html_escape($row['allowfrom']), $row['id'], '', 'right');
 			form_selectable_cell($row['port'], $row['id'], '', 'right');
 			form_selectable_cell($row['protocol'], $row['id'], '', 'right');
 			form_selectable_cell(get_colored_device_status($disabled, $status), $row['id'], '', 'right');

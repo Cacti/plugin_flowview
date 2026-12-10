@@ -78,6 +78,17 @@ set_default_action();
 ini_set('max_execution_time', 240);
 ini_set('memory_limit', '-1');
 
+if (in_array(get_request_var('action'), ['save', 'savefilter', 'saveasfilter', 'renamefilter', 'deletefilter'], true) && !flowview_filter_change_allowed()) {
+	if (get_request_var('action') == 'savefilter') {
+		print json_encode(['error' => __('You are not allowed to change Flow Filters.', 'flowview')]);
+	} else {
+		raise_message('flowview_filter_denied', __('You are not allowed to change Flow Filters.', 'flowview'), MESSAGE_LEVEL_ERROR);
+		header('Location: flowview.php?header=false');
+	}
+
+	exit;
+}
+
 switch(get_request_var('action')) {
 	case 'save':
 		save_filter();
