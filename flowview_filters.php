@@ -622,12 +622,14 @@ function show_filters(): void {
 				form_selectable_cell(html_escape($filter['device']), $filter['id']);
 			}
 
+			$sortfield = flowview_report_sortfield((int) $filter['statistics'], (int) $filter['printed'], (string) $filter['sortfield']);
+
 			if ($filter['statistics'] > 0) {
 				$type = $stat_report_array[$filter['statistics']];
-				$sort = $stat_columns_array[$filter['statistics']][$filter['sortfield']];
+				$sort = $stat_columns_array[$filter['statistics']][$sortfield] ?? '';
 			} else {
 				$type = $print_report_array[$filter['printed']];
-				$sort = $print_columns_array[$filter['printed']][$filter['sortfield']];
+				$sort = $print_columns_array[$filter['printed']][$sortfield] ?? '';
 			}
 
 			form_selectable_cell($type, $filter['id']);

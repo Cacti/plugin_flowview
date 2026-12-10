@@ -250,6 +250,38 @@ function sort_filter(): void {
 }
 
 /**
+ * flowview_report_sortfield - The sort field a Filter keeps for its report.
+ * A sort field the report has no column for, such as the default bytes of a
+ * Summary report, becomes bytes when the report has it, otherwise the first
+ * column of the report.  Without a known report the sort field is kept.
+ *
+ * @param int    $statistics The statistical report of the Filter
+ * @param int    $printed    The printed report of the Filter
+ * @param string $sortfield  The sort field to check
+ *
+ * @return string
+ */
+function flowview_report_sortfield(int $statistics, int $printed, string $sortfield): string {
+	global $config, $stat_columns_array, $print_columns_array;
+
+	if (!isset($stat_columns_array, $print_columns_array)) {
+		require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
+	}
+
+	if ($statistics > 0) {
+		$columns = $stat_columns_array[$statistics] ?? [];
+	} else {
+		$columns = $print_columns_array[$printed] ?? [];
+	}
+
+	if (!cacti_sizeof($columns) || array_key_exists($sortfield, $columns)) {
+		return $sortfield;
+	}
+
+	return array_key_exists('bytes', $columns) ? 'bytes' : (string) array_key_first($columns);
+}
+
+/**
  * flowview_cacti_uses_select2 - Whether Cacti draws a multi-select as a
  * select2 control itself, which it does from 1.2.32.  Earlier versions leave
  * the page to make it a jquery-multiselect.
@@ -782,6 +814,8 @@ function flowview_filter_form_values(): array {
 		$save['panel_table'] = 'on';
 	}
 
+	$save['sortfield'] = flowview_report_sortfield((int) $save['statistics'], (int) $save['printed'], (string) $save['sortfield']);
+
 	return $save;
 }
 
@@ -861,13 +895,15 @@ function save_filter_form(): void {
 	$startdate = isset_request_var('date1') ? get_nfilter_request_var('date1') : (is_array($old) ? (string) ($old['startdate'] ?? '') : '');
 	$enddate   = isset_request_var('date2') ? get_nfilter_request_var('date2') : (is_array($old) ? (string) ($old['enddate'] ?? '') : '');
 
+	$sortfield = flowview_report_sortfield($statistical, $printed, (string) get_nfilter_request_var('sortfield'));
+
 	/* the Listener and Stream are not on this page, so only the sort field of a printed report can change what is cached */
 	$material = flowview_filter_change_is_material(
 		is_array($old) ? $old : [],
 		[
 			'statistics' => $statistical,
 			'printed'    => $printed,
-			'sortfield'  => get_nfilter_request_var('sortfield'),
+			'sortfield'  => $sortfield,
 		]
 	);
 
@@ -894,7 +930,7 @@ function save_filter_form(): void {
 			$enddate,
 			$statistical,
 			$printed,
-			get_nfilter_request_var('sortfield'),
+			$sortfield,
 			get_request_var('cutofflines'),
 			get_request_var('cutoffoctets'),
 			get_nfilter_request_var('graph_type'),
