@@ -21,7 +21,7 @@ beforeAll(function () {
 	if (!function_exists('html_start_box'))        { function html_start_box(...$args) {} }
 	if (!function_exists('html_end_box'))          { function html_end_box(...$args) {} }
 	if (!function_exists('read_user_setting'))     { function read_user_setting($name, $default = false) { return $default; } }
-	if (!function_exists('inject_form_variables')) { function inject_form_variables($form, ...$args) { return $form; } }
+	if (!function_exists('inject_form_variables')) { function inject_form_variables($form, ...$args) { $GLOBALS['__test_form_values'] = $args[0] ?? []; return $form; } }
 	if (!function_exists('draw_edit_form'))        { function draw_edit_form($array) { $GLOBALS['__test_edit_form'] = $array; } }
 	if (!function_exists('form_save_button'))      { function form_save_button($cancel, $type = '') { print "<input type='submit' id='submit'></form>"; } }
 	if (!function_exists('get_selected_theme'))    { function get_selected_theme() { return 'modern'; } }
@@ -92,6 +92,42 @@ describe('the Filter editor', function () {
 	it('uses select2 from Cacti 1.2.32', function () {
 		expect(flowview_cacti_uses_select2())->toBe(version_compare(CACTI_VERSION, '1.2.32', '>='));
 	});
+
+	it('shows what was typed again after a save refused for an invalid address, once', function () {
+		$_REQUEST['id']                   = 4;
+		$_SESSION['flowview_filter_form'] = plugin_test_stored_filter(['id' => '4', 'name' => 'Typed', 'sourceip' => 'bogus', 'statistics' => '0', 'printed' => '2', 'rtype' => '1']);
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
+
+		ob_start();
+		edit_filter();
+		ob_end_clean();
+
+		expect($GLOBALS['__test_form_values']['name'])->toBe('Typed')
+			->and($GLOBALS['__test_form_values']['sourceip'])->toBe('bogus')
+			->and($GLOBALS['__test_form_values']['rtype'])->toBe('1')
+			->and(isset($_SESSION['flowview_filter_form']))->toBeFalse();
+
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_stored_filter());
+
+		ob_start();
+		edit_filter();
+		ob_end_clean();
+
+		expect($GLOBALS['__test_form_values']['name'])->toBe('Top Talkers');
+	});
+
+	it('does not show what was typed for one Filter in the editor of another', function () {
+		$_REQUEST['id']                   = 0;
+		$_SESSION['flowview_filter_form'] = plugin_test_stored_filter(['id' => '4', 'name' => 'Typed']);
+
+		ob_start();
+		edit_filter();
+		ob_end_clean();
+
+		expect($GLOBALS['__test_form_values'])->not->toHaveKey('name')
+			->and(isset($_SESSION['flowview_filter_form']))->toBeFalse();
+	});
 });
 
 describe('saving a Filter from its editor', function () {
@@ -114,7 +150,9 @@ describe('saving a Filter from its editor', function () {
 				->and(plugin_test_db_calls('db_fetch_row_prepared', ''))->toBe([])
 				->and($GLOBALS['flowview_filter_md5sums'][4]['nat'])->toBe(['old-key'])
 				->and($GLOBALS['__test_messages'][0][0])->toBe('flowview_invalid_ip_filter')
-				->and($GLOBALS['__test_messages'][0][1])->toContain('Invalid IP address or CIDR in:');
+				->and($GLOBALS['__test_messages'][0][1])->toContain('Invalid IP address or CIDR in:')
+				->and($_SESSION['flowview_filter_form'][$field])->toBe($value)
+				->and($_SESSION['flowview_filter_form']['name'])->toBe('Top Talkers');
 		}
 	})->with([
 		['sourceip', 'ipv6'], ['destip', '192.0.2.1/-1'],

@@ -72,6 +72,13 @@ global $options, $reload;
 $options = getopt($shortopts, $longopts);
 $reload  = false;
 
+// install signal handlers for UNIX only, before start() waits forever under systemd
+if (function_exists('pcntl_signal')) {
+	pcntl_signal(SIGTERM, 'sig_handler');
+	pcntl_signal(SIGINT, 'sig_handler');
+	pcntl_signal(SIGHUP, 'sig_handler');
+}
+
 if (isset($options['systemd'])) {
 	start(true);
 } else {
@@ -104,13 +111,6 @@ if (isset($options['systemd'])) {
  *
  */
 
-/* install signal handlers for UNIX only */
-if (function_exists('pcntl_signal')) {
-	pcntl_signal(SIGTERM, 'sig_handler');
-	pcntl_signal(SIGINT, 'sig_handler');
-	pcntl_signal(SIGHUP, 'sig_handler');
-}
-
 function get_cacti_base() {
 	$cacti_bases = array(
 		'/var/www/html/cacti',
@@ -138,7 +138,7 @@ function get_cacti_base() {
 }
 
 function start($systemd = true) {
-	global $config, $cacti_base, $webuser;;
+	global $config, $cacti_base, $webuser, $reload;
 
 	if (!register_process_start('flowview', 'master', $config['poller_id'], 315360000)) {
 		exit(0);
@@ -168,14 +168,29 @@ function start($systemd = true) {
 
 	// Just hang on for a while
 	if ($systemd) {
+		$next = time() + 300;
+
 		while (true) {
-			sleep(300);
+			// a SIGHUP ends the sleep early, so a changed listener is acted on at once
+			sleep(max(1, $next - time()));
 
 			flowview_db_check_reconnect(true);
 
-			heartbeat_process('flowview', 'master', $config['poller_id']);
+			if ($reload) {
+				$reload = false;
 
-			check_processes();
+				$result = flowview_capture_reload_listeners($cacti_base);
+
+				cacti_log(sprintf('NOTE: Flow capture reloaded its listeners, collectors stopped: %d, reloaded: %d, launched: %d', $result['stopped'], $result['reloaded'], $result['launched']), false, 'FLOWVIEW');
+			}
+
+			if (time() >= $next) {
+				heartbeat_process('flowview', 'master', $config['poller_id']);
+
+				check_processes();
+
+				$next = time() + 300;
+			}
 		}
 	}
 }
@@ -186,6 +201,8 @@ function check_processes() {
 	print 'NOTE: Checking for new or gone listeners' . PHP_EOL;
 
 	flowview_connect();
+
+	flowview_capture_stop_retired_listeners();
 
 	flowview_capture_launch_listeners($cacti_base, true);
 }
@@ -227,6 +244,25 @@ function reload() {
 
 	$reload = true;
 
+	flowview_connect();
+
+	// a running service reloads its listeners itself, launching new ones too
+	$master = (int) db_fetch_cell_prepared('SELECT pid
+		FROM processes
+		WHERE tasktype = "flowview"
+		AND taskname = "master"
+		AND taskid = ?',
+		[$config['poller_id']]);
+
+	if ($master > 0 && $master != getmypid() && posix_kill($master, SIGHUP)) {
+		cacti_log('Signaling the Flow Capture service to reload its listeners!', false, 'FLOWVIEW');
+
+		return;
+	}
+
+	// the collectors of disabled or deleted listeners are stopped, not reloaded
+	flowview_capture_stop_retired_listeners();
+
 	$running = db_fetch_assoc_prepared('SELECT * 
 		FROM processes 
 		WHERE tasktype = "flowview" 
@@ -255,6 +291,9 @@ function sig_handler($signo) {
 	switch ($signo) {
 		case SIGHUP:
 			cacti_log('NOTE: Flow capture received request to reload!', false, 'FLOWVIEW');
+
+			// start() reloads the listeners once the handler returns
+			$GLOBALS['reload'] = true;
 
 			break;
 		case SIGTERM:

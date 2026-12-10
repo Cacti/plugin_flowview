@@ -32,6 +32,7 @@ require_once($config['base_path'] . '/plugins/flowview/setup.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/flowview_security.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/capture.php');
 
 flowview_connect();
 
@@ -347,7 +348,13 @@ function actions_devices(): void {
 				}
 			}
 
-			restart_services();
+			$result = restart_services();
+
+			if ($result['service']) {
+				raise_message('flow_actions', __('The Listeners have been updated, and the Flow-Capture service has been told to reload them.  Collectors stopped: %d', $result['stopped'], 'flowview'), MESSAGE_LEVEL_INFO);
+			} else {
+				raise_message('flow_actions', __('The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is.', $result['stopped'], 'flowview'), MESSAGE_LEVEL_WARN);
+			}
 		}
 
 		header('Location: flowview_devices.php?header=false');
@@ -463,20 +470,13 @@ function save_device(): void {
 
 	$id = flowview_sql_save($save, 'plugin_flowview_devices', 'id', true);
 
-	$pid = db_fetch_cell_prepared('SELECT pid
-		FROM processes
-		WHERE tasktype = ?
-		AND taskname = ?', array('flowview', 'master'));
-
 	if (is_error_message()) {
 		raise_message(2);
 
 		header('Location: flowview_devices.php?header=false&action=edit&id=' . (empty($id) ? get_request_var('id') : $id));
 		exit;
 	} else {
-		if ($pid > 0) {
-			restart_services();
-
+		if (restart_services()['service']) {
 			raise_message('flow_save', __('Save Successful.  The Flowview Listener has been saved, and the service restarted.', 'flowview'), MESSAGE_LEVEL_INFO);
 		} else {
 			raise_message('flow_save', __('Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running.', 'flowview'), MESSAGE_LEVEL_WARN);
@@ -488,28 +488,22 @@ function save_device(): void {
 }
 
 /**
- * Signals the running flow-capture master process (via SIGHUP) to
- * reload its configuration and pauses briefly to let it restart.
- * Called from save_device() after saving listener changes while the
- * service is running.
+ * Stops the collectors of disabled or deleted listeners, and signals the
+ * running flow-capture master process (via SIGHUP) to reload the rest and
+ * launch new ones, pausing briefly to let it.  Called after saving,
+ * enabling, disabling or deleting listeners.
  *
- * @return void
+ * @return array stopped, the collectors stopped, and service, whether the
+ *               service was running and signalled
  */
-function restart_services(): void {
-	$pid = db_fetch_cell_prepared('SELECT pid
-		FROM processes
-		WHERE tasktype = ?
-		AND taskname = ?', array('flowview', 'master'));
+function restart_services(): array {
+	$result = flowview_capture_apply_listener_changes();
 
-	if ($pid > 0) {
-		if (!defined('SIGHUP')) {
-			define('SIGHUP', 1);
-		}
-
-		posix_kill($pid, SIGHUP);
-
+	if ($result['service']) {
 		sleep(3);
 	}
+
+	return $result;
 }
 
 /**
