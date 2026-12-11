@@ -156,7 +156,8 @@ function flowview_intropage_version(): string {
  * Register the panels with Intropage, when it is installed.  Unless forced,
  * this does nothing while the definitions are those last registered and
  * Intropage still holds each of them, so it is cheap to call every poller run.
- * A panel this plugin registered before that is no longer defined is removed.
+ * A panel this plugin registered before that is no longer defined is removed,
+ * and one an administrator disabled in Intropage stays disabled.
  *
  * @param bool $force Register again even when nothing changed
  *
@@ -166,24 +167,32 @@ function flowview_intropage_sync(bool $force = false): void {
 	$available  = function_exists('intropage_register_panel');
 	$panels     = flowview_intropage_panels();
 	$hash       = hash('sha256', (string) json_encode($panels) . '|' . flowview_intropage_version());
-	$registered = $available && function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('flowview') : [];
-	$unchanged  = !$force && read_config_option('flowview_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels);
+	$registered = $available && function_exists('intropage_get_panel_registrations') ? array_column(intropage_get_panel_registrations('flowview'), null, 'panel_id') : [];
+	$defined    = array_column($panels, 'panel_id');
+	$held       = array_keys($registered);
+
+	sort($defined);
+	sort($held);
+
+	$unchanged = !$force && read_config_option('flowview_intropage_sync') === $hash && $held === $defined;
 
 	if (!$available || $unchanged) {
 		return;
 	}
 
-	$defined = array_column($panels, 'panel_id');
-
-	foreach ($registered as $row) {
-		if (isset($row['panel_id']) && !in_array($row['panel_id'], $defined, true) && function_exists('intropage_unregister_panel')) {
-			intropage_unregister_panel((string) $row['panel_id']);
+	foreach (array_diff($held, $defined) as $panel_id) {
+		if (function_exists('intropage_unregister_panel')) {
+			intropage_unregister_panel((string) $panel_id);
 		}
 	}
 
 	$ok = true;
 
 	foreach ($panels as $panel) {
+		if (isset($registered[$panel['panel_id']]['enabled'])) {
+			$panel['enabled'] = !empty($registered[$panel['panel_id']]['enabled']);
+		}
+
 		$result = intropage_register_panel($panel);
 
 		if ($result !== true) {
@@ -364,6 +373,15 @@ function flowview_intropage_lines(array $panel, int $user_id): int {
 }
 
 /**
+ * The data and alarm of a panel whose FlowView database can not be reached.
+ *
+ * @return array{data: string, alarm: string}
+ */
+function flowview_intropage_unreachable(): array {
+	return ['data' => flowview_intropage_wrap(flowview_dashboard_empty(__('The FlowView database can not be reached.', 'flowview'))), 'alarm' => 'grey'];
+}
+
+/**
  * Intropage update_func of every FlowView panel.
  *
  * @param array<string, mixed> $panel   The panel data row with its definition
@@ -372,10 +390,8 @@ function flowview_intropage_lines(array $panel, int $user_id): int {
  * @return void
  */
 function flowview_intropage_update(array $panel, int $user_id): void {
-	// the FlowView database may be a remote one
-	flowview_connect();
-
-	$result = flowview_intropage_render((string) ($panel['panel_id'] ?? ''), flowview_intropage_lines($panel, $user_id));
+	// a remote FlowView database that is down must not end Intropage's poller, which updates the other panels too
+	$result = flowview_connect(false, false) === false ? flowview_intropage_unreachable() : flowview_intropage_render((string) ($panel['panel_id'] ?? ''), flowview_intropage_lines($panel, $user_id));
 
 	$panel['data']  = $result['data'];
 	$panel['alarm'] = $result['alarm'];

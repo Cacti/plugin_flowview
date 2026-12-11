@@ -564,7 +564,13 @@ one) and the Data Rates chart three.  The tables show as many rows as fit, at
 least one, after the parts that matter less are left out (the notes, then the
 tiles, and the tables the Raw Partitions and Table Sizes cards can do without);
 whatever is left out is counted in a last "+N more" line linking to the FlowView
-Dashboard.  The Dashboard itself shows its cards whole, as before.
+Dashboard.  The Dashboard itself shows its cards whole, as before.  As for
+Intropage's own system panels, the height is kept once for every user, and
+Intropage's resize arrows only change the height of a user's own panels.
+
+A panel an administrator disabled in Intropage stays disabled when FlowView
+registers it again.  When a remote FlowView database can not be reached, the
+panels say so in grey rather than stopping Intropage's poller.
 
 The panels are system panels: the Intropage poller renders each every 5 minutes
 from the same card functions as the Dashboard, showing the card body collapsed

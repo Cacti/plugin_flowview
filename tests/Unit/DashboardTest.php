@@ -8,7 +8,7 @@
  */
 
 if (!function_exists('api_user_realm_auth')) {
-	function api_user_realm_auth($file) {
+	function api_user_realm_auth($file = '') {
 		return !empty($GLOBALS['__test_realm_admin']);
 	}
 }

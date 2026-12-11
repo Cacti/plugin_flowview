@@ -9,7 +9,7 @@
  */
 
 if (!function_exists('api_user_realm_auth')) {
-	function api_user_realm_auth($file) {
+	function api_user_realm_auth($file = '') {
 		return !empty($GLOBALS['__test_realm_admin']);
 	}
 }
@@ -23,6 +23,7 @@ if (!function_exists('save_panel_result')) {
 if (!function_exists('intropage_register_panel')) {
 	function intropage_register_panel(array $panel) {
 		$GLOBALS['__test_intropage']['registered'][] = $panel['panel_id'];
+		$GLOBALS['__test_intropage']['enabled'][$panel['panel_id']] = $panel['enabled'];
 
 		return $GLOBALS['__test_intropage']['result'] ?? true;
 	}
@@ -30,7 +31,7 @@ if (!function_exists('intropage_register_panel')) {
 
 if (!function_exists('intropage_get_panel_registrations')) {
 	function intropage_get_panel_registrations(string $plugin = ''): array {
-		return array_map(fn ($id) => ['panel_id' => $id, 'plugin' => $plugin], $GLOBALS['__test_intropage']['existing'] ?? []);
+		return array_map(fn ($id) => ['panel_id' => $id, 'plugin' => $plugin, 'enabled' => in_array($id, $GLOBALS['__test_intropage']['disabled'] ?? [], true) ? 0 : 1], $GLOBALS['__test_intropage']['existing'] ?? []);
 	}
 }
 
@@ -146,6 +147,39 @@ it('syncs again when Intropage lost a registration or the hash changed', functio
 
 	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(cacti_sizeof($ids))
 		->and($GLOBALS['__test_config']['flowview_intropage_sync'])->toBe(fv_intropage_hash());
+});
+
+it('syncs again when a retired panel takes the place of a missing one, though the count is the same', function () {
+	$ids = array_column(flowview_intropage_panels(), 'panel_id');
+
+	$GLOBALS['__test_config']['flowview_intropage_sync'] = fv_intropage_hash();
+	$GLOBALS['__test_intropage']['existing']             = array_merge(array_slice($ids, 1), ['flowview_fleet_retired']);
+
+	flowview_intropage_sync();
+
+	expect($GLOBALS['__test_intropage']['registered'])->toBe($ids)
+		->and($GLOBALS['__test_intropage']['unregistered'])->toBe(['flowview_fleet_retired']);
+});
+
+it('keeps a panel an administrator disabled in Intropage disabled when it registers it again', function () {
+	$ids = array_column(flowview_intropage_panels(), 'panel_id');
+
+	$GLOBALS['__test_intropage']['existing'] = array_slice($ids, 0, 3);
+	$GLOBALS['__test_intropage']['disabled'] = [$ids[1]];
+
+	flowview_intropage_sync(true);
+
+	expect($GLOBALS['__test_intropage']['enabled'][$ids[0]])->toBeTrue()
+		->and($GLOBALS['__test_intropage']['enabled'][$ids[1]])->toBeFalse()
+		->and($GLOBALS['__test_intropage']['enabled'][$ids[5]])->toBeTrue();
+});
+
+it('says so in a grey panel when the FlowView database can not be reached', function () {
+	$result = flowview_intropage_unreachable();
+
+	expect($result['alarm'])->toBe('grey')
+		->and($result['data'])->toStartWith(flowview_intropage_css_link())
+		->and($result['data'])->toContain('can not be reached');
 });
 
 it('unregisters a panel no longer defined', function () {
