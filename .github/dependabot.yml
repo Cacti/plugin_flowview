@@ -10,3 +10,13 @@ updates:
       github-actions: {patterns: ["*"]}
     labels: [dependencies, github-actions]
     commit-message: {prefix: ci, include: scope}
+  - package-ecosystem: gomod
+    directory: /service/flowview-query
+    target-branch: develop
+    schedule: {interval: weekly, day: friday}
+    open-pull-requests-limit: 5
+    cooldown: {default-days: 7}
+    groups:
+      gomod: {patterns: ["*"]}
+    labels: [dependencies, go]
+    commit-message: {prefix: build, include: scope}
