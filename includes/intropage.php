@@ -165,7 +165,7 @@ function flowview_intropage_version(): string {
 function flowview_intropage_sync(bool $force = false): void {
 	$available  = function_exists('intropage_register_panel');
 	$panels     = flowview_intropage_panels();
-	$hash       = sha1((string) json_encode($panels) . '|' . flowview_intropage_version());
+	$hash       = hash('sha256', (string) json_encode($panels) . '|' . flowview_intropage_version());
 	$registered = $available && function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('flowview') : [];
 	$unchanged  = !$force && read_config_option('flowview_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels);
 

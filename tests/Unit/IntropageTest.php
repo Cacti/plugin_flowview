@@ -66,7 +66,7 @@ beforeEach(function () {
 
 /* the hash the sync keeps for the current definitions */
 function fv_intropage_hash(): string {
-	return sha1((string) json_encode(flowview_intropage_panels()) . '|' . flowview_intropage_version());
+	return hash('sha256', (string) json_encode(flowview_intropage_panels()) . '|' . flowview_intropage_version());
 }
 
 it('defines one system panel per Dashboard card within the registration limits', function () {

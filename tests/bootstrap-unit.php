@@ -524,7 +524,8 @@ if (!function_exists('cacti_count')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($realm) {
+	// the signature of Cacti core (1.2.x and develop); every realm is allowed, whether or not the user is checked
+	function is_realm_allowed($realm, $check_user = false) {
 		return true;
 	}
 }
@@ -555,7 +556,8 @@ if (!function_exists('get_nfilter_request_var')) {
 }
 
 if (!function_exists('get_filter_request_var')) {
-	function get_filter_request_var($name) {
+	// the signature of Cacti core (1.2.x and develop); the value is handed back as it was given, unfiltered
+	function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
 		return get_request_var($name);
 	}
 }
