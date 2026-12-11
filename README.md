@@ -561,6 +561,12 @@ the first 25 templates, and a card too large for Intropage to keep (60,000
 bytes) shows a notice pointing to the Dashboard instead.  The panel alarm
 follows the card: down is red, degraded is yellow, up is green and the rest grey.
 
+Intropage loads only the shared card stylesheet, so each panel starts with a
+link to `css/intropage.css` (with the FlowView version as a cache-buster) and
+wraps its body in `.flowviewPanel`.  That file holds only the FlowView table and
+note rules the panels need, all scoped to `.flowviewPanel`, in colours taken
+from the text colour so they suit any Intropage theme.
+
 FlowView has no site filter, so its panels declare no request variables.
 
 ## Realms and Menus
