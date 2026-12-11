@@ -564,9 +564,10 @@ one) and the Data Rates chart three.  The tables show as many rows as fit, at
 least one, after the parts that matter less are left out (the notes, then the
 tiles, and the tables the Raw Partitions and Table Sizes cards can do without);
 whatever is left out is counted in a last "+N more" line linking to the FlowView
-Dashboard.  The Dashboard itself shows its cards whole, as before.  As for
-Intropage's own system panels, the height is kept once for every user, and
-Intropage's resize arrows only change the height of a user's own panels.
+Dashboard.  The Dashboard itself shows its cards whole, as before.  The panels
+fit whatever height Intropage gives them, so a system panel resized on an
+Intropage dashboard (per-dashboard panel layouts, Cacti/plugin_intropage#513)
+shows more or fewer rows to match.
 
 A panel an administrator disabled in Intropage stays disabled when FlowView
 registers it again.  When a remote FlowView database can not be reached, the
