@@ -109,6 +109,7 @@ if (!function_exists('plugin_test_reset')) {
 		$GLOBALS['__test_registry_insert_fails'] = false;
 		$GLOBALS['__test_registry_read_fails']   = false;
 		$GLOBALS['__test_fail_sql']   = array();
+		$GLOBALS['__test_user_realms'] = null;
 		$GLOBALS['flowview_locks_held'] = array();
 		$_GET     = array();
 		$_POST    = array();
@@ -524,8 +525,12 @@ if (!function_exists('cacti_count')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	// the signature of Cacti core (1.2.x and develop); every realm is allowed, whether or not the user is checked
+	// the signature of Cacti core (1.2.x and develop); every realm is allowed, unless a test names the realms of the user checked
 	function is_realm_allowed($realm, $check_user = false) {
+		if ($check_user !== false && isset($GLOBALS['__test_user_realms'])) {
+			return in_array((int) $realm, $GLOBALS['__test_user_realms'][(int) $check_user] ?? array(), true);
+		}
+
 		return true;
 	}
 }

@@ -204,8 +204,9 @@ function flowview_dashboard_has_table(string $table): bool {
 }
 
 /**
- * Whether the cards are rendered for another page, an Intropage panel, whose
- * result every viewer shares, so they show only what any FlowView user may see.
+ * Whether the cards are rendered for another page, an Intropage panel, which
+ * the Intropage poller renders without the user's session, so they show only
+ * what any FlowView user may see.
  *
  * @return bool
  */

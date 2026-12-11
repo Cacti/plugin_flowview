@@ -540,16 +540,16 @@ is registered and FlowView works as before.
 
 | Panel id | Title | Level | Width |
 | --- | --- | --- | --- |
-| `flowview_fleet_events` | Events | System | quarter-panel |
-| `flowview_fleet_listeners` | Collection / Listeners | System | half-panel |
-| `flowview_fleet_streams` | Exporters | System | quarter-panel |
-| `flowview_fleet_rates` | Data Rates | System | quarter-panel |
-| `flowview_fleet_storage` | Database Storage | System | quarter-panel |
-| `flowview_fleet_partitions` | Raw Partitions | System | quarter-panel |
-| `flowview_fleet_tables` | Table Sizes | System | quarter-panel |
-| `flowview_fleet_filters` | Filters | System | quarter-panel |
-| `flowview_fleet_options` | Exporter Options | System | quarter-panel |
-| `flowview_fleet_templates` | Templates | System | half-panel |
+| `flowview_fleet_events` | Events | User | quarter-panel |
+| `flowview_fleet_listeners` | Collection / Listeners | User | half-panel |
+| `flowview_fleet_streams` | Exporters | User | quarter-panel |
+| `flowview_fleet_rates` | Data Rates | User | quarter-panel |
+| `flowview_fleet_storage` | Database Storage | User | quarter-panel |
+| `flowview_fleet_partitions` | Raw Partitions | User | quarter-panel |
+| `flowview_fleet_tables` | Table Sizes | User | quarter-panel |
+| `flowview_fleet_filters` | Filters | User | quarter-panel |
+| `flowview_fleet_options` | Exporter Options | User | quarter-panel |
+| `flowview_fleet_templates` | Templates | User | half-panel |
 
 Intropage lays its panels out on three columns: a quarter-panel takes one, as
 every core panel does, and a half-panel two.  Only the wide tables of the
@@ -565,7 +565,7 @@ least one, after the parts that matter less are left out (the notes, then the
 tiles, and the tables the Raw Partitions and Table Sizes cards can do without);
 whatever is left out is counted in a last "+N more" line linking to the FlowView
 Dashboard.  The Dashboard itself shows its cards whole, as before.  The panels
-fit whatever height Intropage gives them, so a system panel resized on an
+fit whatever height Intropage gives them, so a panel resized on an
 Intropage dashboard (per-dashboard panel layouts, Cacti/plugin_intropage#513)
 shows more or fewer rows to match.
 
@@ -573,12 +573,19 @@ A panel an administrator disabled in Intropage stays disabled when FlowView
 registers it again.  When a remote FlowView database can not be reached, the
 panels say so in grey rather than stopping Intropage's poller.
 
-The panels are system panels: the Intropage poller renders each every 5 minutes
-from the same card functions as the Dashboard, showing the card body collapsed
-and without its tools, and every user the panel is granted to in Intropage sees
-the same result.  So that result shows only what any FlowView user may see, the
-panels leave out the links to the management pages and the Cacti log events of
-the Events card, which lists the gaps in the flows.  The Templates panel reads
+The panels are user panels: Intropage renders each, every 5 minutes, for each
+user who has it, from the same card functions as the Dashboard, showing the card
+body collapsed and without its tools.  A user without the NetFlow User realm
+(`flowview.php`), directly or through a group, gets a grey notice that they may
+not view FlowView instead of any FlowView data, whatever Intropage grants them.
+FlowView's own pages show every NetFlow User the same flows, so the panels do
+too.  As the poller renders them without the user's session, the panels leave
+out the links to the management pages and the Cacti log events of the Events
+card, which lists the gaps in the flows.  Earlier builds of this integration
+registered the panels as system panels, one result for everyone; when the sync
+registers such a panel again as a user panel, it removes that shared result and
+the dashboard places that showed it, so users add the panel to their dashboards
+again.  The Templates panel reads
 the first 25 templates, and counts the rest in its "+N more" line, and a card
 too large for Intropage to keep (60,000 bytes) shows a notice pointing to the
 Dashboard instead.  The panel alarm

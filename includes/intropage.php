@@ -25,9 +25,9 @@
 /*
  * Intropage integration: each card of the FlowView Dashboard is registered
  * as an Intropage panel through Intropage's registration API, when Intropage
- * is installed.  The panels are system panels: the Intropage poller renders
- * each once, for every user it is granted to, from the same card functions
- * the Dashboard uses, without the card chrome.  Intropage loads only the
+ * is installed.  The panels are user panels: Intropage renders each for every
+ * user who has it, from the same card functions the Dashboard uses, without the
+ * card chrome, and only for a user with the NetFlow User realm.  Intropage loads only the
  * shared card stylesheet, so each panel links css/intropage.css, which styles
  * the FlowView tables and notes inside .flowviewPanel and nothing else.
  */
@@ -124,7 +124,7 @@ function flowview_intropage_panels(): array {
 			'name'         => $meta['title'],
 			'description'  => $descriptions[$key] ?? '',
 			'class'        => 'flowview',
-			'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
+			'level'        => defined('PANEL_USER') ? PANEL_USER : 1,
 			'width'        => flowview_intropage_width($key),
 			'height'       => 'normal',
 			'refresh'      => 300,
@@ -189,6 +189,10 @@ function flowview_intropage_sync(bool $force = false): void {
 	$ok = true;
 
 	foreach ($panels as $panel) {
+		if (isset($registered[$panel['panel_id']]['level']) && (int) $registered[$panel['panel_id']]['level'] !== (int) $panel['level']) {
+			flowview_intropage_drop_shared($panel['panel_id']);
+		}
+
 		if (isset($registered[$panel['panel_id']]['enabled'])) {
 			$panel['enabled'] = !empty($registered[$panel['panel_id']]['enabled']);
 		}
@@ -205,6 +209,35 @@ function flowview_intropage_sync(bool $force = false): void {
 	if ($ok) {
 		set_config_option('flowview_intropage_sync', $hash);
 	}
+}
+
+/**
+ * Forget what Intropage kept of a panel under user 0, the one result every
+ * user saw while it was a system panel, and the dashboard places that showed
+ * it, so that result is not shown again now each user's own is rendered.
+ * Intropage keeps the rows when a registration changes its level.
+ *
+ * @param string $panel_id
+ *
+ * @return void
+ */
+function flowview_intropage_drop_shared(string $panel_id): void {
+	$ids = db_fetch_assoc_prepared('SELECT id
+		FROM plugin_intropage_panel_data
+		WHERE panel_id = ?
+		AND user_id = 0',
+		[$panel_id]);
+
+	foreach (array_column(is_array($ids) ? $ids : [], 'id') as $id) {
+		db_execute_prepared('DELETE FROM plugin_intropage_panel_dashboard
+			WHERE panel_id = ?',
+			[$id]);
+	}
+
+	db_execute_prepared('DELETE FROM plugin_intropage_panel_data
+		WHERE panel_id = ?
+		AND user_id = 0',
+		[$panel_id]);
 }
 
 /**
@@ -373,6 +406,38 @@ function flowview_intropage_lines(array $panel, int $user_id): int {
 }
 
 /**
+ * Whether a user has the NetFlow User realm (flowview.php), directly or
+ * through a group.  It needs no session, so the poller can check any user.
+ *
+ * @param int $user_id
+ *
+ * @return bool
+ */
+function flowview_intropage_realm_allowed(int $user_id): bool {
+	$realm = (int) db_fetch_cell_prepared('SELECT id
+		FROM plugin_realms
+		WHERE plugin = ?
+		AND file = ?',
+		['flowview', 'flowview.php']);
+
+	if ($realm <= 0 || $user_id <= 0) {
+		return false;
+	}
+
+	// the auth tables hold a plugin realm offset by 100
+	return (bool) is_realm_allowed($realm + 100, $user_id);
+}
+
+/**
+ * The data and alarm of a panel shown to a user without the NetFlow User realm.
+ *
+ * @return array{data: string, alarm: string}
+ */
+function flowview_intropage_denied(): array {
+	return ['data' => flowview_intropage_wrap(flowview_dashboard_empty(__('You do not have permission to view FlowView.', 'flowview'))), 'alarm' => 'grey'];
+}
+
+/**
  * The data and alarm of a panel whose FlowView database can not be reached.
  *
  * @return array{data: string, alarm: string}
@@ -385,13 +450,19 @@ function flowview_intropage_unreachable(): array {
  * Intropage update_func of every FlowView panel.
  *
  * @param array<string, mixed> $panel   The panel data row with its definition
- * @param int                  $user_id 0 for these system panels
+ * @param int                  $user_id The user the panel is rendered for
  *
  * @return void
  */
 function flowview_intropage_update(array $panel, int $user_id): void {
-	// a remote FlowView database that is down must not end Intropage's poller, which updates the other panels too
-	$result = flowview_connect(false, false) === false ? flowview_intropage_unreachable() : flowview_intropage_render((string) ($panel['panel_id'] ?? ''), flowview_intropage_lines($panel, $user_id));
+	if (!flowview_intropage_realm_allowed($user_id)) {
+		$result = flowview_intropage_denied();
+	} elseif (flowview_connect(false, false) === false) {
+		// a remote FlowView database that is down must not end Intropage's poller, which updates the other panels too
+		$result = flowview_intropage_unreachable();
+	} else {
+		$result = flowview_intropage_render((string) ($panel['panel_id'] ?? ''), flowview_intropage_lines($panel, $user_id));
+	}
 
 	$panel['data']  = $result['data'];
 	$panel['alarm'] = $result['alarm'];

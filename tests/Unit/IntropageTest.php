@@ -31,7 +31,7 @@ if (!function_exists('intropage_register_panel')) {
 
 if (!function_exists('intropage_get_panel_registrations')) {
 	function intropage_get_panel_registrations(string $plugin = ''): array {
-		return array_map(fn ($id) => ['panel_id' => $id, 'plugin' => $plugin, 'enabled' => in_array($id, $GLOBALS['__test_intropage']['disabled'] ?? [], true) ? 0 : 1], $GLOBALS['__test_intropage']['existing'] ?? []);
+		return array_map(fn ($id) => ['panel_id' => $id, 'plugin' => $plugin, 'enabled' => in_array($id, $GLOBALS['__test_intropage']['disabled'] ?? [], true) ? 0 : 1, 'level' => $GLOBALS['__test_intropage']['level'] ?? 1], $GLOBALS['__test_intropage']['existing'] ?? []);
 	}
 }
 
@@ -70,7 +70,7 @@ function fv_intropage_hash(): string {
 	return hash('sha256', (string) json_encode(flowview_intropage_panels()) . '|' . flowview_intropage_version());
 }
 
-it('defines one system panel per Dashboard card within the registration limits', function () {
+it('defines one user panel per Dashboard card within the registration limits', function () {
 	$panels = flowview_intropage_panels();
 	$ids    = array_column($panels, 'panel_id');
 
@@ -85,7 +85,7 @@ it('defines one system panel per Dashboard card within the registration limits',
 			->and(strlen($panel['class']))->toBeLessThanOrEqual(30)
 			->and(strlen($panel['update_func']))->toBeLessThanOrEqual(30)
 			->and(strlen($panel['width']))->toBeLessThanOrEqual(20)
-			->and($panel['level'])->toBe(0)
+			->and($panel['level'])->toBe(1)
 			->and($panel['request_vars'])->toBe([])
 			->and($panel['include_file'])->toBe('plugins/flowview/includes/intropage.php');
 
@@ -172,14 +172,6 @@ it('keeps a panel an administrator disabled in Intropage disabled when it regist
 	expect($GLOBALS['__test_intropage']['enabled'][$ids[0]])->toBeTrue()
 		->and($GLOBALS['__test_intropage']['enabled'][$ids[1]])->toBeFalse()
 		->and($GLOBALS['__test_intropage']['enabled'][$ids[5]])->toBeTrue();
-});
-
-it('says so in a grey panel when the FlowView database can not be reached', function () {
-	$result = flowview_intropage_unreachable();
-
-	expect($result['alarm'])->toBe('grey')
-		->and($result['data'])->toStartWith(flowview_intropage_css_link())
-		->and($result['data'])->toContain('can not be reached');
 });
 
 it('unregisters a panel no longer defined', function () {
@@ -318,19 +310,109 @@ it('renders a card that fails as a grey notice and logs why', function () {
 		->and(isset($GLOBALS['flowview_dashboard_embed']))->toBeFalse();
 });
 
-it('saves what it renders as the panel result', function () {
+/* render a panel for a user through Intropage's update_func, as the poller does, and hand back what it saved */
+function fv_intropage_update(string $panel_id, int $user_id): array {
 	$GLOBALS['config']['poller_id'] = 1;
 	$GLOBALS['__test_saved_panels'] = [];
 
-	flowview_intropage_update(['id' => 12, 'panel_id' => 'flowview_fleet_retired'], 0);
+	flowview_intropage_update(['id' => 12, 'panel_id' => $panel_id], $user_id);
 
 	unset($GLOBALS['config']['poller_id']);
 
 	expect($GLOBALS['__test_saved_panels'])->toHaveCount(1)
-		->and($GLOBALS['__test_saved_panels'][0]['user_id'])->toBe(0)
-		->and($GLOBALS['__test_saved_panels'][0]['panel']['id'])->toBe(12)
-		->and($GLOBALS['__test_saved_panels'][0]['panel']['alarm'])->toBe('grey')
-		->and($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toStartWith(flowview_intropage_css_link());
+		->and($GLOBALS['__test_saved_panels'][0]['user_id'])->toBe($user_id)
+		->and($GLOBALS['__test_saved_panels'][0]['panel']['id'])->toBe(12);
+
+	return $GLOBALS['__test_saved_panels'][0]['panel'];
+}
+
+it('checks the NetFlow User realm of the user, offset as plugin realms are, without a session', function () {
+	$GLOBALS['__test_user_realms'] = [5 => [107], 6 => [7]];
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '7');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '7');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '7');
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '');
+
+	expect(flowview_intropage_realm_allowed(5))->toBeTrue()
+		->and(flowview_intropage_realm_allowed(6))->toBeFalse()
+		->and(flowview_intropage_realm_allowed(0))->toBeFalse()
+		->and(flowview_intropage_realm_allowed(5))->toBeFalse()
+		->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM plugin_realms')[0]['params'])->toBe(['flowview', 'flowview.php']);
+});
+
+it('shows a user without the NetFlow User realm a grey notice and no FlowView data', function () {
+	$GLOBALS['__test_user_realms'] = [5 => []];
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '7');
+
+	$panel = fv_intropage_update('flowview_fleet_templates', 5);
+
+	expect($panel['alarm'])->toBe('grey')
+		->and($panel['data'])->toStartWith(flowview_intropage_css_link())
+		->and($panel['data'])->toContain('You do not have permission to view FlowView.')
+		->and($panel['data'])->not->toContain('flowviewDashTable')
+		->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates'))->toBe([]);
+});
+
+it('renders the panel for a user with the NetFlow User realm', function () {
+	$GLOBALS['__test_user_realms'] = [5 => [107]];
+
+	$template = ['device_id' => 1, 'ex_addr' => '192.0.2.1', 'template_id' => 256, 'supported' => 0, 'column_spec' => '[]', 'last_updated' => 0];
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '7');
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_device_templates']]);
+	plugin_test_queue_db_result('db_fetch_assoc', [$template]);
+
+	$panel = fv_intropage_update('flowview_fleet_templates', 5);
+
+	expect($panel['alarm'])->toBe('yellow')
+		->and($panel['data'])->toContain('flowviewDashTable')
+		->and($panel['data'])->toContain('192.0.2.1')
+		->and($panel['data'])->not->toContain('permission');
+});
+
+it('says so in a grey panel when the FlowView database can not be reached', function () {
+	$GLOBALS['__test_user_realms'] = [5 => [107]];
+	$GLOBALS['local_db_cnn_id']    = false;
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', '7');
+
+	$panel = fv_intropage_update('flowview_fleet_templates', 5);
+
+	unset($GLOBALS['local_db_cnn_id']);
+
+	expect($panel['alarm'])->toBe('grey')
+		->and($panel['data'])->toStartWith(flowview_intropage_css_link())
+		->and($panel['data'])->toContain('can not be reached');
+});
+
+it('forgets the shared result of a panel that was a system panel when it registers it as a user panel', function () {
+	$ids = array_column(flowview_intropage_panels(), 'panel_id');
+
+	$GLOBALS['__test_intropage']['existing'] = [$ids[0]];
+	$GLOBALS['__test_intropage']['level']    = 0;
+
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 31], ['id' => 32]]);
+
+	flowview_intropage_sync(true);
+
+	$placements = plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_dashboard');
+	$data       = plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_data');
+
+	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_intropage_panel_data')[0]['params'])->toBe([$ids[0]])
+		->and(array_column($placements, 'params'))->toBe([[31], [32]])
+		->and(array_column($data, 'params'))->toBe([[$ids[0]]])
+		->and($data[0]['sql'])->toContain('AND user_id = 0')
+		->and($GLOBALS['__test_intropage']['registered'])->toBe($ids);
+
+	// once it is a user panel, registering it again leaves its results alone
+	$GLOBALS['__test_db_calls']           = [];
+	$GLOBALS['__test_intropage']['level'] = 1;
+
+	flowview_intropage_sync(true);
+
+	expect(plugin_test_db_calls('db_execute_prepared', 'plugin_intropage_panel_data'))->toBe([]);
 });
 it('shows 5 lines a panel without Intropage counting them', function () {
 	expect(function_exists('get_panel_lines_count'))->toBeFalse()
