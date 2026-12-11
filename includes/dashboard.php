@@ -736,16 +736,177 @@ function flowview_dashboard_admin_link(string $text, string $url): string {
 	return '<a class="linkEditMain" href="' . html_escape($url) . '">' . html_escape($text) . '</a>';
 }
 
+/* ---- fitting a card into a number of lines, for an Intropage panel ---- */
+
+/**
+ * A part of a card body of a set height, see flowview_dashboard_fit().
+ *
+ * @param string $html
+ * @param int    $lines The lines it takes
+ * @param int    $items What it counts for in "+N more" when it is left out
+ * @param int    $drop  0 when it is always shown, else the higher the sooner it is left out
+ *
+ * @return array<string, mixed>
+ */
+function flowview_dashboard_part(string $html, int $lines, int $items = 1, int $drop = 0): array {
+	return ['html' => $html, 'lines' => $lines, 'items' => $items, 'drop' => $drop];
+}
+
+/**
+ * A part of a card body that lists rows, a line each, under a heading of
+ * $head lines, see flowview_dashboard_fit().
+ *
+ * @param array<mixed> $rows
+ * @param callable     $render Renders the rows given
+ * @param int          $head
+ * @param int          $drop   0 when it is always shown, else the higher the sooner it is left out
+ *
+ * @return array<string, mixed>
+ */
+function flowview_dashboard_rows_part(array $rows, callable $render, int $head = 0, int $drop = 0): array {
+	return ['rows' => $rows, 'render' => $render, 'head' => $head, 'drop' => $drop];
+}
+
+/**
+ * A table as a part of a card body: its header row, then a line a row.
+ *
+ * @param array<mixed> $headers See flowview_dashboard_table()
+ * @param array<mixed> $rows
+ * @param string       $empty
+ * @param int          $drop
+ *
+ * @return array<string, mixed>
+ */
+function flowview_dashboard_table_part(array $headers, array $rows, string $empty, int $drop = 0): array {
+	return flowview_dashboard_rows_part($rows, fn (array $shown) => flowview_dashboard_table($headers, $shown, $empty), 1, $drop);
+}
+
+/**
+ * The lines a grid of tiles takes, at the tiles a line of the budget.
+ *
+ * @param int                        $tiles
+ * @param array<string, int>|null    $fit
+ *
+ * @return int
+ */
+function flowview_dashboard_tile_lines(int $tiles, ?array $fit): int {
+	return (int) ceil($tiles / max(1, (int) ($fit['tiles'] ?? 2)));
+}
+
+/**
+ * About the lines a text takes in a narrow panel.
+ *
+ * @param string $html
+ *
+ * @return int
+ */
+function flowview_dashboard_text_lines(string $html): int {
+	return max(1, (int) ceil(strlen(trim(strip_tags($html))) / 60));
+}
+
+/**
+ * A muted "+N more" line, linking to the Dashboard.
+ *
+ * @param int $count
+ *
+ * @return string
+ */
+function flowview_dashboard_more(int $count): string {
+	global $config;
+
+	return '<p class="fvDashNote"><a class="linkEditMain" href="' . html_escape(($config['url_path'] ?? '/') . 'plugins/flowview/flowview.php?action=dashboard') . '">'
+		. __esc('+%s more', number_format($count), 'flowview') . '</a></p>';
+}
+
+/**
+ * Put a card body together from its parts, in order.  Without a budget every
+ * part is shown in full, as the Dashboard shows it.  With one, $fit['lines']
+ * lines and $fit['tiles'] tiles a line, the body takes no more lines than
+ * that: the parts that may be left out go first, highest 'drop' first, then
+ * each list shows at least one row and as many more as there is room for, in
+ * order.  When anything is left out, a "+N more" line, which counts towards
+ * the lines, tells how much.
+ *
+ * @param array<int, array<string, mixed>> $parts From flowview_dashboard_part() and flowview_dashboard_rows_part()
+ * @param array<string, int>|null          $fit
+ *
+ * @return string
+ */
+function flowview_dashboard_fit(array $parts, ?array $fit): string {
+	$html = '';
+
+	if ($fit === null) {
+		foreach ($parts as $part) {
+			$html .= isset($part['rows']) ? $part['render']($part['rows']) : $part['html'];
+		}
+
+		return $html;
+	}
+
+	$lines  = max(1, (int) $fit['lines']);
+	$hidden = (int) ($fit['hidden'] ?? 0);
+	$need   = 0;
+	$cut    = false;
+
+	while (true) {
+		$need = 0;
+		$full = 0;
+
+		foreach ($parts as $part) {
+			$size  = isset($part['rows']) ? cacti_sizeof($part['rows']) : 0;
+			$need += isset($part['rows']) ? $part['head'] + min($size, 1) : $part['lines'];
+			$full += isset($part['rows']) ? $part['head'] + $size : $part['lines'];
+		}
+
+		$cut  = $hidden > 0 || $full > $lines;
+		$drop = null;
+
+		foreach ($parts as $index => $part) {
+			if ($part['drop'] > 0 && ($drop === null || $part['drop'] > $parts[$drop]['drop'])) {
+				$drop = $index;
+			}
+		}
+
+		if ($need + ($cut ? 1 : 0) <= $lines || $drop === null) {
+			break;
+		}
+
+		$hidden += isset($parts[$drop]['rows']) ? cacti_sizeof($parts[$drop]['rows']) : $parts[$drop]['items'];
+
+		unset($parts[$drop]);
+	}
+
+	$room = $lines - $need - ($cut ? 1 : 0);
+
+	foreach ($parts as $part) {
+		if (!isset($part['rows'])) {
+			$html .= $part['html'];
+
+			continue;
+		}
+
+		$size   = cacti_sizeof($part['rows']);
+		$extra  = max(0, min($size - min($size, 1), $room));
+		$shown  = min($size, 1) + $extra;
+		$room  -= $extra;
+		$hidden += $size - $shown;
+		$html  .= $part['render'](array_slice($part['rows'], 0, $shown, true));
+	}
+
+	return $hidden > 0 ? $html . flowview_dashboard_more($hidden) : $html;
+}
+
 /* ---- cards ---- */
 
 /**
  * The Collection / Listeners card.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_listeners(bool $expanded): array {
+function flowview_dashboard_card_listeners(bool $expanded, ?array $fit = null): array {
 	$listeners = flowview_dashboard_listeners();
 
 	if ($listeners === null) {
@@ -755,18 +916,19 @@ function flowview_dashboard_card_listeners(bool $expanded): array {
 	$now  = time();
 	$rows = flowview_dashboard_listener_rows($listeners, flowview_dashboard_streams() ?? [], flowview_dashboard_collectors(), $now);
 
-	return ['state' => flowview_dashboard_worst(array_column($rows, 'severity')), 'body' => flowview_dashboard_listeners_html($rows, $now)];
+	return ['state' => flowview_dashboard_worst(array_column($rows, 'severity')), 'body' => flowview_dashboard_listeners_html($rows, $now, $fit)];
 }
 
 /**
  * The body of the Collection / Listeners card.
  *
- * @param array<mixed> $rows From flowview_dashboard_listener_rows()
- * @param int   $now
+ * @param array<mixed>            $rows From flowview_dashboard_listener_rows()
+ * @param int                     $now
+ * @param array<string, int>|null $fit  The lines to fit in, see flowview_dashboard_fit()
  *
  * @return string
  */
-function flowview_dashboard_listeners_html(array $rows, int $now): string {
+function flowview_dashboard_listeners_html(array $rows, int $now, ?array $fit = null): string {
 	$status = [
 		'up'   => __('Receiving', 'flowview'),
 		'warn' => __('Degraded', 'flowview'),
@@ -794,26 +956,30 @@ function flowview_dashboard_listeners_html(array $rows, int $now): string {
 		];
 	}
 
-	return flowview_dashboard_tiles([
-		['value' => cacti_sizeof($enabled) . ' / ' . cacti_sizeof($rows), 'label' => __('Listeners Enabled', 'flowview')],
-		['value' => cacti_sizeof(array_filter($enabled, fn ($row) => $row['running'])), 'label' => __('Collectors Running', 'flowview'), 'severity' => cacti_sizeof(array_filter($enabled, fn ($row) => !$row['running'])) ? 'warn' : 'up'],
-		['value' => flowview_dashboard_num(array_sum(array_column($rows, 'exporters'))), 'label' => __('Exporters', 'flowview')],
-		['value' => flowview_dashboard_rate(array_sum(array_column($rows, 'rps'))), 'label' => __('Records/s', 'flowview')],
-	]) . flowview_dashboard_table(
-		[__('Listener', 'flowview'), __('Status', 'flowview'), __('Protocol/Port', 'flowview'), __('Collector', 'flowview'), '>' . __('Exporters', 'flowview'), '>' . __('Last Data', 'flowview'), '>' . __('Records/s', 'flowview'), '>' . __('Packets/s', 'flowview'), '>' . __('Decode Errors', 'flowview'), '>' . __('Unknown Templates', 'flowview')],
-		$table,
-		__('No Listeners are defined yet.', 'flowview')
-	);
+	return flowview_dashboard_fit([
+		flowview_dashboard_part(flowview_dashboard_tiles([
+			['value' => cacti_sizeof($enabled) . ' / ' . cacti_sizeof($rows), 'label' => __('Listeners Enabled', 'flowview')],
+			['value' => cacti_sizeof(array_filter($enabled, fn ($row) => $row['running'])), 'label' => __('Collectors Running', 'flowview'), 'severity' => cacti_sizeof(array_filter($enabled, fn ($row) => !$row['running'])) ? 'warn' : 'up'],
+			['value' => flowview_dashboard_num(array_sum(array_column($rows, 'exporters'))), 'label' => __('Exporters', 'flowview')],
+			['value' => flowview_dashboard_rate(array_sum(array_column($rows, 'rps'))), 'label' => __('Records/s', 'flowview')],
+		]), flowview_dashboard_tile_lines(4, $fit), 4, 1),
+		flowview_dashboard_table_part(
+			[__('Listener', 'flowview'), __('Status', 'flowview'), __('Protocol/Port', 'flowview'), __('Collector', 'flowview'), '>' . __('Exporters', 'flowview'), '>' . __('Last Data', 'flowview'), '>' . __('Records/s', 'flowview'), '>' . __('Packets/s', 'flowview'), '>' . __('Decode Errors', 'flowview'), '>' . __('Unknown Templates', 'flowview')],
+			$table,
+			__('No Listeners are defined yet.', 'flowview')
+		),
+	], $fit);
 }
 
 /**
  * The Exporters card: every stream with its rates.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_streams(bool $expanded): array {
+function flowview_dashboard_card_streams(bool $expanded, ?array $fit = null): array {
 	$streams = flowview_dashboard_streams();
 
 	if ($streams === null) {
@@ -861,11 +1027,11 @@ function flowview_dashboard_card_streams(bool $expanded): array {
 
 	return [
 		'state' => flowview_dashboard_worst($sevs),
-		'body'  => flowview_dashboard_table(
+		'body'  => flowview_dashboard_fit([flowview_dashboard_table_part(
 			[__('Exporter', 'flowview'), __('Listener', 'flowview'), __('Version', 'flowview'), __('Status', 'flowview'), '>' . __('Records/s', 'flowview'), '>' . __('Packets/s', 'flowview'), '>' . __('Bytes/s', 'flowview'), '>' . __('Decode Errors', 'flowview'), '>' . __('Unknown Templates', 'flowview'), '>' . __('Last Seen', 'flowview')],
 			$rows,
 			__('No Exporters have sent flows yet.', 'flowview')
-		),
+		)], $fit),
 	];
 }
 
@@ -917,11 +1083,12 @@ function flowview_dashboard_partition_series(array $tables, bool $hourly, int $n
  * The Data Rates card: the rates of every exporter together, and the flows
  * stored per hour (or day).
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_rates(bool $expanded): array {
+function flowview_dashboard_card_rates(bool $expanded, ?array $fit = null): array {
 	$streams = flowview_dashboard_streams();
 	$tables  = flowview_dashboard_tables();
 
@@ -946,22 +1113,23 @@ function flowview_dashboard_card_rates(bool $expanded): array {
 
 	$hourly = flowview_dashboard_hourly();
 	$label  = $hourly ? __('Flows stored per hour, last 24 hours (estimated)', 'flowview') : __('Flows stored per day, last 7 days (estimated)', 'flowview');
-	$html   = '';
 
 	if ($stats) {
-		$html .= flowview_dashboard_tiles([
+		$summary = flowview_dashboard_part(flowview_dashboard_tiles([
 			['value' => flowview_dashboard_rate($totals['rps']), 'label' => __('Flows/s', 'flowview')],
 			['value' => flowview_dashboard_rate($totals['pps']), 'label' => __('Packets/s', 'flowview')],
 			['value' => flowview_dashboard_bytes($totals['bps']) . '/s', 'label' => __('Bytes/s', 'flowview')],
 			['value' => $active, 'label' => __('Active Exporters', 'flowview')],
-		]);
+		]), flowview_dashboard_tile_lines(4, $fit), 4, 1);
 	} else {
-		$html .= flowview_dashboard_empty(__('The collector statistics are not available until the FlowView upgrade has added them.', 'flowview'));
+		$empty   = flowview_dashboard_empty(__('The collector statistics are not available until the FlowView upgrade has added them.', 'flowview'));
+		$summary = flowview_dashboard_part($empty, flowview_dashboard_text_lines($empty), 1, 1);
 	}
 
-	$html .= flowview_dashboard_cols(flowview_dashboard_partition_series($tables, $hourly, $now), $label) . '<span class="ccBarLabel">' . html_escape($label) . '</span>';
+	// the chart and its caption take three lines
+	$chart = flowview_dashboard_part(flowview_dashboard_cols(flowview_dashboard_partition_series($tables, $hourly, $now), $label) . '<span class="ccBarLabel">' . html_escape($label) . '</span>', 3, 1, 2);
 
-	return ['state' => 'none', 'body' => $html];
+	return ['state' => 'none', 'body' => flowview_dashboard_fit([$summary, $chart], $fit)];
 }
 
 /**
@@ -1180,11 +1348,12 @@ function flowview_dashboard_log_cached(): ?array {
  * the FlowView problems of the last day the Cacti log tells of, newest first.
  * A gap found before the times were kept is listed by when it ended.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_events(bool $expanded): array {
+function flowview_dashboard_card_events(bool $expanded, ?array $fit = null): array {
 	$now    = time();
 	$events = [];
 	$notes  = '';
@@ -1240,22 +1409,26 @@ function flowview_dashboard_card_events(bool $expanded): array {
 
 	return [
 		'state' => cacti_sizeof($events) ? flowview_dashboard_worst(array_column($events, 'severity')) : 'up',
-		'body'  => flowview_dashboard_table(
-			[__('Severity', 'flowview'), __('Source', 'flowview'), __('Event', 'flowview'), '>' . __('Discovered', 'flowview'), '>' . __('Last Seen', 'flowview'), '>' . __('Count', 'flowview')],
-			$rows,
-			__('No FlowView events in the last day.', 'flowview')
-		) . $notes,
+		'body'  => flowview_dashboard_fit([
+			flowview_dashboard_table_part(
+				[__('Severity', 'flowview'), __('Source', 'flowview'), __('Event', 'flowview'), '>' . __('Discovered', 'flowview'), '>' . __('Last Seen', 'flowview'), '>' . __('Count', 'flowview')],
+				$rows,
+				__('No FlowView events in the last day.', 'flowview')
+			),
+			flowview_dashboard_part($notes, $notes === '' ? 0 : flowview_dashboard_text_lines($notes), $notes === '' ? 0 : 1, 1),
+		], $fit),
 	];
 }
 
 /**
  * The Raw Partitions card.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_partitions(bool $expanded): array {
+function flowview_dashboard_card_partitions(bool $expanded, ?array $fit = null): array {
 	$tables = flowview_dashboard_tables();
 
 	if ($tables === null) {
@@ -1293,16 +1466,20 @@ function flowview_dashboard_card_partitions(bool $expanded): array {
 		$rows[] = [html_escape($partition['name']), flowview_dashboard_num($partition['rows']), html_escape(flowview_dashboard_bytes($partition['size']))];
 	}
 
-	$html = flowview_dashboard_tiles([
-		['value' => flowview_dashboard_num(cacti_sizeof($partitions)), 'label' => __('Partitions', 'flowview')],
-		['value' => flowview_dashboard_bytes(array_sum(array_column($partitions, 'size'))), 'label' => __('Data and Index', 'flowview')],
-		['value' => flowview_dashboard_num(array_sum(array_column($partitions, 'rows'))), 'label' => __('Rows (estimated)', 'flowview')],
-	]) . flowview_dashboard_kv([
-		__('Oldest', 'flowview')       => html_escape($oldest['name'] . ' (' . date('Y-m-d H:i', $start) . ')'),
-		__('Newest', 'flowview')       => html_escape($newest['name']),
-		__('Retention', 'flowview')    => html_escape(__('%d Days', $retention, 'flowview')),
-		__('Partitioning', 'flowview') => html_escape($hourly ? __('Hourly', 'flowview') : __('Daily', 'flowview')),
-	]) . flowview_dashboard_table([__('Largest Partitions', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, '');
+	$parts = [
+		flowview_dashboard_part(flowview_dashboard_tiles([
+			['value' => flowview_dashboard_num(cacti_sizeof($partitions)), 'label' => __('Partitions', 'flowview')],
+			['value' => flowview_dashboard_bytes(array_sum(array_column($partitions, 'size'))), 'label' => __('Data and Index', 'flowview')],
+			['value' => flowview_dashboard_num(array_sum(array_column($partitions, 'rows'))), 'label' => __('Rows (estimated)', 'flowview')],
+		]), flowview_dashboard_tile_lines(3, $fit), 3, 2),
+		flowview_dashboard_rows_part([
+			__('Oldest', 'flowview')       => html_escape($oldest['name'] . ' (' . date('Y-m-d H:i', $start) . ')'),
+			__('Newest', 'flowview')       => html_escape($newest['name']),
+			__('Retention', 'flowview')    => html_escape(__('%d Days', $retention, 'flowview')),
+			__('Partitioning', 'flowview') => html_escape($hourly ? __('Hourly', 'flowview') : __('Daily', 'flowview')),
+		], fn (array $pairs) => flowview_dashboard_kv($pairs)),
+		flowview_dashboard_table_part([__('Largest Partitions', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, '', 3),
+	];
 
 	if (cacti_sizeof($gaps)) {
 		$gap_rows = [];
@@ -1311,10 +1488,10 @@ function flowview_dashboard_card_partitions(bool $expanded): array {
 			$gap_rows[] = [html_escape(flowview_dashboard_gap_range($gap)), html_escape(flowview_data_gap_duration($gap)), flowview_dashboard_num(cacti_sizeof($gap['partitions']))];
 		}
 
-		$html .= flowview_dashboard_table([__('Gaps in the Flows', 'flowview'), '>' . __('Duration', 'flowview'), '>' . __('Empty Partitions', 'flowview')], $gap_rows, '');
+		$parts[] = flowview_dashboard_table_part([__('Gaps in the Flows', 'flowview'), '>' . __('Duration', 'flowview'), '>' . __('Empty Partitions', 'flowview')], $gap_rows, '', 1);
 	}
 
-	return ['state' => $state, 'body' => $html];
+	return ['state' => $state, 'body' => flowview_dashboard_fit($parts, $fit)];
 }
 
 /**
@@ -1363,11 +1540,12 @@ function flowview_dashboard_table_groups(array $tables): array {
 /**
  * The Table Sizes card.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_tables(bool $expanded): array {
+function flowview_dashboard_card_tables(bool $expanded, ?array $fit = null): array {
 	$tables = flowview_dashboard_tables();
 
 	if ($tables === null) {
@@ -1403,7 +1581,10 @@ function flowview_dashboard_card_tables(bool $expanded): array {
 
 	return [
 		'state' => 'none',
-		'body'  => flowview_dashboard_dist($dist) . flowview_dashboard_table([__('Largest Tables', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, __('There are no FlowView tables yet.', 'flowview')),
+		'body'  => flowview_dashboard_fit([
+			flowview_dashboard_part(flowview_dashboard_dist($dist), cacti_sizeof($dist), cacti_sizeof($dist)),
+			flowview_dashboard_table_part([__('Largest Tables', 'flowview'), '>' . __('Rows', 'flowview'), '>' . __('Size', 'flowview')], $rows, __('There are no FlowView tables yet.', 'flowview'), 1),
+		], $fit),
 	];
 }
 
@@ -1581,11 +1762,12 @@ function flowview_dashboard_disk_severity(float $used_percent): string {
 /**
  * The Database Storage card.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_storage(bool $expanded): array {
+function flowview_dashboard_card_storage(bool $expanded, ?array $fit = null): array {
 	$tables = flowview_dashboard_tables() ?? [];
 	$start  = microtime(true);
 	$disk   = flowview_dashboard_disk();
@@ -1623,7 +1805,10 @@ function flowview_dashboard_card_storage(bool $expanded): array {
 		$pairs[__('Data Directory', 'flowview')] = html_escape($disk['path']);
 	}
 
-	return ['state' => $state, 'body' => $html . flowview_dashboard_kv($pairs, 2)];
+	return ['state' => $state, 'body' => flowview_dashboard_fit([
+		flowview_dashboard_part($html, $disk['source'] === 'none' ? flowview_dashboard_text_lines($html) : 1, 1, 1),
+		flowview_dashboard_rows_part(array_chunk($pairs, 2, true), fn (array $lines) => flowview_dashboard_kv(array_merge(...array_values($lines)), 2)),
+	], $fit)];
 }
 
 /**
@@ -1683,11 +1868,12 @@ function flowview_dashboard_materialization(array $ids): array {
 /**
  * The Filters card.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_filters(bool $expanded): array {
+function flowview_dashboard_card_filters(bool $expanded, ?array $fit = null): array {
 	if (!flowview_dashboard_has_table('plugin_flowview_queries')) {
 		return flowview_dashboard_unavailable(__('Filter information', 'flowview'));
 	}
@@ -1763,7 +1949,10 @@ function flowview_dashboard_card_filters(bool $expanded): array {
 
 	$pairs[__('Manage', 'flowview')] = flowview_dashboard_admin_link(__('Filters', 'flowview'), 'flowview_filters.php');
 
-	return ['state' => $state, 'body' => flowview_dashboard_tiles($tiles) . flowview_dashboard_kv($pairs)];
+	return ['state' => $state, 'body' => flowview_dashboard_fit([
+		flowview_dashboard_part(flowview_dashboard_tiles($tiles), flowview_dashboard_tile_lines(cacti_sizeof($tiles), $fit), cacti_sizeof($tiles), 1),
+		flowview_dashboard_rows_part($pairs, fn (array $shown) => flowview_dashboard_kv($shown)),
+	], $fit)];
 }
 
 /**
@@ -1836,11 +2025,12 @@ function flowview_dashboard_template_rows(): int {
 /**
  * The Templates card: the templates each exporter sent, with their fields.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_templates(bool $expanded): array {
+function flowview_dashboard_card_templates(bool $expanded, ?array $fit = null): array {
 	if (!flowview_dashboard_has_table('plugin_flowview_device_templates')) {
 		return flowview_dashboard_unavailable(__('Template information', 'flowview'));
 	}
@@ -1865,6 +2055,7 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 		LIMIT ' . $limit);
 	$templates = is_array($templates) ? $templates : [];
 	$more      = '';
+	$unlisted  = 0;
 
 	flowview_dashboard_field_arrays();
 
@@ -1899,16 +2090,19 @@ function flowview_dashboard_card_templates(bool $expanded): array {
 			$sevs[] = 'warn';
 		}
 
+		$unlisted = max(0, (int) ($all['total'] ?? $limit) - cacti_sizeof($templates));
+
 		$more = '<p class="fvDashNote">' . __esc('Showing the first %s of %s templates.  The Templates tab of each Listener lists them all.', number_format($limit), number_format((int) ($all['total'] ?? $limit)), 'flowview') . '</p>';
 	}
 
 	return [
 		'state' => flowview_dashboard_worst($sevs),
-		'body'  => $more . flowview_dashboard_table(
+		// a panel says how many templates it leaves out in its "+N more" line instead
+		'body'  => ($fit === null ? $more : '') . flowview_dashboard_fit([flowview_dashboard_table_part(
 			[__('Exporter', 'flowview'), __('Type', 'flowview'), __('Supported', 'flowview'), __('Application', 'flowview'), '>' . __('Domain', 'flowview'), '>' . __('Template', 'flowview'), '>' . __('Fields', 'flowview'), '>' . __('Updated', 'flowview')],
 			$rows,
 			__('No templates have been received yet.', 'flowview')
-		),
+		)], $fit === null ? null : $fit + ['hidden' => $unlisted]),
 	];
 }
 
@@ -1950,11 +2144,12 @@ function flowview_dashboard_options_rows(array $sampling, array $interfaces): ar
 /**
  * The Exporter Options card.
  *
- * @param bool $expanded
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_card_options(bool $expanded): array {
+function flowview_dashboard_card_options(bool $expanded, ?array $fit = null): array {
 	$has_sampling   = flowview_dashboard_has_table('plugin_flowview_exporter_sampling');
 	$has_interfaces = flowview_dashboard_has_table('plugin_flowview_exporter_interfaces');
 
@@ -1991,7 +2186,7 @@ function flowview_dashboard_card_options(bool $expanded): array {
 
 	return [
 		'state' => 'none',
-		'body'  => flowview_dashboard_table([__('Exporter', 'flowview'), __('Sampling', 'flowview'), '>' . __('Interface Names', 'flowview'), '>' . __('Last Seen', 'flowview')], $rows, __('No exporter options have been learned yet.', 'flowview')),
+		'body'  => flowview_dashboard_fit([flowview_dashboard_table_part([__('Exporter', 'flowview'), __('Sampling', 'flowview'), '>' . __('Interface Names', 'flowview'), '>' . __('Last Seen', 'flowview')], $rows, __('No exporter options have been learned yet.', 'flowview'))], $fit),
 	];
 }
 
@@ -2073,17 +2268,18 @@ function flowview_dashboard_card_chrome(string $key, string $title, int $span, b
 /**
  * Work out a card: its severity and its body, without the chrome.
  *
- * @param string $key
- * @param bool   $expanded
+ * @param string                  $key
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit the body in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}|null null for an unknown key
  */
-function flowview_dashboard_card_body(string $key, bool $expanded = false): ?array {
+function flowview_dashboard_card_body(string $key, bool $expanded = false, ?array $fit = null): ?array {
 	if (!in_array($key, flowview_dashboard_available_cards(), true)) {
 		return null;
 	}
 
-	return call_user_func('flowview_dashboard_card_' . $key, $expanded);
+	return call_user_func('flowview_dashboard_card_' . $key, $expanded, $fit);
 }
 
 /**

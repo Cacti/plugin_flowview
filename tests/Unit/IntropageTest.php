@@ -92,7 +92,7 @@ it('defines one system panel per Dashboard card within the registration limits',
 	}
 });
 
-it('makes only the Listeners and Templates panels two columns wide, and keeps the card heights', function () {
+it('makes only the Listeners and Templates panels two columns wide, and every panel of the normal height', function () {
 	$widths = array_column(flowview_intropage_panels(), 'width', 'panel_id');
 	$panels = array_column(flowview_intropage_panels(), null, 'panel_id');
 
@@ -100,9 +100,7 @@ it('makes only the Listeners and Templates panels two columns wide, and keeps th
 		->and($widths['flowview_fleet_listeners'])->toBe('half-panel')
 		->and($widths['flowview_fleet_templates'])->toBe('half-panel')
 		->and($widths['flowview_fleet_events'])->toBe('quarter-panel')
-		->and($panels['flowview_fleet_events']['height'])->toBe('double')
-		->and($panels['flowview_fleet_rates']['height'])->toBe('normal')
-		->and($panels['flowview_fleet_partitions']['height'])->toBe('double');
+		->and(array_unique(array_column($panels, 'height')))->toBe(['normal']);
 });
 
 it('maps a panel id back to its card and rejects ids that are not FlowView cards', function () {
@@ -253,7 +251,9 @@ it('renders the Templates panel collapsed to fewer templates, then restores the 
 	$result = flowview_intropage_render('flowview_fleet_templates');
 
 	expect($result['alarm'])->toBe('yellow')
-		->and($result['data'])->toContain('Showing the first 25 of 900 templates.')
+		->and($result['data'])->not->toContain('Showing the first')
+		->and(substr_count($result['data'], '<tr class="even">') + substr_count($result['data'], '<tr class="odd">'))->toBe(3)
+		->and($result['data'])->toContain('+897 more')
 		->and($result['data'])->toContain('<div class="flowviewPanel">')
 		->and(substr_count($result['data'], '<link'))->toBe(1)
 		->and($result['data'])->not->toContain('ccCardHeader')
@@ -298,6 +298,114 @@ it('saves what it renders as the panel result', function () {
 		->and($GLOBALS['__test_saved_panels'][0]['panel']['alarm'])->toBe('grey')
 		->and($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toStartWith(flowview_intropage_css_link());
 });
+it('shows 5 lines a panel without Intropage counting them', function () {
+	expect(function_exists('get_panel_lines_count'))->toBeFalse()
+		->and(flowview_intropage_lines(['height' => 'double'], 3))->toBe(5);
+});
+
+it('counts the lines of a panel as Intropage does, by its height', function () {
+	if (!function_exists('get_panel_lines_count')) {
+		function get_panel_lines_count(string $height, int $user_id): int {
+			$GLOBALS['__test_lines_users'][] = $user_id;
+
+			return 7 * ($height === 'double' ? 2 : ($height === 'triple' ? 3 : 1));
+		}
+	}
+
+	$GLOBALS['__test_lines_users'] = [];
+
+	expect(flowview_intropage_lines([], 4))->toBe(7)
+		->and(flowview_intropage_lines(['height' => 'normal'], 4))->toBe(7)
+		->and(flowview_intropage_lines(['height' => 'double'], 4))->toBe(14)
+		->and(flowview_intropage_lines(['height' => 'triple'], 4))->toBe(21)
+		->and($GLOBALS['__test_lines_users'])->toBe([4, 4, 4, 4]);
+});
+
+/* the Table Sizes card of 12 tables, as flowview_dashboard_tables() keeps them */
+function fv_intropage_tables(): void {
+	$tables = [];
+
+	for ($i = 1; $i <= 12; $i++) {
+		$tables['plugin_flowview_t' . $i] = ['name' => 'plugin_flowview_t' . $i, 'engine' => 'InnoDB', 'rows' => $i, 'data_length' => $i * 1000, 'index_length' => 0, 'data_free' => 0];
+	}
+
+	$GLOBALS['flowview_dashboard_cache']['tables'] = $tables;
+	$GLOBALS['flowview_dashboard_cache']['names']  = array_fill_keys(array_keys($tables), true);
+}
+
+/* the data rows of the tables in some HTML */
+function fv_intropage_data_rows(string $html): int {
+	return substr_count($html, '<tr class="even">') + substr_count($html, '<tr class="odd">');
+}
+
+it('fits the Table Sizes card in the lines of a panel, with a "+N more" line, and leaves the Dashboard card whole', function () {
+	fv_intropage_tables();
+
+	$full = flowview_dashboard_card_tables(false)['body'];
+
+	// the 4 groups, then the header and 10 rows of the largest tables
+	expect(substr_count($full, 'ccDistRow'))->toBe(4)
+		->and(fv_intropage_data_rows($full))->toBe(10)
+		->and($full)->not->toContain('more</a>');
+
+	fv_intropage_tables();
+
+	// 5 lines: the 4 groups, and the largest tables left out for the "+10 more" line
+	$normal = flowview_dashboard_card_tables(false, ['lines' => 5, 'tiles' => 2])['body'];
+
+	expect(substr_count($normal, 'ccDistRow'))->toBe(4)
+		->and(fv_intropage_data_rows($normal))->toBe(0)
+		->and($normal)->toContain('+10 more')
+		->and($normal)->toContain('flowview.php?action=dashboard');
+
+	fv_intropage_tables();
+
+	// 10 lines: the 4 groups, the header, 4 rows and the "+6 more" line
+	$double = flowview_dashboard_card_tables(false, ['lines' => 10, 'tiles' => 2])['body'];
+
+	expect(substr_count($double, 'ccDistRow'))->toBe(4)
+		->and(fv_intropage_data_rows($double))->toBe(4)
+		->and($double)->toContain('+6 more');
+});
+
+it('fits the parts of a card body to its lines, leaving out the parts that may go first', function () {
+	$rows  = fn (int $count) => array_fill(0, $count, ['x']);
+	$table = fn (int $count, int $drop = 0) => flowview_dashboard_table_part(['H'], $rows($count), 'none', $drop);
+	$parts = [
+		flowview_dashboard_part('<i>tiles</i>', 2, 4, 1),
+		$table(8),
+		flowview_dashboard_part('<i>note</i>', 1, 1, 2),
+	];
+
+	$full = flowview_dashboard_fit($parts, null);
+
+	expect($full)->toBe('<i>tiles</i>' . flowview_dashboard_table(['H'], $rows(8), 'none') . '<i>note</i>');
+
+	// 5 lines: the note goes, the tiles stay, one row and the "+N more" line
+	$five = flowview_dashboard_fit($parts, ['lines' => 5]);
+
+	expect($five)->toContain('<i>tiles</i>')->not->toContain('<i>note</i>')
+		->and(fv_intropage_data_rows($five))->toBe(1)
+		->and($five)->toContain('+8 more');
+
+	// 3 lines: the tiles go too, still one row
+	$three = flowview_dashboard_fit($parts, ['lines' => 3]);
+
+	expect($three)->not->toContain('<i>tiles</i>')
+		->and(fv_intropage_data_rows($three))->toBe(1)
+		->and($three)->toContain('+12 more');
+
+	// everything fits: no line added
+	expect(flowview_dashboard_fit([$table(3)], ['lines' => 4]))->toBe(flowview_dashboard_table(['H'], $rows(3), 'none'))
+		// what is not even read counts too
+		->and(flowview_dashboard_fit([$table(3)], ['lines' => 5, 'hidden' => 20]))->toContain('+20 more')
+		// one row however few lines
+		->and(fv_intropage_data_rows(flowview_dashboard_fit([$table(3)], ['lines' => 1])))->toBe(1)
+		->and(flowview_dashboard_tile_lines(3, ['tiles' => 2]))->toBe(2)
+		->and(flowview_dashboard_tile_lines(4, ['tiles' => 4]))->toBe(1)
+		->and(flowview_dashboard_text_lines('<p>' . str_repeat('a', 61) . '</p>'))->toBe(2);
+});
+
 it('renders the cards as a viewer without the management links or the Cacti log', function () {
 	$GLOBALS['__test_realm_admin'] = true;
 

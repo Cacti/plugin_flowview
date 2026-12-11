@@ -107,8 +107,9 @@ function flowview_intropage_descriptions(): array {
 }
 
 /**
- * The Intropage panel definitions, one per Dashboard card.  A card that
- * clips with "show more" on the Dashboard is tall, so its panel is too.
+ * The Intropage panel definitions, one per Dashboard card.  Each is of the
+ * normal height, which a user can grow, and fits its card to it, see
+ * flowview_intropage_lines().
  *
  * @return array<int, array<string, mixed>>
  */
@@ -125,7 +126,7 @@ function flowview_intropage_panels(): array {
 			'class'        => 'flowview',
 			'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
 			'width'        => flowview_intropage_width($key),
-			'height'       => $meta['expandable'] ? 'double' : 'normal',
+			'height'       => 'normal',
 			'refresh'      => 300,
 			'trefresh'     => 0,
 			'include_file' => 'plugins/flowview/includes/intropage.php',
@@ -289,11 +290,12 @@ function flowview_intropage_fit(string $html): string {
  * Render a card for an Intropage panel: its body only, collapsed, as any
  * FlowView user may see it, listing fewer templates than the Dashboard.
  *
- * @param string $key
+ * @param string                  $key
+ * @param array<string, int>|null $fit  The lines to fit the body in, see flowview_dashboard_fit()
  *
  * @return array{state: string, body: string}|null null for an unknown key
  */
-function flowview_intropage_card(string $key): ?array {
+function flowview_intropage_card(string $key, ?array $fit = null): ?array {
 	flowview_dashboard_reset();
 
 	$rows = $GLOBALS['flowview_dashboard_template_rows'] ?? null;
@@ -302,7 +304,7 @@ function flowview_intropage_card(string $key): ?array {
 	$GLOBALS['flowview_dashboard_template_rows'] = FLOWVIEW_INTROPAGE_TEMPLATE_ROWS;
 
 	try {
-		return flowview_dashboard_card_body($key, false);
+		return flowview_dashboard_card_body($key, false, $fit);
 	} finally {
 		unset($GLOBALS['flowview_dashboard_embed']);
 
@@ -317,13 +319,14 @@ function flowview_intropage_card(string $key): ?array {
 }
 
 /**
- * The data and alarm of a panel, for its card.
+ * The data and alarm of a panel, for its card, fitted to the lines of the panel.
  *
  * @param string $panel_id
+ * @param int    $lines    See flowview_intropage_lines()
  *
  * @return array{data: string, alarm: string}
  */
-function flowview_intropage_render(string $panel_id): array {
+function flowview_intropage_render(string $panel_id, int $lines = 5): array {
 	$key = flowview_intropage_card_key($panel_id);
 
 	if ($key === '') {
@@ -331,7 +334,8 @@ function flowview_intropage_render(string $panel_id): array {
 	}
 
 	try {
-		$card = flowview_intropage_card($key);
+		// a two column panel shows four tiles a line, a one column panel two
+		$card = flowview_intropage_card($key, ['lines' => $lines, 'tiles' => flowview_intropage_width($key) === 'quarter-panel' ? 2 : 4]);
 	} catch (Throwable $e) {
 		cacti_log('WARNING: Unable to render the Intropage panel ' . $panel_id . ': ' . $e->getMessage(), false, 'FLOWVIEW');
 
@@ -346,6 +350,20 @@ function flowview_intropage_render(string $panel_id): array {
 }
 
 /**
+ * The lines a panel shows, as Intropage's own panels count them: the user's
+ * Number of Lines, 5 by default, twice that for a double height panel and
+ * three times for a triple one.
+ *
+ * @param array<string, mixed> $panel
+ * @param int                  $user_id
+ *
+ * @return int
+ */
+function flowview_intropage_lines(array $panel, int $user_id): int {
+	return function_exists('get_panel_lines_count') ? (int) get_panel_lines_count((string) ($panel['height'] ?? 'normal'), $user_id) : 5;
+}
+
+/**
  * Intropage update_func of every FlowView panel.
  *
  * @param array<string, mixed> $panel   The panel data row with its definition
@@ -357,7 +375,7 @@ function flowview_intropage_update(array $panel, int $user_id): void {
 	// the FlowView database may be a remote one
 	flowview_connect();
 
-	$result = flowview_intropage_render((string) ($panel['panel_id'] ?? ''));
+	$result = flowview_intropage_render((string) ($panel['panel_id'] ?? ''), flowview_intropage_lines($panel, $user_id));
 
 	$panel['data']  = $result['data'];
 	$panel['alarm'] = $result['alarm'];

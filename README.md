@@ -555,14 +555,26 @@ Intropage lays its panels out on three columns: a quarter-panel takes one, as
 every core panel does, and a half-panel two.  Only the wide tables of the
 Listeners and Templates panels take two columns.
 
+Every panel registers at the normal height, which a user can grow.  Like
+Intropage's own panels, each fits its content to the lines of its height: the
+user's Number of Lines setting (5 by default), twice that when double and three
+times when triple.  Every table, list, bar or label row takes a line, a row of
+tiles takes one (two tiles a line in a one column panel, four in a two column
+one) and the Data Rates chart three.  The tables show as many rows as fit, at
+least one, after the parts that matter less are left out (the notes, then the
+tiles, and the tables the Raw Partitions and Table Sizes cards can do without);
+whatever is left out is counted in a last "+N more" line linking to the FlowView
+Dashboard.  The Dashboard itself shows its cards whole, as before.
+
 The panels are system panels: the Intropage poller renders each every 5 minutes
 from the same card functions as the Dashboard, showing the card body collapsed
 and without its tools, and every user the panel is granted to in Intropage sees
 the same result.  So that result shows only what any FlowView user may see, the
 panels leave out the links to the management pages and the Cacti log events of
-the Events card, which lists the gaps in the flows.  The Templates panel lists
-the first 25 templates, and a card too large for Intropage to keep (60,000
-bytes) shows a notice pointing to the Dashboard instead.  The panel alarm
+the Events card, which lists the gaps in the flows.  The Templates panel reads
+the first 25 templates, and counts the rest in its "+N more" line, and a card
+too large for Intropage to keep (60,000 bytes) shows a notice pointing to the
+Dashboard instead.  The panel alarm
 follows the card: down is red, degraded is yellow, up is green and the rest grey.
 
 Intropage loads only the shared card stylesheet, so each panel starts with a
