@@ -582,10 +582,12 @@ FlowView's own pages show every NetFlow User the same flows, so the panels do
 too.  As the poller renders them without the user's session, the panels leave
 out the links to the management pages and the Cacti log events of the Events
 card, which lists the gaps in the flows.  Earlier builds of this integration
-registered the panels as system panels, one result for everyone; when the sync
-registers such a panel again as a user panel, it removes that shared result and
-the dashboard places that showed it, so users add the panel to their dashboards
-again.  The Templates panel reads
+registered the panels as system panels, one result for everyone.  When the sync
+registers such a panel again as a user panel, it gives each user who placed it
+on a dashboard a row of their own (or keeps the one they have), moves their
+placements to it keeping their place and height, and removes the shared result
+and what Intropage cached of it; the next poller run fills each user's row
+through the realm check.  The Templates panel reads
 the first 25 templates, and counts the rest in its "+N more" line, and a card
 too large for Intropage to keep (60,000 bytes) shows a notice pointing to the
 Dashboard instead.  The panel alarm

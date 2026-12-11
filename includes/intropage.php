@@ -189,15 +189,16 @@ function flowview_intropage_sync(bool $force = false): void {
 	$ok = true;
 
 	foreach ($panels as $panel) {
-		if (isset($registered[$panel['panel_id']]['level']) && (int) $registered[$panel['panel_id']]['level'] !== (int) $panel['level']) {
-			flowview_intropage_drop_shared($panel['panel_id']);
-		}
-
 		if (isset($registered[$panel['panel_id']]['enabled'])) {
 			$panel['enabled'] = !empty($registered[$panel['panel_id']]['enabled']);
 		}
 
 		$result = intropage_register_panel($panel);
+
+		// Intropage keeps the shared user 0 result of a former system panel, which would go on showing it to everyone
+		if ($result === true && (int) ($registered[$panel['panel_id']]['level'] ?? 1) === 0 && (int) $panel['level'] !== 0) {
+			flowview_intropage_migrate_system_rows($panel['panel_id']);
+		}
 
 		if ($result !== true) {
 			$ok = false;
@@ -212,34 +213,89 @@ function flowview_intropage_sync(bool $force = false): void {
 }
 
 /**
- * Forget what Intropage kept of a panel under user 0, the one result every
- * user saw while it was a system panel, and the dashboard places that showed
- * it, so that result is not shown again now each user's own is rendered.
- * Intropage keeps the rows when a registration changes its level.
+ * Move a former system panel to results of each user.  Its shared user 0
+ * row would go on showing every viewer the render made without the realm
+ * check, but users' dashboards place the panel by that row's id.  So each
+ * user who placed it gets a row of their own (or keeps the one they have),
+ * due at once so the next poller run fills it through the realm check, their
+ * placements move to it keeping their place and height, and the shared row
+ * goes, with what Intropage cached of its renders.  Running it again finds no
+ * shared row and does nothing.
  *
  * @param string $panel_id
  *
  * @return void
  */
-function flowview_intropage_drop_shared(string $panel_id): void {
-	$ids = db_fetch_assoc_prepared('SELECT id
+function flowview_intropage_migrate_system_rows(string $panel_id): void {
+	if (!db_table_exists('plugin_intropage_panel_data') || !db_table_exists('plugin_intropage_panel_dashboard')) {
+		return;
+	}
+
+	$height = db_column_exists('plugin_intropage_panel_data', 'height') ? ', height' : '';
+	$cache  = db_table_exists('plugin_intropage_panel_render_cache');
+
+	$shared = db_fetch_assoc_prepared('SELECT id, priority, refresh_interval, trend_interval' . $height . '
 		FROM plugin_intropage_panel_data
 		WHERE panel_id = ?
 		AND user_id = 0',
 		[$panel_id]);
 
-	foreach (array_column(is_array($ids) ? $ids : [], 'id') as $id) {
+	$own = db_fetch_assoc_prepared('SELECT id, user_id
+		FROM plugin_intropage_panel_data
+		WHERE panel_id = ?
+		AND user_id > 0',
+		[$panel_id]);
+
+	$own = array_column(is_array($own) ? $own : [], 'id', 'user_id');
+
+	foreach (is_array($shared) ? $shared : [] as $row) {
+		$users = db_fetch_assoc_prepared('SELECT DISTINCT user_id
+			FROM plugin_intropage_panel_dashboard
+			WHERE panel_id = ?
+			AND user_id > 0',
+			[$row['id']]);
+
+		foreach (is_array($users) ? $users : [] as $user) {
+			$user_id = (int) $user['user_id'];
+
+			if (!isset($own[$user_id])) {
+				$params = array_merge(
+					[$panel_id, $user_id, '', $row['priority'], 'grey', $row['refresh_interval'], $row['trend_interval']],
+					$height !== '' ? [$row['height']] : [],
+					[(int) $row['refresh_interval'] + 1]
+				);
+
+				db_execute_prepared('INSERT INTO plugin_intropage_panel_data
+					(panel_id, user_id, data, priority, alarm, refresh_interval, trend_interval' . $height . ', last_update)
+					VALUES (?, ?, ?, ?, ?, ?, ?' . ($height !== '' ? ', ?' : '') . ', DATE_SUB(NOW(), INTERVAL ? SECOND))',
+					$params);
+
+				$own[$user_id] = (int) db_fetch_insert_id();
+			}
+
+			// IGNORE: the user may already place their own row on that dashboard
+			db_execute_prepared('UPDATE IGNORE plugin_intropage_panel_dashboard
+				SET panel_id = ?
+				WHERE panel_id = ?
+				AND user_id = ?',
+				[$own[$user_id], $row['id'], $user_id]);
+		}
+
 		db_execute_prepared('DELETE FROM plugin_intropage_panel_dashboard
 			WHERE panel_id = ?',
-			[$id]);
+			[$row['id']]);
+
+		if ($cache) {
+			db_execute_prepared('DELETE FROM plugin_intropage_panel_render_cache
+				WHERE panel_data_id = ?',
+				[$row['id']]);
+		}
+
+		db_execute_prepared('DELETE FROM plugin_intropage_panel_data
+			WHERE id = ?',
+			[$row['id']]);
 	}
-
-	db_execute_prepared('DELETE FROM plugin_intropage_panel_data
-		WHERE panel_id = ?
-		AND user_id = 0',
-		[$panel_id]);
 }
-
 /**
  * Remove the panels from Intropage, and forget they were registered.
  *

@@ -20,6 +20,12 @@ if (!function_exists('save_panel_result')) {
 	}
 }
 
+if (!function_exists('db_fetch_insert_id')) {
+	function db_fetch_insert_id($db_conn = false) {
+		return plugin_test_db_result('db_fetch_insert_id', 0);
+	}
+}
+
 if (!function_exists('intropage_register_panel')) {
 	function intropage_register_panel(array $panel) {
 		$GLOBALS['__test_intropage']['registered'][] = $panel['panel_id'];
@@ -387,32 +393,83 @@ it('says so in a grey panel when the FlowView database can not be reached', func
 		->and($panel['data'])->toContain('can not be reached');
 });
 
-it('forgets the shared result of a panel that was a system panel when it registers it as a user panel', function () {
+/* the params of each call of a database function whose SQL holds some text */
+function fv_intropage_params(string $fn, string $like): array {
+	return array_column(plugin_test_db_calls($fn, $like), 'params');
+}
+
+/* the shared user 0 row of a former system panel, placed by users 5 and 7, of whom 7 already has a row of their own */
+function fv_intropage_queue_shared(): void {
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 31, 'priority' => 40, 'refresh_interval' => 300, 'trend_interval' => 3600, 'height' => 'double']]);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 50, 'user_id' => 7]]);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['user_id' => 5], ['user_id' => 7]]);
+	plugin_test_queue_db_result('db_fetch_insert_id', 61);
+}
+
+it('moves the dashboard places of a former system panel to rows of each user, then drops the shared row', function () {
 	$ids = array_column(flowview_intropage_panels(), 'panel_id');
 
-	$GLOBALS['__test_intropage']['existing'] = [$ids[0]];
-	$GLOBALS['__test_intropage']['level']    = 0;
+	$GLOBALS['__test_intropage']['existing']                      = [$ids[0]];
+	$GLOBALS['__test_intropage']['level']                         = 0;
+	$GLOBALS['__test_columns']['plugin_intropage_panel_data']['height'] = true;
 
-	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['id' => 31], ['id' => 32]]);
+	fv_intropage_queue_shared();
 
 	flowview_intropage_sync(true);
 
-	$placements = plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_dashboard');
-	$data       = plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_data');
+	// user 5 gets a row of their own, due at once, at the height of the shared one; user 7 keeps theirs
+	$inserts = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_intropage_panel_data');
 
-	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM plugin_intropage_panel_data')[0]['params'])->toBe([$ids[0]])
-		->and(array_column($placements, 'params'))->toBe([[31], [32]])
-		->and(array_column($data, 'params'))->toBe([[$ids[0]]])
-		->and($data[0]['sql'])->toContain('AND user_id = 0')
+	expect($inserts)->toHaveCount(1)
+		->and($inserts[0]['sql'])->toContain('trend_interval, height, last_update')
+		->and($inserts[0]['params'])->toBe([$ids[0], 5, '', 40, 'grey', 300, 3600, 'double', 301])
+		// only the panel id of each place changes, so its dashboard, position and height stay
+		->and(fv_intropage_params('db_execute_prepared', 'UPDATE IGNORE plugin_intropage_panel_dashboard'))->toBe([[61, 31, 5], [50, 31, 7]])
+		->and(fv_intropage_params('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_dashboard'))->toBe([[31]])
+		->and(fv_intropage_params('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_render_cache'))->toBe([[31]])
+		->and(fv_intropage_params('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_data'))->toBe([[31]])
 		->and($GLOBALS['__test_intropage']['registered'])->toBe($ids);
 
-	// once it is a user panel, registering it again leaves its results alone
+	// run again, once it is a user panel: nothing more to move
 	$GLOBALS['__test_db_calls']           = [];
 	$GLOBALS['__test_intropage']['level'] = 1;
 
 	flowview_intropage_sync(true);
 
-	expect(plugin_test_db_calls('db_execute_prepared', 'plugin_intropage_panel_data'))->toBe([]);
+	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'plugin_intropage_panel_data'))->toBe([])
+		->and(plugin_test_db_calls('db_execute_prepared', 'plugin_intropage_panel'))->toBe([]);
+
+	// and with no shared row left, moving it again changes nothing
+	$GLOBALS['__test_db_calls'] = [];
+
+	flowview_intropage_migrate_system_rows($ids[0]);
+
+	expect(plugin_test_db_calls('db_execute_prepared', 'plugin_intropage_panel'))->toBe([]);
+});
+
+it('moves the places of a former system panel on an Intropage without its height column or render cache', function () {
+	$GLOBALS['__test_tables']['plugin_intropage_panel_render_cache'] = false;
+
+	fv_intropage_queue_shared();
+
+	flowview_intropage_migrate_system_rows('flowview_fleet_events');
+
+	$inserts = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_intropage_panel_data');
+
+	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'SELECT id, priority')[0]['sql'])->not->toContain('height')
+		->and($inserts[0]['sql'])->toContain('trend_interval, last_update')
+		->and($inserts[0]['params'])->toBe(['flowview_fleet_events', 5, '', 40, 'grey', 300, 3600, 301])
+		->and(plugin_test_db_calls('db_execute_prepared', 'plugin_intropage_panel_render_cache'))->toBe([])
+		->and(fv_intropage_params('db_execute_prepared', 'DELETE FROM plugin_intropage_panel_data'))->toBe([[31]]);
+});
+
+it('leaves the panel rows alone on an Intropage without the dashboard tables', function () {
+	$GLOBALS['__test_tables']['plugin_intropage_panel_dashboard'] = false;
+
+	flowview_intropage_migrate_system_rows('flowview_fleet_events');
+
+	expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'plugin_intropage'))->toBe([])
+		->and(plugin_test_db_calls('db_execute_prepared', 'plugin_intropage'))->toBe([]);
 });
 it('shows 5 lines a panel without Intropage counting them', function () {
 	expect(function_exists('get_panel_lines_count'))->toBeFalse()
