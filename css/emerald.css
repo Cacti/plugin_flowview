@@ -1,0 +1,69 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2025 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/* Billboard (.bb) chart styling is intentionally omitted here and is now
+ * provided by the active Cacti theme's main.css, which carries the required
+ * .bb rules (including on the AJAX overload path). Plugins should not ship
+ * their own billboard stylesheet. */
+
+/*
+ * FlowView Dashboard for the Emerald theme, see css/dashboard.css: cards on
+ * this theme's panel surface under its header, with light text, and the
+ * translucent emerald and accent status pills of its device status.  The
+ * fallbacks are the theme's defaults.
+ */
+.flowviewDash,
+#flowview_dashboard_dialog,
+.fvPills {
+	--cc-card: var(--dp-panel, #0e1c14);
+	--cc-text: var(--dp-text, #b8c9be);
+	--cc-border: var(--dp-border, #1d3324);
+	--cc-header-bg: var(--dp-header, #050b07);
+	--cc-header-image: none;
+	--cc-header-fg: var(--dp-text, #b8c9be);
+	--fv-toolbar-fg: var(--dp-text-muted, #74897c);
+	--fv-muted: var(--dp-text-muted, #74897c);
+	--fv-tile-border: var(--dp-border-strong, #2a4733);
+	--fv-track: var(--dp-elevated, #172b20);
+	--fv-pill-radius: 10px;
+	--fv-up-bg: rgba(111, 224, 95, 0.15);
+	--fv-up-border: rgba(111, 224, 95, 0.55);
+	--fv-up-fg: #8fe878;
+	--fv-up-solid: var(--dp-accent, #6fe05f);
+	--fv-up-wash: rgba(111, 224, 95, 0.16);
+	--fv-warn-bg: rgba(255, 143, 30, 0.15);
+	--fv-warn-border: rgba(255, 143, 30, 0.55);
+	--fv-warn-fg: #ffab52;
+	--fv-warn-solid: #ff8f1e;
+	--fv-warn-wash: rgba(255, 143, 30, 0.16);
+	--fv-down-bg: rgba(255, 64, 64, 0.15);
+	--fv-down-border: rgba(255, 64, 64, 0.55);
+	--fv-down-fg: #ff6b6b;
+	--fv-down-solid: #ff4040;
+	--fv-down-wash: rgba(255, 64, 64, 0.18);
+	--fv-none-bg: rgba(161, 161, 161, 0.12);
+	--fv-none-border: rgba(161, 161, 161, 0.45);
+	--fv-none-fg: #b8b8b8;
+	--fv-none-solid: #2d4a36;
+	--fv-none-wash: transparent;
+}
