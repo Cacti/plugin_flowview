@@ -507,7 +507,7 @@ The Dashboard follows the Cacti theme.  `css/dashboard.css` draws the status
 pills, tiles, bars and title bar washes of the cards from variables that the
 theme's own stylesheet, `css/<theme>.css`, sets from the theme's title bar,
 surfaces, text and device status pills, for every theme Cacti publishes
-(cacti, dark, deepness, midwinter, modern, paper-plane, paw, raspberry and
+(cacti, dark, deepness, emerald, midwinter, modern, paper-plane, paw, raspberry and
 sunrise).  A theme without one of its own keeps the light card defaults.
 
 The collector counts the packets, bytes, records, decode errors and data sets

@@ -2,6 +2,7 @@
 
 --- 5.1 ---
 
+* feature: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
 * security: Add a version-safe CSP nonce (`plugin_flowview_csp_nonce()`) to every inline `<script>` tag so pages stay compatible with Cacti's Content-Security-Policy nonce enforcement, while falling back cleanly on older Cacti releases that lack the `CactiSecureHeaders` class
 * security: Call the FlowView Query Service only at an http or https URL without credentials, and do not follow redirects, so its token is not sent elsewhere
 * security: Escape Filter, Schedule, Listener and exporter names where they are shown, so a name, or the reverse DNS name of an exporter, can not run script in another user's browser

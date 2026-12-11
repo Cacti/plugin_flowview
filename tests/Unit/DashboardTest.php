@@ -1312,5 +1312,5 @@ describe('the Dashboard following the Cacti theme', function () {
 		foreach (['--cc-card', '--cc-text', '--cc-border', '--cc-header-bg', '--cc-header-fg', '--fv-up-fg', '--fv-warn-fg', '--fv-down-fg', '--fv-none-fg', '--fv-up-wash', '--fv-warn-wash', '--fv-down-wash'] as $variable) {
 			expect($css)->toContain($variable . ':');
 		}
-	})->with(['cacti', 'dark', 'deepness', 'midwinter', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']);
+	})->with(['cacti', 'dark', 'deepness', 'emerald', 'midwinter', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']);
 });
