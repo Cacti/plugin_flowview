@@ -27,9 +27,12 @@
  * as an Intropage panel through Intropage's registration API, when Intropage
  * is installed.  The panels are system panels: the Intropage poller renders
  * each once, for every user it is granted to, from the same card functions
- * the Dashboard uses, without the card chrome.
+ * the Dashboard uses, without the card chrome.  Intropage loads only the
+ * shared card stylesheet, so each panel links css/intropage.css, which styles
+ * the FlowView tables and notes inside .flowviewPanel and nothing else.
  */
 
+require_once(dirname(__DIR__) . '/setup.php');
 require_once(__DIR__ . '/dashboard.php');
 
 /* the most panel HTML Intropage can keep, as its data column is a TEXT */
@@ -149,13 +152,9 @@ function flowview_intropage_panels(): array {
  * @return string
  */
 function flowview_intropage_version(): string {
-	if (!function_exists('plugin_flowview_version')) {
-		return '';
-	}
-
 	$info = plugin_flowview_version();
 
-	return is_array($info) ? (string) ($info['version'] ?? '') : '';
+	return (string) ($info['version'] ?? '');
 }
 
 /**
@@ -169,15 +168,13 @@ function flowview_intropage_version(): string {
  * @return void
  */
 function flowview_intropage_sync(bool $force = false): void {
-	if (!function_exists('intropage_register_panel')) {
-		return;
-	}
-
+	$available  = function_exists('intropage_register_panel');
 	$panels     = flowview_intropage_panels();
 	$hash       = sha1((string) json_encode($panels) . '|' . flowview_intropage_version());
-	$registered = function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('flowview') : [];
+	$registered = $available && function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('flowview') : [];
+	$unchanged  = !$force && read_config_option('flowview_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels);
 
-	if (!$force && read_config_option('flowview_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels)) {
+	if (!$available || $unchanged) {
 		return;
 	}
 
@@ -247,8 +244,35 @@ function flowview_intropage_alarm(string $state): string {
 }
 
 /**
- * A card body as it fits an Intropage panel: one too large for Intropage to
- * keep is replaced by a notice pointing to the Dashboard.
+ * The stylesheet of the panels, css/intropage.css, as a link Intropage keeps
+ * in the panel, with the FlowView version so a new release is fetched again.
+ *
+ * @return string
+ */
+function flowview_intropage_css_link(): string {
+	global $config;
+
+	$url = ($config['url_path'] ?? '/') . 'plugins/flowview/css/intropage.css?v=' . rawurlencode(flowview_intropage_version());
+
+	return "<link rel='stylesheet' href='" . html_escape($url) . "'>";
+}
+
+/**
+ * Panel HTML: the stylesheet link and the body inside .flowviewPanel, which
+ * every rule of css/intropage.css is scoped to.
+ *
+ * @param string $body
+ *
+ * @return string
+ */
+function flowview_intropage_wrap(string $body): string {
+	return flowview_intropage_css_link() . '<div class="flowviewPanel">' . $body . '</div>';
+}
+
+/**
+ * A card body as it fits an Intropage panel: one that would make the panel
+ * too large for Intropage to keep is replaced by a notice pointing to the
+ * Dashboard.
  *
  * @param string $html
  *
@@ -257,7 +281,7 @@ function flowview_intropage_alarm(string $state): string {
 function flowview_intropage_fit(string $html): string {
 	global $config;
 
-	if (strlen($html) <= FLOWVIEW_INTROPAGE_MAX_BYTES) {
+	if (strlen(flowview_intropage_wrap($html)) <= FLOWVIEW_INTROPAGE_MAX_BYTES) {
 		return $html;
 	}
 
@@ -309,7 +333,7 @@ function flowview_intropage_render(string $panel_id): array {
 	$key = flowview_intropage_card_key($panel_id);
 
 	if ($key === '') {
-		return ['data' => flowview_dashboard_empty(__('This panel is no longer part of FlowView.', 'flowview')), 'alarm' => 'grey'];
+		return ['data' => flowview_intropage_wrap(flowview_dashboard_empty(__('This panel is no longer part of FlowView.', 'flowview'))), 'alarm' => 'grey'];
 	}
 
 	try {
@@ -321,25 +345,10 @@ function flowview_intropage_render(string $panel_id): array {
 	}
 
 	if ($card === null) {
-		return ['data' => flowview_dashboard_empty(__('The FlowView information could not be read.', 'flowview')), 'alarm' => 'grey'];
+		return ['data' => flowview_intropage_wrap(flowview_dashboard_empty(__('The FlowView information could not be read.', 'flowview'))), 'alarm' => 'grey'];
 	}
 
-	return ['data' => flowview_intropage_fit($card['body']), 'alarm' => flowview_intropage_alarm($card['state'])];
-}
-
-/**
- * Connect to the FlowView database, which may be a remote one.
- *
- * @return void
- */
-function flowview_intropage_connect(): void {
-	global $config;
-
-	if (!function_exists('flowview_connect')) {
-		include_once($config['base_path'] . '/plugins/flowview/setup.php');
-	}
-
-	flowview_connect();
+	return ['data' => flowview_intropage_wrap(flowview_intropage_fit($card['body'])), 'alarm' => flowview_intropage_alarm($card['state'])];
 }
 
 /**
@@ -351,7 +360,8 @@ function flowview_intropage_connect(): void {
  * @return void
  */
 function flowview_intropage_update(array $panel, int $user_id): void {
-	flowview_intropage_connect();
+	// the FlowView database may be a remote one
+	flowview_connect();
 
 	$result = flowview_intropage_render((string) ($panel['panel_id'] ?? ''));
 

@@ -14,6 +14,12 @@ if (!function_exists('api_user_realm_auth')) {
 	}
 }
 
+if (!function_exists('save_panel_result')) {
+	function save_panel_result(array $panel, int $user_id = 0): void {
+		$GLOBALS['__test_saved_panels'][] = ['panel' => $panel, 'user_id' => $user_id];
+	}
+}
+
 if (!function_exists('intropage_register_panel')) {
 	function intropage_register_panel(array $panel) {
 		$GLOBALS['__test_intropage']['registered'][] = $panel['panel_id'];
@@ -185,20 +191,52 @@ it('maps each card severity to an Intropage alarm', function (string $state, str
 	['unknown', 'grey'],
 ]);
 
+it('links the panel stylesheet under the Cacti URL path with the FlowView version', function () {
+	$path = $GLOBALS['config']['url_path'];
+
+	$GLOBALS['config']['url_path'] = '/';
+	$root = flowview_intropage_css_link();
+
+	$GLOBALS['config']['url_path'] = $path;
+
+	expect(flowview_intropage_version())->toBe(plugin_flowview_version()['version'])->not->toBe('')
+		->and(flowview_intropage_css_link())->toBe("<link rel='stylesheet' href='/cacti/plugins/flowview/css/intropage.css?v=" . rawurlencode(flowview_intropage_version()) . "'>")
+		->and($root)->toStartWith("<link rel='stylesheet' href='/plugins/flowview/css/intropage.css?v=")
+		->and(flowview_intropage_wrap('x'))->toBe(flowview_intropage_css_link() . '<div class="flowviewPanel">x</div>');
+});
+
+it('scopes every rule of the panel stylesheet to the panel wrapper', function () {
+	$css = (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(dirname(__DIR__, 2) . '/css/intropage.css'));
+
+	preg_match_all('/([^{}]+)\{/', $css, $matches);
+
+	expect($matches[1])->not->toBeEmpty();
+
+	foreach ($matches[1] as $selectors) {
+		foreach (preg_split('/,(?![^(]*\))/', $selectors) as $selector) {
+			expect(trim($selector))->toStartWith('.flowviewPanel ');
+		}
+	}
+});
+
 it('keeps a card that fits and replaces one too large for Intropage with a notice', function () {
-	$small = str_repeat('a', FLOWVIEW_INTROPAGE_MAX_BYTES);
-	$large = str_repeat('a', FLOWVIEW_INTROPAGE_MAX_BYTES + 1);
+	$room  = FLOWVIEW_INTROPAGE_MAX_BYTES - strlen(flowview_intropage_wrap(''));
+	$small = str_repeat('a', $room);
+	$large = str_repeat('a', $room + 1);
 
 	expect(flowview_intropage_fit($small))->toBe($small)
+		->and(strlen(flowview_intropage_wrap($small)))->toBe(FLOWVIEW_INTROPAGE_MAX_BYTES)
 		->and(flowview_intropage_fit($large))->toContain('flowview.php?action=dashboard')
 		->and(strlen(flowview_intropage_fit($large)))->toBeLessThan(1000);
 });
 
-it('renders an unknown panel as a grey notice', function () {
+it('renders an unknown panel as a grey notice with the one stylesheet link', function () {
 	$result = flowview_intropage_render('flowview_fleet_retired');
 
 	expect($result['alarm'])->toBe('grey')
-		->and($result['data'])->toContain('ccEmpty');
+		->and($result['data'])->toContain('ccEmpty')
+		->and(substr_count($result['data'], '<link'))->toBe(1)
+		->and($result['data'])->toStartWith(flowview_intropage_css_link());
 });
 
 it('renders the Templates panel collapsed to fewer templates, then restores the Dashboard limit', function () {
@@ -216,11 +254,50 @@ it('renders the Templates panel collapsed to fewer templates, then restores the 
 
 	expect($result['alarm'])->toBe('yellow')
 		->and($result['data'])->toContain('Showing the first 25 of 900 templates.')
+		->and($result['data'])->toContain('<div class="flowviewPanel">')
+		->and(substr_count($result['data'], '<link'))->toBe(1)
 		->and($result['data'])->not->toContain('ccCardHeader')
 		->and(plugin_test_db_calls('db_fetch_assoc', 'plugin_flowview_device_templates')[0]['sql'])->toContain('LIMIT 25')
 		->and(flowview_dashboard_template_rows())->toBe(200);
+
+	$GLOBALS['flowview_dashboard_template_rows'] = 7;
+
+	flowview_intropage_card('nope');
+
+	expect(flowview_dashboard_template_rows())->toBe(7);
+
+	unset($GLOBALS['flowview_dashboard_template_rows']);
 });
 
+it('renders a card that fails as a grey notice and logs why', function () {
+	$template = ['device_id' => 1, 'ex_addr' => ['not text'], 'template_id' => 256, 'supported' => 1, 'column_spec' => '[]', 'last_updated' => 0];
+
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['name' => 'plugin_flowview_device_templates']]);
+	plugin_test_queue_db_result('db_fetch_assoc', [$template]);
+
+	$result = flowview_intropage_render('flowview_fleet_templates');
+
+	expect($result['alarm'])->toBe('grey')
+		->and($result['data'])->toContain('could not be read')
+		->and(substr_count($result['data'], '<link'))->toBe(1)
+		->and($GLOBALS['__test_cacti_log'][0])->toContain('flowview_fleet_templates')
+		->and(isset($GLOBALS['flowview_dashboard_embed']))->toBeFalse();
+});
+
+it('saves what it renders as the panel result', function () {
+	$GLOBALS['config']['poller_id'] = 1;
+	$GLOBALS['__test_saved_panels'] = [];
+
+	flowview_intropage_update(['id' => 12, 'panel_id' => 'flowview_fleet_retired'], 0);
+
+	unset($GLOBALS['config']['poller_id']);
+
+	expect($GLOBALS['__test_saved_panels'])->toHaveCount(1)
+		->and($GLOBALS['__test_saved_panels'][0]['user_id'])->toBe(0)
+		->and($GLOBALS['__test_saved_panels'][0]['panel']['id'])->toBe(12)
+		->and($GLOBALS['__test_saved_panels'][0]['panel']['alarm'])->toBe('grey')
+		->and($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toStartWith(flowview_intropage_css_link());
+});
 it('renders the cards as a viewer without the management links or the Cacti log', function () {
 	$GLOBALS['__test_realm_admin'] = true;
 
