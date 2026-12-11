@@ -92,17 +92,17 @@ it('defines one system panel per Dashboard card within the registration limits',
 	}
 });
 
-it('maps each card span and height to the Intropage panel size', function () {
+it('makes only the Listeners and Templates panels two columns wide, and keeps the card heights', function () {
+	$widths = array_column(flowview_intropage_panels(), 'width', 'panel_id');
 	$panels = array_column(flowview_intropage_panels(), null, 'panel_id');
 
-	expect($panels['flowview_fleet_events']['width'])->toBe('full-panel')
+	expect(array_keys(array_filter($widths, fn ($width) => $width !== 'quarter-panel')))->toBe(['flowview_fleet_listeners', 'flowview_fleet_templates'])
+		->and($widths['flowview_fleet_listeners'])->toBe('half-panel')
+		->and($widths['flowview_fleet_templates'])->toBe('half-panel')
+		->and($widths['flowview_fleet_events'])->toBe('quarter-panel')
 		->and($panels['flowview_fleet_events']['height'])->toBe('double')
-		->and($panels['flowview_fleet_rates']['width'])->toBe('half-panel')
 		->and($panels['flowview_fleet_rates']['height'])->toBe('normal')
-		->and($panels['flowview_fleet_partitions']['height'])->toBe('double')
-		->and(flowview_intropage_width(2))->toBe('quarter-panel')
-		->and(flowview_intropage_width(5))->toBe('half-panel')
-		->and(flowview_intropage_width(6))->toBe('full-panel');
+		->and($panels['flowview_fleet_partitions']['height'])->toBe('double');
 });
 
 it('maps a panel id back to its card and rejects ids that are not FlowView cards', function () {

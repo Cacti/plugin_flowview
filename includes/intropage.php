@@ -74,22 +74,16 @@ function flowview_intropage_card_key(string $panel_id): string {
 }
 
 /**
- * The Intropage panel width of a card span out of 8.
+ * The Intropage panel width of a card.  Intropage lays panels out on three
+ * columns: a quarter-panel takes one, as every core panel does, and any other
+ * width two.  Only the wide tables of the Listeners and Templates take two.
  *
- * @param int $span
+ * @param string $key The card key
  *
  * @return string
  */
-function flowview_intropage_width(int $span): string {
-	if ($span <= 2) {
-		return 'quarter-panel';
-	}
-
-	if ($span <= 5) {
-		return 'half-panel';
-	}
-
-	return 'full-panel';
+function flowview_intropage_width(string $key): string {
+	return in_array($key, ['listeners', 'templates'], true) ? 'half-panel' : 'quarter-panel';
 }
 
 /**
@@ -130,7 +124,7 @@ function flowview_intropage_panels(): array {
 			'description'  => $descriptions[$key] ?? '',
 			'class'        => 'flowview',
 			'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
-			'width'        => flowview_intropage_width($meta['span']),
+			'width'        => flowview_intropage_width($key),
 			'height'       => $meta['expandable'] ? 'double' : 'normal',
 			'refresh'      => 300,
 			'trefresh'     => 0,

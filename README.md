@@ -540,16 +540,20 @@ is registered and FlowView works as before.
 
 | Panel id | Title | Level | Width |
 | --- | --- | --- | --- |
-| `flowview_fleet_events` | Events | System | full-panel |
-| `flowview_fleet_listeners` | Collection / Listeners | System | full-panel |
-| `flowview_fleet_streams` | Exporters | System | full-panel |
-| `flowview_fleet_rates` | Data Rates | System | half-panel |
-| `flowview_fleet_storage` | Database Storage | System | half-panel |
-| `flowview_fleet_partitions` | Raw Partitions | System | half-panel |
-| `flowview_fleet_tables` | Table Sizes | System | half-panel |
-| `flowview_fleet_filters` | Filters | System | half-panel |
-| `flowview_fleet_options` | Exporter Options | System | half-panel |
-| `flowview_fleet_templates` | Templates | System | full-panel |
+| `flowview_fleet_events` | Events | System | quarter-panel |
+| `flowview_fleet_listeners` | Collection / Listeners | System | half-panel |
+| `flowview_fleet_streams` | Exporters | System | quarter-panel |
+| `flowview_fleet_rates` | Data Rates | System | quarter-panel |
+| `flowview_fleet_storage` | Database Storage | System | quarter-panel |
+| `flowview_fleet_partitions` | Raw Partitions | System | quarter-panel |
+| `flowview_fleet_tables` | Table Sizes | System | quarter-panel |
+| `flowview_fleet_filters` | Filters | System | quarter-panel |
+| `flowview_fleet_options` | Exporter Options | System | quarter-panel |
+| `flowview_fleet_templates` | Templates | System | half-panel |
+
+Intropage lays its panels out on three columns: a quarter-panel takes one, as
+every core panel does, and a half-panel two.  Only the wide tables of the
+Listeners and Templates panels take two columns.
 
 The panels are system panels: the Intropage poller renders each every 5 minutes
 from the same card functions as the Dashboard, showing the card body collapsed
