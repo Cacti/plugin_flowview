@@ -1,0 +1,362 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Intropage integration: each card of the FlowView Dashboard is registered
+ * as an Intropage panel through Intropage's registration API, when Intropage
+ * is installed.  The panels are system panels: the Intropage poller renders
+ * each once, for every user it is granted to, from the same card functions
+ * the Dashboard uses, without the card chrome.
+ */
+
+require_once(__DIR__ . '/dashboard.php');
+
+/* the most panel HTML Intropage can keep, as its data column is a TEXT */
+if (!defined('FLOWVIEW_INTROPAGE_MAX_BYTES')) {
+	define('FLOWVIEW_INTROPAGE_MAX_BYTES', 60000);
+}
+
+/* the most templates the Templates panel lists, as each holds its fields */
+if (!defined('FLOWVIEW_INTROPAGE_TEMPLATE_ROWS')) {
+	define('FLOWVIEW_INTROPAGE_TEMPLATE_ROWS', 25);
+}
+
+/**
+ * The Intropage panel id of a Dashboard card.
+ *
+ * @param string $key The card key
+ *
+ * @return string
+ */
+function flowview_intropage_panel_id(string $key): string {
+	return 'flowview_fleet_' . $key;
+}
+
+/**
+ * The Dashboard card key of an Intropage panel id.
+ *
+ * @param string $panel_id
+ *
+ * @return string The card key, or '' when the panel is not one of FlowView's
+ */
+function flowview_intropage_card_key(string $panel_id): string {
+	foreach (flowview_dashboard_available_cards() as $key) {
+		if (flowview_intropage_panel_id($key) === $panel_id) {
+			return $key;
+		}
+	}
+
+	return '';
+}
+
+/**
+ * The Intropage panel width of a card span out of 8.
+ *
+ * @param int $span
+ *
+ * @return string
+ */
+function flowview_intropage_width(int $span): string {
+	if ($span <= 2) {
+		return 'quarter-panel';
+	}
+
+	if ($span <= 5) {
+		return 'half-panel';
+	}
+
+	return 'full-panel';
+}
+
+/**
+ * What each panel shows.
+ *
+ * @return array<string, string>
+ */
+function flowview_intropage_descriptions(): array {
+	return [
+		'events'     => __('Gaps in the stored flows of the last day, newest first.', 'flowview'),
+		'listeners'  => __('Each FlowView Listener with its collector, exporters and counters.', 'flowview'),
+		'streams'    => __('The exporters sending flows, their rates and whether they are stale.', 'flowview'),
+		'rates'      => __('The rates FlowView receives and stores flows at.', 'flowview'),
+		'storage'    => __('The size of the FlowView database and the disk it is on.', 'flowview'),
+		'partitions' => __('The raw flow partitions, the largest of them and any gaps in the flows.', 'flowview'),
+		'tables'     => __('The size of the FlowView tables by group, and the largest of them.', 'flowview'),
+		'filters'    => __('The FlowView Filters and how far they are materialized.', 'flowview'),
+		'options'    => __('The sampling and interface names each exporter has sent.', 'flowview'),
+		'templates'  => __('The flow templates the exporters have sent, and whether they are supported.', 'flowview'),
+	];
+}
+
+/**
+ * The Intropage panel definitions, one per Dashboard card.  A card that
+ * clips with "show more" on the Dashboard is tall, so its panel is too.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function flowview_intropage_panels(): array {
+	$descriptions = flowview_intropage_descriptions();
+	$panels       = [];
+
+	foreach (flowview_dashboard_card_meta() as $key => $meta) {
+		$panels[] = [
+			'panel_id'     => flowview_intropage_panel_id($key),
+			'plugin'       => 'flowview',
+			'name'         => $meta['title'],
+			'description'  => $descriptions[$key] ?? '',
+			'class'        => 'flowview',
+			'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
+			'width'        => flowview_intropage_width($meta['span']),
+			'height'       => $meta['expandable'] ? 'double' : 'normal',
+			'refresh'      => 300,
+			'trefresh'     => 0,
+			'include_file' => 'plugins/flowview/includes/intropage.php',
+			'update_func'  => 'flowview_intropage_update',
+			'details_func' => '',
+			'trends_func'  => '',
+			'enabled'      => true,
+			'request_vars' => [],
+		];
+	}
+
+	return $panels;
+}
+
+/**
+ * The FlowView version, part of the registration hash.
+ *
+ * @return string
+ */
+function flowview_intropage_version(): string {
+	if (!function_exists('plugin_flowview_version')) {
+		return '';
+	}
+
+	$info = plugin_flowview_version();
+
+	return is_array($info) ? (string) ($info['version'] ?? '') : '';
+}
+
+/**
+ * Register the panels with Intropage, when it is installed.  Unless forced,
+ * this does nothing while the definitions are those last registered and
+ * Intropage still holds each of them, so it is cheap to call every poller run.
+ * A panel this plugin registered before that is no longer defined is removed.
+ *
+ * @param bool $force Register again even when nothing changed
+ *
+ * @return void
+ */
+function flowview_intropage_sync(bool $force = false): void {
+	if (!function_exists('intropage_register_panel')) {
+		return;
+	}
+
+	$panels     = flowview_intropage_panels();
+	$hash       = sha1((string) json_encode($panels) . '|' . flowview_intropage_version());
+	$registered = function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('flowview') : [];
+
+	if (!$force && read_config_option('flowview_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels)) {
+		return;
+	}
+
+	$defined = array_column($panels, 'panel_id');
+
+	foreach ($registered as $row) {
+		if (isset($row['panel_id']) && !in_array($row['panel_id'], $defined, true) && function_exists('intropage_unregister_panel')) {
+			intropage_unregister_panel((string) $row['panel_id']);
+		}
+	}
+
+	$ok = true;
+
+	foreach ($panels as $panel) {
+		$result = intropage_register_panel($panel);
+
+		if ($result !== true) {
+			$ok = false;
+
+			cacti_log('WARNING: Unable to register the Intropage panel ' . $panel['panel_id'] . ': ' . (is_array($result) ? implode(' ', $result) : 'unknown error'), false, 'FLOWVIEW');
+		}
+	}
+
+	if ($ok) {
+		set_config_option('flowview_intropage_sync', $hash);
+	}
+}
+
+/**
+ * Remove the panels from Intropage, and forget they were registered.
+ *
+ * @return void
+ */
+function flowview_intropage_unregister(): void {
+	if (function_exists('intropage_unregister_plugin_panels')) {
+		intropage_unregister_plugin_panels('flowview');
+	}
+
+	db_execute_prepared('DELETE FROM settings
+		WHERE name = ?',
+		['flowview_intropage_sync']);
+}
+
+/**
+ * The Intropage alarm of a card severity.
+ *
+ * @param string $state
+ *
+ * @return string red, yellow, green or grey
+ */
+function flowview_intropage_alarm(string $state): string {
+	switch (strtolower($state)) {
+		case 'down':
+		case 'crit':
+		case 'critical':
+		case 'error':
+			return 'red';
+		case 'warn':
+		case 'warning':
+			return 'yellow';
+		case 'up':
+		case 'ok':
+			return 'green';
+		default:
+			return 'grey';
+	}
+}
+
+/**
+ * A card body as it fits an Intropage panel: one too large for Intropage to
+ * keep is replaced by a notice pointing to the Dashboard.
+ *
+ * @param string $html
+ *
+ * @return string
+ */
+function flowview_intropage_fit(string $html): string {
+	global $config;
+
+	if (strlen($html) <= FLOWVIEW_INTROPAGE_MAX_BYTES) {
+		return $html;
+	}
+
+	$url = ($config['url_path'] ?? '/') . 'plugins/flowview/flowview.php?action=dashboard';
+
+	return '<div class="ccEmpty">' . __esc('This card has too much to show here.', 'flowview')
+		. ' <a class="linkEditMain" href="' . html_escape($url) . '">' . __esc('Open the FlowView Dashboard', 'flowview') . '</a></div>';
+}
+
+/**
+ * Render a card for an Intropage panel: its body only, collapsed, as any
+ * FlowView user may see it, listing fewer templates than the Dashboard.
+ *
+ * @param string $key
+ *
+ * @return array{state: string, body: string}|null null for an unknown key
+ */
+function flowview_intropage_card(string $key): ?array {
+	flowview_dashboard_reset();
+
+	$rows = $GLOBALS['flowview_dashboard_template_rows'] ?? null;
+
+	$GLOBALS['flowview_dashboard_embed']         = true;
+	$GLOBALS['flowview_dashboard_template_rows'] = FLOWVIEW_INTROPAGE_TEMPLATE_ROWS;
+
+	try {
+		return flowview_dashboard_card_body($key, false);
+	} finally {
+		unset($GLOBALS['flowview_dashboard_embed']);
+
+		if ($rows === null) {
+			unset($GLOBALS['flowview_dashboard_template_rows']);
+		} else {
+			$GLOBALS['flowview_dashboard_template_rows'] = $rows;
+		}
+
+		flowview_dashboard_reset();
+	}
+}
+
+/**
+ * The data and alarm of a panel, for its card.
+ *
+ * @param string $panel_id
+ *
+ * @return array{data: string, alarm: string}
+ */
+function flowview_intropage_render(string $panel_id): array {
+	$key = flowview_intropage_card_key($panel_id);
+
+	if ($key === '') {
+		return ['data' => flowview_dashboard_empty(__('This panel is no longer part of FlowView.', 'flowview')), 'alarm' => 'grey'];
+	}
+
+	try {
+		$card = flowview_intropage_card($key);
+	} catch (Throwable $e) {
+		cacti_log('WARNING: Unable to render the Intropage panel ' . $panel_id . ': ' . $e->getMessage(), false, 'FLOWVIEW');
+
+		$card = null;
+	}
+
+	if ($card === null) {
+		return ['data' => flowview_dashboard_empty(__('The FlowView information could not be read.', 'flowview')), 'alarm' => 'grey'];
+	}
+
+	return ['data' => flowview_intropage_fit($card['body']), 'alarm' => flowview_intropage_alarm($card['state'])];
+}
+
+/**
+ * Connect to the FlowView database, which may be a remote one.
+ *
+ * @return void
+ */
+function flowview_intropage_connect(): void {
+	global $config;
+
+	if (!function_exists('flowview_connect')) {
+		include_once($config['base_path'] . '/plugins/flowview/setup.php');
+	}
+
+	flowview_connect();
+}
+
+/**
+ * Intropage update_func of every FlowView panel.
+ *
+ * @param array<string, mixed> $panel   The panel data row with its definition
+ * @param int                  $user_id 0 for these system panels
+ *
+ * @return void
+ */
+function flowview_intropage_update(array $panel, int $user_id): void {
+	flowview_intropage_connect();
+
+	$result = flowview_intropage_render((string) ($panel['panel_id'] ?? ''));
+
+	$panel['data']  = $result['data'];
+	$panel['alarm'] = $result['alarm'];
+
+	save_panel_result($panel, $user_id);
+}

@@ -204,12 +204,22 @@ function flowview_dashboard_has_table(string $table): bool {
 }
 
 /**
+ * Whether the cards are rendered for another page, an Intropage panel, whose
+ * result every viewer shares, so they show only what any FlowView user may see.
+ *
+ * @return bool
+ */
+function flowview_dashboard_is_embedded(): bool {
+	return !empty($GLOBALS['flowview_dashboard_embed']);
+}
+
+/**
  * Whether the user may manage FlowView, and so gets links to its pages.
  *
  * @return bool
  */
 function flowview_dashboard_is_admin(): bool {
-	return function_exists('api_user_realm_auth') && api_user_realm_auth('flowview_devices.php');
+	return !flowview_dashboard_is_embedded() && function_exists('api_user_realm_auth') && api_user_realm_auth('flowview_devices.php');
 }
 
 /**
@@ -1147,7 +1157,7 @@ function flowview_dashboard_log_events(string $file, int $since, ?DateTimeZone $
  * @return bool
  */
 function flowview_dashboard_can_read_log(): bool {
-	return function_exists('api_user_realm_auth') && api_user_realm_auth('clog.php');
+	return !flowview_dashboard_is_embedded() && function_exists('api_user_realm_auth') && api_user_realm_auth('clog.php');
 }
 
 /**
@@ -2061,6 +2071,22 @@ function flowview_dashboard_card_chrome(string $key, string $title, int $span, b
 }
 
 /**
+ * Work out a card: its severity and its body, without the chrome.
+ *
+ * @param string $key
+ * @param bool   $expanded
+ *
+ * @return array{state: string, body: string}|null null for an unknown key
+ */
+function flowview_dashboard_card_body(string $key, bool $expanded = false): ?array {
+	if (!in_array($key, flowview_dashboard_available_cards(), true)) {
+		return null;
+	}
+
+	return call_user_func('flowview_dashboard_card_' . $key, $expanded);
+}
+
+/**
  * Render a complete card.
  *
  * @param string $key
@@ -2070,12 +2096,11 @@ function flowview_dashboard_card_chrome(string $key, string $title, int $span, b
  */
 function flowview_dashboard_render_card(string $key, bool $expanded = false): string {
 	$meta = flowview_dashboard_card_meta();
+	$card = flowview_dashboard_card_body($key, $expanded);
 
-	if (!isset($meta[$key])) {
+	if ($card === null) {
 		return '';
 	}
-
-	$card = call_user_func('flowview_dashboard_card_' . $key, $expanded);
 
 	return flowview_dashboard_card_chrome($key, $meta[$key]['title'], $meta[$key]['span'], $meta[$key]['expandable'], $expanded, $card['state'], $card['body']);
 }

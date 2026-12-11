@@ -107,6 +107,11 @@ function plugin_flowview_install(): bool {
 	}
 
 	flowview_setup_table();
+
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	flowview_intropage_sync(true);
+
 	return true;
 }
 
@@ -114,6 +119,10 @@ function plugin_flowview_install(): bool {
  * @return void
  */
 function plugin_flowview_uninstall(): void {
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	flowview_intropage_unregister();
+
 	flowview_connect();
 
 	$tables = array_rekey(
@@ -986,6 +995,10 @@ function flowview_poller_bottom(): void {
 	require_once($config['base_path'] . '/plugins/flowview/includes/geo.php');
 
 	flowview_geo_poller_reload($php);
+
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	flowview_intropage_sync();
 }
 
 /**

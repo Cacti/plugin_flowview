@@ -528,6 +528,41 @@ separated list of IPv4 addresses and networks in CIDR form, or 0.0.0.0 for
 every exporter; an entry that is not a valid address or network matches
 nothing.
 
+## Intropage integration
+
+When the Intropage plugin is installed, FlowView registers each Dashboard card
+as an Intropage panel through Intropage's panel registration API, so the cards
+can be added to an Intropage dashboard.  The panels register when FlowView is
+installed, are checked again on every poller run (which does nothing while they
+are unchanged, and registers them again when they changed or Intropage lost
+one), and are removed when FlowView is uninstalled.  Without Intropage nothing
+is registered and FlowView works as before.
+
+| Panel id | Title | Level | Width |
+| --- | --- | --- | --- |
+| `flowview_fleet_events` | Events | System | full-panel |
+| `flowview_fleet_listeners` | Collection / Listeners | System | full-panel |
+| `flowview_fleet_streams` | Exporters | System | full-panel |
+| `flowview_fleet_rates` | Data Rates | System | half-panel |
+| `flowview_fleet_storage` | Database Storage | System | half-panel |
+| `flowview_fleet_partitions` | Raw Partitions | System | half-panel |
+| `flowview_fleet_tables` | Table Sizes | System | half-panel |
+| `flowview_fleet_filters` | Filters | System | half-panel |
+| `flowview_fleet_options` | Exporter Options | System | half-panel |
+| `flowview_fleet_templates` | Templates | System | full-panel |
+
+The panels are system panels: the Intropage poller renders each every 5 minutes
+from the same card functions as the Dashboard, showing the card body collapsed
+and without its tools, and every user the panel is granted to in Intropage sees
+the same result.  So that result shows only what any FlowView user may see, the
+panels leave out the links to the management pages and the Cacti log events of
+the Events card, which lists the gaps in the flows.  The Templates panel lists
+the first 25 templates, and a card too large for Intropage to keep (60,000
+bytes) shows a notice pointing to the Dashboard instead.  The panel alarm
+follows the card: down is red, degraded is yellow, up is green and the rest grey.
+
+FlowView has no site filter, so its panels declare no request variables.
+
 ## Realms and Menus
 
 The plugin registers two realms, which you grant under Plugin Permissions on the
