@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   integration-test:
-    uses: somethingwithproof/cacti-dotgithub/.github/workflows/plugin-ci.yml@d5aeca294e437aa93c6387dab9e63acb84783fcf # TEMPORARY: moves to Cacti/.github once the gap PR merges
+    uses: Cacti/.github/.github/workflows/plugin-ci.yml@e3ec8403960df1e2dcdf42494cbf583a8aa8d11e # main 2026-12-12
     with:
       plugin_dir: flowview
       tools_ref: e22a776cb7e18d7da8976ed64fef0d061b6d25d3
