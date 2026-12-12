@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hindi <https://translate.cacti.net/projects/cacti/flowview/hi/>\n"
@@ -197,8 +197,8 @@ msgstr "ईमेल"
 msgid "Address"
 msgstr "IP सिरनामा"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "स्थिति"
 
@@ -1124,6 +1124,10 @@ msgstr "प्रवाह फिल्टर"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "FlowView फ़िल्टर [ पहले डिवाइस जोड़ें, फिर फ़िल्टर ]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "अक्षम"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2286,10 +2290,6 @@ msgstr ""
 msgid "No Data"
 msgstr "NAT डेटा का उपयोग करें"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "अक्षम"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "चल रहा है"
@@ -2297,6 +2297,11 @@ msgstr "चल रहा है"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+msgid "List all the Listeners"
+msgstr "श्रोताओं को प्रबंधित करें"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2681,6 +2686,24 @@ msgstr "निर्देशिका"
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "स्थान"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "वर्तमान फ़िल्टर संपादित करें"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "वर्तमान फ़िल्टर संपादित करें"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "निर्धारित रिपोर्ट: [नया]"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -5039,10 +5062,6 @@ msgstr "NetFlow"
 
 #~ msgid "Misc"
 #~ msgstr "विविध"
-
-#, fuzzy
-#~ msgid "Manage Listeners"
-#~ msgstr "श्रोताओं को प्रबंधित करें"
 
 #, fuzzy
 #~ msgid "MUX"
