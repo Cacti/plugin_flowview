@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-25 06:55+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Ukrainian\n"
@@ -196,8 +196,8 @@ msgstr "Email"
 msgid "Address"
 msgstr "Адреса"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "Статус"
 
@@ -1125,6 +1125,10 @@ msgstr "Фільтри FlowView"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Фільтри FlowView [ Додайте пристрої перед фільтрами ]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "Вимкнен"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2285,10 +2289,6 @@ msgstr ""
 msgid "No Data"
 msgstr "Використовувати дані NAT"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "Вимкнен"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "Працює"
@@ -2296,6 +2296,12 @@ msgstr "Працює"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "No Flowview Listeners"
+msgid "List all the Listeners"
+msgstr "Немає слухачів FlowView"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2679,6 +2685,24 @@ msgstr ""
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "Призначення"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "Редагувати фільтр потоків"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "Редагувати фільтр потоків"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "Запланований звіт: [новий]"
 
 #: includes/dashboard.php
 #, fuzzy
