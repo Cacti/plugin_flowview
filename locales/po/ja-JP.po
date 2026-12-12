@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Japanese <https://translate.cacti.net/projects/cacti/flowview/ja/>\n"
@@ -197,8 +197,8 @@ msgstr "メールアドレス"
 msgid "Address"
 msgstr "住所"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "状態"
 
@@ -1122,6 +1122,10 @@ msgstr "フローフィルター"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "FlowViewフィルター[フィルターの前にデバイスを追加]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "無効"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2284,10 +2288,6 @@ msgstr ""
 msgid "No Data"
 msgstr "NAT データを使用"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "無効"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "実行中"
@@ -2295,6 +2295,11 @@ msgstr "実行中"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+msgid "List all the Listeners"
+msgstr "リスナーを管理する"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2679,6 +2684,24 @@ msgstr "ディレクトリ"
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "宛先"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "現在のフィルターを編集する"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "現在のフィルターを編集する"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "スケジュールレポート: [新規]"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -5037,10 +5060,6 @@ msgstr "NetFlow"
 
 #~ msgid "Misc"
 #~ msgstr "その他"
-
-#, fuzzy
-#~ msgid "Manage Listeners"
-#~ msgstr "リスナーを管理する"
 
 #, fuzzy
 #~ msgid "MUX"
