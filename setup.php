@@ -176,6 +176,19 @@ function plugin_flowview_check_upgrade(bool $force = false): void {
 		return;
 	}
 
+	/**
+	 * Without config.php or config_local.php flowview_connect() falls back to
+	 * the Cacti database and cli/upgrade.php refuses to run, so tell the
+	 * administrator once rather than launching a CLI that only logs an error.
+	 */
+	flowview_determine_config();
+
+	if (!defined('FLOWVIEW_CONFIG')) {
+		raise_message('flowview_config', __('The Flowview upgrade can not run because neither config.php nor config_local.php exists in the Flowview plugin directory.  Restore the file from your previous installation, or create it from config.php.dist.', 'flowview'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	include_once($config['base_path'] . '/lib/poller.php');
 
 	flowview_connect();

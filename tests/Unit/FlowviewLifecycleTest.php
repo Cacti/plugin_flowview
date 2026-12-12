@@ -41,3 +41,17 @@ it('skips the upgrade check on pages that do not need it', function () {
 
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 });
+
+it('raises one error instead of launching the upgrade when no config file exists', function () {
+	$_SERVER['PHP_SELF'] = '/plugins.php';
+
+	expect(defined('FLOWVIEW_CONFIG'))->toBeFalse();
+
+	plugin_flowview_check_upgrade();
+
+	expect($GLOBALS['__test_messages'])->toHaveCount(1)
+		->and($GLOBALS['__test_messages'][0][0])->toBe('flowview_config')
+		->and($GLOBALS['__test_messages'][0][2])->toBe(MESSAGE_LEVEL_ERROR)
+		->and($GLOBALS['__test_db_calls'])->toBeEmpty()
+		->and($GLOBALS['__test_exec'] ?? [])->toBeEmpty();
+});
