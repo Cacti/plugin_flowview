@@ -39,6 +39,31 @@ jobs:
         # leaves it out and it is named here.
         "$CACTI_PEST_BIN" --configuration=plugins/flowview/phpunit.xml --no-coverage plugins/flowview/tests/Integration
       e2e_prefix: FLOWVIEW
+      # The web and CLI entry points that cannot load in the isolated unit
+      # process, as listed in tests/bin/patch-coverage.php.
+      coverage_unmeasured: |
+        setup.php
+        cli/fixprivate.php
+        cli/import_flows.php
+        cli/applications.php
+        cli/materialize_queries.php
+        cli/repair_tables.php
+        flow_collector.php
+        flowview.php
+        cli/bulkarin.php
+        cli/cleanup.php
+        flowview_databases.php
+        flowview_devices.php
+        cli/drop_raw_tables.php
+        flowview_filters.php
+        flowview_process.php
+        flowview_runner.php
+        flowview_schedules.php
+        cli/upgrade.php
+        cli/upgrade_nat_columns.php
+        cli/geo_import.php
+        run_schedule.php
+        includes/functions-pre13.php
       pre_install_commands: cp config.php.dist config.php
       post_install_commands: rm -f config.php
       plugin_checks: |

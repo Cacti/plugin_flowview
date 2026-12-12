@@ -428,13 +428,15 @@ function show_filters(): void {
 						<input type='text' id='filter' size='25' value='<?php print html_escape_request_var('filter');?>'>
 					</td>
 					<td>
-						<?php print __('Status', 'flowview'); ?>
+						<label for='status'><?php print __('Status', 'flowview'); ?></label>
 					</td>
 					<td>
 						<select id='status'>
-							<option value='-1'<?php print(get_request_var('status') == '-1' ? ' selected' : ''); ?>><?php print __('All', 'flowview'); ?></option>
-							<option value='1'<?php print(get_request_var('status') == '1' ? ' selected' : ''); ?>><?php print __('Enabled', 'flowview'); ?></option>
-							<option value='0'<?php print(get_request_var('status') == '0' ? ' selected' : ''); ?>><?php print __('Disabled', 'flowview'); ?></option>
+							<?php
+							foreach (['-1' => __('All', 'flowview'), '1' => __('Enabled', 'flowview'), '0' => __('Disabled', 'flowview')] as $value => $label) {
+								print "<option value='" . $value . "'" . (get_request_var('status') == $value ? ' selected' : '') . '>' . html_escape($label) . '</option>';
+							}
+							?>
 						</select>
 					</td>
 					<td>
