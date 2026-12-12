@@ -1,0 +1,59 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * FlowView panels on Intropage (includes/intropage.php), which loads only the
+ * shared card-widgets.css.  These are the rules of css/dashboard.css for the
+ * FlowView tables and notes a panel holds, every one scoped to .flowviewPanel,
+ * the wrapper of each panel, so nothing else on the page is touched.  The
+ * FlowView theme stylesheets are not loaded there, so the muted text and
+ * borders follow the text colour, whatever the Intropage theme is.
+ */
+
+/* room between the columns, so a number does not run into the text beside it */
+.flowviewPanel .flowviewDashTable :is(th, td) {
+	padding: 3px 8px;
+}
+
+.flowviewPanel .flowviewDashTable :is(th, td).right {
+	white-space: nowrap;
+}
+
+/* a label takes the width it needs, and its value the rest */
+.flowviewPanel .flowviewDashKv th {
+	width: 1%;
+	padding-right: 24px;
+	white-space: nowrap;
+}
+
+/* name and value pairs side by side, each pair set apart from the one before it */
+.flowviewPanel .flowviewDashKvCols td + th {
+	padding-left: 16px;
+	border-left: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* a remark under or above a panel's table */
+.flowviewPanel .fvDashNote {
+	margin: 6px 0 2px;
+	color: color-mix(in srgb, currentColor 70%, transparent);
+}

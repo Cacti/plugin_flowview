@@ -107,6 +107,11 @@ function plugin_flowview_install(): bool {
 	}
 
 	flowview_setup_table();
+
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	flowview_intropage_sync(true);
+
 	return true;
 }
 
@@ -114,6 +119,10 @@ function plugin_flowview_install(): bool {
  * @return void
  */
 function plugin_flowview_uninstall(): void {
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	flowview_intropage_unregister();
+
 	flowview_connect();
 
 	$tables = array_rekey(
@@ -986,6 +995,10 @@ function flowview_poller_bottom(): void {
 	require_once($config['base_path'] . '/plugins/flowview/includes/geo.php');
 
 	flowview_geo_poller_reload($php);
+
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	flowview_intropage_sync();
 }
 
 /**
@@ -1166,10 +1179,11 @@ function flowview_determine_config(): void {
 
 /**
  * @param bool $maxscale
+ * @param bool $fatal    Whether a FlowView database that can not be reached ends the process, else false is returned
  *
  * @return mixed
  */
-function flowview_connect(bool $maxscale = false) {
+function flowview_connect(bool $maxscale = false, bool $fatal = true) {
 	global $config, $flowview_cnn, $flowviewdb_default, $local_db_cnn_id, $remote_db_cnn_id, $database_hostname;
 	global $flowviewdb_hostname, $flowviewdb_username, $flowviewdb_password, $flowviewdb_type;
 
@@ -1275,7 +1289,12 @@ function flowview_connect(bool $maxscale = false) {
 
 		if ($cnn_id === false) {
 			cacti_log("FATAL Can not connect to the flowview database", false, 'FLOWVIEW');
-			exit;
+
+			if ($fatal) {
+				exit;
+			}
+
+			return false;
 		}
 
 		// a MaxScale connection is only handed back, so the default one still reaches the FlowView database directly

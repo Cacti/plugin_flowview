@@ -528,6 +528,79 @@ separated list of IPv4 addresses and networks in CIDR form, or 0.0.0.0 for
 every exporter; an entry that is not a valid address or network matches
 nothing.
 
+## Intropage integration
+
+When the Intropage plugin is installed, FlowView registers each Dashboard card
+as an Intropage panel through Intropage's panel registration API, so the cards
+can be added to an Intropage dashboard.  The panels register when FlowView is
+installed, are checked again on every poller run (which does nothing while they
+are unchanged, and registers them again when they changed or Intropage lost
+one), and are removed when FlowView is uninstalled.  Without Intropage nothing
+is registered and FlowView works as before.
+
+| Panel id | Title | Level | Width |
+| --- | --- | --- | --- |
+| `flowview_fleet_events` | Events | User | quarter-panel |
+| `flowview_fleet_listeners` | Collection / Listeners | User | half-panel |
+| `flowview_fleet_streams` | Exporters | User | quarter-panel |
+| `flowview_fleet_rates` | Data Rates | User | quarter-panel |
+| `flowview_fleet_storage` | Database Storage | User | quarter-panel |
+| `flowview_fleet_partitions` | Raw Partitions | User | quarter-panel |
+| `flowview_fleet_tables` | Table Sizes | User | quarter-panel |
+| `flowview_fleet_filters` | Filters | User | quarter-panel |
+| `flowview_fleet_options` | Exporter Options | User | quarter-panel |
+| `flowview_fleet_templates` | Templates | User | half-panel |
+
+Intropage lays its panels out on three columns: a quarter-panel takes one, as
+every core panel does, and a half-panel two.  Only the wide tables of the
+Listeners and Templates panels take two columns.
+
+Every panel registers at the normal height, which a user can grow.  Like
+Intropage's own panels, each fits its content to the lines of its height: the
+user's Number of Lines setting (5 by default), twice that when double and three
+times when triple.  Every table, list, bar or label row takes a line, a row of
+tiles takes one (two tiles a line in a one column panel, four in a two column
+one) and the Data Rates chart three.  The tables show as many rows as fit, at
+least one, after the parts that matter less are left out (the notes, then the
+tiles, and the tables the Raw Partitions and Table Sizes cards can do without);
+whatever is left out is counted in a last "+N more" line linking to the FlowView
+Dashboard.  The Dashboard itself shows its cards whole, as before.  The panels
+fit whatever height Intropage gives them, so a panel resized on an
+Intropage dashboard (per-dashboard panel layouts, Cacti/plugin_intropage#513)
+shows more or fewer rows to match.
+
+A panel an administrator disabled in Intropage stays disabled when FlowView
+registers it again.  When a remote FlowView database can not be reached, the
+panels say so in grey rather than stopping Intropage's poller.
+
+The panels are user panels: Intropage renders each, every 5 minutes, for each
+user who has it, from the same card functions as the Dashboard, showing the card
+body collapsed and without its tools.  A user without the NetFlow User realm
+(`flowview.php`), directly or through a group, gets a grey notice that they may
+not view FlowView instead of any FlowView data, whatever Intropage grants them.
+FlowView's own pages show every NetFlow User the same flows, so the panels do
+too.  As the poller renders them without the user's session, the panels leave
+out the links to the management pages and the Cacti log events of the Events
+card, which lists the gaps in the flows.  Earlier builds of this integration
+registered the panels as system panels, one result for everyone.  When the sync
+registers such a panel again as a user panel, it gives each user who placed it
+on a dashboard a row of their own (or keeps the one they have), moves their
+placements to it keeping their place and height, and removes the shared result
+and what Intropage cached of it; the next poller run fills each user's row
+through the realm check.  The Templates panel reads
+the first 25 templates, and counts the rest in its "+N more" line, and a card
+too large for Intropage to keep (60,000 bytes) shows a notice pointing to the
+Dashboard instead.  The panel alarm
+follows the card: down is red, degraded is yellow, up is green and the rest grey.
+
+Intropage loads only the shared card stylesheet, so each panel starts with a
+link to `css/intropage.css` (with the FlowView version as a cache-buster) and
+wraps its body in `.flowviewPanel`.  That file holds only the FlowView table and
+note rules the panels need, all scoped to `.flowviewPanel`, in colours taken
+from the text colour so they suit any Intropage theme.
+
+FlowView has no site filter, so its panels declare no request variables.
+
 ## Realms and Menus
 
 The plugin registers two realms, which you grant under Plugin Permissions on the
