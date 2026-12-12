@@ -548,7 +548,8 @@ function flowview_dashboard_pill(string $text, string $severity): string {
 }
 
 /**
- * A grid of stat tiles, each of value, label and an optional severity.
+ * A grid of stat tiles, each of value, label and an optional severity,
+ * title and href.  A tile with an href opens the list behind its number.
  *
  * @param array<mixed> $tiles
  *
@@ -558,13 +559,39 @@ function flowview_dashboard_tiles(array $tiles): string {
 	$html = '<div class="ccTiles">';
 
 	foreach ($tiles as $tile) {
-		$html .= '<div class="ccTile ccTile--' . flowview_dashboard_severity($tile['severity'] ?? 'none') . '">'
-			. '<span class="ccTileValue">' . html_escape((string) $tile['value']) . '</span>'
-			. '<span class="ccTileLabel">' . html_escape((string) $tile['label']) . '</span>'
-			. '</div>';
+		$class = 'ccTile ccTile--' . flowview_dashboard_severity($tile['severity'] ?? 'none');
+		$title = isset($tile['title']) ? ' title="' . html_escape((string) $tile['title']) . '"' : '';
+		$body  = '<span class="ccTileValue">' . html_escape((string) $tile['value']) . '</span>'
+			. '<span class="ccTileLabel">' . html_escape((string) $tile['label']) . '</span>';
+
+		if (!empty($tile['href'])) {
+			$html .= '<a class="' . $class . ' flowviewDashTileLink" href="' . html_escape((string) $tile['href']) . '"' . $title . '>' . $body . '</a>';
+		} else {
+			$html .= '<div class="' . $class . '"' . $title . '>' . $body . '</div>';
+		}
 	}
 
 	return $html . '</div>';
+}
+
+/**
+ * The address of a FlowView management page with every filter of its list
+ * set, so that a filter the user left set cannot hide the rows a tile counts,
+ * or null for those who may not manage FlowView.
+ *
+ * @param string               $page The page, such as flowview_filters.php
+ * @param array<string, mixed> $vars The filters to set besides the defaults
+ *
+ * @return string|null
+ */
+function flowview_dashboard_tile_href(string $page, array $vars = []): ?string {
+	global $config;
+
+	if (!flowview_dashboard_is_admin()) {
+		return null;
+	}
+
+	return $config['url_path'] . 'plugins/flowview/' . $page . '?' . http_build_query($vars + ['filter' => '', 'rows' => -1, 'page' => 1], '', '&');
 }
 
 /**
@@ -959,7 +986,7 @@ function flowview_dashboard_listeners_html(array $rows, int $now, ?array $fit = 
 
 	return flowview_dashboard_fit([
 		flowview_dashboard_part(flowview_dashboard_tiles([
-			['value' => cacti_sizeof($enabled) . ' / ' . cacti_sizeof($rows), 'label' => __('Listeners Enabled', 'flowview')],
+			['value' => cacti_sizeof($enabled) . ' / ' . cacti_sizeof($rows), 'label' => __('Listeners Enabled', 'flowview'), 'href' => flowview_dashboard_tile_href('flowview_devices.php'), 'title' => __('List all the Listeners', 'flowview')],
 			['value' => cacti_sizeof(array_filter($enabled, fn ($row) => $row['running'])), 'label' => __('Collectors Running', 'flowview'), 'severity' => cacti_sizeof(array_filter($enabled, fn ($row) => !$row['running'])) ? 'warn' : 'up'],
 			['value' => flowview_dashboard_num(array_sum(array_column($rows, 'exporters'))), 'label' => __('Exporters', 'flowview')],
 			['value' => flowview_dashboard_rate(array_sum(array_column($rows, 'rps'))), 'label' => __('Records/s', 'flowview')],
@@ -1905,8 +1932,8 @@ function flowview_dashboard_card_filters(bool $expanded, ?array $fit = null): ar
 	}
 
 	$tiles = [
-		['value' => flowview_dashboard_num(cacti_sizeof($filters)), 'label' => __('Filters', 'flowview')],
-		['value' => flowview_dashboard_num(cacti_sizeof($enabled)), 'label' => __('Enabled', 'flowview')],
+		['value' => flowview_dashboard_num(cacti_sizeof($filters)), 'label' => __('Filters', 'flowview'), 'href' => flowview_dashboard_tile_href('flowview_filters.php', ['status' => -1]), 'title' => __('List all the Filters', 'flowview')],
+		['value' => flowview_dashboard_num(cacti_sizeof($enabled)), 'label' => __('Enabled', 'flowview'), 'href' => flowview_dashboard_tile_href('flowview_filters.php', ['status' => 1]), 'title' => __('List the enabled Filters', 'flowview')],
 	];
 
 	$pairs = [];
@@ -1915,7 +1942,7 @@ function flowview_dashboard_card_filters(bool $expanded, ?array $fit = null): ar
 		$schedules = flowview_db_fetch_row("SELECT COUNT(*) AS total, SUM(enabled = 'on') AS enabled
 			FROM plugin_flowview_schedules");
 
-		$tiles[] = ['value' => (int) ($schedules['enabled'] ?? 0) . ' / ' . (int) ($schedules['total'] ?? 0), 'label' => __('Scheduled Reports', 'flowview')];
+		$tiles[] = ['value' => (int) ($schedules['enabled'] ?? 0) . ' / ' . (int) ($schedules['total'] ?? 0), 'label' => __('Scheduled Reports', 'flowview'), 'href' => flowview_dashboard_tile_href('flowview_schedules.php'), 'title' => __('List all the Scheduled Reports', 'flowview')];
 
 		$last = flowview_db_fetch_row('SELECT s.title, s.lastsent, q.name
 			FROM plugin_flowview_schedules AS s

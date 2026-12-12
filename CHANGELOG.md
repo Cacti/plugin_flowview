@@ -2,6 +2,7 @@
 
 --- develop ---
 
+* feature: Open the matching list from the Dashboard's stat tiles: Listeners Enabled opens the Listeners, Filters and Enabled open the Filters (all or the enabled ones, through a new Status filter on the Filters page), and Scheduled Reports opens the Scheduled Reports, each with its other filters cleared so that the list shows the rows the tile counts
 * issue#414: Stop the background upgrade with one clear error, rather than an error for every table, when neither config.php nor config_local.php exists (for example after replacing the plugin directory with a fresh download), and show that error on the Plugins and Flowview pages instead of launching the upgrade; create any missing base Flowview table (without reseeding the ports table) before the upgrade reads or alters it
 
 --- 5.1.1 ---
