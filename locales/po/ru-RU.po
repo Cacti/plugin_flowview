@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Russian <https://translate.cacti.net/projects/cacti/flowview/ru/>\n"
@@ -197,8 +197,8 @@ msgstr "Email"
 msgid "Address"
 msgstr "Адрес"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "Статус"
 
@@ -1126,6 +1126,10 @@ msgstr "Поточные фильтры"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Фильтры FlowView [Добавить устройства перед фильтрами]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "Выключен"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2288,10 +2292,6 @@ msgstr ""
 msgid "No Data"
 msgstr "Использовать данные NAT"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "Выключен"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "В процессе"
@@ -2299,6 +2299,11 @@ msgstr "В процессе"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+msgid "List all the Listeners"
+msgstr "Управление слушателями"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2683,6 +2688,24 @@ msgstr "Каталог"
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "Место назначения"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "Изменить текущий фильтр"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "Изменить текущий фильтр"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "Запланированный отчет: [новый]"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -5041,10 +5064,6 @@ msgstr "NetFlow"
 
 #~ msgid "Misc"
 #~ msgstr "Разное"
-
-#, fuzzy
-#~ msgid "Manage Listeners"
-#~ msgstr "Управление слушателями"
 
 #, fuzzy
 #~ msgid "MUX"
