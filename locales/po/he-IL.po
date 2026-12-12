@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hebrew (Israel) <https://translate.cacti.net/projects/cacti/flowview/he_IL/>\n"
@@ -197,8 +197,8 @@ msgstr "אימייל"
 msgid "Address"
 msgstr "כתובת"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "סטטוס"
 
@@ -1128,6 +1128,10 @@ msgstr "מסננים זרימה"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "מסנני FlowView [הוסף התקנים לפני מסננים]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "מושבת"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2290,10 +2294,6 @@ msgstr ""
 msgid "No Data"
 msgstr "השתמש בנתוני NAT"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "מושבת"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "פועל"
@@ -2301,6 +2301,11 @@ msgstr "פועל"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+msgid "List all the Listeners"
+msgstr "ניהול מאזינים"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2685,6 +2690,24 @@ msgstr "אינדקס שרותים ועסקים"
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "יעד"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "ערוך את המסנן הנוכחי"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "ערוך את המסנן הנוכחי"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "דוח מתוזמן: [חדש]"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -5043,10 +5066,6 @@ msgstr "NetFlow"
 
 #~ msgid "Misc"
 #~ msgstr "שונות"
-
-#, fuzzy
-#~ msgid "Manage Listeners"
-#~ msgstr "ניהול מאזינים"
 
 #, fuzzy
 #~ msgid "MUX"
