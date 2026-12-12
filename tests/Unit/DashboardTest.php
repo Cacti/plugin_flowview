@@ -389,6 +389,26 @@ describe('formatting and widgets', function () {
 
 		expect(flowview_dashboard_admin_link('Edge', 'flowview_devices.php?action=edit&id=1'))->toContain('href="flowview_devices.php?action=edit&amp;id=1"');
 	});
+
+	it('makes a tile with an href a link to its list, with every filter of the list set', function () {
+		expect(flowview_dashboard_tile_href('flowview_filters.php', ['status' => 1]))->toBeNull();
+
+		$GLOBALS['__test_realm_admin'] = true;
+
+		$href = flowview_dashboard_tile_href('flowview_filters.php', ['status' => 1]);
+
+		expect($href)->toBe('/cacti/plugins/flowview/flowview_filters.php?status=1&filter=&rows=-1&page=1')
+			->and(flowview_dashboard_tiles([['value' => 3, 'label' => 'Enabled', 'severity' => 'up', 'href' => $href, 'title' => 'List "these"']]))
+			->toBe('<div class="ccTiles"><a class="ccTile ccTile--up flowviewDashTileLink" href="/cacti/plugins/flowview/flowview_filters.php?status=1&amp;filter=&amp;rows=-1&amp;page=1" title="List &quot;these&quot;"><span class="ccTileValue">3</span><span class="ccTileLabel">Enabled</span></a></div>')
+			->and(flowview_dashboard_tiles([['value' => 1, 'label' => 'Rate', 'href' => null]]))
+			->toBe('<div class="ccTiles"><div class="ccTile ccTile--none"><span class="ccTileValue">1</span><span class="ccTileLabel">Rate</span></div></div>');
+
+		$GLOBALS['flowview_dashboard_embed'] = true;
+
+		expect(flowview_dashboard_tile_href('flowview_devices.php'))->toBeNull();
+
+		unset($GLOBALS['flowview_dashboard_embed']);
+	});
 });
 
 describe('the cards', function () {
@@ -421,7 +441,8 @@ describe('the cards', function () {
 
 		expect($card['state'])->toBe('down')
 			->and($card['body'])->toContain('flowview_devices.php?action=edit&amp;id=1')
-			->toContain('Receiving')->toContain('No Data')->toContain('Stopped')->toContain('UDP/2055')->toContain('2 / 2');
+			->toContain('Receiving')->toContain('No Data')->toContain('Stopped')->toContain('UDP/2055')->toContain('2 / 2')
+			->toContain('href="/cacti/plugins/flowview/flowview_devices.php?filter=&amp;rows=-1&amp;page=1"');
 
 		expect(flowview_dashboard_listeners_html([], time()))->toContain('No Listeners are defined yet.');
 
@@ -736,7 +757,9 @@ describe('the Filters card', function () {
 		expect($card['state'])->toBe('warn')
 			->and($card['body'])->toContain('1 / 2')->toContain('Daily (Top Talkers), 2 min ago')
 			->toContain('Up to date: 0')->toContain('Queued: 1')->toContain('Running: 1')->toContain('Failed: 1')->toContain('Required: 1')
-			->toContain('href="flowview_filters.php"');
+			->toContain('href="flowview_filters.php"')
+			->toContain('flowview_filters.php?status=-1&amp;filter=')->toContain('flowview_filters.php?status=1&amp;filter=')
+			->toContain('href="/cacti/plugins/flowview/flowview_schedules.php?filter=&amp;rows=-1&amp;page=1"');
 	});
 
 	it('counts every Filter as enabled before the upgrade, without schedules or a cache', function () {

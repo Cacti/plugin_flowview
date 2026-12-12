@@ -380,6 +380,12 @@ function show_filters(): void {
 			'pageset' => true,
 			'default' => ''
 			],
+		'status' => [
+			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1, 'max_range' => 1]],
+			'pageset' => true,
+			'default' => '-1'
+			],
 		'sort_column' => array(
 			'filter' => FILTER_CALLBACK,
 			'default' => 'fq.name',
@@ -422,6 +428,16 @@ function show_filters(): void {
 						<input type='text' id='filter' size='25' value='<?php print html_escape_request_var('filter');?>'>
 					</td>
 					<td>
+						<?php print __('Status', 'flowview'); ?>
+					</td>
+					<td>
+						<select id='status'>
+							<option value='-1'<?php print(get_request_var('status') == '-1' ? ' selected' : ''); ?>><?php print __('All', 'flowview'); ?></option>
+							<option value='1'<?php print(get_request_var('status') == '1' ? ' selected' : ''); ?>><?php print __('Enabled', 'flowview'); ?></option>
+							<option value='0'<?php print(get_request_var('status') == '0' ? ' selected' : ''); ?>><?php print __('Disabled', 'flowview'); ?></option>
+						</select>
+					</td>
+					<td>
 						<?php print __('Filters', 'flowview');?>
 					</td>
 					<td>
@@ -450,6 +466,7 @@ function show_filters(): void {
 		function applyFilter() {
 			strURL  = 'flowview_filters.php?header=false';
 			strURL += '&filter='+escape($('#filter').val());
+			strURL += '&status='+$('#status').val();
 			strURL += '&rows='+$('#rows').val();
 			loadPageNoHeader(strURL);
 		}
@@ -464,7 +481,7 @@ function show_filters(): void {
 				clearFilter();
 			});
 
-			$('#rows').on('change', function() {
+			$('#rows, #status').on('change', function() {
 				applyFilter();
 			});
 
@@ -485,6 +502,16 @@ function show_filters(): void {
 		$sql_where = '';
 	}
 
+	// until the background upgrade adds the column, every Filter is enabled
+	$enabled_sql = flowview_filter_enabled_sql('fq');
+	$state_known = $enabled_sql != '';
+
+	if (get_request_var('status') == '1' && $state_known) {
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . $enabled_sql;
+	} elseif (get_request_var('status') == '0') {
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ($state_known ? 'NOT (' . $enabled_sql . ')' : '1 = 0');
+	}
+
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
@@ -497,9 +524,6 @@ function show_filters(): void {
 		$sql_limit";
 
 	$filters = flowview_db_fetch_assoc($sql);
-
-	// until the background upgrade adds the column, every Filter is enabled
-	$state_known = flowview_filter_enabled_sql() != '';
 
 	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*)
 		FROM plugin_flowview_queries AS fq
