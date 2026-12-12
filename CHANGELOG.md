@@ -1,5 +1,9 @@
 # Changelog
 
+--- develop ---
+
+* issue#414: Stop the background upgrade with one clear error, rather than an error for every table, when neither config.php nor config_local.php exists (for example after replacing the plugin directory with a fresh download), and show that error on the Plugins and Flowview pages instead of launching the upgrade; create any missing base Flowview table (without reseeding the ports table) before the upgrade reads or alters it
+
 --- 5.1.1 ---
 
 * issue#409: Update the MySQL driver of the FlowView Query Service (github.com/go-sql-driver/mysql) from 1.8.1 to 1.11.0; building the Query Service now needs Go 1.25 or later, and the driver supports MySQL 8.0 or MariaDB 10.11 and later

@@ -281,6 +281,127 @@ function flowview_sql_save($array_items, $table_name, string $key_cols = 'id', b
 }
 
 /**
+ * Lists the base Flowview tables that the version upgrade alters but that do
+ * not exist in the Flowview database, so cli/upgrade.php can create them
+ * before altering them.
+ *
+ * @return array<int, string> The missing table names, empty when all exist.
+ */
+function flowview_upgrade_missing_tables(): array {
+	$missing = [];
+
+	foreach (['plugin_flowview_devices', 'plugin_flowview_dnscache', 'plugin_flowview_queries', 'plugin_flowview_schedules'] as $table) {
+		if (!flowview_db_table_exists($table, false)) {
+			$missing[] = $table;
+		}
+	}
+
+	return $missing;
+}
+
+/**
+ * Creates the base Flowview tables, those that cli/upgrade.php alters, when
+ * they do not exist. Unlike flowview_setup_table() it neither seeds data nor
+ * touches the NBAR schema marker, so the upgrade can repair a missing table
+ * without side effects.
+ *
+ * @return void
+ */
+function flowview_create_base_tables(): void {
+	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_dnscache` (
+		`id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+		`ip` varchar(45) NOT NULL DEFAULT '',
+		`host` varchar(255) NOT NULL DEFAULT '',
+		`source` varchar(40) NOT NULL DEFAULT '',
+		`arin_verified` tinyint(3) unsigned NOT NULL DEFAULT 0,
+		`arin_id` int(10) unsigned NOT NULL DEFAULT 0,
+		`time` bigint(20) unsigned NOT NULL DEFAULT 0,
+		PRIMARY KEY (`id`),
+		KEY `arin_id` (`arin_id`),
+		UNIQUE KEY `ip` (`ip`))
+		ENGINE=InnoDB,
+		COMMENT='Plugin Flowview - DNS Cache to help speed things up'");
+
+	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_devices` (
+		id int(11) unsigned NOT NULL AUTO_INCREMENT,
+		name varchar(64) NOT NULL,
+		enabled char(2) NOT NULL default 'on',
+		cmethod int(11) unsigned NOT NULL default '0',
+		bind_address varchar(32) NOT NULL default '0.0.0.0',
+		allowfrom varchar(256) NOT NULL default '0.0.0.0',
+		port int(11) unsigned NOT NULL,
+		protocol char(3) NOT NULL default 'UDP',
+		last_updated timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+		PRIMARY KEY (id))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - List of Devices to collect flows from'");
+
+	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_queries` (
+		id int(11) unsigned NOT NULL AUTO_INCREMENT,
+		name varchar(255) NOT NULL,
+		enabled char(2) NOT NULL default 'on',
+		device_id int(11) unsigned NOT NULL,
+		template_id int(11) NOT NULL DEFAULT '0',
+		ex_addr varchar(46) NOT NULL DEFAULT '',
+		timespan int(11) unsigned NOT NULL DEFAULT '0',
+		startdate varchar(32) NOT NULL,
+		enddate varchar(32) NOT NULL,
+		tosfields varchar(32) NOT NULL,
+		tcpflags varchar(32) NOT NULL,
+		protocols varchar(255) DEFAULT NULL,
+		sourceip varchar(255) NOT NULL,
+		sourceport varchar(255) NOT NULL,
+		sourceinterface varchar(64) NOT NULL,
+		sourceas varchar(64) NOT NULL,
+		destip varchar(255) NOT NULL,
+		destport varchar(255) NOT NULL,
+		destinterface varchar(64) NOT NULL,
+		destas varchar(64) NOT NULL,
+		postnatsourceip varchar(255) NOT NULL DEFAULT '',
+		postnatsourceport varchar(255) NOT NULL DEFAULT '',
+		postnatdestip varchar(255) NOT NULL DEFAULT '',
+		postnatdestport varchar(255) NOT NULL DEFAULT '',
+		applications varchar(255) NOT NULL DEFAULT '',
+		statistics int(3) unsigned NOT NULL,
+		printed int(3) unsigned NOT NULL,
+		includeif int(2) unsigned NOT NULL,
+		sortfield varchar(15) NOT NULL DEFAULT 'bytes',
+		cutofflines varchar(8) NOT NULL,
+		cutoffoctets varchar(8) NOT NULL,
+		resolve varchar(2) NOT NULL,
+		graph_type varchar(10) NOT NULL default 'bar',
+		graph_height int unsigned NOT NULL default '400',
+		panel_table char(2) NOT NULL default 'on',
+		panel_bytes char(2) NOT NULL default 'on',
+		panel_packets char(2) NOT NULL default 'on',
+		panel_flows char(2) NOT NULL default 'on',
+		usenat char(2) NOT NULL default '',
+		PRIMARY KEY (`id`))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - List of Saved Flow Queries'");
+
+	flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_schedules` (
+		id int(11) unsigned NOT NULL AUTO_INCREMENT,
+		title varchar(128) NOT NULL default '',
+		enabled varchar(3) NOT NULL default 'on',
+		sendinterval bigint(20) unsigned NOT NULL,
+		timeout int(10) unsigned not null default 60,
+		lastsent bigint(20) unsigned NOT NULL default 0,
+		start timestamp NOT NULL default '0000-00-00',
+		notification_list int(10) unsigned not null default 0,
+		email text NOT NULL,
+		format_file varchar(128) default '',
+		query_id int(11) unsigned NOT NULL,
+		PRIMARY KEY (`id`),
+		INDEX query_id (query_id))
+		ENGINE=InnoDB,
+		ROW_FORMAT=DYNAMIC,
+		COMMENT='Plugin Flowview - Scheduling for running and emails of saved queries'");
+}
+
+/**
  * flowview_db_table_exists - checks whether a table exists
  *
  * @param mixed $table
