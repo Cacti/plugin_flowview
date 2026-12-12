@@ -11,6 +11,7 @@ This README describes the `develop` source branch.
 | --- | --- | --- |
 | [Source branch](https://github.com/Cacti/plugin_flowview/blob/develop/INFO) | 5.1.1 | 1.2.29 |
 | [Published v5.1.1](https://github.com/Cacti/plugin_flowview/releases/tag/v5.1.1) | 5.1.1 | 1.2.29 |
+| [Published v5.1](https://github.com/Cacti/plugin_flowview/releases/tag/v5.1) | 5.1 | 1.2.29 |
 
 Use the published release’s assets and tagged documentation when installing that
 package. Branch code can include later changes, even when its version number
