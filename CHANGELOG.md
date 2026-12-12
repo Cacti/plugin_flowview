@@ -1,8 +1,13 @@
 # Changelog
 
+--- 5.1.1 ---
+
+* issue#409: Update the MySQL driver of the FlowView Query Service (github.com/go-sql-driver/mysql) from 1.8.1 to 1.11.0; building the Query Service now needs Go 1.25 or later, and the driver supports MySQL 8.0 or MariaDB 10.11 and later
+* feature#407: Share the FlowView dashboard cards with Intropage: register them as Intropage panels (per user, checked against the plugin's view realm), so a user who holds the NetFlow User realm, directly or through a group, sees the Dashboard cards on Intropage dashboards and anyone else sees a notice without data; the panels are registered on install, checked again each poller run, and removed on uninstall
+* feature#411: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
+
 --- 5.1 ---
 
-* feature: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
 * security: Add a version-safe CSP nonce (`plugin_flowview_csp_nonce()`) to every inline `<script>` tag so pages stay compatible with Cacti's Content-Security-Policy nonce enforcement, while falling back cleanly on older Cacti releases that lack the `CactiSecureHeaders` class
 * security: Call the FlowView Query Service only at an http or https URL without credentials, and do not follow redirects, so its token is not sent elsewhere
 * security: Escape Filter, Schedule, Listener and exporter names where they are shown, so a name, or the reverse DNS name of an exporter, can not run script in another user's browser
@@ -175,7 +180,6 @@
 * feature#377: Queue materializations in plugin_flowview_materialize_queue, one entry per Filter that asking again never duplicates, worked through one Filter at a time by a single runner with a heartbeat lease; a changed Filter stops its run and is queued again under its new settings, partitions that rotate while it runs follow it, a disabled Filter is cancelled, a deleted one is dropped, and the Filter of a runner that died is queued again, up to three tries; the Filters page shows Queued, Running, Restarting, Cancelling and Failed
 * feature#378: Add a Cancel Materialization action to the Filters page that takes a Filter off the queue or stops its run, keeping what it already cached
 * feature#379: Share one scan of a cold partition between parallel query requests that cache it for the same map query, instead of each scanning it
-* feature#407: Register each Dashboard card as an Intropage system panel when Intropage is installed: on install, checked again each poller run, and removed on uninstall
 * feature: Add --status to cli/materialize_queries.php to list the parallel queries that are running and the Filter each one is for, with its progress
 * feature: Add a 'Materialize' action to the Filters page that, after confirmation, starts cli/materialize_queries.php in the background for the selected Filters (--query-id now accepts a comma separated list), and tells you when a materialization is already running
 * feature: Add a Materialization column, to the right of the Filter Name and its ID on the Filters page, with a tip explaining what materialization is, showing the automatic materialization status as a pill in the form of the device status: Required (down) when rotated partitions are not materialized yet, Running (recovering) while a materialization is in progress, and Up to date (up) once every cold partition is materialized with NAT on and off.  The ID column now follows the Filter Name
