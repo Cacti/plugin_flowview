@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-10 16:21-0500\n"
+"POT-Creation-Date: 2026-12-11 16:56-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Malagasy\n"
@@ -2259,6 +2259,11 @@ msgid "%s is not available yet."
 msgstr ""
 
 #: includes/dashboard.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/dashboard.php
 #, fuzzy
 #| msgid "Destination"
 msgid "Listener information"
@@ -3719,6 +3724,70 @@ msgstr ""
 #: includes/interfaces.php
 #, php-format
 msgid "Automatic (%s)"
+msgstr ""
+
+#: includes/intropage.php
+msgid "Gaps in the stored flows of the last day, newest first."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Each FlowView Listener with its collector, exporters and counters."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The exporters sending flows, their rates and whether they are stale."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The rates FlowView receives and stores flows at."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The size of the FlowView database and the disk it is on."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The raw flow partitions, the largest of them and any gaps in the flows."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The size of the FlowView tables by group, and the largest of them."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The FlowView Filters and how far they are materialized."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The sampling and interface names each exporter has sent."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The flow templates the exporters have sent, and whether they are supported."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card has too much to show here."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Open the FlowView Dashboard"
+msgstr ""
+
+#: includes/intropage.php
+msgid "This panel is no longer part of FlowView."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The FlowView information could not be read."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view FlowView."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The FlowView database can not be reached."
 msgstr ""
 
 #: includes/materialize_queue.php
