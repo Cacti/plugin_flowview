@@ -380,12 +380,6 @@ function show_filters(): void {
 			'pageset' => true,
 			'default' => ''
 			],
-		'status' => [
-			'filter' => FILTER_VALIDATE_INT,
-			'options' => ['options' => ['min_range' => -1, 'max_range' => 1]],
-			'pageset' => true,
-			'default' => '-1'
-			],
 		'sort_column' => array(
 			'filter' => FILTER_CALLBACK,
 			'default' => 'fq.name',
@@ -395,7 +389,13 @@ function show_filters(): void {
 			'filter' => FILTER_CALLBACK,
 			'default' => 'ASC',
 			'options' => ['options' => 'sanitize_search_string']
-			)
+			),
+		'status' => [
+			'filter' => FILTER_VALIDATE_INT,
+			'options' => ['options' => ['min_range' => -1, 'max_range' => 1]],
+			'pageset' => true,
+			'default' => '-1'
+			]
 	);
 
 	validate_store_request_vars($filters, 'sess_fvf');
