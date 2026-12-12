@@ -112,6 +112,18 @@ if ($forcever == '' && $old_version == $current_version && (int) read_config_opt
 	exit(0);
 }
 
+/**
+ * Without config.php or config_local.php flowview_connect() falls back to the
+ * Cacti database, which does not hold the tables of a dedicated Flowview
+ * database. Upgrading there would fail on every table, so stop until the
+ * configuration is restored, as plugin_flowview_install() does.
+ */
+if (!defined('FLOWVIEW_CONFIG')) {
+	cacti_log('ERROR: Flowview upgrade skipped: neither config.php nor config_local.php exists in the Flowview plugin directory.  Restore the file from the previous installation, or create it from config.php.dist, and the upgrade will run again', true, 'FLOWVIEW');
+
+	exit(1);
+}
+
 $registered = register_process_start('flowview', 'upgrade', 1, 14400);
 
 if (!$registered) {
@@ -184,6 +196,15 @@ function flowview_upgrade($current, $old): void {
 	flowview_mq_migrate_settings_queue();
 	flowview_mq_retire_legacy_runs();
 	set_config_option('flowview_materialize_launched', '');
+
+	// the version steps below alter these tables, so create any that are missing first
+	$missing = flowview_upgrade_missing_tables();
+
+	if (cacti_sizeof($missing)) {
+		cacti_log('Creating missing Flowview tables: ' . implode(', ', $missing), true, 'FLOWVIEW');
+
+		flowview_setup_table();
+	}
 
 	global $config, $info;
 

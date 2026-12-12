@@ -281,6 +281,25 @@ function flowview_sql_save($array_items, $table_name, string $key_cols = 'id', b
 }
 
 /**
+ * Lists the base Flowview tables that the version upgrade alters but that do
+ * not exist in the Flowview database, so cli/upgrade.php can create them
+ * before altering them.
+ *
+ * @return array<int, string> The missing table names, empty when all exist.
+ */
+function flowview_upgrade_missing_tables(): array {
+	$missing = [];
+
+	foreach (['plugin_flowview_devices', 'plugin_flowview_dnscache', 'plugin_flowview_queries', 'plugin_flowview_schedules'] as $table) {
+		if (!flowview_db_table_exists($table, false)) {
+			$missing[] = $table;
+		}
+	}
+
+	return $missing;
+}
+
+/**
  * flowview_db_table_exists - checks whether a table exists
  *
  * @param mixed $table

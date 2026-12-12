@@ -42,6 +42,24 @@ it('rejects an unsafe or incomplete table identifier', function ($table) {
 	'',
 ));
 
+it('lists the base tables the upgrade alters that are missing from the FlowView database', function () {
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_devices');
+	plugin_test_queue_db_result('db_fetch_cell', false);
+	plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_queries');
+	plugin_test_queue_db_result('db_fetch_cell', false);
+
+	expect(flowview_upgrade_missing_tables())->toBe(['plugin_flowview_dnscache', 'plugin_flowview_schedules'])
+		->and(array_column($GLOBALS['__test_db_calls'], 'conn'))->each->toBe('flowview-connection');
+});
+
+it('lists no missing base tables when they all exist', function () {
+	for ($i = 0; $i < 4; $i++) {
+		plugin_test_queue_db_result('db_fetch_cell', 'present');
+	}
+
+	expect(flowview_upgrade_missing_tables())->toBe([]);
+});
+
 it('generates table DDL with primary, regular, and unique indexes', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', array());
 	$data = array(
