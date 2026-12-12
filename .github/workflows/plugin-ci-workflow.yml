@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   integration-test:
-    uses: Cacti/.github/.github/workflows/plugin-ci.yml@dfb8062b804056631a9f0e52614eb532ed459eca # main 2026-12-12
+    uses: somethingwithproof/cacti-dotgithub/.github/workflows/plugin-ci.yml@d5aeca294e437aa93c6387dab9e63acb84783fcf # TEMPORARY: moves to Cacti/.github once the gap PR merges
     with:
       plugin_dir: flowview
       tools_ref: e22a776cb7e18d7da8976ed64fef0d061b6d25d3
@@ -39,6 +39,8 @@ jobs:
         # leaves it out and it is named here.
         "$CACTI_PEST_BIN" --configuration=plugins/flowview/phpunit.xml --no-coverage plugins/flowview/tests/Integration
       e2e_prefix: FLOWVIEW
+      pre_install_commands: cp config.php.dist config.php
+      post_install_commands: rm -f config.php
       plugin_checks: |
         php tests/bin/validate-manifest.php
         if [ -n "$BASE_REF" ]; then php tests/bin/check-i18n-pot.php "$BASE_REF"; fi
