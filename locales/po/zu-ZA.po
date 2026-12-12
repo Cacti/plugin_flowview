@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 16:56-0500\n"
+"POT-Creation-Date: 2026-12-12 15:16-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Zulu\n"
@@ -4314,6 +4314,10 @@ msgstr "Umphathi we-NetFlow"
 #: setup.php
 msgid "Please rename either your config.php.dist or config_local.php.dist files in the flowview directory, and change setup your database before installing."
 msgstr "Sicela uqambe kabusha amafayela akho e-config.php.dist noma e-config_local.php.dist ohlwini lwamafayela lwe-flowview, futhi ushintshe ukusetha kwedathabheyisi yakho ngaphambi kokufaka."
+
+#: setup.php
+msgid "The Flowview upgrade can not run because neither config.php nor config_local.php exists in the Flowview plugin directory.  Restore the file from your previous installation, or create it from config.php.dist."
+msgstr ""
 
 #: setup.php
 msgid "Please be advised the Flowview plugins Tables are being upgraded in the background.  This may take some time. Check the Cacti log for more information"
