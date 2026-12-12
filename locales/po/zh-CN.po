@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flowview on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/flowview/zh_Hans/>\n"
@@ -197,8 +197,8 @@ msgstr "电子邮件"
 msgid "Address"
 msgstr "地址"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "状态"
 
@@ -1122,6 +1122,10 @@ msgstr "流量过滤器"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "FlowView过滤器[在过滤器之前添加设备]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "禁用"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2284,10 +2288,6 @@ msgstr ""
 msgid "No Data"
 msgstr "使用 NAT 数据"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "禁用"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "运行中"
@@ -2295,6 +2295,12 @@ msgstr "运行中"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Manage Listeners"
+msgid "List all the Listeners"
+msgstr "管理侦听器"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2680,6 +2686,24 @@ msgstr "目录"
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "目的地"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "编辑当前过滤器"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "编辑当前过滤器"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "定时报告：[新建]"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -4980,9 +5004,6 @@ msgstr "NetFlow"
 
 #~ msgid "Misc"
 #~ msgstr "杂项"
-
-#~ msgid "Manage Listeners"
-#~ msgstr "管理侦听器"
 
 #~ msgid "MUX"
 #~ msgstr "MUX"
