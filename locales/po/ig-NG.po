@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -196,8 +196,8 @@ msgstr "Ozi-e"
 msgid "Address"
 msgstr "Adreesị"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "Ọnọdụ"
 
@@ -1121,6 +1121,10 @@ msgstr "Nzacha FlowView"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Nzacha FlowView [ Tinye Ngwaọrụ tupu Nzacha ]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "Gbanyụrụ"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2281,10 +2285,6 @@ msgstr ""
 msgid "No Data"
 msgstr "Jiri Data NAT"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "Gbanyụrụ"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "Na-agba"
@@ -2292,6 +2292,12 @@ msgstr "Na-agba"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "No Flowview Listeners"
+msgid "List all the Listeners"
+msgstr "Enweghị Ndị na-ege ntị Flowview"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2675,6 +2681,24 @@ msgstr ""
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "Ebe Njedebe"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "Dezie Nzacha Flow"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "Dezie Nzacha Flow"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "Mkpesa E Haziri Oge: [ọhụrụ]"
 
 #: includes/dashboard.php
 #, fuzzy
