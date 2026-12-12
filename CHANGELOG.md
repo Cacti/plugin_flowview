@@ -2,7 +2,7 @@
 
 --- 5.1.1 ---
 
-* issue#409: Update the MySQL driver of the FlowView Query Service (github.com/go-sql-driver/mysql) from 1.8.1 to 1.11.0
+* issue#409: Update the MySQL driver of the FlowView Query Service (github.com/go-sql-driver/mysql) from 1.8.1 to 1.11.0; building the Query Service now needs Go 1.25 or later, and the driver supports MySQL 8.0 or MariaDB 10.11 and later
 * feature#407: Share the FlowView dashboard cards with Intropage: register them as Intropage panels (per user, checked against the plugin's view realm), so a user who holds the NetFlow User realm, directly or through a group, sees the Dashboard cards on Intropage dashboards and anyone else sees a notice without data; the panels are registered on install, checked again each poller run, and removed on uninstall
 * feature#411: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
 
