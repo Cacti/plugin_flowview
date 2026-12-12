@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 15:16-0500\n"
+"POT-Creation-Date: 2026-12-12 17:47-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Greek <https://translate.cacti.net/projects/cacti/flowview/el/>\n"
@@ -197,8 +197,8 @@ msgstr "Email"
 msgid "Address"
 msgstr "Διεύθυνση"
 
-#: flowview_databases.php flowview_devices.php flowview_schedules.php
-#: includes/dashboard.php
+#: flowview_databases.php flowview_devices.php flowview_filters.php
+#: flowview_schedules.php includes/dashboard.php
 msgid "Status"
 msgstr "Κατάσταση"
 
@@ -1124,6 +1124,10 @@ msgstr "Φίλτρα ροής"
 #: flowview_filters.php
 msgid "FlowView Filters [ Add Devices before Filters ]"
 msgstr "Φίλτρα FlowView [Προσθήκη συσκευών πριν από φίλτρα]"
+
+#: flowview_filters.php includes/dashboard.php includes/functions.php setup.php
+msgid "Disabled"
+msgstr "Απενεργοποιημένο"
 
 #: flowview_filters.php includes/dashboard.php setup.php
 msgid "Filters"
@@ -2286,10 +2290,6 @@ msgstr ""
 msgid "No Data"
 msgstr "Χρήση δεδομένων NAT"
 
-#: includes/dashboard.php includes/functions.php setup.php
-msgid "Disabled"
-msgstr "Απενεργοποιημένο"
-
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
 msgstr "Τρέχουσες"
@@ -2297,6 +2297,11 @@ msgstr "Τρέχουσες"
 #: includes/dashboard.php
 msgid "Stopped"
 msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+msgid "List all the Listeners"
+msgstr "Διαχειριστείτε τους ακροατές"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2681,6 +2686,24 @@ msgstr "Κατάλογος"
 #| msgid "Destination"
 msgid "Filter information"
 msgstr "Προορισμός"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List all the Filters"
+msgstr "Επεξεργασία τρέχοντος φίλτρου"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Edit the Flow Filter"
+msgid "List the enabled Filters"
+msgstr "Επεξεργασία τρέχοντος φίλτρου"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Scheduled Report: [new]"
+msgid "List all the Scheduled Reports"
+msgstr "Προγραμματισμένη αναφορά: [νέα]"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -5039,10 +5062,6 @@ msgstr "NetFlow"
 
 #~ msgid "Misc"
 #~ msgstr "Διάφορα"
-
-#, fuzzy
-#~ msgid "Manage Listeners"
-#~ msgstr "Διαχειριστείτε τους ακροατές"
 
 #, fuzzy
 #~ msgid "MUX"
