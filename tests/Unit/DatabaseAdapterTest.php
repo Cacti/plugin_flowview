@@ -60,6 +60,18 @@ it('lists no missing base tables when they all exist', function () {
 	expect(flowview_upgrade_missing_tables())->toBe([]);
 });
 
+it('creates only the base tables, without reseeding data or advancing the NBAR schema marker', function () {
+	flowview_create_base_tables();
+
+	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+
+	expect($sql)->toHaveCount(4)
+		->and(array_map(fn ($q) => preg_replace('/^CREATE TABLE IF NOT EXISTS `([a-z_]+)`.*$/s', '$1', $q), $sql))
+		->toBe(['plugin_flowview_dnscache', 'plugin_flowview_devices', 'plugin_flowview_queries', 'plugin_flowview_schedules'])
+		->and(array_column($GLOBALS['__test_db_calls'], 'conn'))->each->toBe('flowview-connection')
+		->and($GLOBALS['__test_config'])->not->toHaveKey('flowview_nbar_schema_version');
+});
+
 it('generates table DDL with primary, regular, and unique indexes', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', array());
 	$data = array(

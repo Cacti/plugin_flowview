@@ -176,6 +176,15 @@ exit(0);
  * @return void
  */
 function flowview_upgrade($current, $old): void {
+	// the queue migration and the version steps below read and alter these tables, so create any that are missing first
+	$missing = flowview_upgrade_missing_tables();
+
+	if (cacti_sizeof($missing)) {
+		cacti_log('Creating missing Flowview tables: ' . implode(', ', $missing), true, 'FLOWVIEW');
+
+		flowview_create_base_tables();
+	}
+
 	// applications in the raw flow partitions, converting the history of the first NBAR reports
 	if (!flowview_nbar_upgrade()) {
 		throw new RuntimeException('Unable to upgrade NBAR history schema');
@@ -196,15 +205,6 @@ function flowview_upgrade($current, $old): void {
 	flowview_mq_migrate_settings_queue();
 	flowview_mq_retire_legacy_runs();
 	set_config_option('flowview_materialize_launched', '');
-
-	// the version steps below alter these tables, so create any that are missing first
-	$missing = flowview_upgrade_missing_tables();
-
-	if (cacti_sizeof($missing)) {
-		cacti_log('Creating missing Flowview tables: ' . implode(', ', $missing), true, 'FLOWVIEW');
-
-		flowview_setup_table();
-	}
 
 	global $config, $info;
 

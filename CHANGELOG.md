@@ -2,7 +2,7 @@
 
 --- develop ---
 
-* issue: Stop the background upgrade with one clear error, rather than an error for every table, when neither config.php nor config_local.php exists (for example after replacing the plugin directory with a fresh download), and create any missing base Flowview table before the upgrade alters it
+* issue: Stop the background upgrade with one clear error, rather than an error for every table, when neither config.php nor config_local.php exists (for example after replacing the plugin directory with a fresh download), and create any missing base Flowview table (without reseeding the ports table) before the upgrade reads or alters it
 
 --- 5.1.1 ---
 
