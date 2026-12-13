@@ -30,7 +30,7 @@
  * plugin_flowview_check_config() enforce it: Cacti leaves a plugin whose
  * install returns false with its hooks disabled and refuses to enable one
  * whose check_config returns false. The includes use the `never` return type,
- * which PHP 8.1 introduced, and the plugin needs nothing newer than 8.1.
+ * which PHP 8.1 introduced. The supported runtime floor is PHP 8.2.
  *
  * @param int|null $version_id A PHP_VERSION_ID to test; null tests the
  *                             running interpreter.
@@ -38,7 +38,7 @@
  * @return bool True when the PHP version is supported.
  */
 function flowview_php_supported(?int $version_id = null): bool {
-	return ($version_id ?? PHP_VERSION_ID) >= 80100;
+	return ($version_id ?? PHP_VERSION_ID) >= 80200;
 }
 
 /**
@@ -53,7 +53,7 @@ function flowview_php_supported(?int $version_id = null): bool {
 function flowview_php_unsupported_message(?int $version_id = null): string {
 	$version_id ??= PHP_VERSION_ID;
 
-	return __('ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', '8.1', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100), 'flowview');
+	return __('ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', '8.2', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100), 'flowview');
 }
 
 // includes/nbar_common.php does not parse before PHP 8.0, so on an older PHP it
@@ -120,7 +120,12 @@ function plugin_flowview_escape_attr(mixed $value): string {
  */
 function plugin_flowview_install(?int $php_version_id = null): bool {
 	if (!flowview_php_supported($php_version_id)) {
-		cacti_log(flowview_php_unsupported_message($php_version_id), false, 'FLOWVIEW');
+		$message = flowview_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'FLOWVIEW');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
 
 		return false;
 	}
@@ -198,7 +203,12 @@ function plugin_flowview_uninstall(): void {
  */
 function plugin_flowview_check_config(?int $php_version_id = null): bool {
 	if (!flowview_php_supported($php_version_id)) {
-		cacti_log(flowview_php_unsupported_message($php_version_id), false, 'FLOWVIEW');
+		$message = flowview_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'FLOWVIEW');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
 
 		return false;
 	}
@@ -228,7 +238,12 @@ function plugin_flowview_check_config(?int $php_version_id = null): bool {
  */
 function plugin_flowview_upgrade(?int $php_version_id = null): bool {
 	if (!flowview_php_supported($php_version_id)) {
-		cacti_log(flowview_php_unsupported_message($php_version_id), false, 'FLOWVIEW');
+		$message = flowview_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'FLOWVIEW');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
 
 		return false;
 	}
