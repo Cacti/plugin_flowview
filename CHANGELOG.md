@@ -1,11 +1,8 @@
 # Changelog
 
---- develop ---
-
-* issue: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
-
 --- 5.1.2 ---
 
+* issue: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
 * issue#417: Require PHP 8.2 and show unsupported-version errors in the web UI and CLI output as well as the log
 * issue#416: Declare the PHP version the plugin needs in `INFO` (it was a comment), first as an interim `php = 8.1` that issue#417 raised to the `php = 8.2` this release requires, and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated message in the Cacti log instead of a parse error, as Thold does; the includes declare the `never` return type, which PHP 8.1 added, and nothing newer (the code still parses and loads on 8.0, so an existing 8.0 site keeps running)
 * feature#415: Open the matching list from the Dashboard's stat tiles: Listeners Enabled opens the Listeners, Filters and Enabled open the Filters (all or the enabled ones, through a new Status filter on the Filters page), and Scheduled Reports opens the Scheduled Reports, each with its other filters cleared so that the list shows the rows the tile counts
