@@ -103,7 +103,7 @@ https://mariadb.com/resources/blog/mariadb-maxscale-2-1-and-ssl-certificates/
 ## Required:
 
 Before you start, with this version of Flowview, you have to ensure that you are
-running PHP 8.1 or above (CI tests PHP 8.2 through 8.6) and MariaDB 10.5 or above.  Cacti has been shown to support MariaDB upto 11.4.x. 
+running PHP 8.2 or above (CI tests PHP 8.2 through 8.6) and MariaDB 10.5 or above.  Cacti has been shown to support MariaDB upto 11.4.x.
 MySQL 8.0+ is required. Unfortunately, MySQL does not support Aria Tables and will
 therefore have lower performance than MariaDB for scanning data.
 

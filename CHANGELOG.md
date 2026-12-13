@@ -2,6 +2,8 @@
 
 --- develop ---
 
+* issue#417: Require PHP 8.2 and show unsupported-version errors in the web UI and CLI output as well as the log
+
 * issue#416: Declare the PHP version the plugin needs: `INFO` now says `php = 8.1` (it was a comment), and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated message in the Cacti log instead of a parse error, as Thold does; the includes declare the `never` return type, which PHP 8.1 added, and nothing newer (the code still parses and loads on 8.0, so an existing 8.0 site keeps running)
 * feature: Open the matching list from the Dashboard's stat tiles: Listeners Enabled opens the Listeners, Filters and Enabled open the Filters (all or the enabled ones, through a new Status filter on the Filters page), and Scheduled Reports opens the Scheduled Reports, each with its other filters cleared so that the list shows the rows the tile counts
 * issue#414: Stop the background upgrade with one clear error, rather than an error for every table, when neither config.php nor config_local.php exists (for example after replacing the plugin directory with a fresh download), and show that error on the Plugins and Flowview pages instead of launching the upgrade; create any missing base Flowview table (without reseeding the ports table) before the upgrade reads or alters it

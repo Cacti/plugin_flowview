@@ -29,42 +29,45 @@ beforeAll(function () {
 beforeEach(function () {
 	plugin_test_reset();
 	$GLOBALS['__test_cacti_log'] = [];
+	$GLOBALS['__test_cacti_log_print'] = [];
+	$GLOBALS['__test_messages'] = [];
 	$_SERVER['PHP_SELF']         = '/graphs.php';
 });
 
-it('reports every PHP release below 8.1 as unsupported', function (int $version_id) {
+it('reports every PHP release below 8.2 as unsupported', function (int $version_id) {
 	expect(flowview_php_supported($version_id))->toBeFalse();
 })->with([
 	'PHP 7.4.33' => [70433],
 	'PHP 8.0.30' => [80030],
 	'PHP 8.0.99' => [80099],
+	'PHP 8.1.99' => [80199],
 ]);
 
-it('reports PHP 8.1 and later as supported', function (int $version_id) {
+it('reports PHP 8.2 and later as supported', function (int $version_id) {
 	expect(flowview_php_supported($version_id))->toBeTrue();
 })->with([
-	'PHP 8.1.0'  => [80100],
+	'PHP 8.2.0'  => [80200],
 	'PHP 8.2.36' => [80236],
 	'PHP 8.6.0'  => [80600],
 ]);
 
 it('checks the running interpreter when no version is given', function () {
-	expect(flowview_php_supported())->toBe(PHP_VERSION_ID >= 80100);
+	expect(flowview_php_supported())->toBe(PHP_VERSION_ID >= 80200);
 });
 
 it('names the required and running versions in the message', function () {
 	$message = flowview_php_unsupported_message(80030);
 
-	expect($message)->toContain('8.1')->toContain('8.0.30');
+	expect($message)->toContain('8.2')->toContain('8.0.30');
 	expect(flowview_php_unsupported_message())->toContain(PHP_VERSION);
 });
 
 it('declares the same minimum in INFO as the code enforces', function () {
 	$info = parse_ini_file(dirname(__DIR__, 2) . '/INFO', true);
 
-	expect($info['info']['php'] ?? null)->toBe('8.1');
-	expect(flowview_php_supported(80100))->toBeTrue();
-	expect(flowview_php_supported(80099))->toBeFalse();
+	expect($info['info']['php'] ?? null)->toBe('8.2');
+	expect(flowview_php_supported(80200))->toBeTrue();
+	expect(flowview_php_supported(80199))->toBeFalse();
 });
 
 it('keeps the Cacti floor unchanged', function () {
@@ -77,23 +80,28 @@ it('refuses to install on an unsupported PHP before touching anything', function
 	expect(plugin_flowview_install(80030))->toBeFalse();
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log_print'])->toBe([true]);
+	expect($GLOBALS['__test_messages'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'][0])->toContain('8.0.30');
 });
 
 it('refuses to be enabled on an unsupported PHP and logs why', function () {
 	expect(plugin_flowview_check_config(70433))->toBeFalse();
-	expect($GLOBALS['__test_cacti_log'][0])->toContain('7.4.33');
+	expect($GLOBALS['__test_cacti_log_print'])->toBe([true]);
 	expect($GLOBALS['__test_messages'])->toBeEmpty();
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('7.4.33');
 });
 
 it('refuses to upgrade on an unsupported PHP before touching anything', function () {
 	expect(plugin_flowview_upgrade(80030))->toBeFalse();
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log_print'])->toBe([true]);
+	expect($GLOBALS['__test_messages'])->toBeEmpty();
 });
 
 it('does not refuse a supported PHP', function () {
-	expect(plugin_flowview_upgrade(80100))->toBeFalse();
+	expect(plugin_flowview_upgrade(80200))->toBeFalse();
 	expect($GLOBALS['__test_cacti_log'])->toBeEmpty();
 });
 
