@@ -23,7 +23,44 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once(__DIR__ . '/includes/nbar_common.php');
+/**
+ * Reports whether the running PHP meets this plugin's minimum, which INFO
+ * declares as `php`. Cacti reads no PHP requirement from INFO, so
+ * plugin_flowview_install(), plugin_flowview_upgrade() and
+ * plugin_flowview_check_config() enforce it: Cacti leaves a plugin whose
+ * install returns false with its hooks disabled and refuses to enable one
+ * whose check_config returns false. The includes use the `never` return type,
+ * which PHP 8.1 introduced, and the plugin needs nothing newer than 8.1.
+ *
+ * @param int|null $version_id A PHP_VERSION_ID to test; null tests the
+ *                             running interpreter.
+ *
+ * @return bool True when the PHP version is supported.
+ */
+function flowview_php_supported(?int $version_id = null): bool {
+	return ($version_id ?? PHP_VERSION_ID) >= 80100;
+}
+
+/**
+ * Builds the message logged when the PHP version is not supported.
+ *
+ * @param int|null $version_id A PHP_VERSION_ID to describe; null describes
+ *                             the running interpreter.
+ *
+ * @return string The translated message naming the required and the running
+ *                version.
+ */
+function flowview_php_unsupported_message(?int $version_id = null): string {
+	$version_id ??= PHP_VERSION_ID;
+
+	return sprintf(__('ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', 'flowview'), '8.1', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100));
+}
+
+// includes/nbar_common.php does not parse before PHP 8.0, so on an older PHP it
+// stays unloaded and this file can still report the requirement.
+if (flowview_php_supported()) {
+	require_once(__DIR__ . '/includes/nbar_common.php');
+}
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -72,9 +109,21 @@ function plugin_flowview_escape_attr(mixed $value): string {
 }
 
 /**
- * @return bool
+ * Registers the plugin's hooks and realms and creates its tables. Refuses, and
+ * registers nothing, on a PHP older than the plugin's minimum.
+ *
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return bool False when the PHP version is not supported; otherwise true.
  */
-function plugin_flowview_install(): bool {
+function plugin_flowview_install(?int $php_version_id = null): bool {
+	if (!flowview_php_supported($php_version_id)) {
+		cacti_log(flowview_php_unsupported_message($php_version_id), false, 'FLOWVIEW');
+
+		return false;
+	}
+
 	// Setup core hooks for just about every plugin
 	api_plugin_register_hook('flowview', 'config_arrays',          'flowview_config_arrays',          'setup.php');
 	api_plugin_register_hook('flowview', 'draw_navigation_text',   'flowview_draw_navigation_text',   'setup.php');
@@ -137,9 +186,22 @@ function plugin_flowview_uninstall(): void {
 }
 
 /**
- * @return bool
+ * Cacti checks this hook before enabling the plugin. Refuses (false) and logs
+ * why when the PHP version is not supported.
+ *
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return bool False when the PHP version is not supported or the plugin is
+ *              not configured; otherwise true.
  */
-function plugin_flowview_check_config(): bool {
+function plugin_flowview_check_config(?int $php_version_id = null): bool {
+	if (!flowview_php_supported($php_version_id)) {
+		cacti_log(flowview_php_unsupported_message($php_version_id), false, 'FLOWVIEW');
+
+		return false;
+	}
+
 	// Here we will check to ensure everything is configured
 	if (!file_exists(dirname(__FILE__) . '/config_local.php') && !file_exists(dirname(__FILE__) . '/config.php')) {
 		raise_message('flowview_info', __('Please rename either your config.php.dist or config_local.php.dist files in the flowview directory, and change setup your database before installing.', 'flowview'), MESSAGE_LEVEL_ERROR);
@@ -155,9 +217,21 @@ function plugin_flowview_check_config(): bool {
 }
 
 /**
- * @return bool
+ * Runs any pending upgrade. Refuses (false) and logs why when the PHP version
+ * is not supported.
+ *
+ * @param int|null $php_version_id A PHP_VERSION_ID to test instead of the
+ *                                 running interpreter's; for tests.
+ *
+ * @return bool Always false.
  */
-function plugin_flowview_upgrade(): bool {
+function plugin_flowview_upgrade(?int $php_version_id = null): bool {
+	if (!flowview_php_supported($php_version_id)) {
+		cacti_log(flowview_php_unsupported_message($php_version_id), false, 'FLOWVIEW');
+
+		return false;
+	}
+
 	// Here we will upgrade to the newest version
 	plugin_flowview_check_upgrade();
 	return false;
