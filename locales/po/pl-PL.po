@@ -18,6 +18,11 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Weblate 5.11.4\n"
 
+#: setup.php
+#, php-format
+msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
 #: cli/materialize_queries.php
 #, php-format
 msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
