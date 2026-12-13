@@ -97,11 +97,11 @@ it('does not refuse a supported PHP', function () {
 	expect($GLOBALS['__test_cacti_log'])->toBeEmpty();
 });
 
-it('loads setup.php on PHP 7.4 and 8.0 without the includes that need PHP 8.1', function () {
+it('loads setup.php on PHP 7.4 without the include that needs PHP 8.0', function () {
 	$source = file_get_contents(dirname(__DIR__, 2) . '/setup.php');
 
-	// The includes use syntax older interpreters cannot parse, so the guard
-	// must wrap the only top level require.
-	expect($source)->toMatch('/if \(flowview_php_supported\(\)\) \{\s+require_once\(__DIR__ \. \'\/includes\/nbar_common\.php\'\);\s+\}/');
+	// The include uses syntax PHP 7.4 cannot parse, so the guard must wrap the
+	// only top level require.
+	expect($source)->toMatch('/if \(PHP_VERSION_ID >= 80000\) \{\s+require_once\(__DIR__ \. \'\/includes\/nbar_common\.php\'\);\s+\}/');
 	expect(preg_match_all('/^require_once/m', $source))->toBe(0);
 });

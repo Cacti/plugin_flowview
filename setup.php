@@ -57,8 +57,9 @@ function flowview_php_unsupported_message(?int $version_id = null): string {
 }
 
 // includes/nbar_common.php does not parse before PHP 8.0, so on an older PHP it
-// stays unloaded and this file can still report the requirement.
-if (flowview_php_supported()) {
+// stays unloaded and this file can still report the requirement. PHP 8.0 can
+// still load it, so a site already running Flowview on 8.0 keeps its hooks working.
+if (PHP_VERSION_ID >= 80000) {
 	require_once(__DIR__ . '/includes/nbar_common.php');
 }
 
