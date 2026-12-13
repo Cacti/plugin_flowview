@@ -15,6 +15,10 @@ import (
 	"github.com/go-sql-driver/mysql"
 )
 
+// DefaultListenPort is the loopback port the service binds when the config
+// does not set listen_port.
+const DefaultListenPort = 8699
+
 // DBConfig holds the credentials for one database endpoint.
 type DBConfig struct {
 	Host     string `json:"host"`
@@ -35,12 +39,13 @@ type DBConfig struct {
 // FlowView data database (flow partitions + the parallel_* tables), which may
 // be the same server or separate.
 type Config struct {
-	// Listen address. Host is forced to loopback; Port 0 selects a free port.
+	// Listen address. Host is forced to loopback; an unset or 0 port means
+	// DefaultListenPort, so the endpoint stays the same across restarts.
 	ListenHost string `json:"listen_host"`
 	ListenPort int    `json:"listen_port"`
 
-	// PortFile, when set, receives the chosen "host:port" so the PHP side can
-	// discover the endpoint (the service binds an ephemeral port by default).
+	// PortFile, when set, receives the bound "host:port" so the PHP side can
+	// discover the endpoint without a Query Service URL setting.
 	PortFile string `json:"port_file"`
 
 	// Cacti is the Cacti control DB (settings, processes tables).
@@ -129,8 +134,22 @@ func LoadConfig(path string) (*Config, error) {
 		c.AuthToken = v
 	}
 
+	if v := os.Getenv("FLOWVIEW_QUERY_PORT"); v != "" {
+		p, err := strconv.Atoi(v)
+		if err != nil {
+			return nil, fmt.Errorf("FLOWVIEW_QUERY_PORT %q is not a port number", v)
+		}
+		c.ListenPort = p
+	}
+
 	if c.ListenHost == "" {
 		c.ListenHost = "127.0.0.1"
+	}
+	if c.ListenPort == 0 {
+		c.ListenPort = DefaultListenPort
+	}
+	if c.ListenPort < 1 || c.ListenPort > 65535 {
+		return nil, fmt.Errorf("listen_port %d is out of range (1-65535)", c.ListenPort)
 	}
 	if c.SchedulerInterval.D() == 0 {
 		c.SchedulerInterval = Duration(60 * time.Second)

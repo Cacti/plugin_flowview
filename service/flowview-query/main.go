@@ -26,7 +26,7 @@ func main() {
 	var (
 		configPath = flag.String("config", "", "path to the JSON config file")
 		selftest   = flag.Bool("selftest", false, "run an in-memory self-test (no database) and exit")
-		addr       = flag.String("addr", "", "override listen address host:port (port 0 selects a free port)")
+		addr       = flag.String("addr", "", "override listen address host:port (port 0 selects a free port, for testing)")
 	)
 	flag.Parse()
 

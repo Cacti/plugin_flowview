@@ -1,6 +1,6 @@
 {
   "listen_host": "127.0.0.1",
-  "listen_port": 0,
+  "listen_port": 8699,
   "port_file": "/var/run/flowview/flowview-query.port",
 
   "_comment_auth_token": "Optional shared secret. When set, state-changing endpoints (/run, /maintenance, /cache/invalidate) require 'Authorization: Bearer <token>'. Must match the FlowView 'Query Service Token' setting. May also be supplied via the FLOWVIEW_QUERY_TOKEN environment variable.",
