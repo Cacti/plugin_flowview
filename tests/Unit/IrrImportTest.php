@@ -313,3 +313,23 @@ describe('the download folders of earlier runs', function () {
 		expect(file_exists($this->old))->toBeFalse();
 	});
 });
+
+it('sends the proxy login unchanged', function (string $user, string $password) {
+	[$this->server, $url] = irr_test_server($this->dir, []);
+
+	$GLOBALS['__test_config']['settings_proxy_server']   = $url;
+	$GLOBALS['__test_config']['settings_proxy_user']     = $user;
+	$GLOBALS['__test_config']['settings_proxy_password'] = $password;
+
+	flowview_check_databases('altdb', true, 'http://registry.example');
+	flowview_get_owner_from_arin('192.0.2.1', 'http://registry.example/rest/');
+
+	$requests = array_filter(explode("\n", (string) file_get_contents($this->dir . '/requests')));
+	$login    = 'Basic ' . base64_encode("$user:$password");
+
+	expect(array_values(array_unique($requests)))->toBe(["ALTDB.CURRENTSERIAL $login", "192.0.2.1 $login"]);
+})->with([
+	'plain'   => ['user', 'secret'],
+	'percent' => ['us%41er', 'p%2Fw%'],
+	'others'  => ['us@er/x', 'p:w+ #?&'],
+]);

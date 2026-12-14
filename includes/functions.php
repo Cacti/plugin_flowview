@@ -9993,8 +9993,9 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	if ($proxy != '') {
 		curl_setopt($ch, CURLOPT_PROXY, $proxy);
 
+		/* cURL decodes the proxy login */
 		if ($proxy_user != '') {
-			curl_setopt($ch, CURLOPT_PROXYUSERPWD, "$proxy_user:$proxy_password");
+			curl_setopt($ch, CURLOPT_PROXYUSERPWD, rawurlencode((string) $proxy_user) . ':' . rawurlencode((string) $proxy_password));
 		}
 	}
 
@@ -10640,8 +10641,9 @@ function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.a
 	if ($proxy != '') {
 		curl_setopt($ch, CURLOPT_PROXY, $proxy);
 
+		/* cURL decodes the proxy login */
 		if ($proxy_user != '') {
-			curl_setopt($ch, CURLOPT_PROXYUSERPWD, "$proxy_user:$proxy_password");
+			curl_setopt($ch, CURLOPT_PROXYUSERPWD, rawurlencode((string) $proxy_user) . ':' . rawurlencode((string) $proxy_password));
 		}
 	}
 
