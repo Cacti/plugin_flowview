@@ -11648,11 +11648,9 @@ function flowview_irr_read_line($file): string|false|null {
  * @return void
  */
 function flowview_irr_remove_old_directories(): void {
-	if (!function_exists('posix_geteuid')) {
-		return;
-	}
+	$directories = function_exists('posix_geteuid') ? glob(sys_get_temp_dir() . '/flowview-irr-*', GLOB_NOSORT) : [];
 
-	foreach (glob(sys_get_temp_dir() . '/flowview-irr-*', GLOB_NOSORT) ?: [] as $directory) {
+	foreach ($directories ?: [] as $directory) {
 		clearstatcache(true, $directory);
 
 		if (is_link($directory) || !is_dir($directory)

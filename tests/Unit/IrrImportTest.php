@@ -6,6 +6,8 @@
  * every file has been read and stored in full.
  */
 
+require_once(dirname(__DIR__) . '/helpers/request.php');
+
 beforeAll(function () {
 	flowview_test_load(dirname(__DIR__, 2) . '/includes/database.php');
 	flowview_test_load(dirname(__DIR__, 2) . '/includes/functions.php');
@@ -126,6 +128,11 @@ describe('a registry file', function () {
 		expect(flowview_irr_file_complete($this->dir . '/missing.gz'))->toBeFalse();
 	});
 
+	it('is refused when it can not be read', function () {
+		// opens, but the first page of a process is never mapped
+		expect(flowview_irr_file_complete('/proc/self/mem'))->toBeFalse();
+	})->skip(!is_readable('/proc/self/mem'), 'Needs the proc file system of Linux.');
+
 	it('leaves the records and the serial alone when it is cut off although the server said 200', function () {
 		$file = substr(gzencode(irr_test_records(2000)), 0, 30000);
 
@@ -180,6 +187,39 @@ it('keeps the old records and the serial when an earlier part could not be store
 		->and(count($calls))->toBeGreaterThan($tables + 100);
 
 	irr_test_kept();
+});
+
+it('keeps the old records and the serial when the last part could not be stored', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records()));
+
+	for ($i = 0; $i < 18; $i++) {
+		plugin_test_queue_db_result('db_execute_prepared', true);
+	}
+
+	plugin_test_queue_db_result('db_execute_prepared', false);
+
+	expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_'))->toHaveCount(1);
+
+	irr_test_kept();
+});
+
+it('does nothing, and can be started again, when the download directory can not be created', function () {
+	$before = getenv('TMPDIR');
+
+	putenv('TMPDIR=' . $this->dir . '/missing');
+
+	try {
+		[$stdout, $result] = flowview_test_request(dirname(__DIR__) . '/fixtures/irr-import-request.php', 'no-directory', $this->dir);
+	} finally {
+		putenv($before === false ? 'TMPDIR' : 'TMPDIR=' . $before);
+	}
+
+	expect($result['imported'])->toBeFalse()
+		->and($result['log'][0])->toContain('Unable to create the IRR download directory')
+		->and($result['locks'])->toBe([])
+		->and(json_encode($result['calls']))->not->toContain('plugin_flowview_irr_');
 });
 
 describe('two imports', function () {
