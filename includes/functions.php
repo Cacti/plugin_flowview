@@ -9797,7 +9797,7 @@ function flowview_check_local_iprange($ip): bool {
 /**
  * @param string|false $import_only A single source to import
  * @param bool         $force       Import even when the serial has not changed
- * @param string       $mirror      Fetch every source from this location instead of its own FTP site
+ * @param string       $mirror      Fetch every source from this location instead of its own site
  *
  * @return bool
  */
@@ -9806,7 +9806,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'afrinic' => [
 			'serial'  => 'AFRINIC.CURRENTSERIAL',
 			'files'   => 'afrinic.db.gz',
-			'ftp'     => 'ftp://ftp.afrinic.net/pub/dbase/'
+			'ftp'     => 'https://ftp.afrinic.net/pub/dbase/'
 		],
 		'altdb' => [
 			'serial'  => 'ALTDB.CURRENTSERIAL',
@@ -9835,7 +9835,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				'apnic.db.route6.gz',
 				'apnic.db.rtr-set.gz'
 			],
-			'ftp'     => 'ftp://ftp.apnic.net/apnic/whois/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/whois/'
 		),
 		'arin' => [
 			'serial'  => 'ARIN.CURRENTSERIAL',
@@ -9870,17 +9870,17 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'jpnic' => [
 			'serial'  => 'JPNIC.CURRENTSERIAL',
 			'files'   => 'jpnic.db.gz',
-			'ftp'     => 'ftp://ftp.apnic.net/public/apnic/dbase/data/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/dbase/data/'
 		],
 		'krnic' => [
 			'serial'  => 'KRNIC.CURRENTSERIAL',
 			'files'   => 'krnic.db.gz',
-			'ftp'     => 'ftp://ftp.apnic.net/public/apnic/dbase/data/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/dbase/data/'
 		],
 		'twnic' => [
 			'serial'  => 'TWNIC.CURRENTSERIAL',
 			'files'   => 'twnic.db.gz',
-			'ftp'     => 'ftp://ftp.apnic.net/public/apnic/dbase/data/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/dbase/data/'
 		],
 		'lacnic' => [
 			'serial'  => 'LACNIC.CURRENTSERIAL',
@@ -9920,7 +9920,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'ripe' => [
 			'serial'  => 'RIPE.CURRENTSERIAL',
 			'files'   => 'ripe.db.gz',
-			'ftp'     => 'ftp://ftp.ripe.net/ripe/dbase/'
+			'ftp'     => 'https://ftp.ripe.net/ripe/dbase/'
 		],
 		'tc' => [
 			'serial'  => 'TC.CURRENTSERIAL',
