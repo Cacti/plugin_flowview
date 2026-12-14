@@ -10107,17 +10107,17 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		return false;
 	}
 
-	$file         = gzopen($irr_file, 'r');
-
-	if ($file === false) {
-		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s', $irr_file), true, 'FLOWVIEW');
+	/* checked in full first, as a file that is cut off would replace the old records
+	 * with a part of the new ones; gzopen() also reads plain text */
+	if (!flowview_irr_file_complete($irr_file)) {
+		cacti_log(sprintf('IRR UPDATE: WARNING: IRR database file %s is not a complete gzip file', $irr_file), true, 'FLOWVIEW');
 		return false;
 	}
 
-	/* gzopen() also reads plain text, such as the error page of a web server */
-	if (file_get_contents($irr_file, false, null, 0, 2) !== "\x1f\x8b") {
-		cacti_log(sprintf('IRR UPDATE: WARNING: IRR database file %s is not a gzip file', $irr_file), true, 'FLOWVIEW');
-		gzclose($file);
+	$file = gzopen($irr_file, 'r');
+
+	if ($file === false) {
+		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s', $irr_file), true, 'FLOWVIEW');
 		return false;
 	}
 
@@ -10201,9 +10201,9 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 	/** @var array<string, int> $record_num */
 	$record_num = [];
 
-	while (!feof($file) !== false) {
-		$line = (string) fgets($file);
+	$inserted = true;
 
+	while (is_string($line = flowview_irr_read_line($file))) {
 		if (substr($line, 0, 1) == '#') {
 			// Ignore comment
 			$line_no++;
@@ -10252,7 +10252,9 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				if ($sections_done > 10000) {
 					$sections_done = 0;
 
-					flowview_insert_irr_sections($records, $prefixes, $supported_sections);
+					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections)) {
+						$inserted = false;
+					}
 
 					$records    = [];
 					$record_num = [];
@@ -10339,7 +10341,14 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 
 	gzclose($file);
 
-	$inserted = flowview_insert_irr_sections($records, $prefixes, $supported_sections);
+	if ($line === false) {
+		cacti_log(sprintf('IRR UPDATE: ERROR: Unable to read IRR database file %s to its end', $irr_file), true, 'FLOWVIEW');
+		$inserted = false;
+	}
+
+	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections)) {
+		$inserted = false;
+	}
 
 	$end = microtime(true);
 
@@ -11512,4 +11521,93 @@ function flowview_irr_download($ch, string $remote_file, string $local_file): in
 	}
 
 	return 0;
+}
+
+/**
+ * Says whether a file is gzip data that ends where it should, with the right
+ * checksums. A server can deliver a file that is cut off with status 200.
+ *
+ * @param string $irr_file The file
+ *
+ * @return bool
+ */
+function flowview_irr_file_complete(string $irr_file): bool {
+	$fp = is_file($irr_file) ? fopen($irr_file, 'rb') : false;
+
+	if ($fp === false) {
+		return false;
+	}
+
+	$context = null;  // the part that is being read
+	$parts   = 0;     // the parts read to their end
+	$valid   = true;
+
+	// a file that is damaged raises a warning besides the result
+	set_error_handler(fn () => true);
+
+	try {
+		while ($valid && !feof($fp)) {
+			$data = fread($fp, 16384);
+
+			if ($data === false) {
+				$valid = false;
+
+				break;
+			}
+
+			while ($data !== '') {
+				if ($context === null) {
+					// zeros can follow a part as padding
+					$data = $parts > 0 ? ltrim($data, "\0") : $data;
+
+					if ($data === '') {
+						break;
+					}
+
+					$context = inflate_init(ZLIB_ENCODING_GZIP);
+					$fed     = 0;
+				}
+
+				if ($context === false || inflate_add($context, $data) === false) {
+					$valid = false;
+
+					break;
+				}
+
+				$fed += strlen($data);
+
+				if (inflate_get_status($context) !== ZLIB_STREAM_END) {
+					break;
+				}
+
+				// what follows the end of this part
+				$data    = substr($data, strlen($data) - ($fed - inflate_get_read_len($context)));
+				$context = null;
+				$parts++;
+			}
+		}
+	} finally {
+		restore_error_handler();
+		fclose($fp);
+	}
+
+	return $valid && $context === null && $parts > 0;
+}
+
+/**
+ * Reads the next line of an IRR database file. feof() stays false after a
+ * read error, so it alone can not end a loop.
+ *
+ * @param resource $file The file opened by gzopen()
+ *
+ * @return string|false|null The line, null at the end, or false when the file can not be read
+ */
+function flowview_irr_read_line($file): string|false|null {
+	$line = fgets($file);
+
+	if ($line === false && feof($file)) {
+		return null;
+	}
+
+	return $line;
 }
