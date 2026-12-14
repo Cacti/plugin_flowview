@@ -181,3 +181,135 @@ it('keeps the old records and the serial when an earlier part could not be store
 
 	irr_test_kept();
 });
+
+describe('two imports', function () {
+	beforeEach(function () {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records()));
+	});
+
+	it('do not run together', function () {
+		plugin_test_hold_lock('flowview_irr_import');
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeFalse()
+			->and(plugin_test_db_calls('db_execute_prepared', 'plugin_flowview_irr_'))->toBe([]);
+
+		irr_test_kept();
+	});
+
+	it('can follow each other', function () {
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and(plugin_test_held_locks())->toBe([])
+			->and(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('43');
+	});
+});
+
+describe('a request that fails', function () {
+	it('is made a second time', function (array $answers) {
+		$answers += ['ALTDB.CURRENTSERIAL' => [[200, "43\n"]], 'altdb.db.gz' => [[200, gzencode(irr_test_records())]]];
+
+		[$this->server, $url] = irr_test_server($this->dir, $answers);
+
+		expect(flowview_check_databases('altdb', false, $url))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('43');
+	})->with([
+		'the serial' => [['ALTDB.CURRENTSERIAL' => [[503, 'busy'], [200, "43\n"]]]],
+		'the file'   => [fn () => ['altdb.db.gz' => [[503, 'a longer answer than the file that follows' . str_repeat('.', 5000)], [200, gzencode(irr_test_records())]]]],
+	]);
+
+	it('is not made a third time', function (array $answers, int $serials, int $files) {
+		[$this->server, $url] = irr_test_server($this->dir, $answers);
+
+		expect(flowview_check_databases('altdb', false, $url))->toBeTrue();
+		irr_test_kept();
+
+		$requests = (string) file_get_contents($this->dir . '/requests');
+
+		expect(substr_count($requests, 'CURRENTSERIAL'))->toBe($serials)
+			->and(substr_count($requests, 'altdb.db.gz'))->toBe($files);
+	})->with([
+		'the serial' => [['ALTDB.CURRENTSERIAL' => [[503, 'busy'], [503, 'busy'], [200, '43']]], 2, 0],
+		'the file'   => [['ALTDB.CURRENTSERIAL' => [[200, '43']], 'altdb.db.gz' => [[503, 'busy'], [503, 'busy'], [200, '']]], 1, 2],
+	]);
+});
+
+describe('the download folders of earlier runs', function () {
+	beforeEach(function () {
+		$this->old    = sys_get_temp_dir() . '/flowview-irr-' . bin2hex(random_bytes(8));
+		$this->target = sys_get_temp_dir() . '/fv-target-' . bin2hex(random_bytes(8));
+	});
+
+	afterEach(function () {
+		if (is_link($this->old)) {
+			unlink($this->old);
+		} elseif (is_dir($this->old)) {
+			array_map('unlink', glob($this->old . '/*') ?: []);
+			rmdir($this->old);
+		}
+
+		if (is_dir($this->target)) {
+			array_map('unlink', glob($this->target . '/*') ?: []);
+			rmdir($this->target);
+		}
+	});
+
+	it('are removed after a day, with the files in them but not what a link points to', function () {
+		mkdir($this->old, 0700);
+		mkdir($this->target, 0700);
+		file_put_contents($this->target . '/keep', 'keep');
+		file_put_contents($this->old . '/altdb.db.gz', 'left');
+		symlink($this->target, $this->old . '/link');
+		symlink($this->target . '/keep', $this->old . '/filelink');
+		touch($this->old, time() - 90000);
+
+		flowview_irr_remove_old_directories();
+
+		expect(file_exists($this->old))->toBeFalse()
+			->and(file_get_contents($this->target . '/keep'))->toBe('keep');
+	});
+
+	it('are kept within a day', function () {
+		mkdir($this->old, 0700);
+		touch($this->old, time() - 80000);
+
+		flowview_irr_remove_old_directories();
+
+		expect(is_dir($this->old))->toBeTrue();
+	});
+
+	it('are kept when they are a link', function () {
+		mkdir($this->target, 0700);
+		file_put_contents($this->target . '/keep', 'keep');
+		touch($this->target, time() - 90000);
+		symlink($this->target, $this->old);
+
+		flowview_irr_remove_old_directories();
+
+		expect(is_link($this->old))->toBeTrue()
+			->and(file_get_contents($this->target . '/keep'))->toBe('keep');
+	});
+
+	it('are kept when they belong to another account', function () {
+		if (posix_geteuid() !== 0) {
+			$this->markTestSkipped('Only root can give a folder to another account.');
+		}
+
+		mkdir($this->old, 0700);
+		chown($this->old, 65534);
+		touch($this->old, time() - 90000);
+
+		flowview_irr_remove_old_directories();
+
+		expect(is_dir($this->old))->toBeTrue();
+	});
+
+	it('are removed when an import starts', function () {
+		mkdir($this->old, 0700);
+		touch($this->old, time() - 90000);
+
+		flowview_check_databases('altdb', true, 'file://' . $this->dir);
+
+		expect(file_exists($this->old))->toBeFalse();
+	});
+});

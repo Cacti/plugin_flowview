@@ -9958,12 +9958,23 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		return false;
 	}
 
+	/* the imports work on the same tables and serials, and one can take hours */
+	if (!flowview_lock_acquire('flowview_irr_import', FLOWVIEW_LOCK_ALTER_TTL)) {
+		cacti_log('IRR UPDATE: WARNING: Not started, another import is still running', true, 'FLOWVIEW');
+
+		return false;
+	}
+
+	flowview_irr_remove_old_directories();
+
 	/* other local accounts can write to the shared temporary directory, so a file
 	 * already there under the name of a database must not be taken for a download */
 	$directory = sys_get_temp_dir() . '/flowview-irr-' . bin2hex(random_bytes(8));
 
 	if (!mkdir($directory, 0700)) {
 		cacti_log("ERROR: Unable to create the IRR download directory $directory", true, 'FLOWVIEW');
+
+		flowview_lock_release('flowview_irr_import');
 
 		return false;
 	}
@@ -9999,9 +10010,17 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		$url = $ftp_base . '/' . $details['serial'];
 
 		curl_setopt($ch, CURLOPT_URL, $url );
-		$response = curl_exec($ch);
 
-		$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
+		/* a request that fails is made once more */
+		for ($attempt = 0; $attempt < 2; $attempt++) {
+			$response     = curl_exec($ch);
+			$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
+
+			if ($error_string == '') {
+				break;
+			}
+		}
+
 		$curr_serial  = trim((string) $response);
 
 		if ($error_string != '') {
@@ -10088,6 +10107,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	}
 
 	rmdir($directory);
+
+	flowview_lock_release('flowview_irr_import');
 
 	return true;
 }
@@ -11497,30 +11518,35 @@ function flowview_irr_transfer_error(string $url, int $errno, int $status): stri
  * @return int 0 when the file was downloaded
  */
 function flowview_irr_download($ch, string $remote_file, string $local_file): int {
-	$fp = is_dir(dirname($local_file)) ? fopen($local_file, 'wb') : false;
+	$error = '';
 
-	if ($fp === false) {
-		return 1;
+	// a request that fails is made once more, into an empty file
+	for ($attempt = 0; $attempt < 2; $attempt++) {
+		$fp = is_dir(dirname($local_file)) ? fopen($local_file, 'wb') : false;
+
+		if ($fp === false) {
+			return 1;
+		}
+
+		// a copy keeps the proxy, and leaves the handle the serials are read with returning bodies
+		$download = curl_copy_handle($ch);
+
+		curl_setopt($download, CURLOPT_URL, $remote_file);
+		curl_setopt($download, CURLOPT_FILE, $fp);
+
+		curl_exec($download);
+		$error = flowview_irr_transfer_error($remote_file, curl_errno($download), (int) curl_getinfo($download, CURLINFO_RESPONSE_CODE));
+
+		fclose($fp);
+
+		if ($error == '') {
+			return 0;
+		}
 	}
 
-	// a copy keeps the proxy, and leaves the handle the serials are read with returning bodies
-	$download = curl_copy_handle($ch);
+	cacti_log("IRR UPDATE: ERROR: Unable to Download $remote_file, Error: $error", true, 'FLOWVIEW');
 
-	curl_setopt($download, CURLOPT_URL, $remote_file);
-	curl_setopt($download, CURLOPT_FILE, $fp);
-
-	curl_exec($download);
-	$error = flowview_irr_transfer_error($remote_file, curl_errno($download), (int) curl_getinfo($download, CURLINFO_RESPONSE_CODE));
-
-	fclose($fp);
-
-	if ($error != '') {
-		cacti_log("IRR UPDATE: ERROR: Unable to Download $remote_file, Error: $error", true, 'FLOWVIEW');
-
-		return 1;
-	}
-
-	return 0;
+	return 1;
 }
 
 /**
@@ -11610,4 +11636,42 @@ function flowview_irr_read_line($file): string|false|null {
 	}
 
 	return $line;
+}
+
+/**
+ * Removes the download directories that imports which were stopped left
+ * behind more than a day ago. The temporary directory is shared, so only a
+ * real directory of this account is removed, and links in it are not followed.
+ *
+ * @return void
+ */
+function flowview_irr_remove_old_directories(): void {
+	if (!function_exists('posix_geteuid')) {
+		return;
+	}
+
+	foreach (glob(sys_get_temp_dir() . '/flowview-irr-*', GLOB_NOSORT) ?: [] as $directory) {
+		clearstatcache(true, $directory);
+
+		if (is_link($directory) || !is_dir($directory)
+			|| preg_match('/-[0-9a-f]{16}$/D', $directory) !== 1
+			|| fileowner($directory) !== posix_geteuid()
+			|| filemtime($directory) > time() - 86400) {
+			continue;
+		}
+
+		foreach (scandir($directory) ?: [] as $name) {
+			$file = "$directory/$name";
+
+			// unlink() removes a link, not what it points to
+			if (is_link($file) || is_file($file)) {
+				unlink($file);
+			}
+		}
+
+		// an import only leaves files, a directory that holds another one is kept
+		if (count(scandir($directory) ?: []) == 2) {
+			rmdir($directory);
+		}
+	}
 }
