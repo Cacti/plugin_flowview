@@ -950,7 +950,7 @@ function flowview_config_settings(): void {
 		),
 		'flowview_query_service_url' => array(
 			'friendly_name' => __('Query Service URL', 'flowview'),
-			'description' => __('Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to auto-discover the ephemeral port from the service\'s port file.', 'flowview'),
+			'description' => __('Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to discover the address from the service\'s port file.', 'flowview'),
 			'method' => 'textbox',
 			'default' => '',
 			'max_length' => 128,

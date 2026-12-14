@@ -117,6 +117,36 @@ func TestLoadConfigFromFile(t *testing.T) {
 	}
 }
 
+func TestLoadConfigListenPort(t *testing.T) {
+	path := t.TempDir() + "/cfg.json"
+	if err := os.WriteFile(path, []byte(`{"listen_port":0}`), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	// an unset or 0 port is the fixed default, never a free port that changes on each restart
+	for _, p := range []string{"", path} {
+		c, err := LoadConfig(p)
+		if err != nil {
+			t.Fatalf("LoadConfig(%q): %v", p, err)
+		}
+		if c.ListenPort != DefaultListenPort {
+			t.Fatalf("LoadConfig(%q): port %d, want %d", p, c.ListenPort, DefaultListenPort)
+		}
+	}
+
+	t.Setenv("FLOWVIEW_QUERY_PORT", "9200")
+	if c, err := LoadConfig(path); err != nil || c.ListenPort != 9200 {
+		t.Fatalf("env port not applied: %v %#v", err, c)
+	}
+
+	for _, bad := range []string{"http", "70000", "-1"} {
+		t.Setenv("FLOWVIEW_QUERY_PORT", bad)
+		if _, err := LoadConfig(path); err == nil {
+			t.Fatalf("FLOWVIEW_QUERY_PORT=%q should be rejected", bad)
+		}
+	}
+}
+
 func TestDurationUnmarshal(t *testing.T) {
 	var d Duration
 	if err := d.UnmarshalJSON([]byte(`"2m"`)); err != nil {
