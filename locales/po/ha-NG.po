@@ -4688,7 +4688,9 @@ msgid "Query Service URL"
 msgstr "URL na Sabis na Tambaya"
 
 #: setup.php
-msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to auto-discover the ephemeral port from the service's port file."
+#, fuzzy
+#| msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to auto-discover the ephemeral port from the service's port file."
+msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to discover the address from the service's port file."
 msgstr "Asalin URL na Sabis ɗin Tambaya na FlowView, misali http://127.0.0.1:8699. Bar shi fanko don gano tashar wucin gadi ta atomatik daga fayil ɗin tashar sabis ɗin."
 
 #: setup.php
