@@ -56,6 +56,28 @@ function flowview_php_unsupported_message(?int $version_id = null): string {
 	return __('ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin.', '8.2', sprintf('%d.%d.%d', intdiv($version_id, 10000), intdiv($version_id % 10000, 100), $version_id % 100), 'flowview');
 }
 
+/**
+ * Report an unsupported interpreter before starting plugin work.
+ *
+ * @param int|null $php_version_id PHP_VERSION_ID override for tests.
+ *
+ * @return bool Whether this interpreter can run the plugin.
+ */
+function flowview_check_php_version(?int $php_version_id = null): bool {
+	if (!flowview_php_supported($php_version_id)) {
+		$message = flowview_php_unsupported_message($php_version_id);
+		cacti_log($message, true, 'FLOWVIEW');
+
+		if (PHP_SAPI !== 'cli') {
+			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
+		}
+
+		return false;
+	}
+
+	return true;
+}
+
 // includes/nbar_common.php does not parse before PHP 8.0, so on an older PHP it
 // stays unloaded and this file can still report the requirement. PHP 8.0 can
 // still load it, so a site already running Flowview on 8.0 keeps its hooks working.
@@ -119,14 +141,7 @@ function plugin_flowview_escape_attr(mixed $value): string {
  * @return bool False when the PHP version is not supported; otherwise true.
  */
 function plugin_flowview_install(?int $php_version_id = null): bool {
-	if (!flowview_php_supported($php_version_id)) {
-		$message = flowview_php_unsupported_message($php_version_id);
-		cacti_log($message, true, 'FLOWVIEW');
-
-		if (PHP_SAPI !== 'cli') {
-			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
-		}
-
+	if (!flowview_check_php_version($php_version_id)) {
 		return false;
 	}
 
@@ -202,14 +217,7 @@ function plugin_flowview_uninstall(): void {
  *              not configured; otherwise true.
  */
 function plugin_flowview_check_config(?int $php_version_id = null): bool {
-	if (!flowview_php_supported($php_version_id)) {
-		$message = flowview_php_unsupported_message($php_version_id);
-		cacti_log($message, true, 'FLOWVIEW');
-
-		if (PHP_SAPI !== 'cli') {
-			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
-		}
-
+	if (!flowview_check_php_version($php_version_id)) {
 		return false;
 	}
 
@@ -237,14 +245,7 @@ function plugin_flowview_check_config(?int $php_version_id = null): bool {
  * @return bool Always false.
  */
 function plugin_flowview_upgrade(?int $php_version_id = null): bool {
-	if (!flowview_php_supported($php_version_id)) {
-		$message = flowview_php_unsupported_message($php_version_id);
-		cacti_log($message, true, 'FLOWVIEW');
-
-		if (PHP_SAPI !== 'cli') {
-			raise_message('flowview_php_version', $message, MESSAGE_LEVEL_ERROR);
-		}
-
+	if (!flowview_check_php_version($php_version_id)) {
 		return false;
 	}
 
@@ -254,15 +255,22 @@ function plugin_flowview_upgrade(?int $php_version_id = null): bool {
 }
 
 /**
- * @param bool $force
+ * Check for schema changes from both lifecycle hooks and ordinary page loads.
+ *
+ * @param bool $force Force the upgrade even when the version is unchanged.
+ * @param int|null $php_version_id PHP_VERSION_ID override for tests.
  *
  * @return void
  */
-function plugin_flowview_check_upgrade(bool $force = false): void {
+function plugin_flowview_check_upgrade(bool $force = false, ?int $php_version_id = null): void {
 	global $config;
 
 	$files = ['plugins.php', 'flowview.php', 'index.php'];
 	if (isset($_SERVER['PHP_SELF']) && !in_array(basename($_SERVER['PHP_SELF']), $files)) {
+		return;
+	}
+
+	if (!flowview_check_php_version($php_version_id)) {
 		return;
 	}
 

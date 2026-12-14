@@ -100,6 +100,18 @@ it('refuses to upgrade on an unsupported PHP before touching anything', function
 	expect($GLOBALS['__test_messages'])->toBeEmpty();
 });
 
+it('stops automatic upgrades on unsupported PHP before checking database configuration', function () {
+	$_SERVER['PHP_SELF'] = '/plugins.php';
+
+	plugin_flowview_check_upgrade(false, 80134);
+
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('8.1.34');
+	expect($GLOBALS['__test_messages'])->toBeEmpty();
+	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
+	expect($GLOBALS['__test_exec'] ?? [])->toBeEmpty();
+});
+
 it('does not refuse a supported PHP', function () {
 	expect(plugin_flowview_upgrade(80200))->toBeFalse();
 	expect($GLOBALS['__test_cacti_log'])->toBeEmpty();

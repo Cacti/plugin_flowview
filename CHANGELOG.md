@@ -1,5 +1,9 @@
 # Changelog
 
+--- develop ---
+
+* issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
+
 --- 5.1.2 ---
 
 * issue: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
