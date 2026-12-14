@@ -3,6 +3,7 @@
 --- develop ---
 
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
+* issue: Treat a database query that fails as one that returned no rows where a list of rows is read, so that a failed read no longer stops the poller's materialization of rotated partitions with a fatal error or logs "foreach() argument must be of type array|object" warnings from the Scheduled Report cleanup and the NBAR hourly, daily and date backfill workers. A failed read never stops the collector of an enabled Listener, cancels the materialization of an enabled Filter, or marks a date backfill job done
 
 --- 5.1.2 ---
 

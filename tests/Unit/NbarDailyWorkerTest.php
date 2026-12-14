@@ -70,6 +70,16 @@ it('skips daily maintenance when another worker owns the lock', function () {
 	expect(plugin_test_unlocked_calls())->toBe([]);
 });
 
+it('does no hourly or daily work, rather than failing, when the work lists can not be read', function () {
+	foreach ([false, false, false] as $value) {
+		plugin_test_queue_db_result('db_fetch_assoc', $value);
+	}
+
+	expect(fv_nbar_summary_refresh())->toBe(0)
+		->and(fv_nbar_daily_refresh())->toBe(0)
+		->and(plugin_test_held_locks())->toBe([]);
+});
+
 it('plans retained calendar days and seeds only empty hours before the first record', function () {
 	$first = strtotime('yesterday') + 3 * 3600;
 	plugin_test_queue_db_result('db_fetch_assoc', [['listener_id' => 2, 'first_hour' => $first], ['listener_id' => 3, 'first_hour' => $first]]);

@@ -108,6 +108,13 @@ it('keeps the entry of a report still running after its scheduler was killed', f
 		->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain("Keeping the FlowView Scheduled Report 'Nightly'");
 });
 
+it('removes no entries, rather than failing, when the queued reports can not be read', function () {
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+	expect(flowview_schedule_clear_stale_runs())->toBe(0)
+		->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM reports_queued'))->toBeEmpty();
+});
+
 /*
  * Schedule anchoring, kept in step with Cacti core's api_scheduler fixes: a
  * zero interval or unparsable base time is refused instead of looping or

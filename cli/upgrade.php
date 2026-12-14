@@ -610,7 +610,7 @@ function flowview_upgrade($current, $old): void {
 			FROM information_schema.TABLES
 			WHERE TABLE_SCHEMA = DATABASE()
 			AND TABLE_NAME LIKE "plugin_flowview_raw_%"
-			ORDER BY TABLE_NAME DESC');
+			ORDER BY TABLE_NAME DESC') ?: [];
 
 		$raw_engine = get_set_default_fast_engine();
 

@@ -69,7 +69,7 @@ foreach (['listener', 'period', 'family', 'mode', 'app', 'host', 'page', 'parent
 	}
 }
 
-$devices          = flowview_db_fetch_assoc("SELECT id,name FROM plugin_flowview_devices WHERE enabled='on' ORDER BY id");
+$devices          = flowview_db_fetch_assoc("SELECT id,name FROM plugin_flowview_devices WHERE enabled='on' ORDER BY id") ?: [];
 $nbar_preferences = fv_nbar_preferences_init($devices);
 $lid              = (int) ($nbar_request['listener'] ?? ($devices[0]['id'] ?? 0));
 $valid            = array_column($devices, 'id');

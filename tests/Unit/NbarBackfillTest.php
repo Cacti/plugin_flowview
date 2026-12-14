@@ -49,6 +49,17 @@ it('resumes daily connection dates from the saved application cursor', function 
 	expect($sql)->not->toContain("app'quoted", 'UPDATE plugin_flowview_nbar_daily_apps');
 });
 
+it('leaves daily connection dates pending when the application list can not be read', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', [['kind' => 1, 'listener_id' => 2, 'period' => 1800000000, 'phase' => 2, 'app_cursor' => 'previous']]);
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 1800086400);
+	plugin_test_queue_db_result('db_fetch_row', ['Collation' => 'utf8mb4_unicode_ci']);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+	expect(fv_nbar_seen_backfill())->toBe(0);
+	$sql = implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql'));
+	expect($sql)->not->toContain('SET phase=?', 'SET done=1', 'UPDATE plugin_flowview_nbar_daily_connections');
+	expect(plugin_test_held_locks())->toBe([]);
+});
+
 it('leaves failed date jobs pending and restores database session settings', function ($failure) {
 	plugin_test_queue_db_result('db_fetch_assoc', [['kind' => 0, 'listener_id' => 1, 'period' => 1800000000, 'phase' => 0]]);
 	plugin_test_queue_db_result('db_fetch_row', ['Collation' => $failure === 'collation' ? 'unsafe;SQL' : 'utf8mb4_unicode_ci']);
@@ -64,6 +75,13 @@ it('leaves failed date jobs pending and restores database session settings', fun
 	expect($sql)->toContain('max_statement_time=7.5', 'REPEATABLE READ');
 	expect(plugin_test_held_locks())->toBe([]);
 })->with(['collation', 'write']);
+
+it('does no date jobs, rather than failing, when the job list can not be read', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', false);
+	expect(fv_nbar_seen_backfill())->toBe(0);
+	expect(implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql')))->not->toContain('SET done=1');
+	expect(plugin_test_held_locks())->toBe([]);
+});
 
 it('does not begin a job when the backfill budget is exhausted', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', [['kind' => 0, 'listener_id' => 1, 'period' => 1800000000, 'phase' => 0]]);

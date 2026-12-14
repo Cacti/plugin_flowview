@@ -25,6 +25,17 @@ it('maps table column definitions and tolerates a failed column lookup', functio
 	expect(flowview_db_get_table_column_types('plugin_flowview_devices'))->toBe([]);
 });
 
+it('finishes the legacy import, rather than failing, when the Listeners can not be read', function () {
+	require_once __DIR__ . '/../../includes/functions.php';
+
+	$GLOBALS['__test_config']['path_flows_dir'] = __DIR__;
+	plugin_test_queue_db_result('db_fetch_assoc', false);
+
+	import_flows();
+
+	expect($GLOBALS['__test_config']['flowview_legacy_import_completed'])->toBe('true');
+});
+
 it('passes the report format loader a boolean report tag', function () {
 	global $config;
 
