@@ -440,10 +440,14 @@ describe('the queue in the database', function () {
 			->and(flowview_materialize_request(array(0, -1)))->toBe(array());
 	});
 
-	it('finds no enabled Filters, rather than failing, when the Filters can not be read', function () {
+	it('tells a failed read of the Filters apart from no enabled Filters', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
 
-		expect(flowview_mq_enabled_filter_rows([3, 5]))->toBe([]);
+		$invalid = array();
+
+		expect(flowview_mq_enabled_filters([3, 5]))->toBeNull()
+			->and(flowview_mq_valid_filters([3, 5], $invalid))->toBe([]);
 	});
 
 	it('cancels the Filters it is given', function () {
@@ -585,6 +589,19 @@ describe('the runner lease', function () {
 		expect(array_column($deleted, 'params'))->toBe(array(array('flowview_rematerialize_queue_9', 'tok9')))
 			->and($queued[0]['params'][0])->toBe(9)
 			->and($queued[0]['params'])->toContain('changed');
+	});
+
+	it('cancels no Filter on a poller cycle when the enabled Filters can not be read', function () {
+		// no runner, nothing running, Filter 4 queued, and the read of the enabled Filters fails
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array());
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(array('query_id' => '4')));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+		// what a cancel of Filter 4 would read and change, were one made
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
+		plugin_test_queue_db_result('db_affected_rows', 1);
+
+		expect(flowview_materialize_reap())->toBe(array('reclaimed' => 0, 'cancelled' => 0))
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_materialize_queue'))->toBeEmpty();
 	});
 });
 describe('what the review of the queue found', function () {

@@ -129,7 +129,14 @@ function flowview_capture_process_state(int $pid, string $program = 'flow_collec
  * @return int - the number of collectors stopped
  */
 function flowview_capture_stop_retired_listeners(): int {
-	$enabled = array_flip(array_map('intval', array_column(flowview_db_fetch_assoc("SELECT id FROM plugin_flowview_devices WHERE enabled = 'on'") ?: [], 'id')));
+	$listeners = flowview_db_fetch_assoc("SELECT id FROM plugin_flowview_devices WHERE enabled = 'on'");
+
+	// a failed read must not make every collector look retired, so nothing is stopped
+	if ($listeners === false) {
+		return 0;
+	}
+
+	$enabled = array_flip(array_map('intval', array_column($listeners, 'id')));
 	$stopped = 0;
 
 	foreach (flowview_capture_collectors() as $id => $process) {

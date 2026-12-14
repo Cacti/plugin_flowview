@@ -579,9 +579,9 @@ function flowview_mq_apply(int $query_id, string $event, array $args = [], ?arra
  *
  * @param array|null $ids
  *
- * @return array The enabled Filter rows
+ * @return array|null The enabled Filter rows, or null when they can not be read
  */
-function flowview_mq_enabled_filter_rows(?array $ids = null): array {
+function flowview_mq_enabled_filter_rows(?array $ids = null): ?array {
 	$enabled = flowview_filter_enabled_sql();
 	$where   = [];
 	$params  = [];
@@ -599,11 +599,13 @@ function flowview_mq_enabled_filter_rows(?array $ids = null): array {
 		$where[] = $enabled;
 	}
 
-	return flowview_db_fetch_assoc_prepared('SELECT *
+	$rows = flowview_db_fetch_assoc_prepared('SELECT *
 		FROM plugin_flowview_queries' .
 		(cacti_sizeof($where) ? ' WHERE ' . implode(' AND ', $where) : '') . '
 		ORDER BY id',
-		$params) ?: [];
+		$params);
+
+	return $rows === false ? null : $rows;
 }
 
 /**
@@ -611,10 +613,12 @@ function flowview_mq_enabled_filter_rows(?array $ids = null): array {
  *
  * @param array|null $ids The requested ids, or null for all enabled Filters
  *
- * @return array
+ * @return array|null The enabled ids, or null when they can not be read
  */
-function flowview_mq_enabled_filters(?array $ids = null): array {
-	return array_map('intval', array_column(flowview_mq_enabled_filter_rows($ids), 'id'));
+function flowview_mq_enabled_filters(?array $ids = null): ?array {
+	$rows = flowview_mq_enabled_filter_rows($ids);
+
+	return $rows === null ? null : array_map('intval', array_column($rows, 'id'));
 }
 
 /**
@@ -630,7 +634,7 @@ function flowview_mq_valid_filters(?array $ids, array &$invalid): array {
 	$valid   = [];
 	$invalid = [];
 
-	foreach (flowview_mq_enabled_filter_rows($ids) as $filter) {
+	foreach (flowview_mq_enabled_filter_rows($ids) ?? [] as $filter) {
 		if (flowview_filter_ip_errors($filter)) {
 			$invalid[] = (int) $filter['id'];
 		} else {
@@ -1138,8 +1142,11 @@ function flowview_materialize_reap(): array {
 		WHERE status IN (?, ?, ?)',
 		['queued', 'running', 'cancel']) ?: [], 'query_id'));
 
-	if (cacti_sizeof($active)) {
-		$disabled = array_diff($active, flowview_mq_enabled_filters($active));
+	$enabled = cacti_sizeof($active) ? flowview_mq_enabled_filters($active) : null;
+
+	// when the Filters can not be read, none is known to be disabled, so nothing is cancelled
+	if ($enabled !== null) {
+		$disabled = array_diff($active, $enabled);
 
 		foreach (flowview_materialize_cancel($disabled, __('The Filter was disabled.', 'flowview')) as $outcome) {
 			$cancelled += $outcome != 'idle' ? 1 : 0;

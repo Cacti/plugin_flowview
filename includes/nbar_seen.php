@@ -138,7 +138,15 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 				$applications = [null];
 
 				if ($isDay && $kind === 'connections') {
-					$applications = array_column(flowview_db_fetch_assoc_prepared('SELECT DISTINCT app_id FROM plugin_flowview_nbar_daily_apps WHERE listener_id=? AND hour=? AND app_id>? ORDER BY app_id', [$listener, $period, ($job['app_cursor'] ?? ($collation !== '' ? '' : 0))]) ?: [], 'app_id');
+					$rows = flowview_db_fetch_assoc_prepared('SELECT DISTINCT app_id FROM plugin_flowview_nbar_daily_apps WHERE listener_id=? AND hour=? AND app_id>? ORDER BY app_id', [$listener, $period, ($job['app_cursor'] ?? ($collation !== '' ? '' : 0))]);
+
+					// a failed read leaves the job pending, so its dates are tried again
+					if ($rows === false) {
+						$ok = false;
+
+						break;
+					}
+					$applications = array_column($rows, 'app_id');
 				}
 
 				foreach ($applications as $application) {

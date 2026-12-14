@@ -165,6 +165,15 @@ describe('the collectors of disabled or deleted listeners', function () {
 			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['params'])->toBe([1]);
 	});
 
+	it('are left alone when the enabled listeners can not be read', function () {
+		// replace the listener rows the setup queued with a failed read
+		$GLOBALS['__test_db_results']['db_fetch_assoc'] = [false];
+		capture_test_collectors([1 => 999999999]);
+
+		expect(flowview_capture_stop_retired_listeners())->toBe(0)
+			->and($GLOBALS['__test_unregistered'])->toBe([]);
+	});
+
 	it('are left registered for the service when they run as another user', function () {
 		if (posix_geteuid() === 0) {
 			$this->markTestSkipped('root may signal every process');
