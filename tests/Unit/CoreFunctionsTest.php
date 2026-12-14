@@ -2903,6 +2903,39 @@ describe('the IRR and ARIN downloads', function () {
 			->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->toBe('42');
 	});
 
+	it('does not import a file that was already in the shared temporary directory', function () {
+		$planted = sys_get_temp_dir() . '/altdb.db.gz';
+
+		if (file_exists($planted)) {
+			$this->markTestSkipped('The temporary directory already holds an altdb.db.gz.');
+		}
+
+		$before = glob(sys_get_temp_dir() . '/flowview-irr-*') ?: array();
+
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode("route: 192.0.2.0/24\norigin: AS64500\nsource: ALTDB\n\n"));
+		file_put_contents($planted, 'not ours');
+
+		try {
+			expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+				->and(file_get_contents($planted))->toBe('not ours')
+				->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->toBe('42')
+				->and(glob(sys_get_temp_dir() . '/flowview-irr-*') ?: array())->toBe($before);
+		} finally {
+			unlink($planted);
+		}
+	});
+
+	it('leaves nothing in the temporary directory when a download fails', function () {
+		$before = glob(sys_get_temp_dir() . '/flowview-irr-*') ?: array();
+
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->not->toBe('43')
+			->and(glob(sys_get_temp_dir() . '/flowview-irr-*') ?: array())->toBe($before);
+	});
+
 	it('reads the owner of an address from ARIN, and its origin from whois with every argument quoted', function () {
 		$whois = $this->dir . '/whois';
 		file_put_contents($whois, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($this->dir . '/args') . "\necho 'origin:   AS64500'\n");

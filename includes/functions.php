@@ -9950,12 +9950,20 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'rtr_set'
 	];
 
-	$directory = sys_get_temp_dir();
-
 	if (function_exists('curl_init')) {
 		$ch = curl_init();
 	} else {
 		cacti_log('ERROR: Unable to query Databases ensure php-curl is installed', true, 'FLOWVIEW');
+
+		return false;
+	}
+
+	/* other local accounts can write to the shared temporary directory, so a file
+	 * already there under the name of a database must not be taken for a download */
+	$directory = sys_get_temp_dir() . '/flowview-irr-' . bin2hex(random_bytes(8));
+
+	if (!mkdir($directory, 0700)) {
+		cacti_log("ERROR: Unable to create the IRR download directory $directory", true, 'FLOWVIEW');
 
 		return false;
 	}
@@ -10030,17 +10038,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				$local_file  = "$directory/$file";
 				$remote_file = "$ftp_base/$file";
 
-				if (file_exists($local_file) && is_writable($local_file)) {
-					unlink($local_file);
-				}
-
-				$return_var = 0;
-
 				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
-				if (!file_exists($local_file)) {
-					$return_var = flowview_irr_download($ch, $remote_file, $local_file);
-				}
-
+				$return_var = flowview_irr_download($ch, $remote_file, $local_file);
 
 				if ($return_var == 0) {
 					cacti_log("IRR UPDATE: Importing Database File: $file", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
@@ -10054,12 +10053,12 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 						cacti_log("IRR UPDATE: WARNING: File: $local_file is empty", true, 'FLOWVIEW');
 						$files_broken = true;
 					}
-
-					if (file_exists($local_file) && is_writable($local_file)) {
-						unlink($local_file);
-					}
 				} else {
 					$files_broken = true;
+				}
+
+				if (file_exists($local_file)) {
+					unlink($local_file);
 				}
 			}
 
@@ -10080,6 +10079,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			}
 		}
 	}
+
+	rmdir($directory);
 
 	return true;
 }
