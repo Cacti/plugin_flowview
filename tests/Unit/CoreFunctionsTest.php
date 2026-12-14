@@ -2926,6 +2926,37 @@ describe('the IRR and ARIN downloads', function () {
 		}
 	});
 
+	it('keeps the records and the serial unless the answer is a registry file', function ($serial, $data) {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', $serial);
+		file_put_contents($this->dir . '/altdb.db.gz', $data);
+
+		$GLOBALS['__test_config']['flowview_altdb_serial'] = '42';
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('42')
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_'))->toBe(array());
+	})->with(array(
+		'a page as the serial'           => array("<html>\nNot found</html>\n", gzencode("route: 192.0.2.0/24\norigin: AS64500\n\n")),
+		'a page as the file'             => array("43\n", "<html>\n<title>Error: 404</title></html>\n"),
+		'a compressed page as the file'  => array("43\n", gzencode("<html>\n<title>Error: 404</title></html>\n")),
+		'a compressed file with nothing' => array("43\n", gzencode('')),
+	));
+
+	it('accepts only status 200 from a web server', function ($url, $status, $accepted) {
+		expect(flowview_irr_transfer_error($url, 0, $status) === '')->toBe($accepted);
+	})->with(array(
+		array('https://registry.example/file', 200, true),
+		array('https://registry.example/file', 204, false),
+		array('https://registry.example/file', 404, false),
+		array('https://registry.example/file', 503, false),
+		array('ftp://registry.example/file', 226, true),
+		array('ftp://registry.example/file', 502, false),
+	));
+
+	it('reports a transfer that cURL could not complete', function () {
+		expect(flowview_irr_transfer_error('ftp://registry.example/file', CURLE_OPERATION_TIMEDOUT, 0))->toContain('imeout');
+	});
+
 	it('leaves nothing in the temporary directory when a download fails', function () {
 		$before = glob(sys_get_temp_dir() . '/flowview-irr-*') ?: array();
 

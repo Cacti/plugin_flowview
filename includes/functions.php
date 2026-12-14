@@ -10001,17 +10001,17 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		curl_setopt($ch, CURLOPT_URL, $url );
 		$response = curl_exec($ch);
 
-		$curl_errno = curl_errno($ch);
-		$curl_error = curl_error($ch);
+		$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
+		$curr_serial  = trim((string) $response);
 
-		if ($curl_errno > 0) {
-			$error_string = curl_strerror($curl_errno);
+		if ($error_string != '') {
 			cacti_log("ERROR: Unable to Download Databases $source, Error: $error_string", true, 'FLOWVIEW');
 			continue;
-		} elseif ($response != '') {
-			$curr_serial = trim((string) $response);
-		} else {
+		} elseif ($curr_serial == '') {
 			cacti_log("ERROR: Databases $source, Empty Serial", true, 'FLOWVIEW');
+			continue;
+		} elseif (!ctype_digit($curr_serial)) {
+			cacti_log("ERROR: Databases $source, the Serial is not a number", true, 'FLOWVIEW');
 			continue;
 		}
 
@@ -10031,6 +10031,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			}
 
 			$files_broken = false;
+			$imported     = 0;
 
 			foreach($details['files'] as $file) {
 				cacti_log("IRR UPDATE: Downloading {$file}", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
@@ -10045,7 +10046,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 					cacti_log("IRR UPDATE: Importing Database File: $file", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
 					if (filesize($local_file) > 0) {
-						if (!flowview_update_database($source, $local_file)) {
+						if (!flowview_update_database($source, $local_file, $imported)) {
 							cacti_log("IRR UPDATE: ERROR: Failed to import Database File: $local_file", true, 'FLOWVIEW');
 							$files_broken = true;
 						}
@@ -10060,6 +10061,12 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				if (file_exists($local_file)) {
 					unlink($local_file);
 				}
+			}
+
+			/* a file can hold only sections that are not imported, but a source can not */
+			if (!$files_broken && $imported == 0) {
+				cacti_log("IRR UPDATE: ERROR: No records found for IRR Source:$source, keeping the existing ones", true, 'FLOWVIEW');
+				$files_broken = true;
 			}
 
 			if (!$files_broken) {
@@ -10088,10 +10095,11 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 /**
  * @param mixed $source
  * @param string|false $irr_file
+ * @param int $imported Raised by the number of records found in the file
  *
  * @return bool
  */
-function flowview_update_database($source, $irr_file = false): bool {
+function flowview_update_database($source, $irr_file = false, int &$imported = 0): bool {
 	global $debug;
 
 	if ($irr_file === false) {
@@ -10103,6 +10111,13 @@ function flowview_update_database($source, $irr_file = false): bool {
 
 	if ($file === false) {
 		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s', $irr_file), true, 'FLOWVIEW');
+		return false;
+	}
+
+	/* gzopen() also reads plain text, such as the error page of a web server */
+	if (file_get_contents($irr_file, false, null, 0, 2) !== "\x1f\x8b") {
+		cacti_log(sprintf('IRR UPDATE: WARNING: IRR database file %s is not a gzip file', $irr_file), true, 'FLOWVIEW');
+		gzclose($file);
 		return false;
 	}
 
@@ -10177,7 +10192,7 @@ function flowview_update_database($source, $irr_file = false): bool {
 	$section_clue    = '';
 	$line_no         = 1;
 	$total_count     = 0;
-	$skip            = false;
+	$skip            = true; // until the first record starts
 	$prev_section    = '';
 	$prev_db_column  = '';
 	$prev_irr_column = '';
@@ -10247,6 +10262,7 @@ function flowview_update_database($source, $irr_file = false): bool {
 
 				$skip    = false;
 				$section = $irr_column;
+				$imported++;
 
 				if (!isset($record_num[$section])) {
 					$record_num[$section] = 1;
@@ -11438,6 +11454,30 @@ function flowview_query_limits(array $data): array {
 }
 
 /**
+ * flowview_irr_transfer_error - Says why a transfer did not deliver the file.
+ * cURL counts the error page of a web server as a completed transfer, so over
+ * HTTP only status 200 is taken as success.
+ *
+ * @param string $url    The address that was requested
+ * @param int    $errno  The cURL error number
+ * @param int    $status The last response code
+ *
+ * @return string The reason, or an empty string on success
+ */
+function flowview_irr_transfer_error(string $url, int $errno, int $status): string {
+	if ($errno > 0) {
+		return (string) curl_strerror($errno);
+	}
+
+	/* an ftp address fetched through a web proxy gets the status of the proxy */
+	if ((strncasecmp($url, 'http', 4) === 0 && $status !== 200) || $status >= 300) {
+		return "status $status";
+	}
+
+	return '';
+}
+
+/**
  * Downloads an IRR database file with the curl handle the serials are read
  * with, so the proxy and its credentials are used without a shell.
  *
@@ -11460,10 +11500,16 @@ function flowview_irr_download($ch, string $remote_file, string $local_file): in
 	curl_setopt($download, CURLOPT_URL, $remote_file);
 	curl_setopt($download, CURLOPT_FILE, $fp);
 
-	$result = curl_exec($download);
-	$failed = $result === false || curl_errno($download) > 0;
+	curl_exec($download);
+	$error = flowview_irr_transfer_error($remote_file, curl_errno($download), (int) curl_getinfo($download, CURLINFO_RESPONSE_CODE));
 
 	fclose($fp);
 
-	return $failed ? 1 : 0;
+	if ($error != '') {
+		cacti_log("IRR UPDATE: ERROR: Unable to Download $remote_file, Error: $error", true, 'FLOWVIEW');
+
+		return 1;
+	}
+
+	return 0;
 }
