@@ -88,7 +88,7 @@ function irr_test_server(string $dir, array $answers): array {
 
 	restore_error_handler();
 
-	return [$process, 'http://' . $address];
+	return [$process, 'http://127.0.0.1:' . substr(strrchr($address, ':'), 1)];
 }
 
 function irr_test_kept(): void {
