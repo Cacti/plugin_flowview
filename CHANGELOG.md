@@ -1,5 +1,9 @@
 # Changelog
 
+--- Unreleased ---
+
+* issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
+
 --- 5.1.2 ---
 
 * issue#417: Require PHP 8.2 and show unsupported-version errors in the web UI and CLI output as well as the log

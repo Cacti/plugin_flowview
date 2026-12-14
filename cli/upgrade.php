@@ -25,9 +25,15 @@
 
 chdir(__DIR__ . '/../../../');
 require('./include/cli_check.php');
+require_once('./plugins/flowview/setup.php');
+
+// The configured CLI interpreter can differ from the web server's PHP.
+if (!flowview_check_php_version()) {
+	exit(1);
+}
+
 require_once('./lib/poller.php');
 require_once('./plugins/flowview/includes/functions.php');
-require_once('./plugins/flowview/setup.php');
 require_once('./plugins/flowview/includes/database.php');
 require_once('./plugins/flowview/includes/nbar_common.php');
 require_once('./plugins/flowview/includes/nbar_upgrade.php');
