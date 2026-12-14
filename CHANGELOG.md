@@ -2,8 +2,11 @@
 
 --- develop ---
 
+* security: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored
 * issue#428: Apply changes to the FlowView Query Service thread limit to queued shards and rescan partitions when the cached result is malformed
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
+* issue: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
+* issue: Send a proxy login that holds a percent sign unchanged
 * issue: Treat a database query that fails as one that returned no rows where a list of rows is read, so that a failed read no longer stops the poller's materialization of rotated partitions with a fatal error or logs "foreach() argument must be of type array|object" warnings from the Scheduled Report cleanup and the NBAR hourly, daily and date backfill workers. A failed read never stops the collector of an enabled Listener, cancels the materialization of an enabled Filter, or marks a date backfill job done
 
 --- 5.1.2 ---
