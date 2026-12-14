@@ -2919,7 +2919,7 @@ function flowview_schedule_clear_stale_runs(): int {
 		FROM reports_queued
 		WHERE source = ?
 		AND status = ?',
-		['flowview', 'running']);
+		['flowview', 'running']) ?: [];
 
 	$removed = 0;
 
@@ -5481,7 +5481,7 @@ function flowview_shard_cache_remove_failed_scans(): int {
 		FROM parallel_database_query
 		WHERE user_id = 0
 		AND status = ?',
-		['complete']);
+		['complete']) ?: [];
 
 	foreach ($requests as $request) {
 		parallel_database_query_cleanup($request['id'], true);
@@ -5641,7 +5641,7 @@ function flowview_invalidate_stale_shard_cache(array $only = []): array {
 			FROM parallel_database_query
 			WHERE user_id = 0
 			AND status = ?',
-			['complete']);
+			['complete']) ?: [];
 
 		foreach ($requests as $request) {
 			parallel_database_query_cleanup($request['id'], true);
@@ -5747,7 +5747,7 @@ function flowview_get_partition_tables(): array {
 	$tables = flowview_db_fetch_assoc('SELECT TABLE_NAME AS `table`
 		FROM information_schema.TABLES
 		WHERE TABLE_SCHEMA = DATABASE()
-		AND TABLE_NAME LIKE "plugin_flowview_raw_%"');
+		AND TABLE_NAME LIKE "plugin_flowview_raw_%"') ?: [];
 
 	$partitions = [];
 
@@ -6378,7 +6378,7 @@ function flowview_get_pending_partition_alters(array $tables, string $raw_engine
 	foreach (flowview_db_fetch_assoc('SELECT TABLE_NAME, TABLE_COLLATION, ENGINE
 		FROM information_schema.TABLES
 		WHERE TABLE_SCHEMA = DATABASE()
-		' . $which) as $row) {
+		' . $which) ?: [] as $row) {
 		$info[$row['TABLE_NAME']] = [
 			'collation'       => $row['TABLE_COLLATION'],
 			'engine'          => $row['ENGINE'],
@@ -6393,7 +6393,7 @@ function flowview_get_pending_partition_alters(array $tables, string $raw_engine
 		FROM information_schema.COLUMNS
 		WHERE TABLE_SCHEMA = DATABASE()
 		' . $which . '
-		AND COLUMN_NAME IN ("keycol", "template_id", "ex_addr")') as $row) {
+		AND COLUMN_NAME IN ("keycol", "template_id", "ex_addr")') ?: [] as $row) {
 		if (!isset($info[$row['TABLE_NAME']])) {
 			continue;
 		}
@@ -6411,7 +6411,7 @@ function flowview_get_pending_partition_alters(array $tables, string $raw_engine
 		FROM information_schema.STATISTICS
 		WHERE TABLE_SCHEMA = DATABASE()
 		' . $which . '
-		AND INDEX_NAME IN ("template_id", "start_time", "end_time", "ex_addr")') as $row) {
+		AND INDEX_NAME IN ("template_id", "start_time", "end_time", "ex_addr")') ?: [] as $row) {
 		if (isset($info[$row['TABLE_NAME']])) {
 			$info[$row['TABLE_NAME']]['indexes'][] = $row['INDEX_NAME'];
 		}
@@ -6502,7 +6502,7 @@ function flowview_get_running_partition_alters(array $tables): array {
 	$processes = flowview_db_fetch_assoc('SELECT TIME, INFO
 		FROM information_schema.PROCESSLIST
 		WHERE ID != CONNECTION_ID()
-		AND INFO LIKE "ALTER TABLE%plugin_flowview_raw_%"');
+		AND INFO LIKE "ALTER TABLE%plugin_flowview_raw_%"') ?: [];
 
 	foreach ($processes as $process) {
 		if (!preg_match('/^\s*ALTER\s+TABLE\s+(?:`?[A-Za-z0-9_]+`?\.)?`?(plugin_flowview_raw_[0-9]+)`?/i', (string) $process['INFO'], $matches)) {
@@ -6619,7 +6619,7 @@ function flowview_get_partitions_without_nat_columns(array $tables): array {
 		FROM information_schema.COLUMNS
 		WHERE TABLE_SCHEMA = DATABASE()
 		AND TABLE_NAME LIKE "plugin_flowview_raw_%"
-		AND COLUMN_NAME = "post_nat_src_addr"'), 'TABLE_NAME');
+		AND COLUMN_NAME = "post_nat_src_addr"') ?: [], 'TABLE_NAME');
 
 	return array_values(array_diff($tables, $with));
 }
@@ -6645,7 +6645,7 @@ function flowview_get_running_requests(): array {
 		FROM processes
 		WHERE tasktype = ?
 		AND (taskname LIKE ? OR taskname LIKE ?)',
-		['flowview', 'db\_query\_%', 'db\_shard\_%']);
+		['flowview', 'db\_query\_%', 'db\_shard\_%']) ?: [];
 
 	$ids = [];
 
@@ -6667,7 +6667,7 @@ function flowview_get_running_requests(): array {
 	$requests = flowview_db_fetch_assoc_prepared('SELECT id, md5sum_tables
 		FROM parallel_database_query
 		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
-		array_keys($ids));
+		array_keys($ids)) ?: [];
 
 	$running = array_fill_keys(array_keys($ids), '');
 
@@ -6899,7 +6899,7 @@ function flowview_convert_cold_partitions(string $raw_engine, int $limit = 3): a
 	foreach (flowview_db_fetch_assoc('SELECT TABLE_NAME, ENGINE
 		FROM information_schema.TABLES
 		WHERE TABLE_SCHEMA = DATABASE()
-		AND TABLE_NAME LIKE "plugin_flowview_raw_%"') as $row) {
+		AND TABLE_NAME LIKE "plugin_flowview_raw_%"') ?: [] as $row) {
 		$engines[$row['TABLE_NAME']] = $row['ENGINE'];
 	}
 
@@ -7084,7 +7084,7 @@ function flowview_get_filter_shard_keys(): ?array {
 	$keys = [];
 
 	foreach (flowview_db_fetch_assoc('SELECT *
-		FROM plugin_flowview_queries') as $filter) {
+		FROM plugin_flowview_queries') ?: [] as $filter) {
 		/**
 		 * A Filter saved with an invalid address is not materialized, but its
 		 * report still runs without that address and caches under these keys,
@@ -7136,7 +7136,7 @@ function flowview_get_shard_cache_summary(): ?array {
 	$cached = flowview_db_fetch_assoc('SELECT md5sum, COUNT(*) AS shards
 		FROM parallel_database_query_shard_cache
 		WHERE map_partition != \'' . FLOWVIEW_LIVE_SHARD_MARKER . '\'
-		GROUP BY md5sum');
+		GROUP BY md5sum') ?: [];
 
 	$keys = flowview_get_filter_shard_keys();
 
@@ -7281,7 +7281,7 @@ function flowview_get_cached_shard_tables(int $query_id, ?array $md5sums = null)
 			WHERE md5sum IN (' . implode(', ', array_fill(0, cacti_sizeof($keys), '?')) . ')
 			GROUP BY map_table, map_partition
 			HAVING COUNT(DISTINCT md5sum) = ?',
-			array_merge($keys, [cacti_sizeof($keys)]));
+			array_merge($keys, [cacti_sizeof($keys)])) ?: [];
 
 		$cached[$mode] = array_column($tables, 'map_table');
 	}
@@ -7325,7 +7325,7 @@ function flowview_get_cached_shard_tables_for(array $md5sums): array {
 		FROM parallel_database_query_shard_cache
 		WHERE md5sum IN (' . implode(', ', array_fill(0, cacti_sizeof($keys), '?')) . ')
 		ORDER BY map_table, map_partition',
-		$keys) as $row) {
+		$keys) ?: [] as $row) {
 		$partitions[$row['map_table'] . "\0" . $row['map_partition']]['table']           = $row['map_table'];
 		$partitions[$row['map_table'] . "\0" . $row['map_partition']]['keys'][$row['md5sum']] = true;
 	}
@@ -10937,7 +10937,7 @@ function import_flows(): void {
 	global $config;
 
 	$flow_directory = read_config_option('path_flows_dir');
-	$listeners      = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices');
+	$listeners      = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices') ?: [];
 	$last_date      = time();
 
 	if (file_exists($flow_directory)) {

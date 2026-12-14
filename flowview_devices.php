@@ -801,11 +801,11 @@ function edit_device(): void {
 
 		$has_domain = flowview_db_column_exists('plugin_flowview_device_templates', 'domain_id', false);
 
-		$domains = $has_domain ? flowview_db_fetch_assoc_prepared("SELECT DISTINCT domain_id
+		$domains = $has_domain ? (flowview_db_fetch_assoc_prepared("SELECT DISTINCT domain_id
 			FROM plugin_flowview_device_templates AS dt
 			WHERE dt.device_id = ?
 			$sql_where
-			ORDER BY domain_id", $sql_params) : [];
+			ORDER BY domain_id", $sql_params) ?: []) : [];
 
 		if ($has_domain && get_request_var('domain') >= 0) {
 			$sql_where   .= ' AND domain_id = ?';
@@ -820,12 +820,12 @@ function edit_device(): void {
 		$dtemplates = flowview_db_fetch_assoc_prepared("SELECT DISTINCT template_id
 			FROM plugin_flowview_device_templates AS dt
 			WHERE dt.device_id = ?
-			$sql_where", $sql_params);
+			$sql_where", $sql_params) ?: [];
 
 		$addrs = flowview_db_fetch_assoc_prepared('SELECT DISTINCT ex_addr
 			FROM plugin_flowview_device_templates
 			WHERE device_id = ?',
-			[$device['id']]);
+			[$device['id']]) ?: [];
 
 		html_start_box(__('Listener Detected Templates', 'flowview'), '100%', false, 4, 'center', '');
 

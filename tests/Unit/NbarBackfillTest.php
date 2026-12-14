@@ -65,6 +65,13 @@ it('leaves failed date jobs pending and restores database session settings', fun
 	expect(plugin_test_held_locks())->toBe([]);
 })->with(['collation', 'write']);
 
+it('does no date jobs, rather than failing, when the job list can not be read', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', false);
+	expect(fv_nbar_seen_backfill())->toBe(0);
+	expect(implode(' ', array_column($GLOBALS['__test_db_calls'], 'sql')))->not->toContain('SET done=1');
+	expect(plugin_test_held_locks())->toBe([]);
+});
+
 it('does not begin a job when the backfill budget is exhausted', function () {
 	plugin_test_queue_db_result('db_fetch_assoc', [['kind' => 0, 'listener_id' => 1, 'period' => 1800000000, 'phase' => 0]]);
 	expect(fv_nbar_seen_backfill(0))->toBe(0);

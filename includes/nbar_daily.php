@@ -174,7 +174,7 @@ function fv_nbar_daily_refresh(int $budget = 20): int {
 	try {
 		$cutoff     = time() - fv_nbar_retention_days() * 86400;
 		$closed     = (int) (floor((time() - 300) / 3600) * 3600);
-		$listeners  = flowview_db_fetch_assoc('SELECT listener_id,MIN(hour) first_hour FROM plugin_flowview_nbar_hours GROUP BY listener_id');
+		$listeners  = flowview_db_fetch_assoc('SELECT listener_id,MIN(hour) first_hour FROM plugin_flowview_nbar_hours GROUP BY listener_id') ?: [];
 		$candidates = [];
 
 		foreach ($listeners as $row) {
@@ -273,7 +273,7 @@ function fv_nbar_summary_source(string $kind, array $listeners, int $start, int 
 	$parts = [];
 
 	foreach ($listeners as $listener) {
-		$days   = flowview_db_fetch_assoc_prepared('SELECT * FROM plugin_flowview_nbar_days WHERE listener_id=? AND day>=? AND covered_to<=? AND covered_to>day ORDER BY day', [$listener, $start, $end]);
+		$days   = flowview_db_fetch_assoc_prepared('SELECT * FROM plugin_flowview_nbar_days WHERE listener_id=? AND day>=? AND covered_to<=? AND covered_to>day ORDER BY day', [$listener, $start, $end]) ?: [];
 		$cursor = $start;
 
 		foreach ($days as $row) {

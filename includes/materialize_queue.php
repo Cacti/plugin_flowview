@@ -603,7 +603,7 @@ function flowview_mq_enabled_filter_rows(?array $ids = null): array {
 		FROM plugin_flowview_queries' .
 		(cacti_sizeof($where) ? ' WHERE ' . implode(' AND ', $where) : '') . '
 		ORDER BY id',
-		$params);
+		$params) ?: [];
 }
 
 /**
@@ -1075,7 +1075,7 @@ function flowview_get_materializing_filters(): array {
 		FROM plugin_flowview_materialize_queue
 		WHERE status IN (?, ?)
 		ORDER BY query_id',
-		['running', 'cancel']), 'query_id'));
+		['running', 'cancel']) ?: [], 'query_id'));
 }
 
 /**
@@ -1105,7 +1105,7 @@ function flowview_materialize_reap(): array {
 	foreach (flowview_db_fetch_assoc_prepared('SELECT query_id, token, pid, host, heartbeat
 		FROM plugin_flowview_materialize_queue
 		WHERE status IN (?, ?)',
-		['running', 'cancel']) as $row) {
+		['running', 'cancel']) ?: [] as $row) {
 		// read again after the row, as a runner takes the lease before it claims, so a claim made since is never taken for an old one
 		$lease = flowview_mq_runner();
 
@@ -1136,7 +1136,7 @@ function flowview_materialize_reap(): array {
 	$active = array_map('intval', array_column(flowview_db_fetch_assoc_prepared('SELECT query_id
 		FROM plugin_flowview_materialize_queue
 		WHERE status IN (?, ?, ?)',
-		['queued', 'running', 'cancel']), 'query_id'));
+		['queued', 'running', 'cancel']) ?: [], 'query_id'));
 
 	if (cacti_sizeof($active)) {
 		$disabled = array_diff($active, flowview_mq_enabled_filters($active));
@@ -1188,7 +1188,7 @@ function flowview_mq_stop_filter_requests(int $query_id): array {
 		FROM parallel_database_query
 		WHERE user_id = 0
 		AND id IN (' . implode(', ', array_fill(0, cacti_sizeof($mine), '?')) . ')',
-		$mine), 'id'));
+		$mine) ?: [], 'id'));
 
 	foreach ($stopped as $id) {
 		parallel_database_query_cleanup($id, true);

@@ -435,7 +435,7 @@ function flowview_db_table_exists($table, bool $log = true, mixed $cnn_id = fals
 function flowview_db_table_create($table, $data, mixed $cnn_id = false): void {
 	$flowview_cnn = flowview_get_connection($cnn_id);
 
-	$result = flowview_db_fetch_assoc('SHOW TABLES');
+	$result = flowview_db_fetch_assoc('SHOW TABLES') ?: [];
 	$tables = [];
 	foreach($result as $index => $arr) {
 		foreach ($arr as $t) {
@@ -877,7 +877,7 @@ function flowview_get_filter_choices(int $keep_id = 0): array {
 	$filters = flowview_db_fetch_assoc('SELECT id, name' . ($where != '' ? ', enabled' : '') . '
 		FROM plugin_flowview_queries' .
 		($where != '' ? ' WHERE ' . $where : '') . '
-		ORDER BY name');
+		ORDER BY name') ?: [];
 
 	$choices = [];
 

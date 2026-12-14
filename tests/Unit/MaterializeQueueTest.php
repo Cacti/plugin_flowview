@@ -440,6 +440,12 @@ describe('the queue in the database', function () {
 			->and(flowview_materialize_request(array(0, -1)))->toBe(array());
 	});
 
+	it('finds no enabled Filters, rather than failing, when the Filters can not be read', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		expect(flowview_mq_enabled_filter_rows([3, 5]))->toBe([]);
+	});
+
 	it('cancels the Filters it is given', function () {
 		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_queue_row());
 		plugin_test_queue_db_result('db_affected_rows', 1);

@@ -97,7 +97,7 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 		if ($old === null || !flowview_db_execute('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED')) {
 			return 0;
 		}
-		$jobs = flowview_db_fetch_assoc('SELECT kind,listener_id,period,phase,app_cursor FROM plugin_flowview_nbar_seen_upgrade WHERE done=0 ORDER BY kind,period DESC,listener_id LIMIT 100');
+		$jobs = flowview_db_fetch_assoc('SELECT kind,listener_id,period,phase,app_cursor FROM plugin_flowview_nbar_seen_upgrade WHERE done=0 ORDER BY kind,period DESC,listener_id LIMIT 100') ?: [];
 
 		foreach ($jobs as $job) {
 			if (microtime(true) - $began >= $budget) {
@@ -138,7 +138,7 @@ function fv_nbar_seen_backfill(int $budget = 10): int {
 				$applications = [null];
 
 				if ($isDay && $kind === 'connections') {
-					$applications = array_column(flowview_db_fetch_assoc_prepared('SELECT DISTINCT app_id FROM plugin_flowview_nbar_daily_apps WHERE listener_id=? AND hour=? AND app_id>? ORDER BY app_id', [$listener, $period, ($job['app_cursor'] ?? ($collation !== '' ? '' : 0))]), 'app_id');
+					$applications = array_column(flowview_db_fetch_assoc_prepared('SELECT DISTINCT app_id FROM plugin_flowview_nbar_daily_apps WHERE listener_id=? AND hour=? AND app_id>? ORDER BY app_id', [$listener, $period, ($job['app_cursor'] ?? ($collation !== '' ? '' : 0))]) ?: [], 'app_id');
 				}
 
 				foreach ($applications as $application) {

@@ -271,7 +271,7 @@ function materialize_show_status(): void {
 	$names   = [];
 	$md5sums = [];
 
-	foreach (flowview_db_fetch_assoc('SELECT id, name FROM plugin_flowview_queries ORDER BY id') as $filter) {
+	foreach (flowview_db_fetch_assoc('SELECT id, name FROM plugin_flowview_queries ORDER BY id') ?: [] as $filter) {
 		$names[(int) $filter['id']]   = $filter['name'];
 		$md5sums[(int) $filter['id']] = flowview_get_filter_md5sums((int) $filter['id']);
 	}
@@ -279,7 +279,7 @@ function materialize_show_status(): void {
 	$requests = array_column(flowview_db_fetch_assoc_prepared('SELECT id, status, total_shards, finished_shards, cached_shards
 		FROM parallel_database_query
 		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($running), '?')) . ')',
-		array_keys($running)), null, 'id');
+		array_keys($running)) ?: [], null, 'id');
 
 	print sprintf('%d parallel queries are running:', cacti_sizeof($running)) . PHP_EOL;
 
@@ -350,7 +350,7 @@ function materialize_dry_run(array $query_ids, array $partitions, string|false $
 		FROM plugin_flowview_queries
 		WHERE id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')
 		ORDER BY id',
-		$ids) as $query) {
+		$ids) ?: [] as $query) {
 		foreach ($modes as $mode) {
 			$todo = flowview_get_uncached_partitions((int) $query['id'], $mode, $cold);
 

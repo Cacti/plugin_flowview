@@ -86,7 +86,7 @@ function flowview_capture_collectors(): array {
 		WHERE tasktype = "flowview"
 		AND taskname LIKE "child\_%"
 		AND taskid = ?',
-		[$config['poller_id'] ?? 1]);
+		[$config['poller_id'] ?? 1]) ?: [];
 
 	foreach ($processes as $process) {
 		$collectors[(int) substr($process['taskname'], strlen('child_'))] = $process;
@@ -129,7 +129,7 @@ function flowview_capture_process_state(int $pid, string $program = 'flow_collec
  * @return int - the number of collectors stopped
  */
 function flowview_capture_stop_retired_listeners(): int {
-	$enabled = array_flip(array_map('intval', array_column(flowview_db_fetch_assoc("SELECT id FROM plugin_flowview_devices WHERE enabled = 'on'"), 'id')));
+	$enabled = array_flip(array_map('intval', array_column(flowview_db_fetch_assoc("SELECT id FROM plugin_flowview_devices WHERE enabled = 'on'") ?: [], 'id')));
 	$stopped = 0;
 
 	foreach (flowview_capture_collectors() as $id => $process) {

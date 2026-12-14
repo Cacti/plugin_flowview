@@ -42,7 +42,7 @@ function fv_nbar_summary_refresh(int $budget = 20, bool $supervised = false): in
 	try {
 		$cutoff    = time() - fv_nbar_retention_days() * 86400;
 		$closed    = (int) (floor((time() - 300) / 3600) * 3600);
-		$listeners = flowview_db_fetch_assoc('SELECT id FROM plugin_flowview_devices');
+		$listeners = flowview_db_fetch_assoc('SELECT id FROM plugin_flowview_devices') ?: [];
 
 		foreach ($listeners as $listener) {
 			$id    = (int) $listener['id'];
@@ -61,7 +61,7 @@ function fv_nbar_summary_refresh(int $budget = 20, bool $supervised = false): in
 				return $done;
 			}
 		}
-		$pending = flowview_db_fetch_assoc('SELECT listener_id,hour,revision FROM plugin_flowview_nbar_hours WHERE hour>=' . (int) (ceil($cutoff / 3600) * 3600) . " AND hour<$closed AND (built<0 OR built<>revision OR connection_built<0 OR connection_built<>revision) ORDER BY hour DESC,listener_id LIMIT 100");
+		$pending = flowview_db_fetch_assoc('SELECT listener_id,hour,revision FROM plugin_flowview_nbar_hours WHERE hour>=' . (int) (ceil($cutoff / 3600) * 3600) . " AND hour<$closed AND (built<0 OR built<>revision OR connection_built<0 OR connection_built<>revision) ORDER BY hour DESC,listener_id LIMIT 100") ?: [];
 
 		foreach ($pending as $item) {
 			if (microtime(true) - $started >= max(1, (int) $budget)) {
