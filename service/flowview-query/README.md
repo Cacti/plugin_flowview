@@ -216,7 +216,11 @@ journalctl -u flowview-query -f
 
 On start the service logs the bound address and writes it to `port_file`
 (default `/var/run/flowview/flowview-query.port`) so the PHP side can discover
-the ephemeral port.
+it. The service listens on the same port each time: `listen_port` in the
+config file (default `8699` when unset or `0`), or the `FLOWVIEW_QUERY_PORT`
+environment variable, which overrides the config file and can be set in the
+systemd unit with `Environment=FLOWVIEW_QUERY_PORT=<port>`. If another
+process already holds the port, the service logs the error and exits.
 
 It re-reads the FlowView settings from Cacti every `settings_refresh` (60s by
 default). `sudo systemctl reload flowview-query` (a SIGHUP) re-reads them at

@@ -4693,7 +4693,9 @@ msgid "Query Service URL"
 msgstr "쿼리 서비스 URL"
 
 #: setup.php
-msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to auto-discover the ephemeral port from the service's port file."
+#, fuzzy
+#| msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to auto-discover the ephemeral port from the service's port file."
+msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to discover the address from the service's port file."
 msgstr "FlowView 쿼리 서비스의 기본 URL입니다(예: http://127.0.0.1:8699). 서비스의 포트 파일에서 임시 포트를 자동으로 검색하려면 비워 두세요."
 
 #: setup.php
