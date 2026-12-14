@@ -1,6 +1,6 @@
 # Changelog
 
---- Unreleased ---
+--- develop ---
 
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
 
