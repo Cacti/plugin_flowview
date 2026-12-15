@@ -255,7 +255,9 @@ function flowview_create_irr_tables(): void {
 	$catalog    = flowview_irr_columns();
 
 	foreach (flowview_irr_tables() as $name => $table) {
-		$lines = [];
+		// The full utf8mb4 role key exceeds MyISAM's 1000-byte limit.
+		$engine = $name === 'role' && $raw_engine === 'MyISAM' ? 'InnoDB' : $raw_engine;
+		$lines  = [];
 
 		foreach (explode(' ', $table['columns']) as $column) {
 			$lines[] = '`' . $column . '` ' . ($table['override'][$column] ?? $catalog[$column]);
@@ -265,7 +267,7 @@ function flowview_create_irr_tables(): void {
 
 		flowview_db_execute('CREATE TABLE IF NOT EXISTS `plugin_flowview_irr_' . $name . '` (
 			' . implode(",\n\t\t\t", $lines) . ')
-			ENGINE=' . $raw_engine . '
+			ENGINE=' . $engine . '
 			' . $row_format . '
 			COMMENT=\'' . $table['comment'] . '\'');
 	}
