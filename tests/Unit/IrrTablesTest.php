@@ -34,3 +34,22 @@ it('creates every registry table in the fast engine of the raw partitions', func
 	'Aria'   => ['Aria', 'ROW_FORMAT=Page'],
 	'InnoDB' => ['InnoDB', 'ROW_FORMAT=Dynamic'],
 ]);
+
+it('keeps the full role key when the other registry tables use MyISAM', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', [['ENGINE' => 'MyISAM'], ['ENGINE' => 'InnoDB']]);
+	$GLOBALS['__test_config']['flowview_engine'] = 'MyISAM';
+
+	flowview_create_irr_tables();
+
+	$creates = array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_starts_with($sql, 'CREATE TABLE IF NOT EXISTS'));
+
+	expect($creates)->toHaveCount(18);
+
+	foreach ($creates as $sql) {
+		if (str_contains($sql, '`plugin_flowview_irr_role`')) {
+			expect($sql)->toContain('ENGINE=InnoDB', 'PRIMARY KEY (`role`,`source`,`address`,`nic_hdl`)');
+		} else {
+			expect($sql)->toContain('ENGINE=MyISAM');
+		}
+	}
+});

@@ -8,6 +8,7 @@
 * issue: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
 * issue: Send a proxy login that holds a percent sign unchanged. A proxy user or password that was stored already encoded as a workaround (for example `%25` for `%`) must be saved again with the real character
 * issue: Treat a database query that fails as one that returned no rows where a list of rows is read, so that a failed read no longer stops the poller's materialization of rotated partitions with a fatal error or logs "foreach() argument must be of type array|object" warnings from the Scheduled Report cleanup and the NBAR hourly, daily and date backfill workers. A failed read never stops the collector of an enabled Listener, cancels the materialization of an enabled Filter, or marks a date backfill job done
+* issue: Create the registry role table in InnoDB when the full utf8mb4 key would exceed the MyISAM limit.
 
 --- 5.1.2 ---
 
