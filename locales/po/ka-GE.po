@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-13 18:06-0500\n"
-"PO-Revision-Date: 2026-11-26 05:52+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-13 18:06-0500\nPO-Revision-Date: 2026-12-15 08:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: setup.php
 #, php-format
@@ -34,10 +22,8 @@ msgid "Invalid IP address or CIDR in: %s"
 msgstr ""
 
 #: flowview.php
-#, fuzzy
-#| msgid "Rename the Flow Filter"
 msgid "You are not allowed to change Flow Filters."
-msgstr "ნაკადის ფილტრის გადარქმევა"
+msgstr "თქვენ არ გაქვთ უფლება, დინების ფილტრები შეცვალოთ."
 
 #: flowview.php
 msgid "Unable to find Raw Data for to Export"
@@ -285,7 +271,7 @@ msgstr "MP პარტნიორობა"
 
 #: flowview_databases.php flowview_devices.php includes/functions.php
 msgid "Export"
-msgstr "გატანa"
+msgstr "გატანა"
 
 #: flowview_databases.php
 msgid "Holes"
@@ -756,10 +742,9 @@ msgid "The Listeners have been updated, and the Flow-Capture service has been to
 msgstr ""
 
 #: flowview_devices.php
-#, fuzzy, php-format
-#| msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
+#, php-format
 msgid "The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is."
-msgstr "შენახვა წარმატებულია. Flowview მსმენელი შენახულია. თუმცა, სერვისი flow-capture არ მუშაობს."
+msgstr "მომსმენები განახლდა.   შემგროვებლები გაჩერდა: %d.  მაგრამ სერვისის დინება-ჩაჭერა გაშვებული არაა, ასე რომ სანამ ეს არ მოხდება, მომსმენები არ გაეშვება."
 
 #: flowview_devices.php
 msgid "Click 'Continue' to Delete the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
@@ -792,10 +777,9 @@ msgid "Save Successful.  The Flowview Listener has been saved.  However, the ser
 msgstr "შენახვა წარმატებულია. Flowview მსმენელი შენახულია. თუმცა, სერვისი flow-capture არ მუშაობს."
 
 #: flowview_devices.php
-#, fuzzy, php-format
-#| msgid "The Listener to use for the Filter."
+#, php-format
 msgid "The Listener %s does not exist."
-msgstr "ფილტრისთვის გამოსაყენებელი მსმენელი."
+msgstr "მომსმენი %s არ არსებობს."
 
 #: flowview_devices.php
 #, php-format
@@ -816,7 +800,7 @@ msgstr "ვერსია"
 
 #: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Templates"
-msgstr "ნიმუშები"
+msgstr "შაბლონები"
 
 #: flowview_devices.php
 msgid "Application Profile"
@@ -827,10 +811,8 @@ msgid "How the application of each flow is decoded.  Auto Detect works it out fr
 msgstr ""
 
 #: flowview_devices.php
-#, fuzzy
-#| msgid "Cacti Flowview"
 msgid "Cacti Device"
-msgstr "Cacti Flowview"
+msgstr "Cacti-ის მოწყობილობა"
 
 #: flowview_devices.php
 msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
@@ -845,10 +827,8 @@ msgid "Active Streams update every 5 minutes"
 msgstr "აქტიური ნაკადები განახლდება ყოველ 5 წუთში"
 
 #: flowview_devices.php
-#, fuzzy
-#| msgid "(actions)"
 msgid "Actions"
-msgstr "(ქმედებები)"
+msgstr "ქმედებები"
 
 #: flowview_devices.php
 msgid "A Stream that has sent nothing for 10 minutes can be removed, with its Templates.  An Exporter that starts sending again comes back."
@@ -892,10 +872,8 @@ msgid "Template ID"
 msgstr "შაბლონის ID"
 
 #: flowview_devices.php includes/dashboard.php
-#, fuzzy
-#| msgid "AS Type"
 msgid "Type"
-msgstr "AS-ის ტიპი"
+msgstr "ტიპი"
 
 #: flowview_devices.php
 msgid "Field Name"
@@ -903,7 +881,7 @@ msgstr "ველის სახელი"
 
 #: flowview_devices.php includes/dashboard.php includes/functions.php
 msgid "Supported"
-msgstr "მხარდაჭერილია"
+msgstr "მხარდაჭერილი"
 
 #: flowview_devices.php includes/dashboard.php
 msgid "Field ID"
@@ -922,17 +900,13 @@ msgid "Unpack"
 msgstr "გაშლა"
 
 #: flowview_devices.php includes/dashboard.php
-#, fuzzy
-#| msgid "Databases"
 msgid "Data"
-msgstr "მონაცემთა ბაზები"
+msgstr "მონაცემები"
 
 #: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
 #: nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
 msgid "Options"
-msgstr "(ქმედებები)"
+msgstr "პარამეტრები"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -1041,10 +1015,8 @@ msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose ot
 msgstr ""
 
 #: flowview_filters.php includes/materialize_queue.php
-#, fuzzy
-#| msgid "The Filter has been Deleted"
 msgid "The Filter was disabled."
-msgstr "ფილტრი წაიშალა"
+msgstr "ფილტრი გაითიშა."
 
 #: flowview_filters.php
 #, fuzzy
@@ -1057,10 +1029,9 @@ msgid "Filters with invalid IP fields were not queued. Correct their IP fields b
 msgstr ""
 
 #: flowview_filters.php
-#, fuzzy, php-format
-#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, php-format
 msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
-msgstr "ამ ფილტრში შეტანილი ცვლილებები გავლენას ახდენს მის ქეშირებულ შედეგებზე, ამიტომ მისი მატერიალიზაცია ფონურ რეჟიმში დაიწყო. მისი პროგრესი ნაჩვენებია ფილტრების გვერდზე, ხოლო შედეგები აისახება Cacti-ს ჟურნალში."
+msgstr "%d ფილტრი მატერიალიზებისთვის ფონურადაა რიგში.  ფილტრებს მატერიალიზაცია სათითაოდ ხდება და მათი მიმდინარეობა ამ გვერდზეა ნაჩვენები.  მისი შედეგები Cacti-ის ჟურნალში იწერება."
 
 #: flowview_filters.php
 #, php-format
@@ -1208,7 +1179,7 @@ msgstr "გაფართოება"
 
 #: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "Yes"
-msgstr "დიახ"
+msgstr "კი"
 
 #: flowview_filters.php includes/arrays.php includes/dashboard.php
 msgid "No"
@@ -1266,10 +1237,9 @@ msgid "Every Week"
 msgstr "ყოველკვირა"
 
 #: flowview_schedules.php includes/functions.php
-#, fuzzy, php-format
-#| msgid "Every %d Weeks, 2"
+#, php-format
 msgid "Every %d Weeks"
-msgstr "ყოველ %d კვირაში, 2"
+msgstr "ყოველ %dკვირაში"
 
 #: flowview_schedules.php
 msgid "Every Month"
@@ -1408,16 +1378,12 @@ msgid "You must specify Emails, a Notification List or both!"
 msgstr "უნდა მიუთითოთ ელფოსტა, შეტყობინებების სია ან ორივე!"
 
 #: flowview_schedules.php
-#, fuzzy
-#| msgid "You must select at least one schedule."
 msgid "You must select a Filter for the Schedule!"
-msgstr "უნდა აირჩიოთ მინიმუმ ერთი განრიგი."
+msgstr "გეგმისთვის ფილტრი უნდა აირჩიოთ!"
 
 #: flowview_schedules.php
-#, fuzzy
-#| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
-msgstr "უნდა აირჩიოთ მინიმუმ ერთი ფილტრი."
+msgstr "უნდა აირჩიოთ სწორი გაგზავნის ინტერვალი!"
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
@@ -1501,7 +1467,7 @@ msgstr "%s წამი"
 
 #: flowview_schedules.php includes/functions.php
 msgid "Start Date Selector"
-msgstr "საწყისი თარიღის ამომრჩევი"
+msgstr "დაწყების თარიღის ამრჩევი"
 
 #: flowview_schedules.php
 msgid "FlowView Schedules"
@@ -1572,7 +1538,7 @@ msgstr ""
 
 #: includes/applications.php
 msgid "Auto Detect"
-msgstr ""
+msgstr "ავტოაღმოჩენა"
 
 #: includes/applications.php
 msgid "Cisco NBAR2 / RFC 6759"
@@ -1607,10 +1573,8 @@ msgid "Ignore Application Data"
 msgstr ""
 
 #: includes/applications.php
-#, fuzzy
-#| msgid "Unverified"
 msgid "Unclassified"
-msgstr "გადაუმოწმებელი"
+msgstr "არასაიდუმლო"
 
 #: includes/arrays.php includes/functions.php
 msgid "Select a Report"
@@ -1618,7 +1582,7 @@ msgstr "აირჩიეთ ანგარიში"
 
 #: includes/arrays.php
 msgid "Summary"
-msgstr "ჯამში"
+msgstr "შეჯამება"
 
 #: includes/arrays.php
 msgid "Source Root Domain"
@@ -1707,7 +1671,7 @@ msgstr "წყაროს/სამიზნის პრეფიქსი"
 #: includes/arrays.php includes/dashboard.php includes/functions.php
 #: nbar_conversations.php nbar_report.php
 msgid "Application"
-msgstr ""
+msgstr "აპლიკაცია"
 
 #: includes/arrays.php
 msgid "Flow Times"
@@ -1878,7 +1842,7 @@ msgstr "ნაკადის IP მისამართი ან ჰოსტ
 
 #: includes/arrays.php
 msgid "Presets"
-msgstr "წინასწარ განსაზღვრული"
+msgstr "პრესეტები"
 
 #: includes/arrays.php
 msgid "If this Filter is based upon a pre-defined Timespan, select it here."
@@ -2055,20 +2019,16 @@ msgid "TCP Flags"
 msgstr "TCP ალმები"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
 msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
-msgstr "ფილტრში მოსაძებნი TCP ალმები. ეს შეიძლება იყოს მძიმით გამოყოფილი TCP ალმების სია"
+msgstr "ფილტრში მოსაძებნი TCP ალმები. ეს შეიძლება იყოს მძიმით გამოყოფილი TCP ალმების სია.  ჩანაწერის გამოსარიცხად მიუწერეთ მას პრეფიქსად ტირე (-)."
 
 #: includes/arrays.php
 msgid "TOS Fields"
 msgstr "TOS ველები"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
 msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
-msgstr "ფილტრში მოსაძებნი TOS ველები. ეს შეიძლება იყოს მძიმით გამოყოფილი TOS ველების სია"
+msgstr "ფილტრში მოსაძებნი TOS ველები. ეს შეიძლება იყოს მძიმით გამოყოფილი TOS ველების სია.    ჩანაწერის ამოსაღებად მიუწერეთ მას პრეფიქსად ტირე (-)."
 
 #: includes/arrays.php
 #, fuzzy
@@ -2091,16 +2051,12 @@ msgid "Source Interface"
 msgstr "წყარო ინტერფეისი"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
 msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
-msgstr "ფილტრაცია არჩეული წყაროს ინტერფეისის მიხედვით. ეს შეიძლება იყოს მძიმით გამოყოფილი წყაროს ინტერფეისების სია"
+msgstr "ფილტრაცია არჩეული წყაროს ინტერფეისის მიხედვით. ეს შეიძლება იყოს მძიმით გამოყოფილი წყაროს ინტერფეისების სია.   ჩანაწერის ამოსაღებად მიუწერეთ მას პრეფიქსად ტირე (-)."
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
 msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
-msgstr "ფილტრაცია არჩეული დანიშნულების AS-ის მიხედვით. ეს შეიძლება იყოს მძიმით გამოყოფილი წყაროს AS-ების სია"
+msgstr "ფილტრაცია არჩეული დანიშნულების AS-ის მიხედვით. ეს შეიძლება იყოს მძიმით გამოყოფილი წყაროს AS-ების სია.  ჩანაწერის ამოსაღებად მიუწერეთ მას პრეფიქსად ტირე (-)."
 
 #: includes/arrays.php
 #, fuzzy
@@ -2133,10 +2089,8 @@ msgid "Dest AS"
 msgstr "სამიზნ AS"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
 msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
-msgstr "ფილტრაცია არჩეული დანიშნულების AS-ის მიხედვით. ეს შეიძლება იყოს მძიმით გამოყოფილი დანიშნულების AS-ების სია"
+msgstr "ფილტრაცია არჩეული დანიშნულების AS-ის მიხედვით. ეს შეიძლება იყოს მძიმით გამოყოფილი დანიშნულების AS-ების სია.  ჩანაწერის ამოსაღებად მიუწერეთ მას პრეფიქსად ტირე (-)."
 
 #: includes/arrays.php
 msgid "Post-NAT Source IP"
@@ -2172,7 +2126,7 @@ msgstr "გაფილტრეთ ფილტრში არსებულ�
 
 #: includes/arrays.php
 msgid "Applications"
-msgstr ""
+msgstr "აპლიკაციები"
 
 #: includes/arrays.php
 msgid "Filter on the Application the exporter classified the flow as (Cisco NBAR2, or the equivalent of another vendor).  This can be a comma delimited list of Application names, where * matches anything, or Application IDs."
@@ -2240,7 +2194,7 @@ msgstr "ხალხი"
 
 #: includes/dashboard.php
 msgid "Never"
-msgstr ""
+msgstr "არასდროს"
 
 #: includes/dashboard.php
 #, php-format
@@ -2281,11 +2235,11 @@ msgstr "დანიშნულების ადგილი"
 
 #: includes/dashboard.php includes/nbar_feed_status.php
 msgid "Receiving"
-msgstr ""
+msgstr "მიღება"
 
 #: includes/dashboard.php
 msgid "Degraded"
-msgstr ""
+msgstr "დეგრადირებული"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2299,7 +2253,7 @@ msgstr "გაშვებულია"
 
 #: includes/dashboard.php
 msgid "Stopped"
-msgstr ""
+msgstr "გაჩერებულია"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2318,24 +2272,20 @@ msgid "Collectors Running"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Export"
 msgid "Exporters"
-msgstr "გატანa"
+msgstr "გამტანები"
 
 #: includes/dashboard.php
 msgid "Records/s"
-msgstr ""
+msgstr "ჩანაწერი/წმ"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Collection Method"
 msgid "Collector"
-msgstr "კოლექციის მეთოდი"
+msgstr "მომგროვებელი"
 
 #: includes/dashboard.php
 msgid "Decode Errors"
-msgstr ""
+msgstr "შეცდომების დეკოდირება"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2344,16 +2294,12 @@ msgid "Last Data"
 msgstr "ბოლო განახლება"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Packets"
 msgid "Packets/s"
-msgstr "პაკეტები"
+msgstr "პაკეტი/წმ"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Protocol"
 msgid "Protocol/Port"
-msgstr "პროტოკოლი"
+msgstr "პროტოკოლი/პორტი"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2379,7 +2325,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Orphaned"
-msgstr ""
+msgstr "მიტოვებული"
 
 #: includes/dashboard.php
 #, php-format
@@ -2388,7 +2334,7 @@ msgstr ""
 
 #: includes/dashboard.php includes/functions.php
 msgid "Stale"
-msgstr ""
+msgstr "გაჭედილია"
 
 #: includes/dashboard.php
 #, php-format
@@ -2396,28 +2342,21 @@ msgid "Nothing received for over %d minutes."
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Delete"
+#, php-format
 msgid "Deleted (#%d)"
-msgstr "წაშლა"
+msgstr "წაიშალა (#%d)"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Bytes"
 msgid "Bytes/s"
-msgstr "ბაიტები"
+msgstr "ბაიტი/წმ"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Export"
 msgid "Exporter"
-msgstr "გატანa"
+msgstr "გამტანი"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Last Sent"
 msgid "Last Seen"
-msgstr "ბოლო გაგზავნილი"
+msgstr "ბოლოს ნანახი"
 
 #: includes/dashboard.php
 msgid "No Exporters have sent flows yet."
@@ -2438,10 +2377,8 @@ msgid "Flows stored per hour, last 24 hours (estimated)"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Flows"
 msgid "Flows/s"
-msgstr "დინებები"
+msgstr "დინება/წმ"
 
 #: includes/dashboard.php
 msgid "Active Exporters"
@@ -2492,37 +2429,31 @@ msgstr "Cacti"
 
 #: includes/dashboard.php includes/functions.php
 msgid "Error"
-msgstr ""
+msgstr "შეცდომა"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Warning"
-msgstr "დანაყოფები"
+msgstr "გაფრთხილება"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Unknown (%s)"
 msgid "Unknown"
-msgstr "უცნობი (%s)"
+msgstr "უცნობი"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Country"
 msgid "Count"
-msgstr "ქვეყანა"
+msgstr "რაოდენობა"
 
 #: includes/dashboard.php
 msgid "Discovered"
-msgstr ""
+msgstr "აღმოჩენილი"
 
 #: includes/dashboard.php
 msgid "Event"
-msgstr ""
+msgstr "მოვლენა"
 
 #: includes/dashboard.php
 msgid "Severity"
-msgstr ""
+msgstr "სიმძიმე"
 
 #: includes/dashboard.php
 msgid "No FlowView events in the last day."
@@ -2548,11 +2479,11 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Oldest"
-msgstr ""
+msgstr "ყველაზე ძველი"
 
 #: includes/dashboard.php
 msgid "Newest"
-msgstr ""
+msgstr "უახლესი"
 
 #: includes/dashboard.php setup.php
 #, php-format
@@ -2560,10 +2491,8 @@ msgid "%d Days"
 msgstr "%d დღე"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Retention"
-msgstr "დანიშნულების ადგილი"
+msgstr "შენარჩუნება"
 
 #: includes/dashboard.php setup.php
 msgid "Daily"
@@ -2574,10 +2503,8 @@ msgid "Hourly"
 msgstr "საათში ერთხელ"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Partitioning"
-msgstr "დანაყოფები"
+msgstr "დანაყოფებად დაყოფა"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2587,17 +2514,15 @@ msgstr "დანაყოფები"
 
 #: includes/dashboard.php
 msgid "Rows"
-msgstr ""
+msgstr "მწკრივები"
 
 #: includes/dashboard.php
 msgid "Size"
-msgstr ""
+msgstr "ზომა"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Authorization"
 msgid "Duration"
-msgstr "ავტორიზაცია"
+msgstr "ხანგრძლივობა"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2633,11 +2558,11 @@ msgstr ""
 
 #: includes/dashboard.php includes/nbar_chart.php
 msgid "Other"
-msgstr ""
+msgstr "სხვა"
 
 #: includes/dashboard.php
 msgid "Largest Tables"
-msgstr ""
+msgstr "უდიდესი ცხრილები"
 
 #: includes/dashboard.php
 msgid "There are no FlowView tables yet."
@@ -2721,10 +2646,9 @@ msgid "Last Report Sent"
 msgstr "ბოლო გაგზავნილი"
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Up to date"
+#, php-format
 msgid "Up to date: %d"
-msgstr "განახლებულია"
+msgstr "განახლებულია: %d"
 
 #: includes/dashboard.php
 #, php-format
@@ -2732,10 +2656,9 @@ msgid "Queued: %d"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Running: %s"
+#, php-format
 msgid "Running: %d"
-msgstr "მიმდინარე: %s"
+msgstr "გაშვებულია: %d"
 
 #: includes/dashboard.php
 #, php-format
@@ -2743,10 +2666,9 @@ msgid "Failed: %d"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Required"
+#, php-format
 msgid "Required: %d"
-msgstr "აუცილებელია"
+msgstr "აუცილებელია: %d"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2756,11 +2678,11 @@ msgstr "ზოგადი ფილტრები"
 
 #: includes/dashboard.php
 msgid "Manage"
-msgstr ""
+msgstr "მართვა"
 
 #: includes/dashboard.php
 msgid "Enterprise"
-msgstr ""
+msgstr "საწარმოო"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2770,7 +2692,7 @@ msgstr "TOS ველები"
 
 #: includes/dashboard.php
 msgid "Learned"
-msgstr ""
+msgstr "ნასწავლი"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2794,16 +2716,12 @@ msgid "Showing the first %s of %s templates.  The Templates tab of each Listener
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "TOS Fields"
 msgid "Fields"
-msgstr "TOS ველები"
+msgstr "ველები"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Updated Time"
 msgid "Updated"
-msgstr "განახლებული დრო"
+msgstr "განახლებულია"
 
 #: includes/dashboard.php
 msgid "No templates have been received yet."
@@ -2811,11 +2729,11 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "deterministic"
-msgstr ""
+msgstr "დეტერმინისტული"
 
 #: includes/dashboard.php
 msgid "random"
-msgstr ""
+msgstr "შემთხვევითი"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2825,7 +2743,7 @@ msgstr "დანიშნულების ადგილი"
 
 #: includes/dashboard.php
 msgid "Unsampled"
-msgstr ""
+msgstr "ზონდირების გარეშე"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2839,11 +2757,11 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Sampling"
-msgstr ""
+msgstr "ზონდირება"
 
 #: includes/dashboard.php
 msgid "Events"
-msgstr ""
+msgstr "მოვლენები"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2864,10 +2782,8 @@ msgid "Database Storage"
 msgstr "მონაცემთა ბაზები"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Table Panel"
 msgid "Table Sizes"
-msgstr "ცხრილის პანელი"
+msgstr "ცხრილის ზომები"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2876,90 +2792,73 @@ msgid "Exporter Options"
 msgstr "გრაფიკის აგების პარამეტრები"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Show more"
-msgstr "ჩვენება/დამალვა"
+msgstr "მეტის ჩვენება"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Show less"
-msgstr "ჩვენება/დამალვა"
+msgstr "ნაკლების ჩვენება"
 
 #: includes/dashboard.php
 msgid "Open in a dialog"
-msgstr ""
+msgstr "გახსნა დიალოგურ ფანჯარაში"
 
 #: includes/dashboard.php
 msgid "Refresh"
-msgstr ""
+msgstr "განახლება"
 
 #: includes/dashboard.php
 msgid "Remove from page"
-msgstr ""
+msgstr "გვერდიდან წაშლა"
 
 #: includes/dashboard.php
 msgid "Drag to reorder card"
-msgstr ""
+msgstr "გადაათრიეთ ბარათის მიმდევრობის შესაცვლელად"
 
 #: includes/dashboard.php
 msgid "Invalid request. Please try again."
-msgstr ""
+msgstr "არასწორი მოთხოვნა. კიდევ სცადეთ."
 
 #: includes/dashboard.php
 msgid "The layout is too large to save."
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "%d Minute"
 msgid "1 Minute"
-msgstr "%d წუთი"
+msgstr "1 წთ"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "%s Seconds"
 msgid "30 Seconds"
-msgstr "%s წამი"
+msgstr "30 წამი"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "%d Minutes"
 msgid "5 Minutes"
-msgstr "%d წუთი"
+msgstr "5 წუთი"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Invalid value for Source Interface!"
 msgid "Invalid refresh interval."
-msgstr "არასწორი მნიშვნელობა საწყისი ინტერფეისისთვის!"
+msgstr "არასწორი განახლების ინტერვალი."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Unknown (%s)"
 msgid "Unknown card."
-msgstr "უცნობი (%s)"
+msgstr "უცნობი ბარათი."
 
 #: includes/dashboard.php
 msgid "Add card"
-msgstr ""
+msgstr "ბარათის დამატება"
 
 #: includes/dashboard.php
 msgid "Add a card…"
-msgstr ""
+msgstr "ბარათის დამატება…"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "MNT Reference"
 msgid "No Refresh"
-msgstr "MNT მიმართვა"
+msgstr "განახლების გარეშე"
 
 #: includes/database.php
-#, fuzzy, php-format
-#| msgid "Disabled"
+#, php-format
 msgid "%s (Disabled)"
-msgstr "გათიშულია"
+msgstr "%s (გათიშულია)"
 
 #: includes/database_details.php
 msgid "Internet Route Registry Details"
@@ -3172,27 +3071,27 @@ msgstr "მორგებული"
 
 #: includes/functions.php nbar_report.php
 msgid "From"
-msgstr "საწყისი"
+msgstr "საიდან"
 
 #: includes/functions.php nbar_report.php
 msgid "To"
-msgstr "საბოლოო"
+msgstr "სადამდე"
 
 #: includes/functions.php
 msgid "End Date Selector"
-msgstr "საბოლოო თარიღის ამომრჩევი"
+msgstr "დასრულების თარიღის ამრჩევი"
 
 #: includes/functions.php
 msgid "Shift Time Backward"
-msgstr "დროის უკან გადაწევა"
+msgstr "დროის წანაცვლება უკან"
 
 #: includes/functions.php
 msgid "Define Shifting Interval"
-msgstr "გადაწევის ინტერვალის განსაზღვრა"
+msgstr "წანაცვლების ინტერვალის აღწერა"
 
 #: includes/functions.php
 msgid "Shift Time Forward"
-msgstr "დროის წინ გადაწევა"
+msgstr "დროის წანაცვლება წინ"
 
 #: includes/functions.php
 msgid "Graph"
@@ -3349,28 +3248,23 @@ msgid "It was due at %s but was not sent.  Check that the Cacti poller is runnin
 msgstr ""
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Start Date"
+#, php-format
 msgid "Next sent at %s."
-msgstr "დაწყების თარიღი"
+msgstr "შემდეგის გაგზავნის დრო: %s."
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Every Day"
+#, php-format
 msgid "Every %d Days"
-msgstr "ყოველდღე"
+msgstr "ყოველ %d დღეში"
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "%d Minutes"
+#, php-format
 msgid "Every %d Minutes"
-msgstr "%d წუთი"
+msgstr "ყოველ %d წუთში"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Every Month"
 msgid "Every Minute"
-msgstr "ყოველთვე"
+msgstr "ყოველ წუთში"
 
 #: includes/functions.php
 #, fuzzy, php-format
@@ -3485,10 +3379,9 @@ msgid "Bytes/Packet"
 msgstr "ბაიტი/პაკეტი"
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "%d Days"
+#, php-format
 msgid "%s Days"
-msgstr "%d დღე"
+msgstr "%s დღე"
 
 #: includes/functions.php setup.php
 #, php-format
@@ -3496,10 +3389,8 @@ msgid "%d Hours"
 msgstr "%d საათი"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "%d Hours"
 msgid "1 Hour"
-msgstr "%d საათი"
+msgstr "1 საათი"
 
 #: includes/functions.php
 #, php-format
@@ -3512,10 +3403,9 @@ msgid "Queued at %s."
 msgstr ""
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Start Date"
+#, php-format
 msgid "Started at %s."
-msgstr "დაწყების თარიღი"
+msgstr "გაშვების დრო: %s."
 
 #: includes/functions.php
 msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
@@ -3527,21 +3417,19 @@ msgstr "განახლებულია"
 
 #: includes/functions.php
 msgid "Queued"
-msgstr ""
+msgstr "რიგშია"
 
 #: includes/functions.php
 msgid "Restarting"
-msgstr ""
+msgstr "თავიდან გაშვება"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Cancel"
 msgid "Cancelling"
-msgstr "გაუქმება"
+msgstr "მინდინარეობს გაუქმება"
 
 #: includes/functions.php
 msgid "Failed"
-msgstr ""
+msgstr "ჩავარდა"
 
 #: includes/functions.php
 msgid "Required"
@@ -3740,10 +3628,8 @@ msgid "The share of the interface speed the bytes used over the timespan of the 
 msgstr ""
 
 #: includes/interfaces.php
-#, fuzzy
-#| msgid "Materialization"
 msgid "Utilisation"
-msgstr "მატერიალიზაცია"
+msgstr "უტილიზაცია"
 
 #: includes/interfaces.php
 msgid "Known interfaces of the Stream are suggested as you type."
@@ -3751,7 +3637,7 @@ msgstr ""
 
 #: includes/interfaces.php
 msgid "Automatic"
-msgstr ""
+msgstr "ავტომატური"
 
 #: includes/interfaces.php
 #, php-format
@@ -3869,7 +3755,7 @@ msgstr "გადაუწყვეტელი"
 
 #: includes/nbar_feed_status.php
 msgid "STATUS:"
-msgstr ""
+msgstr "სტატუსი:"
 
 #: includes/nbar_feed_status.php
 msgid "Unable to load NBAR status. Please try again."
@@ -3915,20 +3801,16 @@ msgid "Data units"
 msgstr ""
 
 #: includes/nbar_preferences.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Hide"
-msgstr "ჩვენება/დამალვა"
+msgstr "დამალვა"
 
 #: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Show"
-msgstr "ჩვენება/დამალვა"
+msgstr "ჩვენება"
 
 #: includes/nbar_preferences.php
 msgid "Auto"
-msgstr ""
+msgstr "ავტო"
 
 #: includes/nbar_preferences.php
 #, fuzzy
@@ -3976,7 +3858,7 @@ msgstr ""
 
 #: includes/nbar_seen.php
 msgid "Unavailable"
-msgstr ""
+msgstr "ხელმიუწვდომელია"
 
 #: includes/nbar_seen.php
 #, php-format
@@ -3984,16 +3866,13 @@ msgid "FlowView observation within the selected period; minute precision. Time z
 msgstr ""
 
 #: includes/nbar_timespan.php
-#, fuzzy, php-format
-#| msgid "%d Days"
+#, php-format
 msgid "Last %s Days"
-msgstr "%d დღე"
+msgstr "ბოლო %s დღე"
 
 #: includes/nbar_timespan.php
-#, fuzzy
-#| msgid "Last Updated"
 msgid "Last Day"
-msgstr "ბოლო განახლება"
+msgstr "ბოლო დღე"
 
 #: nbar_conversations.php
 msgid "Configure your site networks in Application settings to label internal and external devices. Top applications and Connections work directly with exported IPv4 and IPv6 addresses."
@@ -4020,10 +3899,8 @@ msgid "Download (Avg Mbps)"
 msgstr ""
 
 #: nbar_conversations.php
-#, fuzzy
-#| msgid "Download Data"
 msgid "Download (GB)"
-msgstr "მონაცემების გადმოწერა"
+msgstr "გადმოწერა (გბ)"
 
 #: nbar_conversations.php
 msgid "External Host"
@@ -4034,16 +3911,12 @@ msgid "First seen"
 msgstr ""
 
 #: nbar_conversations.php
-#, fuzzy
-#| msgid "Interval"
 msgid "Internal Host"
-msgstr "ინტერვალი"
+msgstr "შიდა ჰოსტი"
 
 #: nbar_conversations.php nbar_report.php
-#, fuzzy
-#| msgid "Last Sent"
 msgid "Last seen"
-msgstr "ბოლო გაგზავნილი"
+msgstr "ბოლოს ნანახი"
 
 #: nbar_conversations.php
 msgid "Upload (Avg Mbps)"
@@ -4114,8 +3987,6 @@ msgid "Setup guide"
 msgstr ""
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "IP Version"
 msgid "IP version"
 msgstr "IP ვერსია"
 
@@ -4124,16 +3995,12 @@ msgid "IPv4 and IPv6"
 msgstr ""
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "No Connections"
 msgid "Connections"
-msgstr "კავშირების გარეშე"
+msgstr "კავშირები"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "No Connections"
 msgid "Conversations"
-msgstr "კავშირების გარეშე"
+msgstr "საუბრები"
 
 #: nbar_report.php
 msgid "Top applications"
@@ -4175,7 +4042,7 @@ msgstr ""
 
 #: nbar_report.php
 msgid "Page"
-msgstr ""
+msgstr "გვერდი"
 
 #: nbar_report.php
 msgid "Up to 100 connections per page, ordered by data volume."
@@ -4183,13 +4050,11 @@ msgstr ""
 
 #: nbar_report.php
 msgid "Previous"
-msgstr ""
+msgstr "წინა"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Next Send"
 msgid "Next"
-msgstr "შემდეგი გაგზავნა"
+msgstr "შემდეგი"
 
 #: nbar_report.php
 #, fuzzy
@@ -4233,7 +4098,7 @@ msgstr ""
 
 #: nbar_report.php
 msgid "Records"
-msgstr ""
+msgstr "ჩანაწერები"
 
 #: nbar_report.php
 msgid "No application records in this view yet. Try a longer period or another traffic view."
@@ -4270,10 +4135,8 @@ msgid "Replace the red placeholders with your own values:"
 msgstr ""
 
 #: nbar_setup_guide.php
-#, fuzzy
-#| msgid "Required"
 msgid "Requirements"
-msgstr "აუცილებელია"
+msgstr "საჭიროებები"
 
 #: nbar_setup_guide.php
 msgid "Setup guide — Cisco Apps (NBAR)"
@@ -4325,7 +4188,7 @@ msgstr ""
 
 #: nbar_setup_guide.php
 msgid "with"
-msgstr ""
+msgstr "ერთად"
 
 #: nbar_setup_guide.php
 msgid "Average bandwidth covers the selected timespan, not an instantaneous or peak rate. Conversations combines both directions for each Internal Host, External Host and application. Classification comes from the router; encrypted traffic can remain SSL or QUIC. DNS names identify hosts, not the exact HTTPS page."
@@ -4621,10 +4484,8 @@ msgid "Days of application history to retain. Reducing this removes older histor
 msgstr ""
 
 #: setup.php
-#, fuzzy
-#| msgid "%d Day"
 msgid "1 Day"
-msgstr "%d დღე"
+msgstr "1 დღე"
 
 #: setup.php
 #, fuzzy
