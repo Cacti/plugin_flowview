@@ -9797,7 +9797,7 @@ function flowview_check_local_iprange($ip): bool {
 /**
  * @param string|false $import_only A single source to import
  * @param bool         $force       Import even when the serial has not changed
- * @param string       $mirror      Fetch every source from this location instead of its own FTP site
+ * @param string       $mirror      Fetch every source from this location instead of its own site
  *
  * @return bool
  */
@@ -9806,7 +9806,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'afrinic' => [
 			'serial'  => 'AFRINIC.CURRENTSERIAL',
 			'files'   => 'afrinic.db.gz',
-			'ftp'     => 'ftp://ftp.afrinic.net/pub/dbase/'
+			'ftp'     => 'https://ftp.afrinic.net/pub/dbase/'
 		],
 		'altdb' => [
 			'serial'  => 'ALTDB.CURRENTSERIAL',
@@ -9835,7 +9835,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				'apnic.db.route6.gz',
 				'apnic.db.rtr-set.gz'
 			],
-			'ftp'     => 'ftp://ftp.apnic.net/apnic/whois/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/whois/'
 		),
 		'arin' => [
 			'serial'  => 'ARIN.CURRENTSERIAL',
@@ -9870,17 +9870,17 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'jpnic' => [
 			'serial'  => 'JPNIC.CURRENTSERIAL',
 			'files'   => 'jpnic.db.gz',
-			'ftp'     => 'ftp://ftp.apnic.net/public/apnic/dbase/data/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/dbase/data/'
 		],
 		'krnic' => [
 			'serial'  => 'KRNIC.CURRENTSERIAL',
 			'files'   => 'krnic.db.gz',
-			'ftp'     => 'ftp://ftp.apnic.net/public/apnic/dbase/data/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/dbase/data/'
 		],
 		'twnic' => [
 			'serial'  => 'TWNIC.CURRENTSERIAL',
 			'files'   => 'twnic.db.gz',
-			'ftp'     => 'ftp://ftp.apnic.net/public/apnic/dbase/data/'
+			'ftp'     => 'https://ftp.apnic.net/apnic/dbase/data/'
 		],
 		'lacnic' => [
 			'serial'  => 'LACNIC.CURRENTSERIAL',
@@ -9920,7 +9920,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'ripe' => [
 			'serial'  => 'RIPE.CURRENTSERIAL',
 			'files'   => 'ripe.db.gz',
-			'ftp'     => 'ftp://ftp.ripe.net/ripe/dbase/'
+			'ftp'     => 'https://ftp.ripe.net/ripe/dbase/'
 		],
 		'tc' => [
 			'serial'  => 'TC.CURRENTSERIAL',
@@ -9950,12 +9950,31 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		'rtr_set'
 	];
 
-	$directory = sys_get_temp_dir();
-
 	if (function_exists('curl_init')) {
 		$ch = curl_init();
 	} else {
 		cacti_log('ERROR: Unable to query Databases ensure php-curl is installed', true, 'FLOWVIEW');
+
+		return false;
+	}
+
+	// the imports work on the same tables and serials, and one can take hours
+	if (!flowview_lock_acquire('flowview_irr_import', FLOWVIEW_LOCK_ALTER_TTL)) {
+		cacti_log('IRR UPDATE: WARNING: Not started, another import is still running', true, 'FLOWVIEW');
+
+		return false;
+	}
+
+	flowview_irr_remove_old_directories();
+
+	/* other local accounts can write to the shared temporary directory, so a file
+	 * already there under the name of a database must not be taken for a download */
+	$directory = sys_get_temp_dir() . '/flowview-irr-' . bin2hex(random_bytes(8));
+
+	if (!mkdir($directory, 0700)) {
+		cacti_log("ERROR: Unable to create the IRR download directory $directory", true, 'FLOWVIEW');
+
+		flowview_lock_release('flowview_irr_import');
 
 		return false;
 	}
@@ -9974,8 +9993,9 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	if ($proxy != '') {
 		curl_setopt($ch, CURLOPT_PROXY, $proxy);
 
+		// cURL decodes the proxy login
 		if ($proxy_user != '') {
-			curl_setopt($ch, CURLOPT_PROXYUSERPWD, "$proxy_user:$proxy_password");
+			curl_setopt($ch, CURLOPT_PROXYUSERPWD, rawurlencode((string) $proxy_user) . ':' . rawurlencode((string) $proxy_password));
 		}
 	}
 
@@ -9991,19 +10011,31 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		$url = $ftp_base . '/' . $details['serial'];
 
 		curl_setopt($ch, CURLOPT_URL, $url );
-		$response = curl_exec($ch);
 
-		$curl_errno = curl_errno($ch);
-		$curl_error = curl_error($ch);
+		// a request that fails is made once more
+		for ($attempt = 0; $attempt < 2; $attempt++) {
+			$response     = curl_exec($ch);
+			$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
 
-		if ($curl_errno > 0) {
-			$error_string = curl_strerror($curl_errno);
+			if ($error_string == '') {
+				break;
+			}
+		}
+
+		$curr_serial  = trim((string) $response);
+
+		if ($error_string != '') {
 			cacti_log("ERROR: Unable to Download Databases $source, Error: $error_string", true, 'FLOWVIEW');
 			continue;
-		} elseif ($response != '') {
-			$curr_serial = trim((string) $response);
-		} else {
+		}
+
+		if ($curr_serial == '') {
 			cacti_log("ERROR: Databases $source, Empty Serial", true, 'FLOWVIEW');
+			continue;
+		}
+
+		if (!ctype_digit($curr_serial)) {
+			cacti_log("ERROR: Databases $source, the Serial is not a number", true, 'FLOWVIEW');
 			continue;
 		}
 
@@ -10023,6 +10055,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			}
 
 			$files_broken = false;
+			$imported     = 0;
 
 			foreach($details['files'] as $file) {
 				cacti_log("IRR UPDATE: Downloading {$file}", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
@@ -10030,23 +10063,14 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				$local_file  = "$directory/$file";
 				$remote_file = "$ftp_base/$file";
 
-				if (file_exists($local_file) && is_writable($local_file)) {
-					unlink($local_file);
-				}
-
-				$return_var = 0;
-
 				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
-				if (!file_exists($local_file)) {
-					$return_var = flowview_irr_download($ch, $remote_file, $local_file);
-				}
-
+				$return_var = flowview_irr_download($ch, $remote_file, $local_file);
 
 				if ($return_var == 0) {
 					cacti_log("IRR UPDATE: Importing Database File: $file", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
 					if (filesize($local_file) > 0) {
-						if (!flowview_update_database($source, $local_file)) {
+						if (!flowview_update_database($source, $local_file, $imported)) {
 							cacti_log("IRR UPDATE: ERROR: Failed to import Database File: $local_file", true, 'FLOWVIEW');
 							$files_broken = true;
 						}
@@ -10054,13 +10078,19 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 						cacti_log("IRR UPDATE: WARNING: File: $local_file is empty", true, 'FLOWVIEW');
 						$files_broken = true;
 					}
-
-					if (file_exists($local_file) && is_writable($local_file)) {
-						unlink($local_file);
-					}
 				} else {
 					$files_broken = true;
 				}
+
+				if (file_exists($local_file)) {
+					unlink($local_file);
+				}
+			}
+
+			// a file can hold only sections that are not imported, but a source can not
+			if (!$files_broken && $imported == 0) {
+				cacti_log("IRR UPDATE: ERROR: No records found for IRR Source:$source, keeping the existing ones", true, 'FLOWVIEW');
+				$files_broken = true;
 			}
 
 			if (!$files_broken) {
@@ -10081,16 +10111,21 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		}
 	}
 
+	rmdir($directory);
+
+	flowview_lock_release('flowview_irr_import');
+
 	return true;
 }
 
 /**
  * @param mixed $source
  * @param string|false $irr_file
+ * @param int          $imported Raised by the number of records found in the file
  *
  * @return bool
  */
-function flowview_update_database($source, $irr_file = false): bool {
+function flowview_update_database($source, $irr_file = false, int &$imported = 0): bool {
 	global $debug;
 
 	if ($irr_file === false) {
@@ -10098,7 +10133,14 @@ function flowview_update_database($source, $irr_file = false): bool {
 		return false;
 	}
 
-	$file         = gzopen($irr_file, 'r');
+	/* checked in full first, as a file that is cut off would replace the old records
+	 * with a part of the new ones; gzopen() also reads plain text */
+	if (!flowview_irr_file_complete($irr_file)) {
+		cacti_log(sprintf('IRR UPDATE: WARNING: IRR database file %s is not a complete gzip file', $irr_file), true, 'FLOWVIEW');
+		return false;
+	}
+
+	$file = gzopen($irr_file, 'r');
 
 	if ($file === false) {
 		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s', $irr_file), true, 'FLOWVIEW');
@@ -10176,7 +10218,7 @@ function flowview_update_database($source, $irr_file = false): bool {
 	$section_clue    = '';
 	$line_no         = 1;
 	$total_count     = 0;
-	$skip            = false;
+	$skip            = true; // until the first record starts
 	$prev_section    = '';
 	$prev_db_column  = '';
 	$prev_irr_column = '';
@@ -10185,9 +10227,9 @@ function flowview_update_database($source, $irr_file = false): bool {
 	/** @var array<string, int> $record_num */
 	$record_num = [];
 
-	while (!feof($file) !== false) {
-		$line = (string) fgets($file);
+	$inserted = true;
 
+	while (is_string($line = flowview_irr_read_line($file))) {
 		if (substr($line, 0, 1) == '#') {
 			// Ignore comment
 			$line_no++;
@@ -10236,7 +10278,9 @@ function flowview_update_database($source, $irr_file = false): bool {
 				if ($sections_done > 10000) {
 					$sections_done = 0;
 
-					flowview_insert_irr_sections($records, $prefixes, $supported_sections);
+					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections)) {
+						$inserted = false;
+					}
 
 					$records    = [];
 					$record_num = [];
@@ -10246,6 +10290,7 @@ function flowview_update_database($source, $irr_file = false): bool {
 
 				$skip    = false;
 				$section = $irr_column;
+				$imported++;
 
 				if (!isset($record_num[$section])) {
 					$record_num[$section] = 1;
@@ -10322,7 +10367,14 @@ function flowview_update_database($source, $irr_file = false): bool {
 
 	gzclose($file);
 
-	$inserted = flowview_insert_irr_sections($records, $prefixes, $supported_sections);
+	if ($line === false) {
+		cacti_log(sprintf('IRR UPDATE: ERROR: Unable to read IRR database file %s to its end', $irr_file), true, 'FLOWVIEW');
+		$inserted = false;
+	}
+
+	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections)) {
+		$inserted = false;
+	}
 
 	$end = microtime(true);
 
@@ -10593,8 +10645,9 @@ function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.a
 	if ($proxy != '') {
 		curl_setopt($ch, CURLOPT_PROXY, $proxy);
 
+		// cURL decodes the proxy login
 		if ($proxy_user != '') {
-			curl_setopt($ch, CURLOPT_PROXYUSERPWD, "$proxy_user:$proxy_password");
+			curl_setopt($ch, CURLOPT_PROXYUSERPWD, rawurlencode((string) $proxy_user) . ':' . rawurlencode((string) $proxy_password));
 		}
 	}
 
@@ -11437,6 +11490,30 @@ function flowview_query_limits(array $data): array {
 }
 
 /**
+ * flowview_irr_transfer_error - Says why a transfer did not deliver the file.
+ * cURL counts the error page of a web server as a completed transfer, so over
+ * HTTP only status 200 is taken as success.
+ *
+ * @param string $url    The address that was requested
+ * @param int    $errno  The cURL error number
+ * @param int    $status The last response code
+ *
+ * @return string The reason, or an empty string on success
+ */
+function flowview_irr_transfer_error(string $url, int $errno, int $status): string {
+	if ($errno > 0) {
+		return (string) curl_strerror($errno);
+	}
+
+	// an ftp address fetched through a web proxy gets the status of the proxy
+	if ((strncasecmp($url, 'http', 4) === 0 && $status !== 200) || $status >= 300) {
+		return "status $status";
+	}
+
+	return '';
+}
+
+/**
  * Downloads an IRR database file with the curl handle the serials are read
  * with, so the proxy and its credentials are used without a shell.
  *
@@ -11447,22 +11524,158 @@ function flowview_query_limits(array $data): array {
  * @return int 0 when the file was downloaded
  */
 function flowview_irr_download($ch, string $remote_file, string $local_file): int {
-	$fp = is_dir(dirname($local_file)) ? fopen($local_file, 'wb') : false;
+	$error = '';
 
-	if ($fp === false) {
-		return 1;
+	// a request that fails is made once more, into an empty file
+	for ($attempt = 0; $attempt < 2; $attempt++) {
+		$fp = is_dir(dirname($local_file)) ? fopen($local_file, 'wb') : false;
+
+		if ($fp === false) {
+			return 1;
+		}
+
+		// a copy keeps the proxy, and leaves the handle the serials are read with returning bodies
+		$download = curl_copy_handle($ch);
+
+		curl_setopt($download, CURLOPT_URL, $remote_file);
+		curl_setopt($download, CURLOPT_FILE, $fp);
+
+		curl_exec($download);
+		$error = flowview_irr_transfer_error($remote_file, curl_errno($download), (int) curl_getinfo($download, CURLINFO_RESPONSE_CODE));
+
+		fclose($fp);
+
+		if ($error == '') {
+			return 0;
+		}
 	}
 
-	// a copy keeps the proxy, and leaves the handle the serials are read with returning bodies
-	$download = curl_copy_handle($ch);
+	cacti_log("IRR UPDATE: ERROR: Unable to Download $remote_file, Error: $error", true, 'FLOWVIEW');
 
-	curl_setopt($download, CURLOPT_URL, $remote_file);
-	curl_setopt($download, CURLOPT_FILE, $fp);
+	return 1;
+}
 
-	$result = curl_exec($download);
-	$failed = $result === false || curl_errno($download) > 0;
+/**
+ * Says whether a file is gzip data that ends where it should, with the right
+ * checksums. A server can deliver a file that is cut off with status 200.
+ *
+ * @param string $irr_file The file
+ *
+ * @return bool
+ */
+function flowview_irr_file_complete(string $irr_file): bool {
+	$fp = is_file($irr_file) ? fopen($irr_file, 'rb') : false;
 
-	fclose($fp);
+	if ($fp === false) {
+		return false;
+	}
 
-	return $failed ? 1 : 0;
+	$context = null;  // the part that is being read
+	$parts   = 0;     // the parts read to their end
+	$valid   = true;
+
+	// a file that is damaged raises a warning besides the result
+	set_error_handler(fn () => true);
+
+	try {
+		while ($valid && !feof($fp)) {
+			$data = fread($fp, 16384);
+
+			if ($data === false) {
+				$valid = false;
+
+				break;
+			}
+
+			while ($data !== '') {
+				if ($context === null) {
+					// zeros can follow a part as padding
+					$data = $parts > 0 ? ltrim($data, "\0") : $data;
+
+					if ($data === '') {
+						break;
+					}
+
+					$context = inflate_init(ZLIB_ENCODING_GZIP);
+					$fed     = 0;
+				}
+
+				if ($context === false || inflate_add($context, $data) === false) {
+					$valid = false;
+
+					break;
+				}
+
+				$fed += strlen($data);
+
+				if (inflate_get_status($context) !== ZLIB_STREAM_END) {
+					break;
+				}
+
+				// what follows the end of this part
+				$data    = substr($data, strlen($data) - ($fed - inflate_get_read_len($context)));
+				$context = null;
+				$parts++;
+			}
+		}
+	} finally {
+		restore_error_handler();
+		fclose($fp);
+	}
+
+	return $valid && $context === null && $parts > 0;
+}
+
+/**
+ * Reads the next line of an IRR database file. feof() stays false after a
+ * read error, so it alone can not end a loop.
+ *
+ * @param resource $file The file opened by gzopen()
+ *
+ * @return string|false|null The line, null at the end, or false when the file can not be read
+ */
+function flowview_irr_read_line($file): string|false|null {
+	$line = fgets($file);
+
+	if ($line === false && feof($file)) {
+		return null;
+	}
+
+	return $line;
+}
+
+/**
+ * Removes the download directories that imports which were stopped left
+ * behind more than a day ago. The temporary directory is shared, so only a
+ * real directory of this account is removed, and links in it are not followed.
+ *
+ * @return void
+ */
+function flowview_irr_remove_old_directories(): void {
+	$directories = function_exists('posix_geteuid') ? glob(sys_get_temp_dir() . '/flowview-irr-*', GLOB_NOSORT) : [];
+
+	foreach ($directories ?: [] as $directory) {
+		clearstatcache(true, $directory);
+
+		if (is_link($directory) || !is_dir($directory)
+			|| preg_match('/-[0-9a-f]{16}$/D', $directory) !== 1
+			|| fileowner($directory) !== posix_geteuid()
+			|| filemtime($directory) > time() - 86400) {
+			continue;
+		}
+
+		foreach (scandir($directory) ?: [] as $name) {
+			$file = "$directory/$name";
+
+			// unlink() removes a link, not what it points to
+			if (is_link($file) || is_file($file)) {
+				unlink($file);
+			}
+		}
+
+		// an import only leaves files, a directory that holds another one is kept
+		if (count(scandir($directory) ?: []) == 2) {
+			rmdir($directory);
+		}
+	}
 }

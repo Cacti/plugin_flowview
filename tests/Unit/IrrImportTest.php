@@ -1,0 +1,375 @@
+<?php
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * The import of the registry files keeps the old records and the serial until
+ * every file has been read and stored in full.
+ */
+
+require_once(dirname(__DIR__) . '/helpers/request.php');
+
+beforeAll(function () {
+	flowview_test_load(dirname(__DIR__, 2) . '/includes/database.php');
+	flowview_test_load(dirname(__DIR__, 2) . '/includes/functions.php');
+});
+
+beforeEach(function () {
+	plugin_test_reset();
+
+	$this->dir    = sys_get_temp_dir() . '/fv-test-' . bin2hex(random_bytes(8));
+	$this->server = null;
+	mkdir($this->dir, 0700);
+
+	$GLOBALS['__test_config']['flowview_altdb_serial'] = '42';
+});
+
+afterEach(function () {
+	if ($this->server !== null) {
+		proc_terminate($this->server);
+		proc_close($this->server);
+	}
+
+	foreach (glob($this->dir . '/*') ?: [] as $file) {
+		unlink($file);
+	}
+
+	rmdir($this->dir);
+});
+
+/**
+ * Registry records, large enough to be compressed into several reads.
+ */
+function irr_test_records(int $count = 1): string {
+	$text = '';
+
+	for ($i = 0; $i < $count; $i++) {
+		$text .= 'route: 10.' . intdiv($i, 256) . '.' . $i % 256 . ".0/24\norigin: AS" . (64500 + $i) . "\ndescr: " . hash('sha256', (string) $i) . "\nsource: ALTDB\n\n";
+	}
+
+	return $text;
+}
+
+/**
+ * Starts a web server in $dir that answers each request for a path with the
+ * next of its answers, and repeats the last. It keeps the requests it got.
+ *
+ * @param array $answers By path, a list of status and body.
+ *
+ * @return array The process and the address.
+ */
+function irr_test_server(string $dir, array $answers): array {
+	file_put_contents($dir . '/answers', serialize($answers));
+	file_put_contents($dir . '/requests', '');
+	file_put_contents($dir . '/router.php', <<<'PHP'
+		<?php
+		$path    = basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+		$answers = unserialize(file_get_contents(__DIR__ . '/answers'))[$path] ?? [[404, '']];
+		$seen    = substr_count(file_get_contents(__DIR__ . '/requests'), "$path ");
+		[$status, $body] = $answers[min($seen, count($answers) - 1)];
+		file_put_contents(__DIR__ . '/requests', $path . ' ' . ($_SERVER['HTTP_PROXY_AUTHORIZATION'] ?? '') . "\n", FILE_APPEND);
+		http_response_code($status);
+		header('Content-Length: ' . strlen($body));
+		print $body;
+		PHP);
+
+	$socket  = stream_socket_server('tcp://127.0.0.1:0');
+	$address = stream_socket_get_name($socket, false);
+	fclose($socket);
+
+	$process = proc_open([PHP_BINARY, '-S', $address, $dir . '/router.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+	$until   = microtime(true) + 5;
+
+	// refused until the server listens
+	set_error_handler(fn () => true);
+
+	while (microtime(true) < $until && !stream_socket_client('tcp://' . $address)) {
+		usleep(20000);
+	}
+
+	restore_error_handler();
+
+	return [$process, 'http://127.0.0.1:' . substr(strrchr($address, ':'), 1)];
+}
+
+function irr_test_kept(): void {
+	expect($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('42')
+		->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_'))->toBe([]);
+}
+
+describe('a registry file', function () {
+	it('is imported when it is complete, in one part or several', function (string $data) {
+		file_put_contents($this->dir . '/altdb.db.gz', $data);
+
+		expect(flowview_irr_file_complete($this->dir . '/altdb.db.gz'))->toBeTrue();
+	})->with([
+		'one part'           => [fn () => gzencode(irr_test_records())],
+		'several reads'      => [fn () => gzencode(irr_test_records(2000))],
+		'several parts'      => [fn () => gzencode(irr_test_records(700)) . gzencode(irr_test_records(700)) . gzencode(irr_test_records())],
+		'padded with zeros'  => [fn () => gzencode(irr_test_records()) . str_repeat("\0", 20000)],
+		'an exact read long' => [fn () => str_pad(gzencode(irr_test_records()), 16384, "\0") . gzencode(irr_test_records())],
+	]);
+
+	it('is refused when it is damaged', function (string $data) {
+		file_put_contents($this->dir . '/altdb.db.gz', $data);
+
+		expect(flowview_irr_file_complete($this->dir . '/altdb.db.gz'))->toBeFalse();
+	})->with([
+		'empty'                 => [''],
+		'plain text'            => ['route: 192.0.2.0/24'],
+		'cut off'               => [fn () => substr(gzencode(irr_test_records(2000)), 0, 30000)],
+		'without its checksum'  => [fn () => substr(gzencode(irr_test_records()), 0, -8)],
+		'with a wrong checksum' => [fn () => substr(gzencode(irr_test_records()), 0, -8) . str_repeat("\1", 8)],
+		'changed inside'        => [fn () => substr_replace(gzencode(irr_test_records(2000)), str_repeat("\xff", 64), 30000, 64)],
+		'a second part cut off' => [fn () => gzencode(irr_test_records()) . substr(gzencode(irr_test_records(700)), 0, 5000)],
+		'text after it'         => [fn () => gzencode(irr_test_records()) . 'not compressed'],
+	]);
+
+	it('is refused when it is missing', function () {
+		expect(flowview_irr_file_complete($this->dir . '/missing.gz'))->toBeFalse();
+	});
+
+	it('is refused when it can not be read', function () {
+		// opens, but the first page of a process is never mapped
+		expect(flowview_irr_file_complete('/proc/self/mem'))->toBeFalse();
+	})->skip(!is_readable('/proc/self/mem'), 'Needs the proc file system of Linux.');
+
+	it('leaves the records and the serial alone when it is cut off although the server said 200', function () {
+		$file = substr(gzencode(irr_test_records(2000)), 0, 30000);
+
+		[$this->server, $url] = irr_test_server($this->dir, ['ALTDB.CURRENTSERIAL' => [[200, "43\n"]], 'altdb.db.gz' => [[200, $file]]]);
+
+		expect(flowview_check_databases('altdb', false, $url))->toBeTrue();
+		irr_test_kept();
+		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_'))->toBe([]);
+	});
+
+	it('ends the import, without success, when it can no longer be read', function () {
+		$file = $this->dir . '/altdb.db.gz';
+
+		file_put_contents($file, gzencode(irr_test_records(2000)));
+
+		// damaged in place after the check, as the import prepares the tables
+		plugin_test_queue_db_result('db_fetch_assoc', function () use ($file) {
+			$handle = fopen($file, 'r+');
+			fseek($handle, 30000);
+			fwrite($handle, str_repeat("\xff", 64));
+			fclose($handle);
+
+			return [];
+		});
+
+		$imported = 0;
+
+		expect(flowview_update_database('altdb', $file, $imported))->toBeFalse()
+			->and($imported)->toBeGreaterThan(0)->toBeLessThan(2000);
+	});
+});
+
+it('keeps the old records and the serial when an earlier part could not be stored', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records(10100)));
+
+	// the old records of each of the tables are marked first, then the first rows are refused
+	$tables = 18;
+
+	for ($i = 0; $i < $tables; $i++) {
+		plugin_test_queue_db_result('db_execute_prepared', true);
+	}
+
+	plugin_test_queue_db_result('db_execute_prepared', false);
+
+	expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue();
+
+	$calls = plugin_test_db_calls('db_execute_prepared', '');
+
+	expect($calls[$tables - 1]['sql'])->toStartWith('UPDATE plugin_flowview_irr_')
+		->and($calls[$tables]['sql'])->toStartWith('INSERT INTO plugin_flowview_irr_route')
+		->and(count($calls))->toBeGreaterThan($tables + 100);
+
+	irr_test_kept();
+});
+
+it('keeps the old records and the serial when the last part could not be stored', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records()));
+
+	for ($i = 0; $i < 18; $i++) {
+		plugin_test_queue_db_result('db_execute_prepared', true);
+	}
+
+	plugin_test_queue_db_result('db_execute_prepared', false);
+
+	expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_'))->toHaveCount(1);
+
+	irr_test_kept();
+});
+
+it('does nothing, and can be started again, when the download directory can not be created', function () {
+	$before = getenv('TMPDIR');
+
+	putenv('TMPDIR=' . $this->dir . '/missing');
+
+	try {
+		[$stdout, $result] = flowview_test_request(dirname(__DIR__) . '/fixtures/irr-import-request.php', 'no-directory', $this->dir);
+	} finally {
+		putenv($before === false ? 'TMPDIR' : 'TMPDIR=' . $before);
+	}
+
+	expect($result['imported'])->toBeFalse()
+		->and($result['log'][0])->toContain('Unable to create the IRR download directory')
+		->and($result['locks'])->toBe([])
+		->and(json_encode($result['calls']))->not->toContain('plugin_flowview_irr_');
+});
+
+describe('two imports', function () {
+	beforeEach(function () {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records()));
+	});
+
+	it('do not run together', function () {
+		plugin_test_hold_lock('flowview_irr_import');
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeFalse()
+			->and(plugin_test_db_calls('db_execute_prepared', 'plugin_flowview_irr_'))->toBe([]);
+
+		irr_test_kept();
+	});
+
+	it('can follow each other', function () {
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and(plugin_test_held_locks())->toBe([])
+			->and(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('43');
+	});
+});
+
+describe('a request that fails', function () {
+	it('is made a second time', function (array $answers) {
+		$answers += ['ALTDB.CURRENTSERIAL' => [[200, "43\n"]], 'altdb.db.gz' => [[200, gzencode(irr_test_records())]]];
+
+		[$this->server, $url] = irr_test_server($this->dir, $answers);
+
+		expect(flowview_check_databases('altdb', false, $url))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('43');
+	})->with([
+		'the serial' => [['ALTDB.CURRENTSERIAL' => [[503, 'busy'], [200, "43\n"]]]],
+		'the file'   => [fn () => ['altdb.db.gz' => [[503, 'a longer answer than the file that follows' . str_repeat('.', 5000)], [200, gzencode(irr_test_records())]]]],
+	]);
+
+	it('is not made a third time', function (array $answers, int $serials, int $files) {
+		[$this->server, $url] = irr_test_server($this->dir, $answers);
+
+		expect(flowview_check_databases('altdb', false, $url))->toBeTrue();
+		irr_test_kept();
+
+		$requests = (string) file_get_contents($this->dir . '/requests');
+
+		expect(substr_count($requests, 'CURRENTSERIAL'))->toBe($serials)
+			->and(substr_count($requests, 'altdb.db.gz'))->toBe($files);
+	})->with([
+		'the serial' => [['ALTDB.CURRENTSERIAL' => [[503, 'busy'], [503, 'busy'], [200, '43']]], 2, 0],
+		'the file'   => [['ALTDB.CURRENTSERIAL' => [[200, '43']], 'altdb.db.gz' => [[503, 'busy'], [503, 'busy'], [200, '']]], 1, 2],
+	]);
+});
+
+describe('the download folders of earlier runs', function () {
+	beforeEach(function () {
+		$this->old    = sys_get_temp_dir() . '/flowview-irr-' . bin2hex(random_bytes(8));
+		$this->target = sys_get_temp_dir() . '/fv-target-' . bin2hex(random_bytes(8));
+	});
+
+	afterEach(function () {
+		if (is_link($this->old)) {
+			unlink($this->old);
+		} elseif (is_dir($this->old)) {
+			array_map('unlink', glob($this->old . '/*') ?: []);
+			rmdir($this->old);
+		}
+
+		if (is_dir($this->target)) {
+			array_map('unlink', glob($this->target . '/*') ?: []);
+			rmdir($this->target);
+		}
+	});
+
+	it('are removed after a day, with the files in them but not what a link points to', function () {
+		mkdir($this->old, 0700);
+		mkdir($this->target, 0700);
+		file_put_contents($this->target . '/keep', 'keep');
+		file_put_contents($this->old . '/altdb.db.gz', 'left');
+		symlink($this->target, $this->old . '/link');
+		symlink($this->target . '/keep', $this->old . '/filelink');
+		touch($this->old, time() - 90000);
+
+		flowview_irr_remove_old_directories();
+
+		expect(file_exists($this->old))->toBeFalse()
+			->and(file_get_contents($this->target . '/keep'))->toBe('keep');
+	});
+
+	it('are kept within a day', function () {
+		mkdir($this->old, 0700);
+		touch($this->old, time() - 80000);
+
+		flowview_irr_remove_old_directories();
+
+		expect(is_dir($this->old))->toBeTrue();
+	});
+
+	it('are kept when they are a link', function () {
+		mkdir($this->target, 0700);
+		file_put_contents($this->target . '/keep', 'keep');
+		touch($this->target, time() - 90000);
+		symlink($this->target, $this->old);
+
+		flowview_irr_remove_old_directories();
+
+		expect(is_link($this->old))->toBeTrue()
+			->and(file_get_contents($this->target . '/keep'))->toBe('keep');
+	});
+
+	it('are kept when they belong to another account', function () {
+		if (posix_geteuid() !== 0) {
+			$this->markTestSkipped('Only root can give a folder to another account.');
+		}
+
+		mkdir($this->old, 0700);
+		chown($this->old, 65534);
+		touch($this->old, time() - 90000);
+
+		flowview_irr_remove_old_directories();
+
+		expect(is_dir($this->old))->toBeTrue();
+	});
+
+	it('are removed when an import starts', function () {
+		mkdir($this->old, 0700);
+		touch($this->old, time() - 90000);
+
+		flowview_check_databases('altdb', true, 'file://' . $this->dir);
+
+		expect(file_exists($this->old))->toBeFalse();
+	});
+});
+
+it('sends the proxy login unchanged', function (string $user, string $password) {
+	[$this->server, $url] = irr_test_server($this->dir, []);
+
+	$GLOBALS['__test_config']['settings_proxy_server']   = $url;
+	$GLOBALS['__test_config']['settings_proxy_user']     = $user;
+	$GLOBALS['__test_config']['settings_proxy_password'] = $password;
+
+	flowview_check_databases('altdb', true, 'http://registry.example');
+	flowview_get_owner_from_arin('192.0.2.1', 'http://registry.example/rest/');
+
+	$requests = array_filter(explode("\n", (string) file_get_contents($this->dir . '/requests')));
+	$login    = 'Basic ' . base64_encode("$user:$password");
+
+	expect(array_values(array_unique($requests)))->toBe(["ALTDB.CURRENTSERIAL $login", "192.0.2.1 $login"]);
+})->with([
+	'plain'   => ['user', 'secret'],
+	'percent' => ['us%41er', 'p%2Fw%'],
+	'others'  => ['us@er/x', 'p:w+ #?&'],
+]);

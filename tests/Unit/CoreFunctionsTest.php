@@ -2903,6 +2903,70 @@ describe('the IRR and ARIN downloads', function () {
 			->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->toBe('42');
 	});
 
+	it('does not import a file that was already in the shared temporary directory', function () {
+		$planted = sys_get_temp_dir() . '/altdb.db.gz';
+
+		if (file_exists($planted)) {
+			$this->markTestSkipped('The temporary directory already holds an altdb.db.gz.');
+		}
+
+		$before = glob(sys_get_temp_dir() . '/flowview-irr-*') ?: [];
+
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode("route: 192.0.2.0/24\norigin: AS64500\nsource: ALTDB\n\n"));
+		file_put_contents($planted, 'not ours');
+
+		try {
+			expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+				->and(file_get_contents($planted))->toBe('not ours')
+				->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->toBe('42')
+				->and(glob(sys_get_temp_dir() . '/flowview-irr-*') ?: [])->toBe($before);
+		} finally {
+			unlink($planted);
+		}
+	});
+
+	it('keeps the records and the serial unless the answer is a registry file', function ($serial, $data) {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', $serial);
+		file_put_contents($this->dir . '/altdb.db.gz', $data);
+
+		$GLOBALS['__test_config']['flowview_altdb_serial'] = '42';
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('42')
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_'))->toBe([]);
+	})->with([
+		'a page as the serial'           => ["<html>\nNot found</html>\n", gzencode("route: 192.0.2.0/24\norigin: AS64500\n\n")],
+		'a page as the file'             => ["43\n", "<html>\n<title>Error: 404</title></html>\n"],
+		'a compressed page as the file'  => ["43\n", gzencode("<html>\n<title>Error: 404</title></html>\n")],
+		'a compressed file with nothing' => ["43\n", gzencode('')],
+	]);
+
+	it('accepts only status 200 from a web server', function ($url, $status, $accepted) {
+		expect(flowview_irr_transfer_error($url, 0, $status) === '')->toBe($accepted);
+	})->with([
+		['https://registry.example/file', 200, true],
+		['https://registry.example/file', 204, false],
+		['https://registry.example/file', 404, false],
+		['https://registry.example/file', 503, false],
+		['ftp://registry.example/file', 226, true],
+		['ftp://registry.example/file', 502, false],
+	]);
+
+	it('reports a transfer that cURL could not complete', function () {
+		expect(flowview_irr_transfer_error('ftp://registry.example/file', CURLE_OPERATION_TIMEDOUT, 0))->toContain('imeout');
+	});
+
+	it('leaves nothing in the temporary directory when a download fails', function () {
+		$before = glob(sys_get_temp_dir() . '/flowview-irr-*') ?: [];
+
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+
+		expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'] ?? null)->not->toBe('43')
+			->and(glob(sys_get_temp_dir() . '/flowview-irr-*') ?: [])->toBe($before);
+	});
+
 	it('reads the owner of an address from ARIN, and its origin from whois with every argument quoted', function () {
 		$whois = $this->dir . '/whois';
 		file_put_contents($whois, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($this->dir . '/args') . "\necho 'origin:   AS64500'\n");
