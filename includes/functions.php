@@ -9958,7 +9958,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		return false;
 	}
 
-	/* the imports work on the same tables and serials, and one can take hours */
+	// the imports work on the same tables and serials, and one can take hours
 	if (!flowview_lock_acquire('flowview_irr_import', FLOWVIEW_LOCK_ALTER_TTL)) {
 		cacti_log('IRR UPDATE: WARNING: Not started, another import is still running', true, 'FLOWVIEW');
 
@@ -9993,7 +9993,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	if ($proxy != '') {
 		curl_setopt($ch, CURLOPT_PROXY, $proxy);
 
-		/* cURL decodes the proxy login */
+		// cURL decodes the proxy login
 		if ($proxy_user != '') {
 			curl_setopt($ch, CURLOPT_PROXYUSERPWD, rawurlencode((string) $proxy_user) . ':' . rawurlencode((string) $proxy_password));
 		}
@@ -10012,7 +10012,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 		curl_setopt($ch, CURLOPT_URL, $url );
 
-		/* a request that fails is made once more */
+		// a request that fails is made once more
 		for ($attempt = 0; $attempt < 2; $attempt++) {
 			$response     = curl_exec($ch);
 			$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
@@ -10027,10 +10027,14 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		if ($error_string != '') {
 			cacti_log("ERROR: Unable to Download Databases $source, Error: $error_string", true, 'FLOWVIEW');
 			continue;
-		} elseif ($curr_serial == '') {
+		}
+
+		if ($curr_serial == '') {
 			cacti_log("ERROR: Databases $source, Empty Serial", true, 'FLOWVIEW');
 			continue;
-		} elseif (!ctype_digit($curr_serial)) {
+		}
+
+		if (!ctype_digit($curr_serial)) {
 			cacti_log("ERROR: Databases $source, the Serial is not a number", true, 'FLOWVIEW');
 			continue;
 		}
@@ -10083,7 +10087,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				}
 			}
 
-			/* a file can hold only sections that are not imported, but a source can not */
+			// a file can hold only sections that are not imported, but a source can not
 			if (!$files_broken && $imported == 0) {
 				cacti_log("IRR UPDATE: ERROR: No records found for IRR Source:$source, keeping the existing ones", true, 'FLOWVIEW');
 				$files_broken = true;
@@ -10117,7 +10121,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 /**
  * @param mixed $source
  * @param string|false $irr_file
- * @param int $imported Raised by the number of records found in the file
+ * @param int          $imported Raised by the number of records found in the file
  *
  * @return bool
  */
@@ -10641,7 +10645,7 @@ function flowview_get_owner_from_arin($host, string $base_url = 'https://whois.a
 	if ($proxy != '') {
 		curl_setopt($ch, CURLOPT_PROXY, $proxy);
 
-		/* cURL decodes the proxy login */
+		// cURL decodes the proxy login
 		if ($proxy_user != '') {
 			curl_setopt($ch, CURLOPT_PROXYUSERPWD, rawurlencode((string) $proxy_user) . ':' . rawurlencode((string) $proxy_password));
 		}
@@ -11501,7 +11505,7 @@ function flowview_irr_transfer_error(string $url, int $errno, int $status): stri
 		return (string) curl_strerror($errno);
 	}
 
-	/* an ftp address fetched through a web proxy gets the status of the proxy */
+	// an ftp address fetched through a web proxy gets the status of the proxy
 	if ((strncasecmp($url, 'http', 4) === 0 && $status !== 200) || $status >= 300) {
 		return "status $status";
 	}
