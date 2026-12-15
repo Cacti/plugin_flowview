@@ -104,11 +104,13 @@ func TestDecodeParams(t *testing.T) {
 }
 
 func TestDecodeRows(t *testing.T) {
-	if rows, err := decodeRows(nil); err != nil || rows != nil {
-		t.Fatalf("empty blob: rows=%v err=%v", rows, err)
+	for _, blob := range []string{"", " ", "null", "{}", "[", "[null]", "[{", `[{"x":1`, `[{"x":1}`, "[] []", "[]x"} {
+		if rows, err := decodeRows([]byte(blob)); err == nil || rows != nil {
+			t.Errorf("accepted corrupt shard %q: rows=%v err=%v", blob, rows, err)
+		}
 	}
-	if rows, err := decodeRows([]byte(`{"not":"array"}`)); err != nil || rows != nil {
-		t.Fatalf("non-array blob should yield nil rows, got rows=%v err=%v", rows, err)
+	if rows, err := decodeRows([]byte(" [] ")); err != nil || len(rows) != 0 {
+		t.Fatalf("empty partition: rows=%v err=%v", rows, err)
 	}
 
 	rows, err := decodeRows([]byte(`[{"a":1,"b":"x"},{"a":2,"b":"y"}]`))
