@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -268,11 +269,13 @@ func (db DBConfig) open(maxOpen int) (*sql.DB, error) {
 // Settings holds the live Cacti settings the engine honours, read from the
 // Cacti `settings` table (read_config_option equivalents).
 type Settings struct {
-	mu          sync.RWMutex
-	threads     int
-	runLimit    time.Duration
-	timeToLive  time.Duration
-	useMaxScale bool
+	mu           sync.RWMutex
+	threads      int
+	activeShards int
+	shardWait    chan struct{}
+	runLimit     time.Duration
+	timeToLive   time.Duration
+	useMaxScale  bool
 }
 
 func defaultSettings() *Settings {
@@ -286,10 +289,48 @@ func defaultSettings() *Settings {
 func (s *Settings) Threads() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if s.threads < 1 {
-		return 1
+	return max(1, s.threads)
+}
+
+// Share the live limit across requests. Lowering it lets existing shards finish.
+func (s *Settings) acquireShard(ctx context.Context) error {
+	for {
+		s.mu.Lock()
+		if err := ctx.Err(); err != nil {
+			s.mu.Unlock()
+			return err
+		}
+		if s.activeShards < max(1, s.threads) {
+			s.activeShards++
+			s.mu.Unlock()
+			return nil
+		}
+		if s.shardWait == nil {
+			s.shardWait = make(chan struct{})
+		}
+		wait := s.shardWait
+		s.mu.Unlock()
+
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
-	return s.threads
+}
+
+func (s *Settings) releaseShard() {
+	s.mu.Lock()
+	s.activeShards--
+	s.wakeShardsLocked()
+	s.mu.Unlock()
+}
+
+func (s *Settings) wakeShardsLocked() {
+	if s.shardWait != nil && s.activeShards < max(1, s.threads) {
+		close(s.shardWait)
+		s.shardWait = nil
+	}
 }
 
 func (s *Settings) TimeToLive() time.Duration {
@@ -334,6 +375,7 @@ func (s *Settings) refresh(cacti *sql.DB) {
 
 	s.mu.Lock()
 	s.threads = threads
+	s.wakeShardsLocked()
 	s.runLimit = time.Duration(runLimit) * time.Second
 	s.timeToLive = time.Duration(ttl) * time.Second
 	s.useMaxScale = ms.Valid && ms.String == "on"

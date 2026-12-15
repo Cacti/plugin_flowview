@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"regexp"
 	"strconv"
@@ -22,25 +23,16 @@ type Engine struct {
 	maxscale *sql.DB // optional MaxScale RW-split pool for map reads (nil = disabled)
 	cacti    *sql.DB // Cacti control DB (settings)
 	settings *Settings
-	sem      chan struct{} // shared, engine-wide worker limiter (global concurrency cap)
 
 	signatureKept atomic.Bool // the shard cache has max_sequence and row_count, once seen it stays
 }
 
-// NewEngine builds an engine with a shared worker limiter sized to the current
-// flowview_parallel_threads, so total database concurrency is bounded across
-// all concurrent /run requests rather than per request.
 func NewEngine(flow, maxscale, cacti *sql.DB, settings *Settings) *Engine {
-	threads := settings.Threads()
-	if threads < 1 {
-		threads = 1
-	}
 	return &Engine{
 		flow:     flow,
 		maxscale: maxscale,
 		cacti:    cacti,
 		settings: settings,
-		sem:      make(chan struct{}, threads),
 	}
 }
 
@@ -93,26 +85,19 @@ func (e *Engine) RunQuery(ctx context.Context, id int64) (Stats, error) {
 		firstErr error
 	)
 
-	for i := range shards {
-		s := shards[i]
-
+	for _, shard := range shards {
+		// Acquire before starting a goroutine so waiting work stays in the slice.
+		if err := e.settings.acquireShard(ctx); err != nil {
+			wg.Wait()
+			if firstErr != nil {
+				return Stats{}, firstErr
+			}
+			return Stats{}, err
+		}
 		wg.Add(1)
-
 		go func(s shardRow) {
 			defer wg.Done()
-
-			// Shared engine limiter: caps concurrency across all /run requests.
-			select {
-			case e.sem <- struct{}{}:
-				defer func() { <-e.sem }()
-			case <-ctx.Done():
-				mu.Lock()
-				if firstErr == nil {
-					firstErr = ctx.Err()
-				}
-				mu.Unlock()
-				return
-			}
+			defer e.settings.releaseShard()
 
 			wasCached, err := e.runShard(ctx, q, s)
 
@@ -127,7 +112,7 @@ func (e *Engine) RunQuery(ctx context.Context, id int64) (Stats, error) {
 			if wasCached {
 				cached++
 			}
-		}(s)
+		}(shard)
 	}
 
 	wg.Wait()
@@ -654,10 +639,6 @@ func decodeParams(raw []byte) []any {
 }
 
 func decodeRows(blob []byte) ([]*OrderedRow, error) {
-	if len(bytes.TrimSpace(blob)) == 0 {
-		return nil, nil
-	}
-
 	dec := json.NewDecoder(bytes.NewReader(blob))
 	dec.UseNumber()
 
@@ -666,7 +647,7 @@ func decodeRows(blob []byte) ([]*OrderedRow, error) {
 		return nil, err
 	}
 	if d, ok := tok.(json.Delim); !ok || d != '[' {
-		return nil, nil
+		return nil, fmt.Errorf("expected shard array")
 	}
 
 	var out []*OrderedRow
@@ -676,6 +657,12 @@ func decodeRows(blob []byte) ([]*OrderedRow, error) {
 			return nil, err
 		}
 		out = append(out, row)
+	}
+	if _, err := dec.Token(); err != nil { // closing bracket
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, fmt.Errorf("unexpected data after shard array")
 	}
 	return out, nil
 }
@@ -704,7 +691,9 @@ func decodeObject(dec *json.Decoder) (*OrderedRow, error) {
 		row.Cols = append(row.Cols, key)
 		row.Vals[key] = val
 	}
-	_, _ = dec.Token() // consume '}'
+	if _, err := dec.Token(); err != nil { // closing brace
+		return nil, err
+	}
 
 	return row, nil
 }

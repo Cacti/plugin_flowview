@@ -192,6 +192,29 @@ func TestMapShardCacheMissPopulates(t *testing.T) {
 	}
 }
 
+func TestMapShardRebuildsMalformedCache(t *testing.T) {
+	flow, mock, cleanup := newMock(t)
+	defer cleanup()
+	eng := NewEngine(flow, nil, nil, defaultSettings())
+	q := &queryRow{ID: 3, MD5SumTables: "sig", MapRangeParams: []byte(testRange)}
+	shard := shardRow{FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT col FROM raw"}
+
+	expectSignature(mock, "2024-01-02 23:00:00.000000", 42)
+	expectSequenceKept(mock)
+	mock.ExpectQuery("FROM parallel_database_query_shard_cache").
+		WillReturnRows(sqlmock.NewRows([]string{"results", "min_date", "max_date", "max_sequence", "row_count"}).
+			AddRow([]byte(`[{"col":1}]junk`), "2024-01-02 00:00:00", "2024-01-02 23:00:00", 42, 5))
+	mock.ExpectQuery("SELECT col FROM raw").
+		WillReturnRows(sqlmock.NewRows([]string{"col"}).AddRow(1).AddRow(2))
+	mock.ExpectExec("INSERT INTO parallel_database_query_shard_cache").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	rows, cached, err := eng.mapShard(t.Context(), q, shard)
+	if err != nil || cached || len(rows) != 2 {
+		t.Fatalf("expected both rows from a fresh scan, got %d, cached=%v err=%v", len(rows), cached, err)
+	}
+}
+
 func TestMapShardRebuildsAStaleCachedShard(t *testing.T) {
 	type cachedSignature struct{ seq, count int64 }
 	for name, c := range map[string]cachedSignature{

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -236,4 +237,57 @@ func TestRefreshSettingsOnHUP(t *testing.T) {
 	if s.Threads() != 8 {
 		t.Fatalf("threads = %d after SIGHUP, want 8", s.Threads())
 	}
+}
+
+func TestLiveShardLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db, mock, cleanup := newMock(t)
+		defer cleanup()
+		s := defaultSettings()
+		refresh := func(threads string) {
+			for name, value := range map[string]string{
+				"flowview_parallel_threads": threads, "flowview_parallel_runlimit": "300",
+				"flowview_parallel_time_to_live": "600", "flowview_use_maxscale": "off",
+			} {
+				mock.ExpectQuery("SELECT value FROM settings").WithArgs(name).WillReturnRows(mockSetting(value))
+			}
+			s.refresh(db)
+		}
+		refresh("1")
+		if err := s.acquireShard(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		waiter := func(ctx context.Context) <-chan error {
+			result := make(chan error, 1)
+			go func() { result <- s.acquireShard(ctx) }()
+			synctest.Wait()
+			if len(result) != 0 {
+				t.Fatal("shard did not wait for capacity")
+			}
+			return result
+		}
+		second := waiter(t.Context())
+		refresh("2")
+		if err := <-second; err != nil {
+			t.Fatal(err)
+		}
+		refresh("1")
+		third := waiter(t.Context())
+		s.releaseShard()
+		synctest.Wait()
+		if len(third) != 0 {
+			t.Fatal("started another shard after lowering the limit")
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		canceled := waiter(ctx)
+		cancel()
+		if err := <-canceled; err != context.Canceled {
+			t.Fatalf("waiting shard returned %v", err)
+		}
+		s.releaseShard()
+		if err := <-third; err != nil {
+			t.Fatal(err)
+		}
+		s.releaseShard()
+	})
 }
