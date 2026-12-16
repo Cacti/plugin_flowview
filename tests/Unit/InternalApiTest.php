@@ -397,3 +397,31 @@ it('emits only observed state changes and returns replayable interval measuremen
 		->and(FlowCollectorApi::sample($c,$q,'exporter_silence')['value'])->toBe(4200)
 		->and(fn () => FlowCollectorApi::sample($c,$q,'bad'))->toThrow(InvalidArgumentException::class);
 });
+
+it('counts new endpoint pairs only across two complete matching windows',function () {
+	$c       = $this->caller;
+	$q       = ['since'=>3600, 'until'=>5400] + $this->query;
+	$current = FlowCollectorApi::sample($c,$q,'new_conversations');
+	expect($current['value'])->toBe(1)
+		->and(FlowCollectorApi::sample($c,$q,'new_conversations'))->toBe($current)
+		->and(FlowCollectorApi::sample($c,$this->query,'new_conversations')['value'])->toBeNull();
+	$this->db->exec("UPDATE plugin_flowview_raw_197000001 SET src_port=124 WHERE src_addr=X'C0000203'");
+	expect(FlowCollectorApi::sample($c,$q,'new_conversations')['value'])->toBe(2);
+	$this->db->exec("DELETE FROM information_schema.TABLES WHERE TABLE_NAME='plugin_flowview_raw_197000000'");
+	expect(FlowCollectorApi::sample($c,$q,'new_conversations')['value'])->toBeNull()
+		->and(FlowCollectorApi::sample($c,$q,'conversations')['value'])->toBe(2);
+});
+
+it('keeps scoped samples distinct even when their time and device match',function () {
+	$c        = $this->caller;
+	$q        = $this->query;
+	$plain    = FlowCollectorApi::sample($c,$q,'traffic_volume');
+	$filtered = FlowCollectorApi::sample($c,$q + ['filters'=>['protocol'=>6]],'traffic_volume');
+	$id       = FlowFilterApi::create($c,$q,'subset',['protocol'=>6]);
+	$saved    = FlowCollectorApi::sample($c,$q + ['filter_id'=>$id, 'engine_id'=>0],'traffic_volume');
+	expect($plain['value'])->toBe($filtered['value'])->and($saved['value'])->toBe($plain['value'])
+		->and($plain['sample_id'])->not->toBe($filtered['sample_id'])
+		->and($filtered['sample_id'])->not->toBe($saved['sample_id'])
+		->and($saved['dimensions']['engine_id'])->toBe(0)
+		->and($saved['dimensions']['filter_id'])->toBe($id);
+});

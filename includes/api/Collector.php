@@ -90,17 +90,36 @@ final class FlowCollectorApi {
 	 * @return array<string,mixed>
 	 */
 	public static function sample(array $context, array $query, string $metric): array {
-		$units = ['traffic_volume'=>'bytes', 'conversations'=>'pairs', 'exporter_silence'=>'seconds', 'collection_gap'=>'boolean'];
+		$units = ['traffic_volume'=>'bytes', 'conversations'=>'pairs', 'new_conversations'=>'pairs', 'exporter_silence'=>'seconds', 'collection_gap'=>'boolean'];
 
 		if (!isset($units[$metric]) || ($query['until'] ?? PHP_INT_MAX) > time() || isset($query['interval'])) {
 			throw new InvalidArgumentException('INVALID_ARGUMENT');
 		}
 
-		$query['group_by'] = $metric === 'conversations' ? 'conversation' : 'total';
+		$query['group_by'] = $units[$metric] === 'pairs' ? 'conversation' : 'total';
 		$query['limit']    = 100;
 		$plan              = FlowQueryApi::plan($context, $query);
 		$dimensions        = ['exporter' => $plan['exporter'], 'listener_id' => $plan['listener_id'],
 			'if_index'                      => $query['if_index'], 'direction' => $query['direction']];
+		$query['listener_id'] = $plan['listener_id'];
+		$query['exporter']    = $plan['exporter'];
+
+		if ($plan['saved']) {
+			$query['revision']       = $plan['saved']['revision'];
+			$dimensions['filter_id'] = $query['filter_id'];
+			$dimensions['revision']  = $query['revision'];
+		}
+
+		if ($plan['filters']) {
+			$fields = $plan['filters'];
+			ksort($fields);
+			$dimensions['filters'] = hash('sha256',serialize($fields));
+		}
+
+		if (isset($query['engine_id'])) {
+			$dimensions['engine_id'] = $query['engine_id'];
+		}
+
 		$value = null;
 
 		if (in_array($metric, ['exporter_silence', 'collection_gap'], true)) {
@@ -114,13 +133,42 @@ final class FlowCollectorApi {
 			$page = FlowQueryApi::run($context, $query);
 
 			if ($page['complete'] && $page['cursor'] === null) {
-				$value = $metric === 'conversations' ? count($page['rows']) : ($page['rows'][0]['bytes'] ?? 0);
+				$value = match ($metric) {
+					'conversations'     => count($page['rows']),
+					'new_conversations' => self::newConversations($context,$query,$page['rows']),
+					default             => $page['rows'][0]['bytes'] ?? 0
+				};
 			}
 		}
 
 		return ['provider'=> 'flowview', 'metric'=>$metric, 'device_id'=>$query['device_id'], 'dimensions'=>$dimensions,
 			'units'          => $units[$metric], 'timestamp'=>$query['until'], 'interval'=>$query['until'] - $query['since'], 'value'=>$value,
 			'sample_id'      => hash('sha256', serialize([$metric, $query['device_id'], $dimensions, $query['since'], $query['until']]))];
+	}
+
+	/**
+	 * @param array<string,mixed>       $context
+	 * @param array<string,mixed>       $query
+	 * @param list<array<string,mixed>> $current
+	 */
+	private static function newConversations(array $context,array $query,array $current): ?int {
+		$length = $query['until'] - $query['since'];
+
+		if ($query['since'] < $length) {
+			return null;
+		}
+
+		$query['until'] = $query['since'];
+		$query['since'] -= $length;
+		$previous = FlowQueryApi::run($context,$query);
+
+		if (!$previous['complete'] || $previous['cursor'] !== null) {
+			return null;
+		}
+
+		$identity = static fn (array $row): string => serialize([$row['a'], $row['port_a'], $row['b'], $row['port_b'], $row['protocol']]);
+
+		return count(array_diff(array_map($identity,$current),array_map($identity,$previous['rows'])));
 	}
 
 	private static function service(): string {
