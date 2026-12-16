@@ -517,8 +517,8 @@ describe('the top talkers command', function () {
 				[$exporter, 'e2e', 'v9', $exporter === '192.0.2.52' ? $this->device : 0]);
 		}
 
-		/* 1 January 2001, 10:30 to 11:30 in the server's time zone */
-		$this->since = (int) flowview_e2e_cell("SELECT UNIX_TIMESTAMP('2001-01-01 10:30:00')");
+		/* 1 January 2001, 10:30 to 11:30. FlowView names partitions and stores times by PHP's clock, not the database's. */
+		$this->since = strtotime('2001-01-01 10:30:00');
 		$this->flows = [
 			['10', '10:29:59.999999', '192.0.2.60', 9000, '192.0.2.52'],
 			['10', '10:30:00.000000', '192.0.2.61', 8, '192.0.2.52'],
