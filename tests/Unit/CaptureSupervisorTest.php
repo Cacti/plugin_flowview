@@ -66,19 +66,38 @@ it('starts only enabled listeners at service startup', function () {
 		->and($GLOBALS['__test_exec'][0])->toBe(['/usr/bin/php', " -q '/cacti/plugins/flowview/flow_collector.php' --listener-id=2"]);
 });
 
-it('relaunches missing or crashed enabled listeners without starting disabled listeners', function ($pids, $expected) {
-	capture_test_registered($pids);
+it('relaunches only missing, crashed or replaced collectors of this poller', function () {
+	[$process, $pid] = capture_test_collector();
+
+	try {
+		$GLOBALS['config']['poller_id'] = 17;
+		capture_test_registered([2 => $pid, 4 => getmypid()]);
+
+		ob_start();
+		flowview_capture_launch_listeners('/cacti', true);
+		ob_end_clean();
+
+		$lookups = plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes');
+
+		expect(capture_test_launched())->toBe([4])
+			->and($lookups[0]['sql'])->toContain('AND taskid = ?')
+			->and(array_column($lookups, 'params'))->toBe([['child_2', 17], ['child_4', 17]]);
+	} finally {
+		unset($GLOBALS['config']['poller_id']);
+		proc_terminate($process, SIGKILL);
+		proc_close($process);
+	}
+});
+
+it('relaunches missing and crashed enabled listeners', function () {
+	capture_test_registered([4 => 999999999]);
 
 	ob_start();
 	flowview_capture_launch_listeners('/cacti', true);
 	ob_end_clean();
 
-	expect(capture_test_launched())->toBe($expected);
-})->with([
-	'one running, one never started' => [[2 => getmypid()], [4]],
-	'one running, one crashed'       => [[2 => getmypid(), 4 => 999999999], [4]],
-	'both running'                   => [[2 => getmypid(), 4 => getmypid()], []],
-]);
+	expect(capture_test_launched())->toBe([2, 4]);
+});
 
 it('launches nothing when every listener is disabled', function () {
 	foreach ($GLOBALS['capture_test_devices'] as &$device) {
@@ -98,16 +117,19 @@ it('launches nothing when every listener is disabled', function () {
  * Start a process that looks like a collector, or the service, as its command
  * line names what it runs, and return its handle and pid.
  */
-function capture_test_collector(string $program = 'flow_collector.php'): array {
-	$process = proc_open([PHP_BINARY, '-r', 'sleep(30);', '--', $program], [], $pipes);
+function capture_test_collector(string $program = 'flow_collector.php', bool $reloadable = false): array {
+	$code = $reloadable
+		? 'pcntl_async_signals(true); pcntl_signal(SIGHUP, function () { print "reload\n"; }); print "ready\n"; for ($i = 0; $i < 300; $i++) { usleep(100000); }'
+		: 'print "ready\n"; sleep(30);';
+
+	$process = proc_open([PHP_BINARY, '-r', $code, '--', $program], [1 => ['pipe', 'w']], $pipes);
 	$pid     = proc_get_status($process)['pid'];
 
-	// wait for the command line to be the one of the program, not of the fork that runs it
-	for ($i = 0; $i < 100 && strpos((string) @file_get_contents("/proc/$pid/cmdline"), $program) === false; $i++) {
-		usleep(10000);
-	}
+	// A reloadable collector must handle SIGHUP before the service sends it.
+	stream_set_timeout($pipes[1], 3);
+	expect(fgets($pipes[1]))->toBe("ready\n");
 
-	return [$process, $pid];
+	return [$process, $pid, $pipes[1]];
 }
 
 /**
@@ -143,7 +165,8 @@ describe('the collectors of disabled or deleted listeners', function () {
 	});
 
 	afterEach(function () {
-		foreach ($GLOBALS['capture_test_processes'] ?? [] as [$process]) {
+		foreach ($GLOBALS['capture_test_processes'] ?? [] as [$process, , $pipe]) {
+			fclose($pipe);
 			proc_terminate($process, SIGKILL);
 			proc_close($process);
 		}
@@ -175,14 +198,36 @@ describe('the collectors of disabled or deleted listeners', function () {
 	});
 
 	it('are left registered for the service when they run as another user', function () {
-		if (posix_geteuid() === 0) {
-			$this->markTestSkipped('root may signal every process');
+		if (posix_kill(1, 0) || posix_get_last_error() != 1) {
+			$this->markTestSkipped('This test needs PID 1 to belong to another user');
 		}
 
+		capture_test_registered([2 => 1, 4 => 1]);
+
+		ob_start();
+		$launched = flowview_capture_launch_listeners('/cacti', true);
+		ob_end_clean();
+
+		plugin_test_queue_db_result('db_fetch_assoc', []);
+		capture_test_collectors([1 => 1]);
 		capture_test_collectors([1 => 1]);
 
-		expect(flowview_capture_stop_retired_listeners())->toBe(0)
+		expect($launched)->toBe(0)
+			->and(flowview_capture_stop_retired_listeners())->toBe(0)
+			->and(flowview_capture_stop_collectors())->toBeFalse()
 			->and($GLOBALS['__test_unregistered'])->toBe([]);
+	});
+
+	it('stops local collectors at shutdown and drops only stale registrations for reused pids', function () {
+		[$child, $pid]    = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+		[$other, $reused] = $GLOBALS['capture_test_processes'][] = capture_test_collector('another-program.php');
+
+		capture_test_collectors([1 => $pid, 2 => $reused, 3 => 999999999]);
+
+		expect(flowview_capture_stop_collectors())->toBeTrue()
+			->and(capture_test_signal($child))->toBe(SIGTERM)
+			->and(proc_get_status($other)['running'])->toBeTrue()
+			->and($GLOBALS['__test_unregistered'])->toBe([['flowview', 'child_1', 1], ['flowview', 'child_2', 1], ['flowview', 'child_3', 1]]);
 	});
 
 	it('are stopped from the Listeners page, which tells the service to reload the rest', function ($master) {
@@ -207,12 +252,12 @@ describe('the collectors of disabled or deleted listeners', function () {
 		expect(flowview_capture_master_pid())->toBe($service_pid)
 			->and(flowview_capture_master_pid())->toBe(0)
 			->and(flowview_capture_master_pid())->toBe(0)
-			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['params'])->toBe(['flowview', 'master']);
+			->and(plugin_test_db_calls('db_fetch_cell_prepared', 'FROM processes')[0]['params'])->toBe(['flowview', 'master', 1]);
 	});
 
 	it('are stopped when the service reloads, which reloads the others and launches the new ones', function () {
-		[$disabled, $disabled_pid] = $GLOBALS['capture_test_processes'][] = capture_test_collector();
-		[$enabled, $enabled_pid]   = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+		[$disabled, $disabled_pid]      = $GLOBALS['capture_test_processes'][] = capture_test_collector();
+		[$enabled, $enabled_pid, $pipe] = $GLOBALS['capture_test_processes'][] = capture_test_collector('flow_collector.php', true);
 
 		capture_test_collectors([1 => $disabled_pid, 2 => $enabled_pid]);
 		capture_test_collectors([2 => $enabled_pid, 4 => 999999999]);
@@ -225,7 +270,8 @@ describe('the collectors of disabled or deleted listeners', function () {
 
 		expect($result)->toBe(['stopped' => 1, 'reloaded' => 1, 'launched' => 1])
 			->and(capture_test_signal($disabled))->toBe(SIGTERM)
-			->and(capture_test_signal($enabled))->toBe(SIGHUP)
+			->and(fgets($pipe))->toBe("reload\n")
+			->and(proc_get_status($enabled)['running'])->toBeTrue()
 			->and(capture_test_launched())->toBe([4]);
 	});
 });

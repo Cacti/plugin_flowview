@@ -294,3 +294,35 @@ it('falls back to the run minute without a usable anchor', function () {
 	expect(flowview_schedule_advance_lastsent(0, 3600, $now))->toBe(strtotime('2026-01-01 08:07:00'))
 		->and(flowview_schedule_advance_lastsent(strtotime('2026-01-01 07:00:00'), 0, $now))->toBe(strtotime('2026-01-01 08:07:00'));
 });
+
+it('counts live schedule children using the registration columns', function () {
+	$child = proc_open([PHP_BINARY, '-r', 'echo "ready\n"; sleep(10);', '--', 'run_schedule.php'], [1 => ['pipe', 'w']], $pipes);
+
+	try {
+		expect(fgets($pipes[1]))->toBe("ready\n");
+		$pid = proc_get_status($child)['pid'];
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [['pid' => $pid], ['pid' => 0]]);
+		expect(flowview_schedule_running_children())->toBe(1);
+	} finally {
+		fclose($pipes[1]);
+		proc_terminate($child);
+		proc_close($child);
+	}
+
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+	expect(flowview_schedule_running_children())->toBeFalse();
+
+	$query = plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0];
+
+	expect($query['sql'])->toContain('tasktype = ?', 'taskname LIKE ?', 'UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()')
+		->and($query['params'])->toBe(['flowsched', 'child_%'])
+		->and(plugin_test_read_source('run_schedule.php'))->toMatch('/if \(\$running < \$concurrent_processes\).*?\n\t\t\}\s*sleep\(1\);/s');
+});
+
+it('reads the previous schedule only on edits and reports failed device and schedule writes', function () {
+	$schedule = plugin_test_read_source('flowview_schedules.php');
+
+	expect($schedule)->toContain("\$schedule_id = get_filter_request_var('id')", "\$save['id'] ? flowview_db_fetch_row_prepared", "WHERE id = ?', [\$save['id']])")
+		->and($schedule)->toContain('if (!$id || is_error_message())')
+		->and(plugin_test_read_source('flowview_devices.php'))->toContain('if (!$id || is_error_message())');
+});

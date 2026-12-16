@@ -711,7 +711,6 @@ if (cacti_sizeof($listener)) {
 
 	cacti_log("WARNING: Flowview Listener child_$listener_id is starting up", false, 'FLOWVIEW');
 
-	$previous_version    = -1;
 	$refresh_seconds     = 300;
 	$tmpl_refreshed      = []; // We update the templates every $refresh_seconds per peer
 
@@ -819,7 +818,7 @@ if ($socket !== false) {
 					continue;
 				}
 			} else {
-				$status = @socket_recvfrom($socket, $p, 8192, 0, $peer, $listener['port']);
+				$status = @socket_recvfrom($socket, $p, 8192, 0, $peer, $peer_port);
 
 				if ($peer === null || $status === false) {
 					/* a read interrupted by SIGHUP picks up the reload without waiting for a flow */
@@ -837,16 +836,21 @@ if ($socket !== false) {
 			debug('-----------------------------------------------');
 			debug("The buffer is " . strlen($p) . ", The peer is " . $peer);
 
-			/* every flow header starts with a two byte version */
-			if (strlen($p) < 2) {
-				debug('Flow: Packet too short to hold a version, ignoring it');
-				continue;
-			}
-
 			$ex_addr = get_peer_address($peer);
 
 			if (!is_valid_peer($ex_addr, $listener['allowfrom'])) {
 				cacti_log("WARNING: Flowview Received a packet from an unregistered peer $ex_addr", false, 'FLOWVIEW');
+				continue;
+			}
+
+			$version = flowview_export_version($p);
+
+			// An unsupported datagram must not reset the exporter's templates or keep its stream alive.
+			if ($version === null) {
+				if (isset($tmpl_refreshed[$ex_addr])) {
+					flowview_stream_stats_count($ex_addr, 'decode_errors');
+				}
+
 				continue;
 			}
 
@@ -864,32 +868,20 @@ if ($socket !== false) {
 
 			/* $reload is set asynchronously by the SIGHUP handler (sig_handler) */
 			if ($p !== false && empty($GLOBALS['reload'])) {
-				$version = unpack('n', substr($p, 0, 2)) ?: [];
-
 				flowview_stream_stats_packet($ex_addr, strlen($p));
 
-				update_stream_stats($listener['id'], $ex_addr, $version[1], $tmpl_refreshed, $templates, $refresh_seconds);
+				update_stream_stats($listener['id'], $ex_addr, $version, $tmpl_refreshed, $templates, $refresh_seconds);
 
-				debug("Flow: Packet from: $peer v" . $version[1] . " - Len: " . strlen($p));
+				debug("Flow: Packet from: $peer v$version - Len: " . strlen($p));
 
 				database_check_connect();
 
-				if ($version[1] == 5) {
+				if ($version == 5) {
 					process_fv5($p, $ex_addr);
-
-					$previous_version = 5;
-				} elseif ($version[1] == 9) {
+				} elseif ($version == 9) {
 					process_fv9($p, $ex_addr);
-
-					$previous_version = 9;
-				} elseif ($version[1] == 10) {
-					process_fv10($p, $ex_addr);
-
-					$previous_version = 10;
 				} else {
-					flowview_stream_stats_count($ex_addr, 'decode_errors');
-
-					$previous_version = -1;
+					process_fv10($p, $ex_addr);
 				}
 
 				$end = microtime(true);
@@ -1094,21 +1086,7 @@ function update_stream_stats($listener_id, $ex_addr, $version, &$tmpl_refreshed,
 
 		$sstart[$ex_addr] = time();
 
-		if ($version == 5) {
-			$db_version = 'v5';
-		} elseif ($version == 9) {
-			$db_version = 'v9';
-		} elseif ($version == 10) {
-			$db_version = 'IPFIX';
-		}
-
-		if (!isset($db_version)) {
-			if ((is_string($version) && strlen($version) > 0) || is_numeric($version)) {
-				$db_version = substr((string) $version, 0, 5);
-			} else {
-				$db_version = 'N/A';
-			}
-		}
+		$db_version = $version == 10 ? 'IPFIX' : 'v' . $version;
 
 		$name = gethostbyaddr($ex_addr);
 
@@ -1277,11 +1255,7 @@ function process_fv5($p, $ex_addr): void {
 		$src_rport  = flowview_translate_port($data['src_port'], false, false);
 		$dst_rport  = flowview_translate_port($data['dst_port'], false, false);
 
-		if ($data['dPkts'] > 0) {
-			$pps = round($data['dOctets'] / $data['dPkts'], 3);
-		} else {
-			$pps = 0;
-		}
+		$pps = flowview_bytes_per_packet($data['dOctets'], $data['dPkts']);
 
 		$sql[] = '(' .
 			$listener_id                    . ', ' .
@@ -1987,11 +1961,7 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 		$dst_rport = 0;
 	}
 
-	if (isset($data[$flow_fields['dPkts']]) && $data[$flow_fields['dPkts']] > 0) {
-		$pps = round($data[$flow_fields['dOctets']] / $data[$flow_fields['dPkts']], 3);
-	} else {
-		$pps = 0;
-	}
+	$pps = flowview_bytes_per_packet($data[$flow_fields['dOctets']] ?? 0, $data[$flow_fields['dPkts']] ?? 0);
 
 	$sql = '(' .
 		$listener_id                                        . ', ' .

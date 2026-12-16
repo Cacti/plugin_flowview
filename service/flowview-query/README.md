@@ -88,6 +88,21 @@ spawning processes and polling tables can be seconds.
   was kept) is rebuilt.  A scan whose result is cached runs on the primary
   pool its signature was read from, not on MaxScale.  So it interoperates with
   the PHP path and a cold partition is still read only once.
+- **One scan of a cold partition per service.** When reports miss the cache
+  of the same partition together (same `md5sum`, table and partition), one
+  request scans it and the others wait, then read the partition's signature,
+  the range check and the cache again.  They scan only if the result is
+  still missing or out of date: the scan failed or was cancelled, the cache
+  write failed, or flows arrived meanwhile.  A waiting request gives its
+  worker slot back and holds no database connection, a cancelled one leaves
+  at once, and warm cache hits and other partitions are not held up.  This
+  covers the requests of one service process only, not a second service or
+  the PHP workers.  The PHP worker's lock is a task in Cacti's `processes`
+  registry: `register_process_start()` admits holders under a lock of its
+  own in PHP and signals a local holder that outlives its timeout by its pid,
+  which for the service is the whole process.  So the service does not take
+  it, and a PHP worker and the service may still scan the same partition at
+  the same time; each stages correct rows and the cache keeps one result.
 - **Same SQL time zone.** The PHP planner writes the query's time range in the
   SQL time zone Cacti gives its sessions, the main poller's timezone when it
   has one.  The service reads that at startup and sets it on every database

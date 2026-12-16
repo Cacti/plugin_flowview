@@ -457,7 +457,7 @@ function save_schedules(): void {
 	global $sendinterval_arr;
 
 	/* ================= input validation ================= */
-	get_filter_request_var('id');
+	$schedule_id = get_filter_request_var('id');
 	get_filter_request_var('query_id');
 	get_filter_request_var('sendinterval');
 	/* ==================================================== */
@@ -510,16 +510,11 @@ function save_schedules(): void {
 		exit;
 	}
 
-	if (isset_request_var('id')) {
-		$save['id'] = get_request_var('id');
+	$save['id'] = $schedule_id > 0 ? $schedule_id : 0;
+	$previous   = $save['id'] ? flowview_db_fetch_row_prepared('SELECT start, sendinterval, lastsent
+		FROM plugin_flowview_schedules WHERE id = ?', [$save['id']]) : [];
 
-		$q = flowview_db_fetch_row('SELECT * FROM plugin_flowview_schedules WHERE id = ' . $save['id']);
-		if (!isset($q['lastsent']) || $save['start'] != $q['start'] || $save['sendinterval'] != $q['sendinterval']) {
-			$save['lastsent'] = $lastsent;
-		}
-	} else {
-		$save['id'] = '';
-
+	if (!isset($previous['lastsent']) || $save['start'] != $previous['start'] || $save['sendinterval'] != $previous['sendinterval']) {
 		$save['lastsent'] = $lastsent;
 	}
 
@@ -531,7 +526,7 @@ function save_schedules(): void {
 
 	$id = flowview_sql_save($save, 'plugin_flowview_schedules', 'id', true);
 
-	if (is_error_message()) {
+	if (!$id || is_error_message()) {
 		raise_message(2);
 
 		header('Location: flowview_schedules.php?tab=general&header=false&action=edit&id=' . (empty($id) ? get_filter_request_var('id') : $id));

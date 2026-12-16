@@ -32,6 +32,8 @@
  * @return int - the number of collectors launched
  */
 function flowview_capture_launch_listeners(string $cacti_base, bool $missing_only): int {
+	global $config;
+
 	$devices    = flowview_db_fetch_assoc("SELECT * FROM plugin_flowview_devices WHERE enabled = 'on'");
 	$php_binary = read_config_option('path_php_binary');
 	$launched   = 0;
@@ -47,11 +49,11 @@ function flowview_capture_launch_listeners(string $cacti_base, bool $missing_onl
 			$registered = db_fetch_cell_prepared('SELECT pid
 				FROM processes
 				WHERE tasktype = "flowview"
-				AND taskname = ?',
-				array('child_' . $device['id']));
+				AND taskname = ?
+				AND taskid = ?',
+				['child_' . $device['id'], $config['poller_id'] ?? 1]);
 
-			/* signal 0 only succeeds while the registered collector is still running */
-			if ($registered > 0 && posix_kill($registered, 0)) {
+			if (flowview_capture_process_state((int) $registered) != 'gone') {
 				continue;
 			}
 
@@ -221,10 +223,37 @@ function flowview_capture_apply_listener_changes(): array {
  * @return int - its pid, or 0 when it does not run
  */
 function flowview_capture_master_pid(): int {
+	global $config;
+
 	$pid = (int) db_fetch_cell_prepared('SELECT pid
 		FROM processes
 		WHERE tasktype = ?
-		AND taskname = ?', ['flowview', 'master']);
+		AND taskname = ?
+		AND taskid = ?', ['flowview', 'master', $config['poller_id'] ?? 1]);
 
 	return flowview_capture_process_state($pid, 'flow-capture') == 'gone' ? 0 : $pid;
+}
+
+/**
+ * Stop the local collectors and leave any process we cannot signal registered.
+ *
+ * @return bool Whether all collectors have stopped or been asked to stop
+ */
+function flowview_capture_stop_collectors(): bool {
+	$success = true;
+
+	foreach (flowview_capture_collectors() as $process) {
+		$pid   = (int) $process['pid'];
+		$state = flowview_capture_process_state($pid);
+
+		if ($state == 'foreign' || ($state == 'running' && !flowview_signal_process($pid, 'SIGTERM'))) {
+			$success = false;
+
+			continue;
+		}
+
+		unregister_process('flowview', $process['taskname'], $process['taskid'], $pid);
+	}
+
+	return $success;
 }

@@ -625,16 +625,19 @@ function flowview_mq_enabled_filters(?array $ids = null): ?array {
  * The enabled Filters that may be materialized, excluding invalid IP fields.
  * This is shared by queue requests and the materializer's dry run.
  *
- * @param array|null $ids     The requested ids, or null for all enabled Filters
- * @param array      $invalid Set to the enabled ids with invalid IP fields
+ * @param array|null $ids         The requested ids, or null for all enabled Filters
+ * @param array      $invalid     Set to the enabled ids with invalid IP fields
+ * @param bool       $read_failed Whether the enabled Filters could not be read
  *
  * @return array The valid enabled ids
  */
-function flowview_mq_valid_filters(?array $ids, array &$invalid): array {
-	$valid   = [];
-	$invalid = [];
+function flowview_mq_valid_filters(?array $ids, array &$invalid, bool &$read_failed = false): array {
+	$valid       = [];
+	$invalid     = [];
+	$rows        = flowview_mq_enabled_filter_rows($ids);
+	$read_failed = $rows === null;
 
-	foreach (flowview_mq_enabled_filter_rows($ids) ?? [] as $filter) {
+	foreach ($rows ?? [] as $filter) {
 		if (flowview_filter_ip_errors($filter)) {
 			$invalid[] = (int) $filter['id'];
 		} else {
@@ -664,7 +667,8 @@ function flowview_mq_valid_filters(?array $ids, array &$invalid): array {
  *
  * @return array The outcome of each Filter, by id: queued, already_queued,
  *               already_running, followup, restarting, invalid for invalid IP fields,
- *               or disabled for one that does not exist or is disabled
+ *               conflict for a failed read or concurrent change, or disabled
+ *               for one that does not exist or is disabled
  */
 function flowview_materialize_request(array $query_ids = [], array $partitions = [], string $mode = 'normal', string $reason = 'user', ?array $modes = null, bool $dispatch = true, array $purge = []): array {
 	$ids = array_values(array_unique(array_filter(array_map('intval', $query_ids), fn ($id) => $id > 0)));
@@ -673,8 +677,15 @@ function flowview_materialize_request(array $query_ids = [], array $partitions =
 		return [];
 	}
 
-	$invalid  = [];
-	$enabled  = flowview_mq_valid_filters(cacti_sizeof($ids) ? $ids : null, $invalid);
+	$invalid     = [];
+	$read_failed = false;
+	$enabled     = flowview_mq_valid_filters(cacti_sizeof($ids) ? $ids : null, $invalid, $read_failed);
+
+	// A failed read must leave legacy queue entries in settings for the next poller cycle.
+	if ($read_failed) {
+		return array_fill_keys($ids, 'conflict');
+	}
+
 	$outcomes = array_fill_keys($invalid, 'invalid');
 
 	foreach ($ids as $id) {

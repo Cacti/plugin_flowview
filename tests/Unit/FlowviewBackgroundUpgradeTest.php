@@ -152,3 +152,56 @@ it('launches again once a reservation lapsed, as when the CLI never started', fu
 
 	expect($GLOBALS['__test_exec'])->toHaveCount(1);
 });
+
+it('stops the upgrade on a failed write and preserves ordinary database return values', function () {
+	require_once __DIR__ . '/../../includes/database.php';
+
+	expect(fn () => flowview_db_check_write(false))->toThrow(RuntimeException::class, 'upgrade failed')
+		->and(flowview_db_check_write(true))->toBeTrue()
+		->and(flowview_db_check_write(0))->toBe(0);
+
+	plugin_test_queue_db_result('db_execute', false);
+	plugin_test_queue_db_result('db_execute_prepared', false);
+
+	expect(flowview_db_execute('UPDATE fixture SET n = 1'))->toBeFalse()
+		->and(flowview_db_execute_prepared('UPDATE fixture SET n = ?', [1]))->toBeFalse();
+});
+
+it('fills missing protocols before enforcing the constraint and registers only a finished upgrade', function () {
+	$script = plugin_test_read_source('cli/upgrade.php');
+
+	expect($script)->toContain("define('FLOWVIEW_SCHEMA_UPGRADE', true)", 'if (!is_array($raw_tables))')
+		->toMatch('/try \{\s*flowview_upgrade\(.*?\} catch \(RuntimeException \$e\) \{.*?cacti_log\(.*?exit\(1\);.*?flowview_prune_files\(\);/s')
+		->not->toContain('MODIFY COLUMN protocols varchar(32)')
+		->toMatch('/SET protocols = "" WHERE protocols IS NULL.*MODIFY COLUMN protocols VARCHAR\(255\) NOT NULL.*if \(!flowview_dashboard_cache_create\(\)\).*api_plugin_upgrade_register\(.*UPDATE plugin_config SET.*Flowview Database Upgrade Complete/s');
+});
+
+it('allows an optional schema probe to fall back but interrupts a nested migration on a failed write', function () {
+	// The upgrade runs in its own PHP process. Its mode must not leak into the other tests.
+	$script = <<<'PHP'
+		define('FLOWVIEW_SCHEMA_UPGRADE', true);
+		require $argv[1];
+		function db_execute() { return false; }
+		function db_execute_prepared() { return false; }
+
+		if (flowview_db_execute('optional DDL', false) !== false) {
+			exit(1);
+		}
+
+		try {
+			flowview_create_base_tables();
+			exit(2);
+		} catch (RuntimeException $e) {
+		}
+
+		try {
+			flowview_db_execute_prepared('UPDATE fixture SET n = ?', [1]);
+			exit(3);
+		} catch (RuntimeException $e) {
+		}
+		PHP;
+
+	$proc = proc_open([PHP_BINARY, '-r', $script, __DIR__ . '/../../includes/database.php'], [], $pipes);
+
+	expect(proc_close($proc))->toBe(0);
+});

@@ -107,6 +107,25 @@ function flowview_db_check_reconnect(bool $log = true) {
 }
 
 /**
+ * During the schema upgrade a failed write must stop even a nested helper
+ * (base tables, queue, raw partitions) before the version is recorded.
+ * Ordinary callers and silent probes (such as ALGORITHM=INSTANT,
+ * followed by a regular ALTER on failure) handle false themselves.
+ *
+ * @param mixed $result
+ * @param bool  $required
+ *
+ * @return mixed
+ */
+function flowview_db_check_write(mixed $result, bool $required = true): mixed {
+	if ($required && $result === false) {
+		throw new RuntimeException('FlowView database upgrade failed, see the database log. The upgrade will run again.');
+	}
+
+	return $result;
+}
+
+/**
  * flowview_db_execute - run an sql query and do not return any output
  *
  * @param mixed $sql
@@ -118,7 +137,7 @@ function flowview_db_check_reconnect(bool $log = true) {
 function flowview_db_execute($sql, bool $log = true, mixed $cnn_id = false) {
 	$flowview_cnn = flowview_get_connection($cnn_id);
 
-	return db_execute($sql, $log, $flowview_cnn);
+	return flowview_db_check_write(db_execute($sql, $log, $flowview_cnn), $log && defined('FLOWVIEW_SCHEMA_UPGRADE'));
 }
 
 /**
@@ -134,7 +153,7 @@ function flowview_db_execute($sql, bool $log = true, mixed $cnn_id = false) {
 function flowview_db_execute_prepared($sql, array $parms = [], bool $log = true, mixed $cnn_id = false) {
 	$flowview_cnn = flowview_get_connection($cnn_id);
 
-	return db_execute_prepared($sql, $parms, $log, $flowview_cnn);
+	return flowview_db_check_write(db_execute_prepared($sql, $parms, $log, $flowview_cnn), $log && defined('FLOWVIEW_SCHEMA_UPGRADE'));
 }
 
 /**

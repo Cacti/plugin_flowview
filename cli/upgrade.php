@@ -153,7 +153,16 @@ if ($registered) {
 
 cacti_log('Upgrading from v' . $old_version . ' to ' . $current_version, true, 'FLOWVIEW');
 
-flowview_upgrade($current_version, $old_version);
+// Fail on failed FlowView writes throughout the upgrade, including nested DDL.
+define('FLOWVIEW_SCHEMA_UPGRADE', true);
+
+try {
+	flowview_upgrade($current_version, $old_version);
+} catch (RuntimeException $e) {
+	// An uncaught exception makes Cacti disable the plugin, preventing a retry.
+	cacti_log('ERROR: ' . $e->getMessage(), true, 'FLOWVIEW');
+	exit(1);
+}
 
 // Remove files tombstoned in manifest.json plus the dev-only tests/ tree.
 flowview_prune_files();
@@ -164,6 +173,21 @@ flowview_prune_files();
 set_config_option('flowview_db_upgrade_notified', 'off');
 
 exit(0);
+
+/**
+ * @param string $sql
+ *
+ * @return mixed
+ */
+function flowview_upgrade_cell(string $sql): mixed {
+	$value = flowview_db_fetch_cell($sql);
+
+	if ($value === false) {
+		throw new RuntimeException('Unable to read FlowView schema information');
+	}
+
+	return $value;
+}
 
 /**
  * Performs the plugin's version upgrade steps: re-registers its hooks
@@ -221,23 +245,7 @@ function flowview_upgrade($current, $old): void {
 		api_plugin_register_hook('flowview', 'graph_buttons',            'flowview_graph_button', 'setup.php', true);
 		api_plugin_register_hook('flowview', 'graph_buttons_thumbnails', 'flowview_graph_button', 'setup.php', true);
 
-		if (function_exists('api_plugin_upgrade_register')) {
-			api_plugin_upgrade_register('flowview');
-		} else {
-			db_execute_prepared("UPDATE plugin_config SET
-				version = ?, name = ?, author = ?, webpage = ?
-				WHERE directory = ?",
-				[
-					$info['version'],
-					$info['longname'],
-					$info['author'],
-					$info['homepage'],
-					$info['name']
-				]
-			);
-		}
-
-		$bad_titles = flowview_db_fetch_cell('SELECT COUNT(*)
+		$bad_titles = flowview_upgrade_cell('SELECT COUNT(*)
 			FROM plugin_flowview_schedules
 			WHERE title=""');
 
@@ -294,7 +302,6 @@ function flowview_upgrade($current, $old): void {
 		flowview_db_execute('DROP TABLE IF EXISTS plugin_flowview_session_cache_flow_stats');
 		flowview_db_execute('DROP TABLE IF EXISTS plugin_flowview_session_cache_details');
 
-		flowview_db_execute('ALTER TABLE plugin_flowview_queries MODIFY COLUMN protocols varchar(32) default ""');
 		flowview_db_execute('ALTER TABLE plugin_flowview_queries MODIFY COLUMN sortfield varchar(15) default "bytes"');
 
 		if (!flowview_db_column_exists('plugin_flowview_queries', 'device_id', false)) {
@@ -308,7 +315,7 @@ function flowview_upgrade($current, $old): void {
 
 			flowview_db_execute('ALTER TABLE plugin_flowview_queries ADD COLUMN template_id int(10) NOT NULL default "-1" AFTER device_id');
 		} else {
-			$col_type = (string) flowview_db_fetch_cell('SELECT COLUMN_TYPE
+			$col_type = (string) flowview_upgrade_cell('SELECT COLUMN_TYPE
 				FROM information_schema.COLUMNS
 				WHERE TABLE_SCHEMA = DATABASE()
 				AND TABLE_NAME = "plugin_flowview_queries"
@@ -323,7 +330,7 @@ function flowview_upgrade($current, $old): void {
 		}
 
 		/* check the lastsent default and fix it if required */
-		$col_default = (string) flowview_db_fetch_cell('SELECT COLUMN_DEFAULT
+		$col_default = (string) flowview_upgrade_cell('SELECT COLUMN_DEFAULT
 			FROM information_schema.COLUMNS
 			WHERE TABLE_SCHEMA = DATABASE()
 			AND TABLE_NAME = "plugin_flowview_schedules"
@@ -364,10 +371,10 @@ function flowview_upgrade($current, $old): void {
 
 		// the table, then the column: swapped, this dropped the report log on every upgrade
 		if (!db_column_exists('reports_log', 'sent_by')) {
-			db_execute('DROP TABLE IF EXISTS reports_log');
+			flowview_db_check_write(db_execute('DROP TABLE IF EXISTS reports_log'));
 		}
 
-		db_execute("CREATE TABLE IF NOT EXISTS `reports_log` (
+		flowview_db_check_write(db_execute("CREATE TABLE IF NOT EXISTS `reports_log` (
 			`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
 			`name` varchar(64) NOT NULL DEFAULT '',
 			`source` varchar(20) NOT NULL DEFAULT '',
@@ -387,9 +394,9 @@ function flowview_upgrade($current, $old): void {
 			KEY `source` (`source`),
 			KEY `source_id` (`source_id`))
 			ENGINE=InnoDB
-			COMMENT='Holds All Cacti Report Output'");
+			COMMENT='Holds All Cacti Report Output'"));
 
-		db_execute("CREATE TABLE IF NOT EXISTS `reports_queued` (
+		flowview_db_check_write(db_execute("CREATE TABLE IF NOT EXISTS `reports_queued` (
 			`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
 			`name` varchar(64) NOT NULL DEFAULT '',
 			`source` varchar(20) NOT NULL DEFAULT '',
@@ -408,11 +415,11 @@ function flowview_upgrade($current, $old): void {
 			KEY `source_id` (`source_id`))
 			ENGINE=InnoDB
 			ROW_FORMAT=DYNAMIC
-			COMMENT='Holds Scheduled Reports'");
+			COMMENT='Holds Scheduled Reports'"));
 
 		if (db_column_exists('reports_queued', 'requeste_type')) {
-			db_execute('ALTER TABLE reports_queued
-				CHANGE COLUMN requeste_type request_type int(10) unsigned NOT NULL DEFAULT 0');
+			flowview_db_check_write(db_execute('ALTER TABLE reports_queued
+				CHANGE COLUMN requeste_type request_type int(10) unsigned NOT NULL DEFAULT 0'));
 		}
 
 		if (!flowview_db_column_exists('plugin_flowview_queries', 'graph_type', false)) {
@@ -450,9 +457,6 @@ function flowview_upgrade($current, $old): void {
 
 			/* update titles for those that don't have them */
 			flowview_db_execute("UPDATE plugin_flowview_schedules SET title='Ugraded Schedule' WHERE title=''");
-
-			/* Set the new version */
-			set_config_option('plugin_flowview_version', $current);
 
 			flowview_db_execute('ALTER TABLE plugin_flowview_devices ENGINE=InnoDB');
 		}
@@ -516,6 +520,10 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC
 			COMMENT='Holds Parallel Query Requests'");
 
+		if (flowview_db_table_exists('parallel_database_query_shards') && !flowview_db_table_exists('parallel_database_query_shard')) {
+			flowview_db_execute('RENAME TABLE parallel_database_query_shards TO parallel_database_query_shard');
+		}
+
 		flowview_db_execute("CREATE TABLE IF NOT EXISTS `parallel_database_query_shard` (
 			`query_id` bigint(20) unsigned NOT NULL DEFAULT 0,
 			`shard_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -576,10 +584,6 @@ function flowview_upgrade($current, $old): void {
 			ROW_FORMAT=DYNAMIC
 			COMMENT='Holds Parallel Query Shard Results for Partition Full Scans based upon the md5sum of the Map Query'");
 
-		if (flowview_db_table_exists('parallel_database_query_shards')) {
-			flowview_db_execute('RENAME TABLE parallel_database_query_shards TO parallel_database_query_shard');
-		}
-
 		/* going through a learning curve here */
 		if (flowview_db_table_exists('plugin_flowivew_radb_routes')) {
 			flowview_db_execute('DROP TABLE IF EXISTS plugin_flowivew_radb_routes');
@@ -601,16 +605,20 @@ function flowview_upgrade($current, $old): void {
 			flowview_db_execute("ALTER TABLE plugin_flowview_arin_information CHANGE COLUMN origin_as origin varchar(20) NOT NULL DEFAULT ''");
 		}
 
-		db_execute("UPDATE plugin_realms
+		flowview_db_check_write(db_execute("UPDATE plugin_realms
 			SET file='flowview_devices.php,flowview_schedules.php,flowview_filters.php,flowview_databases.php'
 			WHERE plugin='flowview'
-			AND file LIKE '%devices%'");
+			AND file LIKE '%devices%'"));
 
 		$raw_tables = flowview_db_fetch_assoc('SELECT TABLE_NAME, TABLE_COLLATION, ENGINE
 			FROM information_schema.TABLES
 			WHERE TABLE_SCHEMA = DATABASE()
 			AND TABLE_NAME LIKE "plugin_flowview_raw_%"
-			ORDER BY TABLE_NAME DESC') ?: [];
+			ORDER BY TABLE_NAME DESC');
+
+		if (!is_array($raw_tables)) {
+			throw new RuntimeException('Unable to list FlowView raw partitions');
+		}
 
 		$raw_engine = get_set_default_fast_engine();
 
@@ -625,6 +633,7 @@ function flowview_upgrade($current, $old): void {
 		flowview_db_execute('ALTER TABLE plugin_flowview_arin_information
 			MODIFY COLUMN comments VARCHAR(512) NOT NULL default ""');
 
+		flowview_db_execute('UPDATE plugin_flowview_queries SET protocols = "" WHERE protocols IS NULL');
 		flowview_db_execute('ALTER TABLE plugin_flowview_queries
 			MODIFY COLUMN protocols VARCHAR(255) NOT NULL default ""');
 
@@ -671,8 +680,6 @@ function flowview_upgrade($current, $old): void {
 		 * adds it to the live partition only, and cli/applications.php
 		 * --add-column adds it to older partitions on request.
 		 */
-
-		cacti_log('Flowview Database Upgrade Complete', true, 'FLOWVIEW');
 	}
 
 	// the tables the steps above may just have created get their application columns too, and the upgrade
@@ -702,6 +709,34 @@ function flowview_upgrade($current, $old): void {
 	}
 
 	set_config_option('flowview_nbar_schema_version', (string) FLOWVIEW_NBAR_SCHEMA_VERSION);
+
+	// The web launcher retries while the installed version lags the code.
+	if ($current != $old) {
+		if (function_exists('api_plugin_upgrade_register')) {
+			api_plugin_upgrade_register('flowview');
+		} else {
+			flowview_db_check_write(db_execute_prepared('UPDATE plugin_config SET
+				version = ?, name = ?, author = ?, webpage = ?
+				WHERE directory = ?',
+				[
+					$info['version'],
+					$info['longname'],
+					$info['author'],
+					$info['homepage'],
+					$info['name']
+				]
+			));
+		}
+
+		// The core registration helper does not report a failed version write.
+		if (db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', ['flowview']) !== $current) {
+			throw new RuntimeException('Unable to record the FlowView version');
+		}
+
+		set_config_option('plugin_flowview_version', $current);
+	}
+
+	cacti_log('Flowview Database Upgrade Complete', true, 'FLOWVIEW');
 }
 
 /**

@@ -152,6 +152,13 @@ func LoadConfig(path string) (*Config, error) {
 	if c.ListenPort < 1 || c.ListenPort > 65535 {
 		return nil, fmt.Errorf("listen_port %d is out of range (1-65535)", c.ListenPort)
 	}
+	// time.NewTicker panics on a negative interval, so it is refused here; 0 keeps the default
+	if c.SchedulerInterval.D() < 0 {
+		return nil, fmt.Errorf("scheduler_interval %s must not be negative", c.SchedulerInterval.D())
+	}
+	if c.SettingsRefresh.D() < 0 {
+		return nil, fmt.Errorf("settings_refresh %s must not be negative", c.SettingsRefresh.D())
+	}
 	if c.SchedulerInterval.D() == 0 {
 		c.SchedulerInterval = Duration(60 * time.Second)
 	}
@@ -333,6 +340,26 @@ func (s *Settings) wakeShardsLocked() {
 	}
 }
 
+// yieldShard gives the caller's worker slot to other shards until done closes,
+// then takes a slot again.  When ctx ends first it returns at once, still
+// counted as holding a slot, so the caller's releaseShard stays balanced.
+func (s *Settings) yieldShard(ctx context.Context, done <-chan struct{}) error {
+	s.releaseShard()
+
+	select {
+	case <-done:
+		if err := s.acquireShard(ctx); err == nil {
+			return nil
+		}
+	case <-ctx.Done():
+	}
+
+	s.mu.Lock()
+	s.activeShards++
+	s.mu.Unlock()
+	return ctx.Err()
+}
+
 func (s *Settings) TimeToLive() time.Duration {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -353,9 +380,13 @@ func (s *Settings) UseMaxScale() bool {
 
 // refresh re-reads the relevant options from the Cacti settings table.
 func (s *Settings) refresh(cacti *sql.DB) {
+	s.refreshContext(context.Background(), cacti)
+}
+
+func (s *Settings) refreshContext(ctx context.Context, cacti *sql.DB) {
 	get := func(name string, def int) int {
 		var v sql.NullString
-		err := cacti.QueryRow("SELECT value FROM settings WHERE name = ?", name).Scan(&v)
+		err := cacti.QueryRowContext(ctx, "SELECT value FROM settings WHERE name = ?", name).Scan(&v)
 		if err != nil || !v.Valid || v.String == "" {
 			return def
 		}
@@ -371,8 +402,11 @@ func (s *Settings) refresh(cacti *sql.DB) {
 	ttl := get("flowview_parallel_time_to_live", 21600)
 
 	var ms sql.NullString
-	_ = cacti.QueryRow("SELECT value FROM settings WHERE name = ?", "flowview_use_maxscale").Scan(&ms)
+	_ = cacti.QueryRowContext(ctx, "SELECT value FROM settings WHERE name = ?", "flowview_use_maxscale").Scan(&ms)
 
+	if ctx.Err() != nil {
+		return
+	}
 	s.mu.Lock()
 	s.threads = threads
 	s.wakeShardsLocked()

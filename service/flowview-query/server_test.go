@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
@@ -91,5 +96,114 @@ func TestHandleInvalidate(t *testing.T) {
 	srv.handleInvalidate(w, newRequest("POST", "/cache/invalidate?md5sum=abc", ""))
 	if w.Code != http.StatusOK {
 		t.Fatalf("invalidate status = %d, want 200", w.Code)
+	}
+}
+
+type watchedListener struct {
+	net.Listener
+	closed chan struct{}
+}
+
+func (l *watchedListener) Close() error {
+	err := l.Listener.Close()
+	close(l.closed)
+	return err
+}
+
+func TestServeHTTPShutdown(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		grace   time.Duration
+		wantErr error
+	}{
+		{"report finishes", 5 * time.Second, nil},
+		{"grace expires", 50 * time.Millisecond, context.DeadlineExceeded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ln := &watchedListener{raw, make(chan struct{})}
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			started := make(chan struct{})
+			release := make(chan struct{})
+			done := make(chan error, 1)
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				close(started)
+				select {
+				case <-release:
+					io.WriteString(w, "finished")
+				case <-r.Context().Done():
+				}
+			})
+			go func() { done <- serveHTTP(ctx, ln, handler, tc.grace) }()
+
+			body := make(chan string, 1)
+			go func() {
+				client := &http.Client{Timeout: 5 * time.Second}
+				resp, err := client.Get("http://" + ln.Addr().String())
+				if err != nil {
+					body <- err.Error()
+					return
+				}
+				defer resp.Body.Close()
+				b, err := io.ReadAll(resp.Body)
+				if err != nil {
+					body <- err.Error()
+					return
+				}
+				body <- string(b)
+			}()
+			select {
+			case <-started:
+			case msg := <-body:
+				t.Fatalf("request failed: %s", msg)
+			}
+			stop()
+			select {
+			case <-ln.closed:
+			case <-time.After(time.Second):
+				t.Fatal("listener still accepting connections")
+			}
+			if tc.wantErr == nil {
+				select {
+				case err := <-done:
+					t.Fatalf("returned before report finished: %v", err)
+				default:
+				}
+				close(release)
+			}
+			select {
+			case err := <-done:
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("shutdown returned %v, want %v", err, tc.wantErr)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("shutdown did not finish")
+			}
+			if got := <-body; tc.wantErr == nil && got != "finished" {
+				t.Fatalf("report response: %q", got)
+			}
+		})
+	}
+}
+
+func TestServeHTTPListenerFailure(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.Close()
+	done := make(chan error, 1)
+	go func() { done <- serveHTTP(t.Context(), ln, http.NotFoundHandler(), 5*time.Second) }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("expected listener error, got %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("listener error waited for shutdown signal")
 	}
 }

@@ -148,6 +148,47 @@ func TestLoadConfigListenPort(t *testing.T) {
 	}
 }
 
+func TestLoadConfigIntervals(t *testing.T) {
+	for _, field := range []string{"scheduler_interval", "settings_refresh"} {
+		for _, tc := range []struct {
+			name, body string
+			want       time.Duration
+			wantErr    bool
+		}{
+			{"omitted", `{}`, 60 * time.Second, false},
+			{"zero", `{"` + field + `":"0s"}`, 60 * time.Second, false},
+			{"positive", `{"` + field + `":"45s"}`, 45 * time.Second, false},
+			{"negative", `{"` + field + `":"-1s"}`, 0, true},
+		} {
+			t.Run(field+"/"+tc.name, func(t *testing.T) {
+				path := t.TempDir() + "/cfg.json"
+				if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
+					t.Fatalf("write: %v", err)
+				}
+
+				c, err := LoadConfig(path)
+				if tc.wantErr {
+					if err == nil || !strings.Contains(err.Error(), field) {
+						t.Fatalf("want an error naming %s, got %v", field, err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("LoadConfig: %v", err)
+				}
+
+				got := c.SchedulerInterval.D()
+				if field == "settings_refresh" {
+					got = c.SettingsRefresh.D()
+				}
+				if got != tc.want {
+					t.Fatalf("%s = %v, want %v", field, got, tc.want)
+				}
+			})
+		}
+	}
+}
+
 func TestDurationUnmarshal(t *testing.T) {
 	var d Duration
 	if err := d.UnmarshalJSON([]byte(`"2m"`)); err != nil {

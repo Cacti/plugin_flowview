@@ -106,18 +106,13 @@ if ($scheduled == true) {
 		$concurrent_processes = 1;
 	}
 
-	$reports = db_fetch_assoc_prepared('SELECT *
-		FROM reports_queued
-		WHERE status = ?
-		AND source = ?',
-		['pending', 'flowview']);
+	while (true) {
+		$running = flowview_schedule_running_children();
 
-	while(true) {
-		$running = db_fetch_cell_prepared('SELECT COUNT(*)
-			FROM processes
-			WHERE taskname = ?
-			AND tasktype LIKE ?',
-			['flowsched', 'child%']);
+		if ($running === false) {
+			cacti_log('WARNING: Could not read the schedule process registry. Leaving pending reports queued.', false, 'FLOWVIEW');
+			break;
+		}
 
 		if ($running < $concurrent_processes) {
 			$report = db_fetch_row_prepared('SELECT *
@@ -134,9 +129,9 @@ if ($scheduled == true) {
 			} else {
 				break;
 			}
-
-			sleep(1);
 		}
+
+		sleep(1);
 	}
 
 	$end = microtime(true);
