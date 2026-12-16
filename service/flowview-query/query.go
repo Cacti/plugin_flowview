@@ -25,7 +25,16 @@ type Engine struct {
 	settings *Settings
 
 	signatureKept atomic.Bool // the shard cache has max_sequence and row_count, once seen it stays
+
+	// cold full-scan shards being scanned, by cache key, so one request of this
+	// process scans each and the others wait for what it caches
+	scansMu  sync.Mutex
+	scans    map[scanKey]chan struct{}
+	scansEnd atomic.Uint64 // scans finished, so a claim can tell one ended since the cache was read
 }
+
+// scanKey is the cache key of a full-scan shard.
+type scanKey struct{ md5sum, table, partition string }
 
 func NewEngine(flow, maxscale, cacti *sql.DB, settings *Settings) *Engine {
 	return &Engine{
@@ -33,7 +42,32 @@ func NewEngine(flow, maxscale, cacti *sql.DB, settings *Settings) *Engine {
 		maxscale: maxscale,
 		cacti:    cacti,
 		settings: settings,
+		scans:    map[scanKey]chan struct{}{},
 	}
+}
+
+// claimScan makes the caller the one request that scans key, returning the
+// release it must call, or returns the channel that closes when the request
+// scanning it now is done.
+func (e *Engine) claimScan(key scanKey) (func(), <-chan struct{}) {
+	e.scansMu.Lock()
+	defer e.scansMu.Unlock()
+
+	if done, ok := e.scans[key]; ok {
+		return nil, done
+	}
+
+	done := make(chan struct{})
+	e.scans[key] = done
+
+	return func() {
+		// counted before the key is free, so the next claim of it sees this scan ended
+		e.scansMu.Lock()
+		e.scansEnd.Add(1)
+		delete(e.scans, key)
+		e.scansMu.Unlock()
+		close(done)
+	}, nil
 }
 
 // readPool returns the pool for map (read) queries, honouring the live
@@ -169,17 +203,37 @@ func (e *Engine) runShard(ctx context.Context, q *queryRow, s shardRow) (bool, e
 // inside the query's range, a cached result whose signature no longer matches
 // is rebuilt, and a scan whose result is cached runs on the primary pool its
 // signature was read from rather than on a MaxScale replica that may lag.
+//
+// Of the requests that miss the cache of a partition together, one scans it
+// and the others wait, then read the signature, range and cache again, as the
+// PHP worker does after its lock.  A waiter holds no database connection and
+// gives its worker slot back while it waits; the scanning request never waits
+// on another, so neither can deadlock.
 func (e *Engine) mapShard(ctx context.Context, q *queryRow, s shardRow) ([]*OrderedRow, bool, error) {
 	var sig partitionSignature
 	cacheable := false
+	key := scanKey{q.MD5SumTables, s.MapTable, s.MapPartition}
 
-	if s.FullScan {
-		sig = e.signature(ctx, s.MapTable)
-		// a partition without flows has none outside the range; its empty result is cached once the cache keeps the count that tells it is still empty
-		cacheable = sig.ok && ((sig.empty && e.keepsSignature(ctx)) || (!sig.empty && sig.within(q.MapRangeParams)))
-	}
+	var release func()
+	defer func() {
+		if release != nil {
+			release()
+		}
+	}()
 
-	if cacheable {
+	for {
+		if s.FullScan {
+			sig = e.signature(ctx, s.MapTable)
+			// a partition without flows has none outside the range; its empty result is cached once the cache keeps the count that tells it is still empty
+			cacheable = sig.ok && ((sig.empty && e.keepsSignature(ctx)) || (!sig.empty && sig.within(q.MapRangeParams)))
+		}
+
+		if !cacheable {
+			break
+		}
+
+		ended := e.scansEnd.Load()
+
 		if rows, ok, err := e.cacheGet(ctx, q.MD5SumTables, s, sig); err != nil {
 			return nil, false, err
 		} else if ok {
@@ -188,6 +242,23 @@ func (e *Engine) mapShard(ctx context.Context, q *queryRow, s shardRow) ([]*Orde
 				return nil, false, uerr
 			}
 			return rows, true, nil
+		}
+
+		if release != nil {
+			break
+		}
+
+		var wait <-chan struct{}
+		if release, wait = e.claimScan(key); release != nil {
+			// a scan that ended after the cache was read may have cached this one, so it is read again
+			if e.scansEnd.Load() == ended {
+				break
+			}
+			continue
+		}
+
+		if err := e.settings.yieldShard(ctx, wait); err != nil {
+			return nil, false, err
 		}
 	}
 

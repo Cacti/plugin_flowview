@@ -8,6 +8,7 @@
 * issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
 * issue#432: Refuse a negative `scheduler_interval` or `settings_refresh` in the FlowView Query Service config with an error that names the setting, where the service used to stop with a panic; an omitted or `0s` value still means 60 seconds
 * issue#431: Let active query requests finish before closing the database connections and refresh incomplete cache entries
+* issue#430: Scan a cold partition once in the FlowView Query Service when reports miss its cache together; the other requests wait without a worker slot or database connection and then use the cached result, or scan it themselves when that scan failed or the partition changed. PHP workers and other service processes are not coordinated with
 * issue#428: Apply changes to the FlowView Query Service thread limit to queued shards and rescan partitions when the cached result is malformed
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
 * issue: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind

@@ -340,6 +340,26 @@ func (s *Settings) wakeShardsLocked() {
 	}
 }
 
+// yieldShard gives the caller's worker slot to other shards until done closes,
+// then takes a slot again.  When ctx ends first it returns at once, still
+// counted as holding a slot, so the caller's releaseShard stays balanced.
+func (s *Settings) yieldShard(ctx context.Context, done <-chan struct{}) error {
+	s.releaseShard()
+
+	select {
+	case <-done:
+		if err := s.acquireShard(ctx); err == nil {
+			return nil
+		}
+	case <-ctx.Done():
+	}
+
+	s.mu.Lock()
+	s.activeShards++
+	s.mu.Unlock()
+	return ctx.Err()
+}
+
 func (s *Settings) TimeToLive() time.Duration {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
