@@ -28,8 +28,7 @@
  * Every lock is a task of the flowview task type in the processes table,
  * which register_process_start() admits one process at a time.  Cacti keeps
  * the registry in the database, so it holds across the nodes of a database
- * cluster and a failover.  GET_LOCK() is not used, as it lives on one database
- * server.
+ * cluster and a failover.
  *
  * register_process_start() reports success without checking its INSERT, and
  * before Cacti serialized admission two contenders could both read an empty
