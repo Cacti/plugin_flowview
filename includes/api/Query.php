@@ -23,6 +23,40 @@
 */
 
 final class FlowQueryApi {
+	public const DIMENSIONS = ['source_ip' => 'src_addr', 'destination_ip' => 'dst_addr', 'source_port' => 'src_port',
+		'destination_port'                    => 'dst_port', 'source_as' => 'src_as', 'destination_as' => 'dst_as', 'protocol' => 'protocol',
+		'application'                         => 'app_id', 'source_interface' => 'src_if', 'destination_interface' => 'dst_if',
+		'conversation'                        => 'src_addr', 'total' => '1'];
+
+	/**
+	 * @param  array<string,mixed> $context
+	 * @param  array<string,mixed> $query
+	 * @return array<string,mixed>
+	 */
+	public static function run(array $context, array $query, int $cursor = 0): array {
+		return FlowAggregationApi::topTalkers($context, $query, $cursor);
+	}
+
+	/**
+	 * @internal
+	 * @param  array<string,mixed> $context
+	 * @param  array<string,mixed> $query
+	 * @return array<string,mixed>
+	 */
+	public static function saved(array $context, array $query): array {
+		if (!isset($query['filter_id'])) {
+			return [];
+		}
+
+		$saved = FlowFilterApi::get($context, $query, $query['filter_id']);
+
+		if (!$saved['enabled'] || ($query['revision'] ?? $saved['revision']) !== $saved['revision']) {
+			throw new RuntimeException('STALE_FILTER');
+		}
+
+		return $saved;
+	}
+
 	/**
 	 * Resolve access before inspecting the partition catalogue. Count missing
 	 * time slots as well so a sparse dataset cannot expand the sync budget.
@@ -32,12 +66,15 @@ final class FlowQueryApi {
 	 * @return array<string, mixed>
 	 */
 	public static function plan(array $context, array $query, bool $job = false): array {
-		$fields = ['device_id', 'listener_id', 'exporter', 'if_index', 'direction', 'since', 'until', 'group_by', 'order_by', 'limit', 'engine_id'];
+		$fields = ['device_id', 'listener_id', 'exporter', 'if_index', 'direction', 'since', 'until', 'group_by', 'order_by', 'limit', 'engine_id', 'filters', 'filter_id', 'revision', 'interval'];
 		$budget = flowview_api_capabilities()[$job ? 'job' : 'sync'];
 
 		if (array_diff_key($query, array_flip($fields)) || !is_int($query['if_index'] ?? null) || $query['if_index'] < 1
 			|| !in_array($query['direction'] ?? '', ['ingress', 'egress'], true)
-			|| !in_array($query['group_by'] ?? '', ['source_ip', 'destination_ip'], true)
+			|| !is_string($query['group_by'] ?? null) || !isset(self::DIMENSIONS[$query['group_by']])
+			|| !is_array($query['filters'] ?? [])
+			|| (array_key_exists('filter_id', $query) && (!is_int($query['filter_id']) || $query['filter_id'] < 1))
+			|| (isset($query['interval']) && (!is_int($query['interval']) || $query['interval'] < 1 || $query['interval'] > 86400))
 			|| ($query['order_by'] ?? '') !== 'bytes'
 			|| !is_int($query['since'] ?? null) || !is_int($query['until'] ?? null)
 			|| $query['since'] < 0 || $query['until'] > 253402300799 || $query['until'] <= $query['since']
@@ -50,6 +87,8 @@ final class FlowQueryApi {
 			throw new RuntimeException('QUERY_TOO_LARGE');
 		}
 
+		$filters  = FlowFilterApi::validate($query['filters'] ?? []);
+		$saved    = self::saved($context, $query);
 		$deadline = microtime(true) + $budget['timeout'];
 		$stream   = flowview_api_stream($context, $query, $deadline);
 		$hourly   = (int) read_config_option('flowview_partition') !== 0;
@@ -86,7 +125,7 @@ final class FlowQueryApi {
 			throw new RuntimeException('QUERY_TOO_LARGE');
 		}
 
-		return ['listener_id' => $stream['listener_id'], 'exporter' => $stream['exporter'],
+		return ['filters'     => $filters, 'saved' => $saved, 'listener_id' => $stream['listener_id'], 'exporter' => $stream['exporter'],
 			'tables'             => array_keys($tables), 'missing' => array_keys(array_diff_key($expected, $found))];
 	}
 
@@ -97,6 +136,15 @@ final class FlowQueryApi {
 
 final class FlowAggregationApi {
 	use FlowTalkerQuery;
+
+	/**
+	 * @param  array<string,mixed> $context
+	 * @param  array<string,mixed> $query
+	 * @return array<string,mixed>
+	 */
+	public static function timeSeries(array $context, array $query, int $interval, int $cursor = 0): array {
+		return self::topTalkers($context, ['interval' => $interval] + $query, $cursor);
+	}
 
 	/**
 	 * @param  array<string, mixed> $context
@@ -124,13 +172,29 @@ trait FlowTalkerQuery {
 			throw new InvalidArgumentException('INVALID_ARGUMENT');
 		}
 
-		$address   = $query['group_by']  === 'source_ip' ? 'src_addr' : 'dst_addr';
-		$interface = $query['direction'] === 'ingress' ? 'src_if' : 'dst_if';
+		$dimension    = $query['group_by'];
+		$column       = FlowQueryApi::DIMENSIONS[$dimension];
+		$interface    = $query['direction'] === 'ingress' ? 'src_if' : 'dst_if';
+		$conversation = $dimension          === 'conversation';
+		$period       = $query['interval'] ?? ($query['until'] - $query['since']);
+		$since        = $query['since'];
+		$bucket       = isset($query['interval']) ? "FLOOR((UNIX_TIMESTAMP(end_time) - $since) / $period)" : '0';
+		$projection   = "$column AS item, 0 AS peer, 0 AS port_a, 0 AS port_b, 0 AS transport, bytes AS forward_bytes";
+
+		if ($conversation) {
+			$forward    = '(src_addr < dst_addr OR (src_addr = dst_addr AND src_port <= dst_port))';
+			$projection = "CASE WHEN $forward THEN src_addr ELSE dst_addr END AS item,
+				CASE WHEN $forward THEN dst_addr ELSE src_addr END AS peer,
+				CASE WHEN $forward THEN src_port ELSE dst_port END AS port_a,
+				CASE WHEN $forward THEN dst_port ELSE src_port END AS port_b, protocol AS transport,
+				CASE WHEN $forward THEN bytes ELSE 0 END AS forward_bytes";
+		}
+
 		$parts     = [];
 		$params    = [];
 
 		foreach ($plan['tables'] as $table) {
-			$part = "SELECT $address AS ip, bytes, packets, sampling_interval, engine_id
+			$part = "SELECT $projection, $bucket AS slot, bytes, packets, flows, sampling_interval, engine_id
 				FROM `$table` WHERE listener_id = ? AND ex_addr = ? AND $interface = ?
 				AND end_time >= ? AND end_time < ?";
 			array_push($params, $plan['listener_id'], $plan['exporter'], $query['if_index'],
@@ -139,6 +203,14 @@ trait FlowTalkerQuery {
 			if (isset($query['engine_id'])) {
 				$part .= ' AND engine_id = ?';
 				$params[] = $query['engine_id'];
+			}
+
+			$part .= FlowFilterApi::predicates($plan['filters'], $params);
+			$part .= FlowFilterApi::predicates($plan['saved']['filters'] ?? [], $params);
+
+			if (($plan['saved']['template'] ?? -1) >= 0) {
+				$part .= ' AND template_id = ?';
+				$params[] = $plan['saved']['template'];
 			}
 
 			$parts[] = $part;
@@ -151,11 +223,12 @@ trait FlowTalkerQuery {
 
 		if ($parts) {
 			// Rank after merging all partitions. A shard-local LIMIT can lose the busiest talker.
-			$sql = 'SELECT ip, SUM(bytes) AS bytes, SUM(packets) AS packets,
+			$sql = 'SELECT slot, item, peer, port_a, port_b, transport, SUM(bytes) AS bytes, SUM(packets) AS packets,
+				SUM(flows) AS flow_count, SUM(forward_bytes) AS forward_bytes, SUM(bytes - forward_bytes) AS reverse_bytes,
 				MIN(sampling_interval) AS lo, MAX(sampling_interval) AS hi,
 				MIN(MIN(engine_id)) OVER () AS first_engine, MAX(MAX(engine_id)) OVER () AS last_engine
 				FROM (' . implode(' UNION ALL ', $parts) . ') AS flows
-				GROUP BY ip ORDER BY bytes DESC, ip ASC LIMIT ' . ($limit + 1) . " OFFSET $cursor";
+				GROUP BY slot, item, peer, port_a, port_b, transport ORDER BY slot, bytes DESC, item, peer, port_a, port_b, transport LIMIT ' . ($limit + 1) . " OFFSET $cursor";
 			$groups = flowview_api_statement($sql, $params, $deadline)->fetchAll(PDO::FETCH_ASSOC);
 
 			if (count($groups) > $limit) {
@@ -171,9 +244,20 @@ trait FlowTalkerQuery {
 
 				$interval = (int) $group['lo'];
 				$mode     = $interval !== (int) $group['hi'] ? 'mixed' : ($interval > 0 ? 'known' : 'unknown');
-				$rows[]   = ['ip' => inet_ntop($group['ip']), 'bytes' => (string) $group['bytes'],
-					'packets'        => (string) $group['packets'], 'sampling' => $mode,
-					'interval'       => $mode === 'known' ? $interval : null];
+				$start    = $since + (int) $group['slot'] * $period;
+				$duration = min($query['until'] - $start, $period);
+				$identity = match ($dimension) {
+					'source_ip', 'destination_ip' => ['ip' => inet_ntop($group['item'])],
+					'conversation'                => ['a' => inet_ntop($group['item']), 'b' => inet_ntop($group['peer']),
+						'port_a'                             => (int) $group['port_a'], 'port_b' => (int) $group['port_b'], 'protocol' => (int) $group['transport'],
+						'a_to_b'                             => (string) $group['forward_bytes'], 'b_to_a' => (string) $group['reverse_bytes']],
+					default => [$dimension => (int) $group['item']]
+				};
+				$rows[] = $identity + ['bytes' => (string) $group['bytes'], 'packets' => (string) $group['packets'],
+					'flows'                       => (string) $group['flow_count'], 'since' => $start, 'until' => $start + $duration,
+					'bits_per_second'             => 8 * (float) $group['bytes'] / $duration,
+					'packets_per_second'          => (float) $group['packets'] / $duration, 'flows_per_second' => (float) $group['flow_count'] / $duration,
+					'sampling'                    => $mode, 'interval' => $mode === 'known' ? $interval : null];
 			}
 		}
 

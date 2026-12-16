@@ -31,7 +31,16 @@ if (!function_exists('is_device_allowed')) {
 	}
 }
 
+if (!function_exists('api_plugin_hook_function')) {
+	function api_plugin_hook_function($name, $event = null) {
+		$GLOBALS['flowview_test_events'][] = [$name, $event];
+
+		return $event;
+	}
+}
+
 beforeEach(function () {
+	$GLOBALS['flowview_test_events'] = [];
 	plugin_test_reset();
 	$this->oldConnection                                    = $GLOBALS['flowview_cnn'] ?? null;
 	$this->db                                               = $db = $GLOBALS['flowview_cnn'] = new PDO('sqlite::memory:');
@@ -58,6 +67,22 @@ beforeEach(function () {
 			(7,'192.0.2.1',3,4,'1970-01-01 01:00:00',X'C0000203',X'C0000201',4,1,100,0),
 			(7,'192.0.2.1',3,4,'1970-01-01 01:01:00',X'20010DB8000000000000000000000001',X'C0000201',12,4,0,0),
 			(7,'192.0.2.1',3,4,'1970-01-01 01:30:00',X'C0000202',X'C0000201',400,1,1,0)");
+
+	foreach (['plugin_flowview_raw_197000000', 'plugin_flowview_raw_197000001'] as $table) {
+		foreach (['flows' => 1, 'src_port' => 123, 'dst_port' => 443, 'protocol' => 6, 'app_id' => 7, 'template_id' => 0, 'src_as' => 10, 'dst_as' => 20] as $field => $default) {
+			$db->exec("ALTER TABLE $table ADD $field INT DEFAULT $default");
+		}
+	}
+
+	foreach (['pps', 'rps', 'packets', 'records', 'decode_errors', 'unknown_templates'] as $field) {
+		$db->exec("ALTER TABLE plugin_flowview_device_streams ADD $field INT DEFAULT 0");
+	}
+
+	$db->sqliteCreateFunction('UNIX_TIMESTAMP', static fn ($timestamp) => strtotime($timestamp . ' UTC'));
+	$db->exec("CREATE TABLE plugin_flowview_queries (id INTEGER PRIMARY KEY, device_id INT, ex_addr TEXT, name TEXT,
+		template_id INT, enabled TEXT DEFAULT 'on', startdate TEXT, enddate TEXT, tosfields TEXT, tcpflags TEXT, statistics INT,
+		printed INT, includeif INT, cutofflines TEXT, cutoffoctets TEXT, resolve TEXT, sourceip TEXT, destip TEXT, sourceport TEXT,
+		destport TEXT, sourceas TEXT, destas TEXT, sourceinterface TEXT, destinterface TEXT, protocols TEXT, applications TEXT)");
 	$schema = file_get_contents(dirname(__DIR__, 2) . '/includes/api/jobs.sql');
 	$db->exec(explode(',' . "\n\tINDEX", $schema)[0] . ')');
 });
@@ -72,7 +97,7 @@ it('ranks combined partitions, breaks ties by binary IP and keeps stored counter
 	$first  = FlowAggregationApi::topTalkers($this->caller, $query);
 	$second = FlowAggregationApi::topTalkers($this->caller, $query, $first['cursor']);
 	expect($first['complete'])->toBeTrue()
-		->and($second['rows'])->toBe([['ip' => '192.0.2.3', 'bytes' => '12', 'packets' => '3', 'sampling' => 'mixed', 'interval' => null]])
+		->and($second['rows'][0])->toMatchArray(['ip' => '192.0.2.3', 'bytes' => '12', 'packets' => '3', 'sampling' => 'mixed', 'interval' => null])
 		->and($first['rows'][0]['ip'])->toBe('2001:db8::1')
 		->and($first['rows'][0]['sampling'])->toBe('unknown')->and($second['cursor'])->toBeNull();
 
@@ -235,6 +260,7 @@ it('dispatches a submitted job from the CLI in a fresh process', function () {
 		symlink($root . '/includes', $plugin . '/includes');
 		file_put_contents($dir . '/include/cli_check.php', <<<'BOOT'
 <?php
+function api_plugin_hook_function($name, $event = null) {}
 function api_plugin_is_enabled($name) { return $name === 'flowview'; }
 function read_config_option($name) { return 1; }
 function db_fetch_cell_prepared($sql, $params) { return 1; }
@@ -268,4 +294,106 @@ BOOT);
 			rmdir($folder);
 		}
 	}
+});
+
+it('intersects saved filters, CIDR, ports and protocol lists and rejects stale results', function () {
+	$ctx      = $this->caller;
+	$selector = ['device_id' => 42];
+	$filters  = ['source_ip' => ['192.0.2.0/24', '2001:db8::/32'], 'destination_port' => 443, 'protocol' => [6, 17]];
+	$id       = FlowFilterApi::create($ctx, $selector, 'TLS', $filters);
+	$saved    = FlowFilterApi::get($ctx, $selector, $id);
+	$query    = $this->query + ['filter_id' => $id, 'filters' => ['source_ip'=>'192.0.2.3']];
+	$job      = FlowJobApi::submit($ctx, $query);
+	FlowJobApi::work();
+	expect(FlowJobApi::results($ctx, $job->id)['rows'])->toHaveCount(1)
+		->and(FlowQueryApi::run($ctx, ['filters'=>['protocol'=>17]] + $query)['rows'])->toBe([])
+		->and(FlowFilterApi::update($ctx, $selector, $id, $saved['revision'], 'HTTPS', $filters))->toBe($id)
+		->and(fn () => FlowJobApi::results($ctx, $job->id))->toThrow(RuntimeException::class, 'STALE_FILTER')
+		->and(fn () => FlowFilterApi::update($ctx, $selector, $id, $saved['revision'], 'old', []))->toThrow(RuntimeException::class, 'STALE_FILTER');
+	$this->db->exec('UPDATE plugin_flowview_queries SET template_id = 0');
+	expect(FlowQueryApi::run($ctx, $query)['rows'][0]['bytes'])->toBe('12');
+	$this->db->exec("UPDATE plugin_flowview_queries SET sourceport = '-443'");
+	expect(fn () => FlowFilterApi::get($ctx, $selector, $id))->toThrow(RuntimeException::class,'UNSUPPORTED_FILTER');
+	$this->db->exec("UPDATE plugin_flowview_queries SET tcpflags = '4'");
+	expect(fn () => FlowFilterApi::get($ctx, $selector, $id))->toThrow(RuntimeException::class,'UNSUPPORTED_FILTER');
+});
+
+it('guards filter edits, selector ownership and field sizes', function () {
+	$c = $this->caller;
+	$q = $this->query;
+
+	foreach ([['protocol'=>999], ['source_ip'=>'::/130'], ['source_ip'=>'no'], ['unknown'=>1], ['protocol'=>[]]] as $fields) {
+		expect(fn () => FlowFilterApi::validate($fields))->toThrow(InvalidArgumentException::class);
+	}
+
+	$this->db->beginTransaction();
+	expect(fn () => FlowFilterApi::update($c,$q,1,'x','a',[]))->toThrow(RuntimeException::class, 'UNAVAILABLE');
+	$this->db->rollBack();
+	expect(fn () => FlowFilterApi::get($c,$q,66))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and(fn () => FlowFilterApi::update($c,$q,0,'','a',[]))->toThrow(InvalidArgumentException::class)
+		->and(fn () => FlowFilterApi::create($c,$q,'a',['source_as'=>range(1000,1020)]))->toThrow(InvalidArgumentException::class)
+		->and(fn () => FlowFilterApi::create($c,$q,'',[]))->toThrow(InvalidArgumentException::class);
+	$GLOBALS['__test_user_realms'] = [];
+	expect(fn () => FlowFilterApi::create($c,$q,'a',[]))->toThrow(RuntimeException::class,'FORBIDDEN');
+});
+
+it('buckets by end time, computes rates and keeps conversation directions separate', function () {
+	$q    = ['group_by'=>'protocol'] + $this->query;
+	$page = FlowAggregationApi::timeSeries($this->caller,$q,1800);
+	expect(array_column($page['rows'],'bytes'))->toBe(['8', '16'])
+		->and($page['rows'][1]['bits_per_second'])->toBe(128 / 1800);
+	$this->db->exec("INSERT INTO plugin_flowview_raw_197000001 (listener_id,ex_addr,src_if,dst_if,end_time,src_addr,dst_addr,bytes,packets,sampling_interval,engine_id,src_port,dst_port)
+		VALUES (7,'192.0.2.1',3,4,'1970-01-01 01:02:00',X'C0000201',X'C0000203',30,3,1,0,443,123)");
+	$row = FlowConversationApi::group($this->caller,$q)['rows'][0];
+	expect($row)->toMatchArray(['a'=>'192.0.2.1', 'b'=>'192.0.2.3', 'port_a'=>443, 'port_b'=>123, 'a_to_b'=>'30', 'b_to_a'=>'12']);
+});
+
+it('distinguishes missing coverage from a quiet baseline and enriches only permitted streams', function () {
+	$c = $this->caller;
+	$q = ['since'=>3600] + $this->query;
+	$this->db->exec("CREATE TABLE plugin_flowview_applications (id INT, namespace TEXT, app_key TEXT, name TEXT);
+		INSERT INTO plugin_flowview_applications VALUES (7,'nbar','12','TLS');
+		CREATE TABLE parallel_database_query (id INT, user_id INT,status TEXT,total_shards INT,finished_shards INT,cached_shards INT,created TEXT,time_to_live INT);
+		INSERT INTO parallel_database_query VALUES (1,25,'done',2,2,1,CURRENT_TIMESTAMP,500);
+		CREATE TABLE plugin_flowview_materialize_queue(query_id INT,status TEXT,requested INT,started INT,finished INT,requested_by INT)");
+	expect(FlowBaselineApi::compare($c,$q,1)['delta_bytes'])->toBe(8.0)
+		->and(fn () => FlowBaselineApi::compare($c,$q,0))->toThrow(InvalidArgumentException::class)
+		->and(FlowStorageApi::get($c,$q)['cache'][0]['fresh'])->toBeTrue()
+		->and(FlowApplicationApi::resolve($c,$q,7)['classification']['name'])->toBe('TLS')
+		->and(FlowApplicationApi::resolve($c,$q,8)['known'])->toBeFalse()
+		->and(FlowGeoApi::lookup($c,$q,'198.51.100.90')['network'])->toBeNull()
+		->and(fn () => FlowGeoApi::lookup($c,$q,'bad'))->toThrow(InvalidArgumentException::class);
+	$this->db->exec('DELETE FROM information_schema.TABLES');
+	expect(FlowBaselineApi::compare($c,$q,1)['status'])->toBe('insufficient_coverage');
+});
+
+it('resolves a data source without choosing among conflicting interface indexes',function () {
+	$c = $this->caller;
+	$q = $this->query;
+
+	foreach ([[['idx'=>'3']], [['idx'=>4]], []] as $set) {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared',$set);
+	}
+	expect(FlowInterfaceApi::resolve($c,$q,7)['if_index'])->toBe(3)
+		->and(fn () => FlowInterfaceApi::resolve($c,$q,7))->toThrow(RuntimeException::class,'AMBIGUOUS_INTERFACE')
+		->and(fn () => FlowInterfaceApi::resolve($c,$q,7))->toThrow(RuntimeException::class,'NOT_FOUND')
+		->and(fn () => FlowInterfaceApi::resolve($c,['device_id'=>42]))->toThrow(InvalidArgumentException::class);
+});
+
+it('emits only observed state changes and returns replayable interval measurements', function () {
+	$c     = $this->caller;
+	$q     = $this->query;
+	$scope = ['device_id'=>42];
+	$prior = FlowCollectorApi::getHealth($c,$scope);
+	$this->db->exec('UPDATE plugin_flowview_device_streams SET last_packet=CURRENT_TIMESTAMP');
+	$now = FlowCollectorApi::observe($c,$scope,$prior);
+	FlowCollectorApi::observe($c,$scope,$now);
+	$this->db->exec("UPDATE plugin_flowview_device_streams SET last_packet='1970-01-01 00:20:00'");
+	FlowCollectorApi::observe($c,$scope,$now);
+	expect(array_column($GLOBALS['flowview_test_events'],0))->toBe(['flowview_exporter_online', 'flowview_exporter_offline', 'flowview_collection_gap'])
+		->and(FlowCollectorApi::sample($c,$q,'traffic_volume')['value'])->toBe('24')
+		->and(FlowCollectorApi::sample($c,$q,'conversations')['value'])->toBe(2)
+		->and(FlowCollectorApi::sample($c,$q,'collection_gap')['value'])->toBe(1)
+		->and(FlowCollectorApi::sample($c,$q,'exporter_silence')['value'])->toBe(4200)
+		->and(fn () => FlowCollectorApi::sample($c,$q,'bad'))->toThrow(InvalidArgumentException::class);
 });

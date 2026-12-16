@@ -35,6 +35,11 @@ final class FlowJobApi {
 		$plan                 = FlowQueryApi::plan($context, $query, true);
 		$query['listener_id'] = $plan['listener_id'];
 		$query['exporter']    = $plan['exporter'];
+
+		if ($plan['saved']) {
+			$query['revision'] = $plan['saved']['revision'];
+		}
+
 		$id                   = bin2hex(random_bytes(16));
 		$now                  = time();
 
@@ -66,6 +71,7 @@ final class FlowJobApi {
 		}
 
 		flowview_api_stream($context + $original, $query);
+		FlowQueryApi::saved($context + $original, $query);
 
 		return $job;
 	}
@@ -148,14 +154,18 @@ final class FlowJobApi {
 			$result  = json_encode(self::execute($context, $query, 0, true), JSON_THROW_ON_ERROR);
 			$status  = 'complete';
 		} catch (Throwable $failure) {
-			$error = in_array($failure->getMessage(), ['TIMEOUT', 'NOT_FOUND', 'FORBIDDEN', 'AMBIGUOUS_INTERFACE', 'QUERY_TOO_LARGE'], true)
+			$error = in_array($failure->getMessage(), ['TIMEOUT', 'STALE_FILTER', 'NOT_FOUND', 'FORBIDDEN', 'AMBIGUOUS_INTERFACE', 'QUERY_TOO_LARGE'], true)
 				? $failure->getMessage() : 'UNAVAILABLE';
 			$status = $attempt === 1 && in_array($error, ['UNAVAILABLE', 'TIMEOUT'], true) ? 'queued' : 'failed';
 		}
 
-		flowview_api_statement("UPDATE plugin_flowview_api_jobs SET status = ?, error_code = ?, result = ?
+		$published = flowview_api_statement("UPDATE plugin_flowview_api_jobs SET status = ?, error_code = ?, result = ?
 			WHERE id = ? AND attempts = ? AND status = 'running' AND expires > ?",
 			[$status, $error, $result, $job['id'], $attempt, time()]);
+
+		if ($status === 'complete' && $published->rowCount()) {
+			flowview_api_event('flowview_query_completed', $job['id'], (int) $job['owner_id'], (string) $attempt);
+		}
 
 		return true;
 	}

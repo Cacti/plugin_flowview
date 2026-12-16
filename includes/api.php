@@ -25,7 +25,9 @@
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/capture.php';
+require_once __DIR__ . '/api/Filters.php';
 require_once __DIR__ . '/api/Query.php';
+require_once __DIR__ . '/api/Insights.php';
 require_once __DIR__ . '/api/Jobs.php';
 require_once __DIR__ . '/api/Collector.php';
 
@@ -33,7 +35,9 @@ require_once __DIR__ . '/api/Collector.php';
 function flowview_api_capabilities(): array {
 	return [
 		'version'    => 1,
-		'operations' => ['query.plan', 'aggregation.topTalkers', 'jobs.submit', 'jobs.status', 'jobs.results', 'jobs.cancel', 'collector.health'],
+		'operations' => ['query.plan', 'aggregation.topTalkers', 'jobs.submit', 'jobs.status', 'jobs.results', 'jobs.cancel', 'collector.health',
+			'query.run', 'aggregation.timeSeries', 'interface.resolve', 'filters.get', 'filters.create', 'filters.update',
+			'conversations.group', 'applications.resolve', 'geo.lookup', 'storage.get', 'baseline.compare', 'metrics.sample'],
 		'sync'       => ['partitions' => 3, 'seconds' => 3600, 'rows' => 100, 'timeout' => 5],
 		'job'        => ['partitions' => 25, 'seconds' => 86400, 'rows' => 1000, 'timeout' => 60]
 	];
@@ -151,4 +155,10 @@ function flowview_api_stream(array $context, array $selector, ?float $deadline =
 	}
 
 	return ['listener_id' => (int) $streams[0]['device_id'], 'exporter' => $streams[0]['ex_addr'], 'last_packet' => $streams[0]['last_packet']];
+}
+
+/** @internal */
+function flowview_api_event(string $name, string|int $id, int $user, string $revision): void {
+	api_plugin_hook_function($name, ['event_id' => hash('sha256', "$name:$id:$revision"), 'time' => time(),
+		'id'                                       => $id, 'user_id' => $user]);
 }
