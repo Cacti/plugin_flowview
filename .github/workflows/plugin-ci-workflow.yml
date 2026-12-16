@@ -61,6 +61,7 @@ jobs:
         flowview_schedules.php
         cli/upgrade.php
         cli/upgrade_nat_columns.php
+        cli/api_job.php
         cli/geo_import.php
         run_schedule.php
         includes/functions-pre13.php
