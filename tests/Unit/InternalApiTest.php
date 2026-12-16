@@ -261,7 +261,7 @@ it('dispatches a submitted job from the CLI in a fresh process', function () {
 		file_put_contents($dir . '/include/cli_check.php', <<<'BOOT'
 <?php
 function api_plugin_hook_function($name, $event = null) {}
-function api_plugin_is_enabled($name) { return $name === 'flowview'; }
+function api_plugin_is_enabled($name) { return $name === 'flowview' && !in_array('--disabled', $GLOBALS['argv'], true); }
 function read_config_option($name) { return 1; }
 function db_fetch_cell_prepared($sql, $params) { return 1; }
 function is_realm_allowed($realm, $user) { return $realm === 101 && $user === 25; }
@@ -272,12 +272,23 @@ BOOT);
 <?php
 function flowview_connect($maxscale, $fatal) {
 	global $flowview_cnn;
+	if (in_array('--offline', $GLOBALS['argv'], true)) {
+		return false;
+	}
 	$flowview_cnn = new PDO('sqlite:jobs.sqlite');
 	$flowview_cnn->sqliteCreateFunction('DATABASE', static fn () => 'flow');
 	$flowview_cnn->exec("ATTACH DATABASE 'catalog.sqlite' AS information_schema");
 	return $flowview_cnn;
 }
 BOOT);
+		$queue = new PDO('sqlite:' . $dir . '/jobs.sqlite');
+
+		foreach (['--disabled', '--offline'] as $failure) {
+			$process = proc_open([PHP_BINARY, $plugin . '/cli/api_job.php', $failure], [], $pipes);
+			expect(proc_close($process))->toBe(1)
+				->and($queue->query('SELECT status FROM plugin_flowview_api_jobs')->fetchColumn())->toBe('queued');
+		}
+
 		$process = proc_open([PHP_BINARY, $plugin . '/cli/api_job.php'], [], $pipes);
 		expect(proc_close($process))->toBe(0);
 		$GLOBALS['flowview_cnn'] = new PDO('sqlite:' . $dir . '/jobs.sqlite');
