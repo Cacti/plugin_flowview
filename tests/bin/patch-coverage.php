@@ -185,6 +185,9 @@ $unmeasured_allowlist = [
 	'flowview_schedules.php',
 	'cli/upgrade.php',
 	'cli/upgrade_nat_columns.php',
+	// The Cacti CLI bootstrap runs in a child process in InternalApiTest.
+	// The queue and worker logic in includes/api/Jobs.php stays measured.
+	'cli/api_job.php',
 	// thin CLI wrapper; its argument parsing and import live in includes/geo.php
 	'cli/geo_import.php',
 	'run_schedule.php',

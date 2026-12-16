@@ -219,3 +219,53 @@ it('rechecks the pinned mapping before executing a queued query', function () {
 	expect(fn () => FlowJobApi::results($this->caller, $id))->toThrow(RuntimeException::class, 'NOT_FOUND')
 		->and($this->db->query('SELECT error_code FROM plugin_flowview_api_jobs')->fetchColumn())->toBe('NOT_FOUND');
 });
+
+it('dispatches a submitted job from the CLI in a fresh process', function () {
+	$dir    = sys_get_temp_dir() . '/flowview-worker-' . bin2hex(random_bytes(8));
+	$plugin = $dir . '/plugins/flowview';
+	$root   = dirname(__DIR__, 2);
+	mkdir($plugin . '/cli', 0700, true);
+	mkdir($dir . '/include', 0700);
+
+	try {
+		$id = FlowJobApi::submit($this->caller, $this->query)->id;
+		$this->db->exec("VACUUM INTO '$dir/jobs.sqlite'");
+		$this->db->exec("VACUUM information_schema INTO '$dir/catalog.sqlite'");
+		copy($root . '/cli/api_job.php', $plugin . '/cli/api_job.php');
+		symlink($root . '/includes', $plugin . '/includes');
+		file_put_contents($dir . '/include/cli_check.php', <<<'BOOT'
+<?php
+function api_plugin_is_enabled($name) { return $name === 'flowview'; }
+function read_config_option($name) { return 1; }
+function db_fetch_cell_prepared($sql, $params) { return 1; }
+function is_realm_allowed($realm, $user) { return $realm === 101 && $user === 25; }
+function is_device_allowed($device, $user) { return $device === 42 && $user === 25; }
+date_default_timezone_set('UTC');
+BOOT);
+		file_put_contents($plugin . '/setup.php', <<<'BOOT'
+<?php
+function flowview_connect($maxscale, $fatal) {
+	global $flowview_cnn;
+	$flowview_cnn = new PDO('sqlite:jobs.sqlite');
+	$flowview_cnn->sqliteCreateFunction('DATABASE', static fn () => 'flow');
+	$flowview_cnn->exec("ATTACH DATABASE 'catalog.sqlite' AS information_schema");
+	return $flowview_cnn;
+}
+BOOT);
+		$process = proc_open([PHP_BINARY, $plugin . '/cli/api_job.php'], [], $pipes);
+		expect(proc_close($process))->toBe(0);
+		$GLOBALS['flowview_cnn'] = new PDO('sqlite:' . $dir . '/jobs.sqlite');
+		expect(FlowJobApi::results($this->caller, $id)['rows'])->toHaveCount(2);
+	} finally {
+		foreach ([$plugin . '/includes', $plugin . '/setup.php', $plugin . '/cli/api_job.php',
+			$dir . '/jobs.sqlite', $dir . '/catalog.sqlite', $dir . '/include/cli_check.php'] as $file) {
+			if (file_exists($file) || is_link($file)) {
+				unlink($file);
+			}
+		}
+
+		foreach ([$dir . '/include', $plugin . '/cli', $plugin, $dir . '/plugins', $dir] as $folder) {
+			rmdir($folder);
+		}
+	}
+});
