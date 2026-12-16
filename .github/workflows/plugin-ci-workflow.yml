@@ -62,6 +62,7 @@ jobs:
         cli/upgrade.php
         cli/upgrade_nat_columns.php
         cli/geo_import.php
+        cli/top_talkers.php
         run_schedule.php
         includes/functions-pre13.php
       pre_install_commands: cp config.php.dist config.php

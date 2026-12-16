@@ -187,6 +187,8 @@ $unmeasured_allowlist = [
 	'cli/upgrade_nat_columns.php',
 	// thin CLI wrapper; its argument parsing and import live in includes/geo.php
 	'cli/geo_import.php',
+	// FlowviewQueryTest runs this command in a child process
+	'cli/top_talkers.php',
 	'run_schedule.php',
 	// Compatibility shim for pre-1.3 Cacti cores (reports_log_and_notify() and
 	// friends). It only loads on those cores and needs the legacy reports,

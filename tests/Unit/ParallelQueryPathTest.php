@@ -256,6 +256,34 @@ describe('running a report', function () {
 		));
 	});
 
+	it('orders equally busy addresses by packed IP before applying the report limit', function (int $statistics, string $column) {
+		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
+		$db = class_exists(Pdo\Sqlite::class) ? new Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
+		$register = $db instanceof Pdo\Sqlite ? $db->createFunction(...) : $db->sqliteCreateFunction(...);
+		$register('INET6_NTOA', 'inet_ntop', 1);
+		$db->exec("CREATE TABLE plugin_flowview_raw_2024001 ({$column}_addr BLOB, {$column}_domain TEXT, {$column}_rdomain TEXT,
+			end_time TEXT, bytes INTEGER, flows INTEGER DEFAULT 1, packets INTEGER DEFAULT 1);
+			INSERT INTO plugin_flowview_raw_2024001 ({$column}_addr, end_time, bytes) VALUES
+			(X'C0000203', '2024-01-02 00:00:00', 12),
+			(X'20010DB8000000000000000000000001', '2024-01-02 00:00:01', 12),
+			(X'C0000201', '2024-01-02 00:00:02', 40)");
+		plugin_test_queue_partitions(['plugin_flowview_raw_2024001']);
+		plugin_test_queue_db_result('db_fetch_row_prepared', plugin_test_query_filter([
+			'statistics' => $statistics, 'includeif' => 2, 'cutofflines' => 2,
+		]));
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', static function () use ($db) {
+			$call      = end($GLOBALS['__test_db_calls']);
+			$statement = $db->prepare($call['sql']);
+			$statement->execute($call['params']);
+
+			return $statement->fetchAll(PDO::FETCH_ASSOC);
+		});
+
+		$output = run_flow_query(false, 4, strtotime('2024-01-02 00:00:00'), strtotime('2024-01-02 00:00:02'));
+		expect(array_column($output['data'], $column . '_addr'))->toBe(['192.0.2.1', '2001:db8::1'])
+			->and(array_column($output['data'], 'bytes'))->toBe([40, 12]);
+	})->with(['Source IP' => [9, 'src'], 'Destination IP' => [8, 'dst']]);
+
 	it('runs a report as one query over the partitions without the parallel query', function () {
 		$GLOBALS['__test_config']['flowview_parallel_threads'] = 1;
 

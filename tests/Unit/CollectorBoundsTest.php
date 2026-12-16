@@ -30,6 +30,11 @@ it('calculates bytes per packet only when both counters are available', function
 });
 
 describe('the records of a NetFlow v5 packet', function () {
+	it('reads the sampling interval without the mode that shares its field', function ($field, $interval) {
+		$header = flowview_v5_header(pack('nnNNNNCCn', 5, 1, 1000, 1700000000, 5, 9, 1, 7, $field) . str_repeat("\0", 48));
+		expect($header)->toMatchArray(['version' => 5, 'count' => 1, 'unix_secs' => 1700000000, 'engine_type' => 1, 'engine_id' => 7, 'sample_int' => $interval]);
+	})->with(['no sampling' => [0, 0], 'no mode' => [100, 100], 'deterministic' => [0x4064, 100], 'random' => [0x8064, 100], 'largest' => [0xFFFF, 16383]]);
+
 	it('reads no more than the header counts, a v5 export holds, or the packet carries', function ($length, $count, $records) {
 		expect(flowview_v5_record_count($length, $count))->toBe($records);
 	})->with([

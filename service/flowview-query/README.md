@@ -290,7 +290,7 @@ the legacy path, a partition cached by one backend is reused by the other.
 | Method & path | Auth | Purpose |
 | ------------- | ---- | ------- |
 | `POST /run` | token | Run the given `{"query_ids":[...]}` to completion; returns per-query stats. |
-| `GET  /health` | none | Liveness + DB ping + current thread setting. |
+| `GET  /health` | none | Liveness + DB ping + current thread setting + wait metrics. |
 | `POST /maintenance` | token | Run one scheduler pass now (expiry/cleanup). |
 | `POST /cache/invalidate?md5sum=<sig>` | token | Drop cached shards for a deleted query/filter signature. |
 
@@ -299,6 +299,29 @@ All state-changing endpoints require `POST`; a `GET` to them returns
 require a matching `Authorization: Bearer <token>` header and otherwise return
 `401 Unauthorized`. `/health` is always open (and never touches state) so it can
 be used as a liveness probe.
+
+Besides `status` and `threads`, `/health` returns a `metrics` object that
+shows where reports wait, to help decide on `flowview_parallel_threads`.  The
+counts run from the service's start:
+
+- `shards`: `active` shards, the current `limit`, shards `waiting` for a
+  worker slot now, and `waits`, the time each shard that had to wait for a
+  slot waited.
+- `requests`: the duration of each `/run` request; `cancelled` counts those
+  that ended because the client went away or the run limit passed.
+- `cache_hits` and `map_scans`: shards served from the shard cache, and
+  shards that read their partition, counted when the map query succeeds.
+- `pools`: for each distinct database pool (`flowview`; `cacti` when it is a
+  separate pool; `maxscale` when configured), the `max_open`, `open`, `in_use`
+  and `idle` connections, and `wait_count` and `wait_seconds`, the waits for a
+  free connection.
+
+Timings are an aggregate `count`, `sum_seconds` and `counts` per bucket, where
+`counts[i]` is the number at most `bounds_seconds[i]` and above the bound
+before it, and the last count is the number above the last bound.  No metric
+carries a query id, SQL, address or partition name.  Many `waiting` shards and
+slot waits with few connection waits mean the worker limit is the bottleneck;
+growing `wait_count` with free slots means the database pool is.
 
 ## 8. Scheduler
 

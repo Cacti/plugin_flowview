@@ -649,9 +649,86 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/geo_import.php --type=asn|country --file=FILE` - loads the AS number or
   country database used to enrich addresses; see AS Number and Country
   Enrichment below.
+* `cli/top_talkers.php --user-id=ID --device-id=ID --if-index=INDEX --direction=ingress|egress` -
+  prints the busiest addresses of an interface as JSON; see Top Talkers from
+  Scripts and Plugins below.
 
 All of these change to the Cacti directory themselves, so they can be run from
 anywhere, for example `php /var/www/html/cacti/plugins/flowview/cli/cleanup.php --proceed`.
+
+## Top Talkers from Scripts and Plugins
+
+`cli/top_talkers.php` and the `FlowviewQuery` class list the addresses that
+moved the most bytes through one interface. Both only read, and both return the
+same rows in the same order as a Source IP or Destination IP report with the End
+Time range type.
+
+```
+php plugins/flowview/cli/top_talkers.php --user-id=25 --device-id=42 --if-index=3 --direction=ingress
+```
+
+This covers the last 15 minutes and 10 addresses. Run it with `--help` for the
+other options. On an error it prints the code and the reason to standard error
+and exits with status 1. `--user-id` is the Cacti user whose permissions apply,
+and `--device-id` is the Cacti device whose exporter address FlowView matched to
+a stream.
+
+From another plugin:
+
+```php
+$file = $config['base_path'] . '/plugins/flowview/includes/FlowviewQuery.php';
+
+if (!api_plugin_is_enabled('flowview') || !is_file($file)) {
+	return;
+}
+
+require_once $config['base_path'] . '/plugins/flowview/setup.php';
+
+// null is a working connection: FlowView then shares Cacti's
+if (flowview_connect(false, false) === false) {
+	return;
+}
+
+require_once $file;
+
+$until  = time();
+$result = FlowviewQuery::topTalkers($user_id, 42, 3, 'ingress', $until - 900, $until, ['limit' => 5]);
+
+if ($result->error !== null) {
+	// One of the codes below.
+	return;
+}
+
+foreach ($result->talkers as $talker) {
+	print $talker['ip'] . ' ' . $talker['bytes'] . PHP_EOL;
+}
+```
+
+The class checks that `$user_id` is enabled, holds the NetFlow User realm and
+may view the device. The caller must make sure it is the person asking. `$since`
+and `$until` are Unix times, both included and at most an hour apart.
+
+| Option | Value |
+| --- | --- |
+| `group_by` | `source_ip` (the default) or `destination_ip` |
+| `limit` | 1 to 100, 10 by default |
+| `listener_id`, `exporter`, `engine_type`, `engine_id` | Choose one Listener, exporter address or engine when the device has more than one. Engines of different types can have the same ID |
+
+Each talker has `ip`, `bytes`, `packets`, `flows`, `sampling` and
+`sampling_interval`. The counters are the ones the exporter sent and are never
+scaled up. `sampling` is `known`, `unknown` or `mixed`, and only a `known` one has
+an interval. `$result->missing` names the raw partitions in the window that no
+longer exist, so an incomplete answer can be told from a quiet interface.
+
+| Error | Meaning |
+| --- | --- |
+| `invalid_request` | An ID, the window or an option is not valid |
+| `access_denied` | The user is missing, disabled or has no NetFlow User realm, or Cacti authentication is off |
+| `not_found` | The device does not exist, the user may not view it, or FlowView has no stream from it that matches `listener_id` and `exporter` |
+| `ambiguous_interface` | The device has more than one stream, or more than one engine uses this interface number; choose one with an option |
+| `query_too_large` | The window is longer than an hour or covers more than three partitions |
+| `timeout` | The queries took longer than five seconds |
+| `read_failed` | A query failed; the Cacti log has the reason |
 
 ## AS Number and Country Enrichment
 

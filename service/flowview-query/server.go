@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -65,6 +66,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, map[string]any{
 		"status":  status,
 		"threads": s.eng.settings.Threads(),
+		"metrics": s.eng.metricsReport(),
 	})
 }
 
@@ -82,7 +84,13 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.eng.settings.RunLimit())
 	defer cancel()
 
+	start := time.Now()
 	resp, err := s.eng.RunQueries(ctx, req.QueryIDs)
+	s.eng.settings.metrics.requests.observe(time.Since(start))
+	// a driver can report the end of the request as an error of its own
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		s.eng.settings.metrics.cancelled.Add(1)
+	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error(), "completed": resp.Completed})
 		return
