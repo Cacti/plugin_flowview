@@ -3,6 +3,10 @@
 --- develop ---
 
 * security: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored
+* issue#437: Include overlapping hourly and daily partitions, enforce report worker limits and mark timed out queries as failed
+* issue#437: Preserve pending work when a filter lookup fails and record the new plugin version only after migrations succeed
+* issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
+* issue#431: Let active query requests finish before closing the database connections and refresh incomplete cache entries
 * issue#428: Apply changes to the FlowView Query Service thread limit to queued shards and rescan partitions when the cached result is malformed
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
 * issue: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
