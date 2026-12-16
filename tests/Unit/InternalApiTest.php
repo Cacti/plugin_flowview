@@ -1,0 +1,221 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+require_once dirname(__DIR__, 2) . '/setup.php';
+require_once dirname(__DIR__, 2) . '/includes/api.php';
+
+if (!function_exists('is_device_allowed')) {
+	function is_device_allowed($device, $user = 0) {
+		return $device === 42 && $user === 25;
+	}
+}
+
+beforeEach(function () {
+	plugin_test_reset();
+	$this->oldConnection                                    = $GLOBALS['flowview_cnn'] ?? null;
+	$this->db                                               = $db = $GLOBALS['flowview_cnn'] = new PDO('sqlite::memory:');
+	$GLOBALS['__test_user_realms']                          = [25 => [101], 26 => [101]];
+	$GLOBALS['__test_config']                               = ['auth_method' => 1, 'flowview_partition' => 1];
+	$GLOBALS['__test_db_results']['db_fetch_cell_prepared'] = array_fill(0, 60, 1);
+	$this->caller                                           = ['user_id' => 25, 'source' => 'cli'];
+	$this->query                                            = ['device_id' => 42, 'if_index' => 3, 'direction' => 'ingress', 'since' => 1800, 'until' => 5400,
+		'group_by'                                                            => 'source_ip', 'order_by' => 'bytes', 'limit' => 10];
+	$db->sqliteCreateFunction('DATABASE', static fn () => 'flow');
+	$db->exec("ATTACH DATABASE ':memory:' AS information_schema;
+		CREATE TABLE information_schema.TABLES(TABLE_NAME TEXT, TABLE_SCHEMA TEXT DEFAULT 'flow');
+		INSERT INTO information_schema.TABLES (TABLE_NAME) VALUES ('plugin_flowview_raw_197000000'), ('plugin_flowview_raw_197000001'), ('plugin_flowview_raw_bad');
+		CREATE TABLE plugin_flowview_device_streams(device_id INT, ex_addr TEXT, host_id INT, last_packet TEXT);
+		INSERT INTO plugin_flowview_device_streams VALUES (7,'192.0.2.1',42,'2020-01-01'),(8,'192.0.2.2',43,NULL);
+		CREATE TABLE plugin_flowview_raw_197000000 (listener_id INT, ex_addr TEXT, src_if INT, dst_if INT, end_time TEXT,
+			src_addr BLOB, dst_addr BLOB, bytes INT, packets INT, sampling_interval INT, engine_id INT);
+		CREATE TABLE plugin_flowview_raw_197000001 AS SELECT * FROM plugin_flowview_raw_197000000;
+		INSERT INTO plugin_flowview_raw_197000000 VALUES
+			(7,'192.0.2.1',3,4,'1970-01-01 00:30:00',X'C0000203',X'C0000201',8,2,1,0),
+			(7,'192.0.2.1',3,4,'1970-01-01 00:29:59',X'C0000203',X'C0000201',50,2,1,0),
+			(8,'192.0.2.2',3,4,'1970-01-01 00:31:00',X'C0000203',X'C0000201',500,5,1,0);
+		INSERT INTO plugin_flowview_raw_197000001 VALUES
+			(7,'192.0.2.1',3,4,'1970-01-01 01:00:00',X'C0000203',X'C0000201',4,1,100,0),
+			(7,'192.0.2.1',3,4,'1970-01-01 01:01:00',X'20010DB8000000000000000000000001',X'C0000201',12,4,0,0),
+			(7,'192.0.2.1',3,4,'1970-01-01 01:30:00',X'C0000202',X'C0000201',400,1,1,0)");
+	$schema = file_get_contents(dirname(__DIR__, 2) . '/includes/api/jobs.sql');
+	$db->exec(explode(',' . "\n\tINDEX", $schema)[0] . ')');
+});
+
+afterEach(function () {
+	$GLOBALS['flowview_cnn'] = $this->oldConnection;
+	plugin_test_reset();
+});
+
+it('ranks combined partitions, breaks ties by binary IP and keeps stored counters', function () {
+	$query  = ['limit' => 1] + $this->query;
+	$first  = FlowAggregationApi::topTalkers($this->caller, $query);
+	$second = FlowAggregationApi::topTalkers($this->caller, $query, $first['cursor']);
+	expect($first['complete'])->toBeTrue()
+		->and($second['rows'])->toBe([['ip' => '192.0.2.3', 'bytes' => '12', 'packets' => '3', 'sampling' => 'mixed', 'interval' => null]])
+		->and($first['rows'][0]['ip'])->toBe('2001:db8::1')
+		->and($first['rows'][0]['sampling'])->toBe('unknown')->and($second['cursor'])->toBeNull();
+
+	$query = ['direction' => 'egress', 'if_index' => 4, 'group_by' => 'destination_ip'] + $this->query;
+	expect(FlowAggregationApi::topTalkers($this->caller, $query)['rows'][0]['bytes'])->toBe('24');
+});
+
+it('distinguishes empty results, an absent partition and a failed query', function () {
+	$empty = FlowAggregationApi::topTalkers($this->caller, ['if_index' => 9] + $this->query);
+	expect($empty['rows'])->toBe([])->and($empty['complete'])->toBeTrue();
+	$this->db->exec("DELETE FROM information_schema.TABLES WHERE TABLE_NAME LIKE '%001'");
+	$result = FlowAggregationApi::topTalkers($this->caller, $this->query);
+	expect($result['complete'])->toBeFalse()->and($result['missing'])->toBe([197000001])
+		->and($result['rows'][0]['interval'])->toBe(1);
+	$this->db->exec('DROP TABLE plugin_flowview_raw_197000000');
+	expect(fn () => FlowAggregationApi::topTalkers($this->caller, $this->query))->toThrow(RuntimeException::class, 'UNAVAILABLE');
+	$this->db->exec('DELETE FROM information_schema.TABLES');
+	expect(FlowAggregationApi::topTalkers($this->caller, $this->query)['complete'])->toBeFalse();
+});
+
+it('rejects ambiguous exporter and engine matches until scoped', function () {
+	$this->db->exec('UPDATE plugin_flowview_device_streams SET host_id = 42;
+		UPDATE plugin_flowview_raw_197000000 SET engine_id = 1');
+	$query = ['listener_id' => 7, 'exporter' => '192.0.2.1'] + $this->query;
+	expect(fn () => FlowQueryApi::plan($this->caller, $this->query))->toThrow(RuntimeException::class, 'AMBIGUOUS_INTERFACE')
+		->and(fn () => FlowAggregationApi::topTalkers($this->caller, $query))->toThrow(RuntimeException::class, 'AMBIGUOUS_INTERFACE')
+		->and(FlowAggregationApi::topTalkers($this->caller, ['engine_id' => 1] + $query)['rows'][0]['bytes'])->toBe('8')
+		->and(fn () => FlowQueryApi::plan($this->caller, ['listener_id' => 9] + $query))->toThrow(RuntimeException::class, 'NOT_FOUND');
+});
+
+it('requires a current realm, device grant and matching poller', function () {
+	$plan = fn ($extra) => FlowQueryApi::plan($extra + $this->caller, $this->query);
+	expect(fn () => $plan(['user_id' => 26]))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and(fn () => $plan(['user_id' => 27]))->toThrow(RuntimeException::class, 'FORBIDDEN')
+		->and(fn () => $plan(['source' => 'poller', 'poller_id' => 2]))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and($plan(['source' => 'poller', 'poller_id' => 1])['listener_id'])->toBe(7);
+
+	foreach ([['user_id' => -1], ['bypass' => true], ['source' => 'poller']] as $extra) {
+		expect(fn () => $plan($extra))->toThrow(InvalidArgumentException::class);
+	}
+});
+
+it('rejects unsupported fields and over-budget queries without adding jobs', function () {
+	$run = fn ($extra) => FlowAggregationApi::topTalkers($this->caller, $extra + $this->query);
+
+	foreach ([['limit' => 0], ['since'   => 5400], ['filter' => 1], ['if_index' => '3'], ['direction' => 'all'],
+		['engine_id' => -1], ['listener_id' => 0], ['exporter' => 'invalid'], ['device_id' => 0]] as $extra) {
+		expect(fn () => $run($extra))->toThrow(InvalidArgumentException::class);
+	}
+	expect($run(['limit' => 100])['rows'])->toHaveCount(2)
+		->and(fn () => $run(['limit' => 101]))->toThrow(RuntimeException::class, 'QUERY_TOO_LARGE')
+		->and(fn () => $run(['until' => 5401]))->toThrow(RuntimeException::class, 'QUERY_TOO_LARGE')
+		->and(fn () => FlowAggregationApi::topTalkers($this->caller, $this->query, -1))->toThrow(InvalidArgumentException::class);
+	$GLOBALS['__test_config']['flowview_partition'] = 0;
+	$this->db->exec("INSERT INTO information_schema.TABLES(TABLE_NAME) VALUES ('plugin_flowview_raw_197000002'), ('plugin_flowview_raw_197000003')");
+	expect(fn () => $run([]))->toThrow(RuntimeException::class, 'QUERY_TOO_LARGE')->and(FlowJobApi::work())->toBeFalse();
+});
+
+it('enforces server deadlines and reports unavailable connections', function () {
+	expect(flowview_api_limit_sql('SELECT 1', 250, 'MariaDB'))->toBe('SET STATEMENT max_statement_time=0.25 FOR SELECT 1')
+		->and(fn () => flowview_api_statement('SELECT 1', [], 0))->toThrow(RuntimeException::class, 'TIMEOUT');
+	$this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
+	expect(fn () => flowview_api_statement('SELECT * FROM absent'))->toThrow(RuntimeException::class, 'UNAVAILABLE');
+	$GLOBALS['flowview_cnn'] = null;
+	expect(fn () => flowview_api_statement('SELECT 1'))->toThrow(RuntimeException::class, 'UNAVAILABLE');
+});
+
+it('queues a day, paginates the finished result and checks access on every read', function () {
+	$id    = FlowJobApi::submit($this->caller, ['since' => 0, 'until' => 86400] + $this->query)->id;
+	$other = ['user_id' => 26] + $this->caller;
+	expect(FlowJobApi::getStatus($this->caller, $id)['status'])->toBe('queued')
+		->and(fn () => FlowJobApi::results($this->caller, $id))->toThrow(RuntimeException::class, 'NOT_READY')
+		->and(fn () => FlowJobApi::cancel($other, $id))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and(FlowJobApi::work())->toBeTrue()
+		->and(FlowJobApi::getStatus($this->caller, $id)['status'])->toBe('complete')
+		->and(fn () => FlowJobApi::results($other, $id))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and(fn () => FlowJobApi::results($this->caller, $id, -1))->toThrow(InvalidArgumentException::class);
+	$first = FlowJobApi::results($this->caller, $id, 0, 1);
+	$next  = FlowJobApi::results($this->caller, $id, $first['cursor']);
+	expect($first['rows'][0]['ip'])->toBe('192.0.2.2')->and($next['rows'][0]['ip'])->toBe('192.0.2.3')
+		->and($next['cursor'])->toBeNull()->and(FlowJobApi::cancel($this->caller, $id))->toBeFalse();
+	$GLOBALS['__test_user_realms'] = [];
+	expect(fn () => FlowJobApi::results($this->caller, $id))->toThrow(RuntimeException::class, 'FORBIDDEN');
+});
+
+it('cancels pending jobs and prunes expired jobs', function () {
+	$caller = ['poller_id' => 1] + $this->caller;
+	$id     = FlowJobApi::submit($caller, $this->query)->id;
+	expect(fn () => FlowJobApi::getStatus(['poller_id' => 2] + $caller, $id))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and(FlowJobApi::cancel($caller, $id))->toBeTrue()->and(FlowJobApi::work())->toBeFalse();
+	$this->db->exec('UPDATE plugin_flowview_api_jobs SET expires = 0');
+	expect(fn () => FlowJobApi::getStatus($caller, $id))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and(FlowJobApi::work())->toBeFalse()
+		->and($this->db->query('SELECT COUNT(*) FROM plugin_flowview_api_jobs')->fetchColumn())->toBe(0);
+});
+
+it('retries one failed scan, abandons expired leases and yields to another claimant', function () {
+	$id = FlowJobApi::submit($this->caller, $this->query)->id;
+	$this->db->exec('DROP TABLE plugin_flowview_raw_197000000');
+	FlowJobApi::work();
+	expect(FlowJobApi::getStatus($this->caller, $id)['status'])->toBe('queued');
+	FlowJobApi::work();
+	expect(FlowJobApi::getStatus($this->caller, $id)['status'])->toBe('failed');
+	$this->db->exec("UPDATE plugin_flowview_api_jobs SET status = 'running', lease = 0");
+	FlowJobApi::work();
+	expect(FlowJobApi::getStatus($this->caller, $id)['error'])->toBe('TIMEOUT');
+	$this->db->exec("UPDATE plugin_flowview_api_jobs SET status = 'queued';
+		CREATE TRIGGER race BEFORE UPDATE ON plugin_flowview_api_jobs BEGIN SELECT RAISE(IGNORE); END");
+	expect(FlowJobApi::work())->toBeFalse();
+});
+
+it('separates listener registration, exporter freshness and query service availability', function () {
+	$health = fn () => FlowCollectorApi::getHealth($this->caller, ['device_id' => 42]);
+	plugin_test_queue_db_result('db_fetch_assoc_prepared', [['taskname' => 'child_7', 'pid' => 0]]);
+	$state = $health();
+	expect($state['listener'])->toBe('stopped')->and($state['activity'])->toBe('idle')
+		->and($state['service'])->toBe('disabled')->and($health()['listener'])->toBe('unregistered');
+	$GLOBALS['__test_config']['flowview_parallel_backend']  = 'service';
+	$GLOBALS['__test_config']['flowview_query_service_url'] = 'invalid';
+	expect($health()['service'])->toBe('unknown');
+	$GLOBALS['__test_config']['flowview_query_service_url'] = 'http://127.0.0.1:1';
+	$this->db->exec('UPDATE plugin_flowview_device_streams SET last_packet = CURRENT_TIMESTAMP');
+	expect($health()['service'])->toBe('unavailable')->and($health()['activity'])->toBe('current')
+		->and(fn () => FlowCollectorApi::getHealth($this->caller, ['unknown' => 1]))->toThrow(InvalidArgumentException::class);
+});
+
+it('reads a daily partition and reports a capped job independently of page length', function () {
+	$GLOBALS['__test_config']['flowview_partition'] = 0;
+	$this->db->exec("CREATE TABLE plugin_flowview_raw_1970000 AS SELECT * FROM plugin_flowview_raw_197000000
+		UNION ALL SELECT * FROM plugin_flowview_raw_197000001;
+		DELETE FROM information_schema.TABLES;
+		INSERT INTO information_schema.TABLES(TABLE_NAME) VALUES ('plugin_flowview_raw_1970000')");
+	$id = FlowJobApi::submit($this->caller, ['limit' => 1] + $this->query)->id;
+	FlowJobApi::work();
+	$page = FlowJobApi::results($this->caller, $id);
+	expect($page['complete'])->toBeTrue()->and($page['truncated'])->toBeTrue()
+		->and($page['rows'])->toHaveCount(1)->and($page['cursor'])->toBeNull();
+});
+
+it('rechecks the pinned mapping before executing a queued query', function () {
+	$id = FlowJobApi::submit($this->caller, $this->query)->id;
+	$this->db->exec("UPDATE plugin_flowview_device_streams SET ex_addr = '192.0.2.77' WHERE host_id = 42");
+	FlowJobApi::work();
+	expect(fn () => FlowJobApi::results($this->caller, $id))->toThrow(RuntimeException::class, 'NOT_FOUND')
+		->and($this->db->query('SELECT error_code FROM plugin_flowview_api_jobs')->fetchColumn())->toBe('NOT_FOUND');
+});
