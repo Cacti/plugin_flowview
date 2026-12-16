@@ -1,27 +1,27 @@
 # Changelog
 
---- develop ---
+--- 5.2 ---
 
-* security: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored
+* security#426: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored
+* issue#422: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
+* issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
+* issue#426: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
+* issue#426: Send a proxy login that holds a percent sign unchanged. A proxy user or password that was stored already encoded as a workaround (for example `%25` for `%`) must be saved again with the real character
+* issue#427: Treat a database query that fails as one that returned no rows where a list of rows is read, so that a failed read no longer stops the poller's materialization of rotated partitions with a fatal error or logs "foreach() argument must be of type array|object" warnings from the Scheduled Report cleanup and the NBAR hourly, daily and date backfill workers. A failed read never stops the collector of an enabled Listener, cancels the materialization of an enabled Filter, or marks a date backfill job done
+* issue#428: Apply changes to the FlowView Query Service thread limit to queued shards and rescan partitions when the cached result is malformed
+* issue#430: Scan a cold partition once in the FlowView Query Service when reports miss its cache together; the other requests wait without a worker slot or database connection and then use the cached result, or scan it themselves when that scan failed or the partition changed. PHP workers and other service processes are not coordinated with
+* issue#431: Let active query requests finish before closing the database connections and refresh incomplete cache entries
+* issue#432: Refuse a negative `scheduler_interval` or `settings_refresh` in the FlowView Query Service config with an error that names the setting, where the service used to stop with a panic; an omitted or `0s` value still means 60 seconds
+* issue#434: Create the registry role table in InnoDB when the full utf8mb4 key would exceed the MyISAM limit
 * issue#437: Include overlapping hourly and daily partitions, enforce report worker limits and mark timed out queries as failed
 * issue#437: Preserve pending work when a filter lookup fails and record the new plugin version only after migrations succeed
 * issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
+* issue#440: Store the sampling interval of a NetFlow v5 exporter without the sampling mode that shares its header field, so that 1 in 100 is no longer stored as 16484. Flows stored before the upgrade keep the old value until they expire
 * feature#433: Report in the FlowView Query Service's `/health` where reports wait: the active shards and worker limit, shards waiting for a worker slot and how long they waited, request times, cancellations, cache hits, map scans, and the connection waits of each database pool
-* issue#432: Refuse a negative `scheduler_interval` or `settings_refresh` in the FlowView Query Service config with an error that names the setting, where the service used to stop with a panic; an omitted or `0s` value still means 60 seconds
-* issue#431: Let active query requests finish before closing the database connections and refresh incomplete cache entries
-* issue#430: Scan a cold partition once in the FlowView Query Service when reports miss its cache together; the other requests wait without a worker slot or database connection and then use the cached result, or scan it themselves when that scan failed or the partition changed. PHP workers and other service processes are not coordinated with
-* issue#428: Apply changes to the FlowView Query Service thread limit to queued shards and rescan partitions when the cached result is malformed
-* issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
-* issue: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
-* issue: Send a proxy login that holds a percent sign unchanged. A proxy user or password that was stored already encoded as a workaround (for example `%25` for `%`) must be saved again with the real character
-* issue: Treat a database query that fails as one that returned no rows where a list of rows is read, so that a failed read no longer stops the poller's materialization of rotated partitions with a fatal error or logs "foreach() argument must be of type array|object" warnings from the Scheduled Report cleanup and the NBAR hourly, daily and date backfill workers. A failed read never stops the collector of an enabled Listener, cancels the materialization of an enabled Filter, or marks a date backfill job done
-* issue: Create the registry role table in InnoDB when the full utf8mb4 key would exceed the MyISAM limit.
-* issue: Store the sampling interval of a NetFlow v5 exporter without the sampling mode that shares its header field, so that 1 in 100 is no longer stored as 16484. Flows stored before the upgrade keep the old value until they expire
 * feature#438: Add cli/top_talkers.php and the FlowviewQuery class, which list the busiest addresses of an interface for scripts and other plugins under a Cacti user's permissions, and order equally busy addresses of a Source IP or Destination IP report by address
 
 --- 5.1.2 ---
 
-* issue: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
 * issue#417: Require PHP 8.2 and show unsupported-version errors in the web UI and CLI output as well as the log
 * issue#416: Declare the PHP version the plugin needs in `INFO` (it was a comment), first as an interim `php = 8.1` that issue#417 raised to the `php = 8.2` this release requires, and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated message in the Cacti log instead of a parse error, as Thold does; the includes declare the `never` return type, which PHP 8.1 added, and nothing newer (the code still parses and loads on 8.0, so an existing 8.0 site keeps running)
 * feature#415: Open the matching list from the Dashboard's stat tiles: Listeners Enabled opens the Listeners, Filters and Enabled open the Filters (all or the enabled ones, through a new Status filter on the Filters page), and Scheduled Reports opens the Scheduled Reports, each with its other filters cleared so that the list shows the rows the tile counts
