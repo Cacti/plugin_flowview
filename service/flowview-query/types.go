@@ -46,7 +46,6 @@ type Stats struct {
 // reduceStruct is the "outer" (reduce phase) query definition decoded from the
 // parallel_database_query.reduce_query column ($stru_outer on the PHP side).
 type reduceStruct struct {
-	ScopedRead bool   `json:"scoped_read"`
 	SQLQuery   string `json:"sql_query"`
 	SQLWhere   string `json:"sql_where"`
 	SQLHaving  string `json:"sql_having"`

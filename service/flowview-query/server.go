@@ -91,10 +91,6 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		s.eng.settings.metrics.cancelled.Add(1)
 	}
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		writeJSON(w, http.StatusGatewayTimeout, map[string]any{"error": "timeout", "completed": resp.Completed})
-		return
-	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error(), "completed": resp.Completed})
 		return

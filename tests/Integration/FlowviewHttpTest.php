@@ -333,6 +333,8 @@ function flowview_e2e_cleanup(): void {
 	flowview_e2e_exec("DELETE FROM plugin_flowview_schedules WHERE title LIKE 'e2e %'");
 	flowview_e2e_exec("DELETE FROM plugin_flowview_device_streams WHERE ex_addr LIKE '192.0.2.5_'");
 	flowview_e2e_exec("DELETE FROM plugin_flowview_device_templates WHERE ex_addr LIKE '192.0.2.5_'");
+	flowview_e2e_exec("DELETE FROM host WHERE description = 'e2e top talkers'");
+	flowview_e2e_exec('DROP TABLE IF EXISTS plugin_flowview_raw_200100010, plugin_flowview_raw_200100011');
 }
 
 beforeAll(function () {
@@ -497,6 +499,88 @@ describe('the Filters page', function () {
 
 		expect(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->filter]))->toBe(0)
 			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->other]))->toBe(1);
+	});
+});
+
+/* ------------------------------------------------------------------ */
+/* Top talkers command                                                 */
+/* ------------------------------------------------------------------ */
+
+describe('the top talkers command', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+
+		$this->device = flowview_e2e_insert("INSERT INTO host (description, hostname) VALUES ('e2e top talkers', '192.0.2.52')");
+
+		foreach (['192.0.2.52', '192.0.2.53'] as $exporter) {
+			flowview_e2e_exec('INSERT INTO plugin_flowview_device_streams (device_id, ex_addr, name, version, host_id) VALUES (1, ?, ?, ?, ?)',
+				[$exporter, 'e2e', 'v9', $exporter === '192.0.2.52' ? $this->device : 0]);
+		}
+
+		/* 1 January 2001, 10:30 to 11:30 in the server's time zone */
+		$this->since = (int) flowview_e2e_cell("SELECT UNIX_TIMESTAMP('2001-01-01 10:30:00')");
+		$this->flows = [
+			['10', '10:29:59.999999', '192.0.2.60', 9000, '192.0.2.52'],
+			['10', '10:30:00.000000', '192.0.2.61', 8, '192.0.2.52'],
+			['10', '10:45:00.000000', '192.0.2.62', 500, '192.0.2.53'],
+			['11', '11:00:00.000001', '192.0.2.61', 4, '192.0.2.52'],
+			['11', '11:29:59.999999', '2001:db8::1', 12, '192.0.2.52'],
+			['11', '11:30:00.000000', '192.0.2.63', 1000, '192.0.2.52'],
+			['11', '11:30:00.000001', '192.0.2.64', 9000, '192.0.2.52']
+		];
+
+		foreach (['10', '11'] as $hour) {
+			flowview_e2e_exec("CREATE TABLE plugin_flowview_raw_2001000$hour (
+				listener_id INT UNSIGNED, ex_addr VARCHAR(46), engine_id INT UNSIGNED DEFAULT 0, sampling_interval INT UNSIGNED DEFAULT 0,
+				src_addr VARBINARY(16), dst_addr VARBINARY(16), src_if INT UNSIGNED, dst_if INT UNSIGNED,
+				end_time TIMESTAMP(6) NOT NULL DEFAULT '2001-01-01 00:00:00', flows INT UNSIGNED, packets BIGINT UNSIGNED, bytes BIGINT UNSIGNED)");
+		}
+
+		foreach ($this->flows as [$hour, $time, $address, $bytes, $exporter]) {
+			flowview_e2e_exec("INSERT INTO plugin_flowview_raw_2001000$hour (listener_id, ex_addr, src_addr, dst_addr, src_if, dst_if, end_time, flows, packets, bytes)
+				VALUES (1, ?, INET6_ATON(?), INET6_ATON('192.0.2.99'), 3, 4, ?, 1, 2, ?)", [$exporter, $address, '2001-01-01 ' . $time, $bytes]);
+		}
+
+		$this->run = fn (string $user, string ...$extra) => flowview_e2e_cli('cli/top_talkers.php', array_merge([
+			'--user-id=' . flowview_e2e_cell('SELECT id FROM user_auth WHERE username = ?', [$user]), "--device-id=$this->device",
+			'--if-index=3', '--direction=ingress', "--since=$this->since", '--until=' . ($this->since + 3600)
+		], $extra));
+	});
+
+	it('ranks the addresses of one exporter over two partitions', function () {
+		$run = ($this->run)('e2e_fv_user');
+		expect($run['status'])->toBe(0, $run['output']);
+
+		$result = json_decode($run['output'], true);
+		expect($result['missing'])->toBe([])
+			->and(array_column($result['talkers'], 'bytes', 'ip'))->toBe(['192.0.2.63' => 1000, '2001:db8::1' => 12, '192.0.2.61' => 12]);
+
+		$run = ($this->run)('e2e_fv_user', '--group-by=destination_ip', '--limit=1');
+		expect(json_decode($run['output'], true)['talkers'][0])->toMatchArray(['ip' => '192.0.2.99', 'bytes' => 1024, 'packets' => 8, 'flows' => 4]);
+	});
+
+	it('names a partition that is gone', function () {
+		flowview_e2e_exec('DROP TABLE plugin_flowview_raw_200100010');
+		$result = json_decode(($this->run)('e2e_fv_user')['output'], true);
+		expect($result['missing'])->toHaveCount(1)->and($result['missing'][0])->toStartWith('2001000')
+			->and(array_column($result['talkers'], 'bytes'))->toBe([1000, 12, 4]);
+	});
+
+	it('refuses a user without the realm, and one who may not view the device', function () {
+		flowview_e2e_make_user('e2e_fv_none', [FLOWVIEW_E2E_REALM_CONSOLE]);
+
+		try {
+			expect(($this->run)('e2e_fv_none'))->toMatchArray(['status' => 1])
+				->and(($this->run)('e2e_fv_none')['output'])->toContain('access_denied');
+
+			/* by default Cacti shows a device that any one of these policies allows */
+			flowview_e2e_exec("UPDATE user_auth SET policy_hosts = 2, policy_graphs = 2, policy_graph_templates = 2 WHERE username = 'e2e_fv_user'");
+			$run = ($this->run)('e2e_fv_user');
+			expect($run['status'])->toBe(1)->and($run['output'])->toContain('not_found');
+		} finally {
+			flowview_e2e_drop_user('e2e_fv_none');
+			flowview_e2e_exec("UPDATE user_auth SET policy_hosts = 1, policy_graphs = 1, policy_graph_templates = 1 WHERE username = 'e2e_fv_user'");
+		}
 	});
 });
 

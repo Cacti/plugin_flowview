@@ -4532,9 +4532,9 @@ function run_flow_query($session, $query_id, $start, $end, bool $plan_only = fal
 			if ($data['statistics'] != 99) {
 				if ($data['sortfield'] == 'src_addr' || $data['sortfield'] == 'dst_addr') {
 					$sql_order = 'ORDER BY INET6_NTOA(' . $data['sortfield'] . ')';
-				} elseif ($data['statistics'] == 9 && $data['sortfield'] === 'bytes') {
-					// Break Source IP ties by the packed address, as the query API does.
-					$sql_order = 'ORDER BY bytes DESC, MIN(src_addr)';
+				} elseif (in_array((int) $data['statistics'], [8, 9], true) && $data['sortfield'] === 'bytes') {
+					// Break Destination IP (8) and Source IP (9) ties by the packed address, as FlowviewQuery does.
+					$sql_order = 'ORDER BY bytes DESC, MIN(' . ($data['statistics'] == 9 ? 'src_addr' : 'dst_addr') . ')';
 				} else {
 					$sql_order = 'ORDER BY ' . $data['sortfield'] .
 						(preg_match('/^(bytes|packets|flows)$/i', $data['sortfield']) ? ' DESC':' ASC');

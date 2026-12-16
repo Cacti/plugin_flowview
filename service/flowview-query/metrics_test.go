@@ -215,7 +215,7 @@ func TestHealthCountsARunPastItsLimit(t *testing.T) {
 	w := httptest.NewRecorder()
 	srv.handleRun(w, httptest.NewRequest("POST", "/run", strings.NewReader(`{"query_ids":[9]}`)))
 
-	if m := health(t, srv).Metrics; w.Code != http.StatusGatewayTimeout || m.Cancelled != 1 {
+	if m := health(t, srv).Metrics; w.Code != http.StatusInternalServerError || m.Cancelled != 1 {
 		t.Fatalf("status %d, metrics %+v", w.Code, m)
 	}
 }

@@ -375,28 +375,15 @@ func (e *Engine) reduce(ctx context.Context, q *queryRow) error {
 		return fmt.Errorf("decode reduce_query: %w", err)
 	}
 
-	// The PHP API already ranks all requested partitions in one bounded
-	// statement. It has neither an intermediate table nor cacheable shards.
-	// Use the same global concurrency limit as ordinary shard workers.
 	var b strings.Builder
 	b.WriteString(stru.SQLQuery)
-	if stru.ScopedRead {
-		if q.MapTable != "" || !strings.HasPrefix(stru.SQLQuery, "SELECT ") {
-			return fmt.Errorf("invalid scoped read")
-		}
-		if err := e.settings.acquireShard(ctx); err != nil {
-			return err
-		}
-		defer e.settings.releaseShard()
-	} else {
-		b.WriteString(" FROM ")
-		b.WriteString(quoteTable(q.MapTable))
-		appendClause(&b, stru.SQLWhere)
-		appendClause(&b, stru.SQLGroupBy)
-		appendClause(&b, stru.SQLHaving)
-		appendClause(&b, stru.SQLOrder)
-		appendClause(&b, stru.SQLLimit)
-	}
+	b.WriteString(" FROM ")
+	b.WriteString(quoteTable(q.MapTable))
+	appendClause(&b, stru.SQLWhere)
+	appendClause(&b, stru.SQLGroupBy)
+	appendClause(&b, stru.SQLHaving)
+	appendClause(&b, stru.SQLOrder)
+	appendClause(&b, stru.SQLLimit)
 
 	data, err := e.queryDB(ctx, e.flow, b.String(), stru.SQLParams)
 	if err != nil {
