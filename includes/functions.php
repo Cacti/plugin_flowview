@@ -2899,6 +2899,35 @@ function flowview_schedule_queue_id(array $options): int {
 }
 
 /**
+ * Count only live registrations of the report children started by run_schedule.php.
+ *
+ * @return int|false Number of children, or false if the registry could not be read.
+ */
+function flowview_schedule_running_children(): int|false {
+	$children = db_fetch_assoc_prepared('SELECT pid
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname LIKE ?
+		AND UNIX_TIMESTAMP(started) + timeout >= UNIX_TIMESTAMP()',
+		['flowsched', 'child_%']);
+
+	if (!is_array($children)) {
+		// Do not launch another child if we cannot establish capacity.
+		return false;
+	}
+
+	$running = 0;
+
+	foreach ($children as $child) {
+		if (flowview_pid_state((int) $child['pid'], 'run_schedule.php') !== 'dead') {
+			$running++;
+		}
+	}
+
+	return $running;
+}
+
+/**
  * flowview_schedule_clear_stale_runs - Remove the FlowView queue entries a
  * scheduler that ended early left running.  The scheduler runs its reports
  * one at a time and removes each entry when its report ends, so once a new
@@ -3494,20 +3523,8 @@ function get_tables_for_query($start, $end = null) {
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
-	$part_type  = read_config_option('flowview_partition');
 	$inc_tables = [];
-
-	if ($end === null) {
-		$end = time();
-	}
-
-	if ($part_type == 0) {
-		$start_part = date('Y', $start) . substr('000' . date('z', $start), -3) . '00';
-		$end_part   = date('Y', $end)   . substr('000' . date('z', $end), -3)   . '00';
-	} else {
-		$start_part = date('Y', $start) . substr('000' . date('z', $start), -3) . date('H', $start);
-		$end_part   = date('Y', $end)   . substr('000' . date('z', $end), -3)   . date('H', $end);
-	}
+	$end        = $end ?? time();
 
 	$tables = flowview_db_fetch_assoc('SELECT TABLE_NAME AS `table`
 		FROM information_schema.TABLES
@@ -3524,15 +3541,11 @@ function get_tables_for_query($start, $end = null) {
 				continue;
 			}
 
-			$parts = explode('_', $t['table']);
-			$partition = trim($parts[3]);
+			// Old daily and hourly tables may coexist. Their upper bound is exclusive,
+			// while the query includes rows exactly at its end.
+			$first = flowview_table_name_to_time($t['table'], 'start_time');
 
-			// Normalize the partition to hour zero
-			if (strlen($partition) == '7') {
-				$partition .= '00';
-			}
-
-			if ($partition >= $start_part && $partition <= $end_part) {
+			if ($first !== false && $first <= $end && flowview_table_name_to_time($t['table'], 'end_time') > $start) {
 				$inc_tables[$t['table']]['table_name'] = $t['table'];
 
 				$details = flowview_partition_bounds($t['table'], isset($cold[$t['table']]));
@@ -7494,7 +7507,7 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 				$start_time = flowview_table_name_to_time($table, 'start_time');
 			}
 
-			if (!empty($details['min_date'])) {
+			if (!empty($details['max_date'])) {
 				$end_time = strtotime($details['max_date']);
 			} else {
 				$end_time = flowview_table_name_to_time($table, 'end_time');
@@ -7508,8 +7521,8 @@ function parallel_database_query_request($tables, $stru_inner, $stru_outer) {
 			// kept bounds may predate a late flow, so they are read again before the shard is cached as the whole partition
 			if ($full_scan && isset($details['fresh']) && !$details['fresh']) {
 				$details    = array_merge($details, flowview_partition_bounds($table, true, true));
-				$start_time = strtotime($details['min_date']) ?: $start_time;
-				$end_time   = strtotime($details['max_date']) ?: $end_time;
+				$start_time = strtotime($details['min_date'] ?? '') ?: $start_time;
+				$end_time   = strtotime($details['max_date'] ?? '') ?: $end_time;
 				$full_scan  = flowview_is_full_scan($start, $end, $start_time, $end_time, $live);
 			}
 
@@ -7821,6 +7834,10 @@ function parallel_database_query_run($requests) {
 
 		foreach($requests as $request_id) {
 			parallel_database_query_cleanup($request_id);
+			flowview_db_execute_prepared('UPDATE parallel_database_query
+				SET status = ?
+				WHERE id = ? AND status = ?',
+				['failed', $request_id, 'scheduled']);
 		}
 
 		flowview_exit($web ? 0 : 1);
@@ -8343,6 +8360,10 @@ function parallel_database_parent_runner($query_id) {
 				cacti_log(sprintf('WARNING: FlowView Query %s did not finish its shards within %d seconds, stopping its shard workers', $query_id, $max_wait), false, 'FLOWVIEW');
 
 				parallel_database_shard_cancel($query_id);
+				flowview_db_execute_prepared('UPDATE parallel_database_query
+					SET status = ?
+					WHERE id = ? AND status = ?',
+					['failed', $query_id, 'scheduled']);
 
 				return $stats;
 			}

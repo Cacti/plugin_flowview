@@ -13,6 +13,22 @@ beforeAll(function () {
 	flowview_test_load(dirname(__DIR__, 2) . '/setup.php');
 });
 
+it('accepts only versions with a collector decoder', function () {
+	foreach ([5, 9, 10] as $version) {
+		expect(flowview_export_version(pack('nn', $version, 7)))->toBe($version);
+	}
+
+	expect(flowview_export_version(pack('nn', 8, 7)))->toBeNull()
+		->and(flowview_export_version("\x00"))->toBeNull();
+});
+
+it('calculates bytes per packet only when both counters are available', function () {
+	expect(flowview_bytes_per_packet('101', '3'))->toBe(33.667)
+		->and(flowview_bytes_per_packet(null, 2))->toBe(0.0)
+		->and(flowview_bytes_per_packet(500, null))->toBe(0.0)
+		->and(flowview_bytes_per_packet(500, 0))->toBe(0.0);
+});
+
 describe('the records of a NetFlow v5 packet', function () {
 	it('reads no more than the header counts, a v5 export holds, or the packet carries', function ($length, $count, $records) {
 		expect(flowview_v5_record_count($length, $count))->toBe($records);

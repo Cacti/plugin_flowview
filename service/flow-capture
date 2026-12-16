@@ -91,9 +91,7 @@ if (isset($options['foreground']) || isset($options['systemd'])) {
 		case 'stop':
 			exit(stop());
 		case 'restart':
-			stop();
-
-			exit(start());
+			exit(stop() == 0 ? start() : 1);
 		case 'reload':
 			exit(reload());
 		case 'status':
@@ -149,7 +147,9 @@ function get_cacti_base() {
  * @return void
  */
 function run_service() {
-	global $config, $cacti_base, $reload;
+	global $config, $cacti_base, $reload, $flowview_stopping;
+
+	$flowview_stopping = false;
 
 	if (!register_process_start('flowview', 'master', $config['poller_id'], 315360000)) {
 		print 'NOTE: Flow Collection is already running' . PHP_EOL;
@@ -174,9 +174,13 @@ function run_service() {
 
 	$next = time() + 300;
 
-	while (true) {
-		// a SIGHUP ends the sleep early, so a changed listener is acted on at once
-		sleep(max(1, $next - time()));
+	while (!$flowview_stopping) {
+		// Bound the wait even if a signal arrived just before sleep().
+		if (!$reload && time() < $next) {
+			sleep(1);
+
+			continue;
+		}
 
 		flowview_db_check_reconnect(true);
 
@@ -188,7 +192,7 @@ function run_service() {
 			cacti_log(sprintf('NOTE: Flow capture reloaded its listeners, collectors stopped: %d, reloaded: %d, launched: %d', $result['stopped'], $result['reloaded'], $result['launched']), false, 'FLOWVIEW');
 		}
 
-		if (time() >= $next) {
+		if (!$flowview_stopping && time() >= $next) {
 			heartbeat_process('flowview', 'master', $config['poller_id']);
 
 			check_processes();
@@ -196,6 +200,14 @@ function run_service() {
 			$next = time() + 300;
 		}
 	}
+
+	flowview_db_check_reconnect(true);
+	cacti_log('NOTE: Flow capture is stopping, as it was asked to', false, 'FLOWVIEW');
+
+	$stopped = flowview_capture_stop_collectors();
+	unregister_process('flowview', 'master', $config['poller_id'], getmypid());
+
+	exit($stopped ? 0 : 1);
 }
 
 function check_processes() {
@@ -278,33 +290,22 @@ function stop() {
 	$master = flowview_capture_master_pid();
 
 	if ($master > 0 && $master != getmypid()) {
-		posix_kill($master, SIGTERM);
+		if (!flowview_signal_process($master, 'SIGTERM')) {
+			return 1;
+		}
 
-		for ($i = 0; $i < 100 && posix_kill($master, 0); $i++) {
+		for ($i = 0; $i < 100 && flowview_capture_process_state($master, 'flow-capture') != 'gone'; $i++) {
 			usleep(100000);
 		}
-	}
 
-	/* only the collectors this service registered, not every flow_collector.php on the host */
-	$children = db_fetch_assoc_prepared('SELECT *
-		FROM processes
-		WHERE tasktype = "flowview"
-		AND taskname LIKE "child_%"
-		AND taskid = ?
-		AND pid != ?',
-		[$config['poller_id'], getmypid()]);
-
-	foreach ($children as $p) {
-		if ($p['pid'] > 0) {
-			posix_kill((int) $p['pid'], SIGTERM);
+		if (flowview_capture_process_state($master, 'flow-capture') != 'gone') {
+			return 1;
 		}
 
-		unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
+		unregister_process('flowview', 'master', $config['poller_id'], $master);
 	}
 
-	unregister_process('flowview', 'master', $config['poller_id']);
-
-	return 0;
+	return flowview_capture_stop_collectors() ? 0 : 1;
 }
 
 /**
@@ -351,62 +352,16 @@ function status() {
 }
 
 /**
- * sig_handler - provides a generic means to catch exceptions to the Cacti log.
+ * Defer logging and database work until the interrupted operation returns.
  *
- * @param  (int) $signo - the signal that was thrown by the interface.
+ * @param int $signo The received signal
  *
- * @return (void)
+ * @return void
  */
 function sig_handler($signo) {
-	global $config;
-
-	switch ($signo) {
-		case SIGHUP:
-			cacti_log('NOTE: Flow capture received request to reload!', false, 'FLOWVIEW');
-
-			// run_service() reloads the listeners once the handler returns
-			$GLOBALS['reload'] = true;
-
-			break;
-		case SIGTERM:
-		case SIGINT:
-			cacti_log('NOTE: Flow capture is stopping, as it was asked to', false, 'FLOWVIEW');
-
-			flowview_kill_running_processes();
-			unregister_process('flowview', 'master', $config['poller_id'], getmypid());
-
-			// a requested stop is a clean one, which systemd expects
-			exit(0);
-		default:
-			/* ignore all other signals */
-	}
-}
-
-/**
- * flowview_kill_running_processes - this function is part of an interrupt
- *   handler to kill children processes when the parent is killed
- *
- * @return (void)
- */
-function flowview_kill_running_processes() {
-	global $config;
-
-	$processes = db_fetch_assoc_prepared('SELECT *
-		FROM processes
-		WHERE tasktype = "flowview"
-		AND taskname LIKE "child_%"
-		AND taskid = ?
-		AND pid != ?',
-		array($config['poller_id'], getmypid()));
-
-	if (cacti_sizeof($processes)) {
-		foreach($processes as $p) {
-			cacti_log(sprintf('WARNING: Stopping FlowView Child: %s PID: %d as the service is stopping.', ucfirst($p['taskname']), $p['pid']), false, 'FLOWVIEW');
-
-			// a collector unregisters itself and exits on SIGTERM
-			posix_kill($p['pid'], SIGTERM);
-
-			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
-		}
+	if ($signo == SIGHUP) {
+		$GLOBALS['reload'] = true;
+	} elseif ($signo == SIGTERM || $signo == SIGINT) {
+		$GLOBALS['flowview_stopping'] = true;
 	}
 }

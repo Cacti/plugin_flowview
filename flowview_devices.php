@@ -470,7 +470,7 @@ function save_device(): void {
 
 	$id = flowview_sql_save($save, 'plugin_flowview_devices', 'id', true);
 
-	if (is_error_message()) {
+	if (!$id || is_error_message()) {
 		raise_message(2);
 
 		header('Location: flowview_devices.php?header=false&action=edit&id=' . (empty($id) ? get_request_var('id') : $id));

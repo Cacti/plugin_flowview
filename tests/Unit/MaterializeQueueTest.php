@@ -704,6 +704,19 @@ describe('what the review of the queue found', function () {
 		expect(plugin_test_db_calls('db_execute_prepared', 'SET pid = ?')[0]['params'])->toBe(array(77, 4, 'abc'));
 	});
 
+	it('keeps the earlier queue for retry when the enabled Filters cannot be read', function () {
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', [
+			['name' => 'flowview_rematerialize_queue_9', 'value' => 'tok9'],
+		]);
+		plugin_test_queue_db_result('db_fetch_assoc_prepared', false);
+
+		expect(flowview_materialize_request([3, 5]))->toBe([3 => 'conflict', 5 => 'conflict'])
+			->and(flowview_mq_migrate_settings_queue())->toBe([])
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'))->toBeEmpty()
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_materialize_queue'))->toBeEmpty();
+	});
+
 	it('removes an entry of the earlier queue only once the queue has it', function () {
 		plugin_test_queue_db_result('db_fetch_assoc_prepared', array(
 			array('name' => 'flowview_rematerialize_queue_9', 'value' => 'tok9'),

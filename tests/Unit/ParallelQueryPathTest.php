@@ -566,6 +566,17 @@ describe('a parallel query request', function () {
 			->and($GLOBALS['flowview_requests_made'])->toHaveKey(0);
 	});
 
+	it('uses the end of the partition when only its minimum is known', function () use ($stru, $tables) {
+		[$inner, $outer]       = $stru();
+		$inner['sql_end_time'] = strtotime('2024-01-02 12:00:00');
+		unset($tables['plugin_flowview_raw_2024001']['max_date']);
+
+		parallel_database_query_request($tables, $inner, $outer);
+
+		$shards = plugin_test_db_calls('db_execute_prepared', 'INSERT INTO parallel_database_query_shard');
+		expect($shards[0]['params'][2])->toBe('0');
+	});
+
 	it('marks the shard of the live partition so its scan is shared', function () use ($stru, $tables) {
 		list($inner, $outer) = $stru();
 
@@ -684,6 +695,7 @@ describe('a parallel query that does not finish in time', function () {
 		$printed = ob_get_clean();
 
 		expect($status)->toBe(1)
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query')[0]['params'])->toBe(['failed', 5, 'scheduled'])
 			->and($printed)->toContain('did not finish within the Maximum Run Time')
 			->and($printed)->not->toContain('<script')
 			->and($GLOBALS['flowview_error_reported'])->toBeTrue()

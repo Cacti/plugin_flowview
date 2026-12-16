@@ -40,6 +40,35 @@ if (!defined('FLOWVIEW_TEMPLATE_RECORD_STATE')) {
 }
 
 /**
+ * Read only the NetFlow and IPFIX versions the collector can decode.
+ *
+ * @param string $packet The message received from the exporter
+ *
+ * @return int|null
+ */
+function flowview_export_version(string $packet): ?int {
+	if (strlen($packet) < 2) {
+		return null;
+	}
+
+	$version = unpack('n', $packet)[1];
+
+	return in_array($version, [5, 9, 10], true) ? $version : null;
+}
+
+/**
+ * Templates can omit either counter independently.
+ *
+ * @param mixed $octets  The exported octet count
+ * @param mixed $packets The exported packet count
+ *
+ * @return float
+ */
+function flowview_bytes_per_packet(mixed $octets, mixed $packets): float {
+	return is_numeric($octets) && is_numeric($packets) && $packets > 0 ? round($octets / $packets, 3) : 0.0;
+}
+
+/**
  * The key a field is stored under in a decoded record.
  *
  * @param int $id  The information element id

@@ -1846,6 +1846,21 @@ describe('materializing only the partitions of a batch', function () {
 		return get_tables_for_query(strtotime('2024-01-01 00:00:00'), strtotime('2024-01-10 00:00:00'));
 	};
 
+	it('reads overlapping daily and hourly tables across a partition setting change', function ($mode) {
+		$GLOBALS['__test_config']['flowview_partition'] = $mode;
+
+		foreach (range(1, 3) as $unused) {
+			plugin_test_queue_db_result('db_fetch_assoc', []);
+		}
+
+		$names = ['2024000', '2024001', '202400108', '202400109', '202400110', '202400111', '2024002', 'old'];
+		plugin_test_queue_db_result('db_fetch_assoc', array_map(fn ($suffix) => ['table' => 'plugin_flowview_raw_' . $suffix], $names));
+
+		$tables = get_tables_for_query(strtotime('2024-01-02 09:00:00'), strtotime('2024-01-02 10:00:00'));
+
+		expect(array_keys($tables))->toBe(['plugin_flowview_raw_2024001', 'plugin_flowview_raw_202400109', 'plugin_flowview_raw_202400110']);
+	})->with([0, 1]);
+
 	it('scans every partition in the range for a report', function () use ($tables) {
 		expect(array_keys($tables()))->toBe(array('plugin_flowview_raw_2024001', 'plugin_flowview_raw_2024002', 'plugin_flowview_raw_2024003'));
 	});
@@ -2830,7 +2845,7 @@ describe('the parallel runner', function () {
 			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'parallel_database_query_shard_cache')[0]['params'])->toBe(array('abc', 0, 0, 0, 0))
 			->and(implode("\n", $GLOBALS['__test_cacti_log'] ?? array()))->toContain('did not finish its shards within 1 seconds')
 			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'FROM processes')[0]['params'])->toBe(array('flowview', 'db_shard_9'))
-			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query'))->toBeEmpty();
+			->and(plugin_test_db_calls('db_execute_prepared', 'UPDATE parallel_database_query')[0]['params'])->toBe(['failed', 9, 'scheduled']);
 	});
 
 	it('has no signature for a partition it can not read', function () {
