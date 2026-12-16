@@ -353,9 +353,13 @@ func (s *Settings) UseMaxScale() bool {
 
 // refresh re-reads the relevant options from the Cacti settings table.
 func (s *Settings) refresh(cacti *sql.DB) {
+	s.refreshContext(context.Background(), cacti)
+}
+
+func (s *Settings) refreshContext(ctx context.Context, cacti *sql.DB) {
 	get := func(name string, def int) int {
 		var v sql.NullString
-		err := cacti.QueryRow("SELECT value FROM settings WHERE name = ?", name).Scan(&v)
+		err := cacti.QueryRowContext(ctx, "SELECT value FROM settings WHERE name = ?", name).Scan(&v)
 		if err != nil || !v.Valid || v.String == "" {
 			return def
 		}
@@ -371,8 +375,11 @@ func (s *Settings) refresh(cacti *sql.DB) {
 	ttl := get("flowview_parallel_time_to_live", 21600)
 
 	var ms sql.NullString
-	_ = cacti.QueryRow("SELECT value FROM settings WHERE name = ?", "flowview_use_maxscale").Scan(&ms)
+	_ = cacti.QueryRowContext(ctx, "SELECT value FROM settings WHERE name = ?", "flowview_use_maxscale").Scan(&ms)
 
+	if ctx.Err() != nil {
+		return
+	}
 	s.mu.Lock()
 	s.threads = threads
 	s.wakeShardsLocked()

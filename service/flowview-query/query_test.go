@@ -136,7 +136,7 @@ func TestMapShardCacheHit(t *testing.T) {
 	q := &queryRow{ID: 3, MD5SumTables: "sig", MapTable: "map_3", MapRangeParams: []byte(testRange)}
 	s := shardRow{ShardID: 1, FullScan: true, MapTable: "plugin_flowview_raw_2024001", MapPartition: "p0", MapQuery: "SELECT 1"}
 
-	expectSignature(mock, "2024-01-02 23:00:00.000000", 10)
+	expectSignature(mock, "2024-01-02 23:00:00.875600", 10)
 	expectSequenceKept(mock)
 
 	cached := `[{"x":7}]`
@@ -216,8 +216,10 @@ func TestMapShardRebuildsMalformedCache(t *testing.T) {
 }
 
 func TestMapShardRebuildsAStaleCachedShard(t *testing.T) {
-	type cachedSignature struct{ seq, count int64 }
+	type cachedSignature struct{ seq, count any }
 	for name, c := range map[string]cachedSignature{
+		"unknown maximum":                        {nil, 5},
+		"unknown count":                          {10, nil},
 		"flows added since":                      {8, 5},
 		"cached before max_sequence was kept":    {0, 0},
 		"a flow committed out of sequence order": {10, 4},
@@ -414,10 +416,12 @@ func TestMapShardCachesAnEmptyPartitionWithItsTimeWindow(t *testing.T) {
 
 func TestMapShardServesAnEmptyPartitionFromTheCacheWhileItStaysEmpty(t *testing.T) {
 	for name, c := range map[string]struct {
-		seq, count int64
+		seq, count any
 		hit        bool
 	}{
 		"still empty":              {0, 0, true},
+		"unknown maximum":          {nil, 0, false},
+		"unknown count":            {0, nil, false},
 		"cached when it had flows": {9, 4, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -461,6 +465,14 @@ func TestPartitionWindow(t *testing.T) {
 
 	if _, _, ok := partitionWindow("plugin_flowview_raw_20240"); ok {
 		t.Fatalf("expected no window for a name that is neither a day nor an hour")
+	}
+}
+
+func TestPartitionWithinRangePreservesMicroseconds(t *testing.T) {
+	sig := partitionSignature{minDate: "2024-01-02 00:00:00.000001", maxDate: "2024-01-02 23:00:00.123456"}
+	if !sig.within([]byte(`["2024-01-02 00:00:00","2024-01-02 23:00:00.123457"]`)) ||
+		sig.within([]byte(`["2024-01-02 00:00:00","2024-01-02 23:00:00.123455"]`)) {
+		t.Fatal("partition boundary lost microsecond precision")
 	}
 }
 

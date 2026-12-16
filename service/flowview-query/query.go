@@ -442,7 +442,7 @@ func (e *Engine) fetchShards(ctx context.Context, id int64) ([]shardRow, error) 
 func (e *Engine) cacheGet(ctx context.Context, md5sum string, s shardRow, sig partitionSignature) ([]*OrderedRow, bool, error) {
 	var blob []byte
 	var minDate, maxDate string
-	var seq, count int64
+	var seq, count sql.NullInt64
 
 	kept := e.keepsSignature(ctx)
 
@@ -467,9 +467,10 @@ func (e *Engine) cacheGet(ctx context.Context, md5sum string, s shardRow, sig pa
 	}
 
 	// an empty partition's cached result is current while the partition and what the cache kept are both empty
-	stale := !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (seq == 0 || seq != sig.maxSequence || count != sig.rowCount))
+	matches := seq.Valid && count.Valid && seq.Int64 == sig.maxSequence && count.Int64 == sig.rowCount
+	stale := !sameTime(minDate, sig.minDate) || !sameTime(maxDate, sig.maxDate) || (kept && (!matches || seq.Int64 == 0))
 	if sig.empty {
-		stale = !kept || seq != 0 || count != 0
+		stale = !kept || !matches
 	}
 
 	if stale {

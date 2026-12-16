@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -119,16 +120,6 @@ func runService(cfg *Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// Live-refresh Cacti settings in the background, and at once on SIGHUP.
-	hup := make(chan os.Signal, 1)
-	signal.Notify(hup, syscall.SIGHUP)
-	defer signal.Stop(hup)
-
-	go refreshSettings(ctx, settings, cacti, cfg.SettingsRefresh.D(), hup)
-
-	// Scheduler goroutine for cache/partition maintenance.
-	go sched.Run(ctx)
-
 	if !isLoopbackHost(cfg.ListenHost) {
 		return fmt.Errorf("listen_host %q is not a loopback address: the query service is unauthenticated by default and must bind to loopback (use a reverse proxy or set auth_token for remote access)", cfg.ListenHost)
 	}
@@ -144,20 +135,55 @@ func runService(cfg *Config) error {
 		logf("warning: could not write port file: %v", err)
 	}
 
-	httpSrv := &http.Server{Handler: srv.routes()}
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
 
-	go func() {
-		<-ctx.Done()
-		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	var background sync.WaitGroup
+	background.Go(func() { refreshSettings(ctx, settings, cacti, cfg.SettingsRefresh.D(), hup) })
+	background.Go(func() { sched.Run(ctx) })
+
+	err = serveHTTP(ctx, ln, srv.routes(), 5*time.Second)
+	stop()
+	background.Wait()
+	if err == nil {
+		logf("stopped")
+	}
+	return err
+}
+
+// serveHTTP drains active requests before runService closes the database pools.
+func serveHTTP(ctx context.Context, ln net.Listener, handler http.Handler, grace time.Duration) error {
+	// Let reports finish during the grace period. Cancel remaining queries on exit.
+	requests, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelRequests()
+
+	srv := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return requests },
+	}
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(ln) }()
+	select {
+	case err := <-done:
+		_ = srv.Close()
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), grace)
 		defer cancel()
-		_ = httpSrv.Shutdown(shutCtx)
-	}()
-
-	if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		err := srv.Shutdown(shutdown)
+		if err != nil {
+			cancelRequests()
+			_ = srv.Close()
+		}
+		if serveErr := <-done; serveErr != http.ErrServerClosed {
+			return serveErr
+		}
 		return err
 	}
-	logf("stopped")
-	return nil
 }
 
 // refreshSettings re-reads the live Cacti settings every interval, and at once
@@ -172,9 +198,9 @@ func refreshSettings(ctx context.Context, settings *Settings, cacti *sql.DB, eve
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			settings.refresh(cacti)
+			settings.refreshContext(ctx, cacti)
 		case <-hup:
-			settings.refresh(cacti)
+			settings.refreshContext(ctx, cacti)
 			logf("reloaded the Cacti settings (threads=%d)", settings.Threads())
 		}
 	}
