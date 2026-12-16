@@ -517,8 +517,9 @@ describe('the top talkers command', function () {
 				[$exporter, 'e2e', 'v9', $exporter === '192.0.2.52' ? $this->device : 0]);
 		}
 
-		/* 1 January 2001, 10:30 to 11:30. FlowView names partitions and stores times by PHP's clock, not the database's. */
-		$this->since = strtotime('2001-01-01 10:30:00');
+		/* 1 January 2001, 10:30 to 11:30. FlowView names partitions and stores times in PHP's time zone. Ask a new
+		   process for it, as the command is one: this one and the database can each have another. */
+		$this->since = (int) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg("echo strtotime('2001-01-01 10:30:00');"));
 		$this->flows = [
 			['10', '10:29:59.999999', '192.0.2.60', 9000, '192.0.2.52'],
 			['10', '10:30:00.000000', '192.0.2.61', 8, '192.0.2.52'],
