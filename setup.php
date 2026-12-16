@@ -1186,16 +1186,26 @@ function flowview_query_service_valid_url(string $url): bool {
  *              on any error so the caller can fall back to the legacy runner.
  */
 function flowview_query_service_run($request_ids): bool {
+	$timeout = (int) read_config_option('flowview_parallel_runlimit');
+
+	return flowview_query_service_dispatch($request_ids, ($timeout > 0 ? $timeout : 300) * 1000);
+}
+
+/**
+ * Send only the IDs of plans held in FlowView. The API supplies its remaining
+ * budget, while existing reports keep the configured service timeout.
+ *
+ * @param array $request_ids Parallel query IDs.
+ * @param int $timeout_ms Remaining request budget in milliseconds.
+ * @param bool $report_timeout Distinguish a deadline from other errors for API callers.
+ * @return bool Whether the service completed the request.
+ * @throws RuntimeException On a deadline when requested by the caller.
+ */
+function flowview_query_service_dispatch(array $request_ids, int $timeout_ms, bool $report_timeout = false): bool {
 	$base = flowview_query_service_endpoint();
 
 	if ($base == '' || !function_exists('curl_init')) {
 		return false;
-	}
-
-	$timeout = (int) read_config_option('flowview_parallel_runlimit');
-
-	if ($timeout <= 0) {
-		$timeout = 300;
 	}
 
 	$payload = (string) json_encode(['query_ids' => array_map('intval', $request_ids)]);
@@ -1216,7 +1226,7 @@ function flowview_query_service_run($request_ids): bool {
 		CURLOPT_HTTPHEADER     => $headers,
 		CURLOPT_RETURNTRANSFER => true,
 		CURLOPT_CONNECTTIMEOUT => 2,
-		CURLOPT_TIMEOUT        => $timeout,
+		CURLOPT_TIMEOUT_MS     => $timeout_ms,
 		CURLOPT_FOLLOWLOCATION => false,
 		CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
 	));
@@ -1224,6 +1234,10 @@ function flowview_query_service_run($request_ids): bool {
 	$response = curl_exec($ch);
 	$code     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$err      = curl_error($ch);
+
+	if ($report_timeout && ($code === 504 || curl_errno($ch) === CURLE_OPERATION_TIMEDOUT)) {
+		throw new RuntimeException('TIMEOUT');
+	}
 
 	if ($response === false || $code != 200) {
 		cacti_log(sprintf('WARNING: FlowView Query Service call failed (code:%d err:%s)', $code, $err), false, 'FLOWVIEW');

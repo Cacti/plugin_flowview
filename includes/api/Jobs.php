@@ -66,6 +66,10 @@ final class FlowJobApi {
 		$query    = json_decode($job['request'], true);
 		$original = json_decode($job['caller'], true);
 
+		if (!is_array($query) || !is_array($original) || ($original['user_id'] ?? null) !== $user) {
+			throw new RuntimeException('UNAVAILABLE');
+		}
+
 		if (isset($original['poller_id']) && ($context['poller_id'] ?? $original['poller_id']) !== $original['poller_id']) {
 			throw new RuntimeException('NOT_FOUND');
 		}
@@ -102,7 +106,12 @@ final class FlowJobApi {
 			throw new RuntimeException('NOT_READY');
 		}
 
-		$page              = json_decode($job['result'], true);
+		$page = json_decode((string) $job['result'], true);
+
+		if (!is_array($page['rows'] ?? null) || !array_key_exists('cursor', $page)) {
+			throw new RuntimeException('UNAVAILABLE');
+		}
+
 		$page['truncated'] = $page['cursor'] !== null;
 		$page['cursor']    = $offset + $limit < count($page['rows']) ? $offset + $limit : null;
 		$page['rows']      = array_slice($page['rows'], $offset, $limit);
@@ -124,10 +133,12 @@ final class FlowJobApi {
 	 */
 	public static function work(): bool {
 		$now = time();
-		flowview_api_statement('DELETE FROM plugin_flowview_api_jobs WHERE expires <= ?', [$now]);
-		$ready = "(status = 'queued' OR (status = 'running' AND lease <= ?))";
+		flowview_api_statement('DELETE FROM plugin_flowview_api_jobs WHERE id IN (
+			SELECT id FROM (SELECT id FROM plugin_flowview_api_jobs WHERE expires <= ? ORDER BY expires, id LIMIT 100) AS expired
+		)', [$now]);
+		$ready = "expires > ? AND (status = 'queued' OR (status = 'running' AND lease <= ?))";
 		$job   = flowview_api_statement("SELECT * FROM plugin_flowview_api_jobs WHERE $ready ORDER BY created, id LIMIT 1",
-			[$now])->fetch(PDO::FETCH_ASSOC);
+			[$now, $now])->fetch(PDO::FETCH_ASSOC);
 
 		if (!$job) {
 			return false;
@@ -135,7 +146,7 @@ final class FlowJobApi {
 
 		$attempt = (int) $job['attempts'] + 1;
 		$claim   = flowview_api_statement("UPDATE plugin_flowview_api_jobs SET status = 'running', attempts = ?, lease = ?
-			WHERE id = ? AND attempts = ? AND $ready", [$attempt, $now + 90, $job['id'], $attempt - 1, $now]);
+			WHERE id = ? AND attempts = ? AND $ready", [$attempt, $now + 90, $job['id'], $attempt - 1, $now, $now]);
 
 		if (!$claim->rowCount()) {
 			return false;
@@ -151,6 +162,11 @@ final class FlowJobApi {
 
 			$context = json_decode($job['caller'], true);
 			$query   = json_decode($job['request'], true);
+
+			if (($context['user_id'] ?? null) !== (int) $job['owner_id'] || !is_array($query)) {
+				throw new RuntimeException('UNAVAILABLE');
+			}
+
 			$result  = json_encode(self::execute($context, $query, 0, true), JSON_THROW_ON_ERROR);
 			$status  = 'complete';
 		} catch (Throwable $failure) {

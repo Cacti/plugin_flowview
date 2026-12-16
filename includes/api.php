@@ -34,9 +34,10 @@ require_once __DIR__ . '/api/Collector.php';
 /** @return array<string, mixed> */
 function flowview_api_capabilities(): array {
 	return [
-		'version'    => 1,
-		'operations' => ['query.plan', 'aggregation.topTalkers', 'jobs.submit', 'jobs.status', 'jobs.results', 'jobs.cancel', 'collector.health',
-			'query.run', 'aggregation.timeSeries', 'interface.resolve', 'filters.get', 'filters.create', 'filters.update',
+		'version'            => 1,
+		'service_plan_bytes' => 65535,
+		'operations'         => ['query.plan', 'aggregation.topTalkers', 'jobs.submit', 'jobs.status', 'jobs.results', 'jobs.cancel', 'collector.health',
+			'query.run', 'aggregation.timeSeries', 'interface.resolve', 'filters.get', 'filters.validate', 'filters.observe',
 			'conversations.group', 'applications.resolve', 'geo.lookup', 'storage.get', 'baseline.compare', 'metrics.sample'],
 		'sync'       => ['partitions' => 3, 'seconds' => 3600, 'rows' => 100, 'timeout' => 5],
 		'job'        => ['partitions' => 25, 'seconds' => 86400, 'rows' => 1000, 'timeout' => 60]

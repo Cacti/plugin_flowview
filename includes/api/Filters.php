@@ -22,19 +22,6 @@
  +-------------------------------------------------------------------------+
 */
 
-/** @param array<string,mixed> $context */
-function flowview_api_admin(array $context): int {
-	$user = flowview_api_user($context);
-	$id   = (int) db_fetch_cell_prepared('SELECT id FROM plugin_realms WHERE plugin = ?
-		AND FIND_IN_SET(?, file) > 0', ['flowview', 'flowview_filters.php']);
-
-	if (!$id || !(int) read_config_option('auth_method') || !is_realm_allowed($id + 100, $user)) {
-		throw new RuntimeException('FORBIDDEN');
-	}
-
-	return $user;
-}
-
 final class FlowFilterApi {
 	private const FIELDS = [
 		'source_ip'        => ['sourceip', 'src_addr', 0], 'destination_ip' => ['destip', 'dst_addr', 0],
@@ -62,8 +49,12 @@ final class FlowFilterApi {
 
 			foreach ($values as $value) {
 				if ($max ? (!is_int($value) || $value < 0 || $value > $max)
-					: (!is_string($value) || !flowview_geo_cidr_range($value))) {
+					: !is_string($value)) {
 					throw new InvalidArgumentException('INVALID_ARGUMENT');
+				}
+
+				if (!$max) {
+					self::range($value);
 				}
 			}
 
@@ -71,6 +62,11 @@ final class FlowFilterApi {
 		}
 
 		return $result;
+	}
+
+	/** @return list<string> */
+	private static function range(string $value): array {
+		return flowview_geo_cidr_range($value) ?? throw new InvalidArgumentException('INVALID_ARGUMENT');
 	}
 
 	/**
@@ -90,7 +86,7 @@ final class FlowFilterApi {
 					$terms[]  = "$column = ?";
 					$params[] = $value;
 				} else {
-					[$lo, $hi] = flowview_geo_cidr_range((string) $value);
+					[$lo, $hi] = self::range((string) $value);
 					$terms[]   = "(LENGTH($column) = " . strlen($lo) . " AND HEX($column) BETWEEN ? AND ?)";
 					array_push($params, strtoupper(bin2hex($lo)), strtoupper(bin2hex($hi)));
 				}
@@ -149,88 +145,20 @@ final class FlowFilterApi {
 	}
 
 	/**
-	 * @param array<string,mixed> $context
-	 * @param array<string,mixed> $selector
-	 * @param array<string,mixed> $filters
+	 * Compare a previous authorized read to the current saved filter. The
+	 * observer persists the returned revision between polling intervals.
+	 *
+	 * @param  array<string,mixed> $context
+	 * @param  array<string,mixed> $selector
+	 * @return string              Current revision for the next observation.
 	 */
-	public static function create(array $context, array $selector, string $name, array $filters): int {
-		return self::save($context, $selector, $name, $filters, 0, '');
-	}
+	public static function observe(array $context, array $selector, int $id, ?string $previous): string {
+		$current = self::get($context, $selector, $id)['revision'];
 
-	/**
-	 * @param array<string,mixed> $context
-	 * @param array<string,mixed> $selector
-	 * @param array<string,mixed> $filters
-	 */
-	public static function update(array $context, array $selector, int $id, string $revision, string $name, array $filters): int {
-		if ($id < 1) {
-			throw new InvalidArgumentException('INVALID_ARGUMENT');
+		if ($previous !== null && $previous !== $current) {
+			flowview_api_event('flowview_filter_changed', $id, $context['user_id'], $previous . ':' . $current);
 		}
 
-		return self::save($context, $selector, $name, $filters, $id, $revision);
-	}
-
-	/**
-	 * @param array<string,mixed> $context
-	 * @param array<string,mixed> $selector
-	 * @param array<string,mixed> $filters
-	 */
-	private static function save(array $context, array $selector, string $name, array $filters, int $id, string $revision): int {
-		global $flowview_cnn;
-
-		$user    = flowview_api_admin($context);
-		$stream  = flowview_api_stream($context, $selector);
-		$filters = self::validate($filters);
-
-		if (trim($name) === '' || strlen($name) > 255 || in_array(0, $filters['protocol'] ?? [], true)) {
-			throw new InvalidArgumentException('INVALID_ARGUMENT');
-		}
-
-		$fields = ['name' => trim($name), 'device_id' => $stream['listener_id'], 'ex_addr' => $stream['exporter']];
-
-		foreach (self::FIELDS as $key => [$column, , $max]) {
-			$fields[$column] = implode(',', $filters[$key] ?? []);
-
-			if (strlen($fields[$column]) > ($max === 4294967295 ? 64 : 255)) {
-				throw new InvalidArgumentException('INVALID_ARGUMENT');
-			}
-		}
-
-		if ($id) {
-			// Compare the original row under a write lock so a concurrent edit wins.
-			if ($flowview_cnn->inTransaction()) {
-				throw new RuntimeException('UNAVAILABLE');
-			}
-
-			$flowview_cnn->beginTransaction();
-
-			try {
-				flowview_api_statement('UPDATE plugin_flowview_queries SET id = id WHERE id = ?', [$id]);
-				$old = self::get($context, $selector, $id);
-
-				if ($old['revision'] !== $revision) {
-					throw new RuntimeException('STALE_FILTER');
-				}
-
-				$set = implode(' = ?, ', array_keys($fields)) . ' = ?';
-				flowview_api_statement("UPDATE plugin_flowview_queries SET $set WHERE id = ?", [...array_values($fields), $id]);
-				$flowview_cnn->commit();
-			} catch (Throwable $error) {
-				$flowview_cnn->rollBack();
-
-				throw $error;
-			}
-		} else {
-			$fields += ['template_id' => -1, 'startdate' => '', 'enddate' => '', 'tosfields' => '', 'tcpflags' => '',
-				'statistics'             => 1, 'printed' => 0, 'includeif' => 0, 'cutofflines' => '10', 'cutoffoctets' => '0', 'resolve' => ''];
-			$columns = implode(',', array_keys($fields));
-			$bind    = implode(',', array_fill(0, count($fields), '?'));
-			flowview_api_statement("INSERT INTO plugin_flowview_queries ($columns) VALUES ($bind)", array_values($fields));
-			$id = (int) $flowview_cnn->lastInsertId();
-		}
-
-		flowview_api_event('flowview_filter_changed', $id, $user, serialize($fields) . $revision);
-
-		return $id;
+		return $current;
 	}
 }

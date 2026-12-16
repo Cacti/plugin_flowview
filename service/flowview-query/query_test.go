@@ -508,3 +508,47 @@ func TestReadPoolHonoursLiveSetting(t *testing.T) {
 		t.Fatalf("no maxscale pool -> must fall back to flow")
 	}
 }
+
+// The API sends a complete, bounded query and no shards. No cache or
+// intermediate table is involved and a failed scan must not publish rows.
+func TestScopedRead(t *testing.T) {
+	for _, tc := range []struct {
+		name, table, statement string
+		cancel, scanError      bool
+	}{
+		{"success", "", "SELECT HEX(addr) FROM flows WHERE device_id = ? LIMIT 2", false, false},
+		{"wrong table", "map_5", "SELECT 1", false, false},
+		{"missing statement", "", "", false, false},
+		{"cancel before scan", "", "SELECT 1", true, false},
+		{"unavailable", "", "SELECT HEX(addr) FROM flows WHERE device_id = ? LIMIT 2", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, mock, cleanup := newMock(t)
+			defer cleanup()
+			eng := NewEngine(db, nil, nil, defaultSettings())
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.cancel {
+				cancel()
+			}
+			q := &queryRow{ID: 13, MapTable: tc.table, ReduceQuery: []byte(`{"scoped_read":true,"sql_query":"` + tc.statement + `","sql_params":[42]}`)}
+			if tc.name == "success" || tc.scanError {
+				query := mock.ExpectQuery("SELECT HEX").WithArgs(int64(42))
+				if tc.scanError {
+					query.WillReturnError(context.DeadlineExceeded)
+				} else {
+					query.WillReturnRows(sqlmock.NewRows([]string{"packed_item"}).AddRow("C0000201"))
+					mock.ExpectExec("UPDATE parallel_database_query SET results").WithArgs([]byte(`[{"packed_item":"C0000201"}]`), int64(13)).WillReturnResult(sqlmock.NewResult(0, 1))
+					mock.ExpectExec("DELETE FROM parallel_database_query_shard").WithArgs(int64(13)).WillReturnResult(sqlmock.NewResult(0, 0))
+				}
+			}
+			err := eng.reduce(ctx, q)
+			if (err == nil) != (tc.name == "success") || eng.settings.activeShards != 0 {
+				t.Fatalf("reduce error %v, workers held %d", err, eng.settings.activeShards)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

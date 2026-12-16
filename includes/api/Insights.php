@@ -112,7 +112,7 @@ final class FlowStorageApi {
 			FROM parallel_database_query WHERE user_id = ? ORDER BY id DESC LIMIT 20', [$user])->fetchAll(PDO::FETCH_ASSOC);
 
 		foreach ($jobs as &$job) {
-			$job['fresh'] = strtotime($job['created']) + (int) $job['time_to_live'] > time();
+			$job['fresh'] = (int) $job['time_to_live'] > time();
 		}
 		unset($job);
 
