@@ -532,7 +532,7 @@ describe('the top talkers command', function () {
 
 		foreach (['10', '11'] as $hour) {
 			flowview_e2e_exec("CREATE TABLE plugin_flowview_raw_2001000$hour (
-				listener_id INT UNSIGNED, ex_addr VARCHAR(46), engine_id INT UNSIGNED DEFAULT 0, sampling_interval INT UNSIGNED DEFAULT 0,
+				listener_id INT UNSIGNED, ex_addr VARCHAR(46), engine_type INT UNSIGNED DEFAULT 0, engine_id INT UNSIGNED DEFAULT 0, sampling_interval INT UNSIGNED DEFAULT 0,
 				src_addr VARBINARY(16), dst_addr VARBINARY(16), src_if INT UNSIGNED, dst_if INT UNSIGNED,
 				end_time TIMESTAMP(6) NOT NULL DEFAULT '2001-01-01 00:00:00', flows INT UNSIGNED, packets BIGINT UNSIGNED, bytes BIGINT UNSIGNED)");
 		}

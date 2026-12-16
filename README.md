@@ -712,7 +712,7 @@ and `$until` are Unix times, both included and at most an hour apart.
 | --- | --- |
 | `group_by` | `source_ip` (the default) or `destination_ip` |
 | `limit` | 1 to 100, 10 by default |
-| `listener_id`, `exporter`, `engine_id` | Choose one Listener, exporter address or engine when the device has more than one |
+| `listener_id`, `exporter`, `engine_type`, `engine_id` | Choose one Listener, exporter address or engine when the device has more than one. Engines of different types can have the same ID |
 
 Each talker has `ip`, `bytes`, `packets`, `flows`, `sampling` and
 `sampling_interval`. The counters are the ones the exporter sent and are never

@@ -46,11 +46,11 @@ beforeEach(function () {
 
 	$this->partition = function (string $name, string $rows = ''): void {
 		$this->db->exec("CREATE TABLE plugin_flowview_raw_$name (listener_id INT, ex_addr TEXT, src_if INT, dst_if INT, end_time TEXT,
-			src_addr BLOB, dst_addr BLOB, bytes INT, packets INT, flows INT, sampling_interval INT, engine_id INT);
+			src_addr BLOB, dst_addr BLOB, bytes INT, packets INT, flows INT, sampling_interval INT, engine_id INT, engine_type INT DEFAULT 0);
 			INSERT INTO information_schema.TABLES (TABLE_NAME) VALUES ('plugin_flowview_raw_$name')");
 
 		if ($rows !== '') {
-			$this->db->exec("INSERT INTO plugin_flowview_raw_$name VALUES $rows");
+			$this->db->exec("INSERT INTO plugin_flowview_raw_$name (listener_id, ex_addr, src_if, dst_if, end_time, src_addr, dst_addr, bytes, packets, flows, sampling_interval, engine_id) VALUES $rows");
 		}
 	};
 	($this->partition)('197000000', "
@@ -164,6 +164,13 @@ it('asks for a choice when two exporters or engines use the interface number', f
 	$this->db->exec('UPDATE plugin_flowview_raw_197000000 SET engine_id = 1');
 	expect(($this->talkers)(['listener_id' => 7, 'limit' => 1])->error)->toBe('ambiguous_interface')
 		->and(array_column(($this->talkers)(['listener_id' => 7, 'engine_id' => 1])->talkers, 'bytes'))->toBe([8]);
+
+	// engines of two types can have the same number
+	$this->db->exec('UPDATE plugin_flowview_raw_197000000 SET engine_id = 0, engine_type = 1');
+	expect(($this->talkers)(['listener_id' => 7, 'limit' => 1])->error)->toBe('ambiguous_interface')
+		->and(($this->talkers)(['listener_id' => 7, 'engine_id' => 0])->error)->toBe('ambiguous_interface')
+		->and(array_column(($this->talkers)(['listener_id' => 7, 'engine_type' => 1, 'engine_id' => 0])->talkers, 'bytes'))->toBe([8])
+		->and(array_column(($this->talkers)(['listener_id' => 7, 'engine_type' => 0])->talkers, 'bytes'))->toBe([400, 12, 4]);
 });
 
 it('checks the account before it reads any flows', function () {
@@ -201,6 +208,7 @@ it('rejects what it cannot answer', function (array $call, string $error) {
 	'listener 0'         => [[['listener_id' => 0]], 'invalid_request'],
 	'exporter host name' => [[['exporter' => 'router']], 'invalid_request'],
 	'negative engine'    => [[['engine_id' => -1]], 'invalid_request'],
+	'negative type'      => [[['engine_type' => -1]], 'invalid_request'],
 	'over an hour'       => [['until' => 5401], 'query_too_large']
 ]);
 
@@ -275,9 +283,9 @@ describe('the top_talkers.php command', function () {
 
 	it('passes every option on and prints JSON', function () {
 		[$status, $output] = ($this->run)('--user-id=25', '--device-id=42', '--if-index=3', '--direction=egress', '--since=100', '--until=200',
-			'--group-by=destination_ip', '--limit=5', '--listener-id=7', '--exporter=192.0.2.1', '--engine-id=0');
+			'--group-by=destination_ip', '--limit=5', '--listener-id=7', '--exporter=192.0.2.1', '--engine-type=1', '--engine-id=0');
 		expect($status)->toBe(0)->and(json_decode($output, true))->toBe(['since' => 100, 'until' => 200, 'talkers' => [25, 42, 3, 'egress', 100, 200,
-			['group_by' => 'destination_ip', 'limit' => 5, 'listener_id' => 7, 'exporter' => '192.0.2.1', 'engine_id' => 0]], 'missing' => []]);
+			['group_by' => 'destination_ip', 'limit' => 5, 'listener_id' => 7, 'exporter' => '192.0.2.1', 'engine_type' => 1, 'engine_id' => 0]], 'missing' => []]);
 
 		$until = json_decode(($this->run)('--user-id=25', '--device-id=42', '--if-index=3', '--direction=egress')[1], true);
 		expect($until['until'] - $until['since'])->toBe(900)->and($until['until'])->toBeGreaterThan(time() - 60);

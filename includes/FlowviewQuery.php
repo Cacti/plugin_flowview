@@ -45,7 +45,7 @@ require_once(__DIR__ . '/nbar_common.php');
  *                        and exporter
  * - ambiguous_interface: the device has more than one stream, or more than one
  *                        engine uses this interface number; choose one with
- *                        listener_id, exporter or engine_id
+ *                        listener_id, exporter, engine_type or engine_id
  * - query_too_large:     the window is longer than MAX_SECONDS or touches more
  *                        than MAX_PARTITIONS partitions
  * - timeout:             the queries took longer than TIMEOUT seconds
@@ -81,13 +81,14 @@ final class FlowviewQuery {
 	 *                          - limit: 1 to MAX_LIMIT, 10 by default
 	 *                          - listener_id: the FlowView listener that receives the flows
 	 *                          - exporter: the address that sends the flows
-	 *                          - engine_id: the engine within the exporter
+	 *                          - engine_type: the type of the engine within the exporter
+	 *                          - engine_id: the number of the engine, which another type can use too
 	 *
 	 * @return FlowviewTopTalkersResult
 	 */
 	public static function topTalkers(int $user_id, int $device_id, int $if_index, string $direction, int $since, int $until, array $options = []): FlowviewTopTalkersResult {
 		$deadline = microtime(true) + self::TIMEOUT;
-		$options += ['group_by' => 'source_ip', 'limit' => 10, 'listener_id' => null, 'exporter' => null, 'engine_id' => null];
+		$options += ['group_by' => 'source_ip', 'limit' => 10, 'listener_id' => null, 'exporter' => null, 'engine_type' => null, 'engine_id' => null];
 
 		if ($user_id < 1 || $device_id < 1 || $if_index < 1 || !in_array($direction, ['ingress', 'egress'], true)
 			|| $since < 0 || $until <= $since || $until > 253402300799 || !self::areOptionsValid($options)) {
@@ -128,15 +129,17 @@ final class FlowviewQuery {
 		$params    = [];
 
 		foreach ($partitions['tables'] as $table) {
-			$part = "SELECT $address AS address, bytes, packets, flows, sampling_interval, engine_id
+			$part = "SELECT $address AS address, bytes, packets, flows, sampling_interval, engine_type, engine_id
 				FROM `$table`
 				WHERE listener_id = ? AND ex_addr = ? AND $interface = ? AND ";
 			array_push($params, $stream['device_id'], $stream['ex_addr'], $if_index);
 			$part .= get_date_filter('', $params, $since, $until, 2);
 
-			if ($options['engine_id'] !== null) {
-				$part .= ' AND engine_id = ?';
-				$params[] = $options['engine_id'];
+			foreach (['engine_type', 'engine_id'] as $engine) {
+				if ($options[$engine] !== null) {
+					$part .= " AND $engine = ?";
+					$params[] = $options[$engine];
+				}
 			}
 
 			$parts[] = $part;
@@ -146,6 +149,7 @@ final class FlowviewQuery {
 		// window functions see every address, so a second engine is found even when its traffic is below the limit.
 		$rows = self::read('SELECT address, SUM(bytes) AS bytes, SUM(packets) AS packets, SUM(flows) AS flow_count,
 			MIN(COALESCE(sampling_interval, 0)) AS lowest_sampling, MAX(COALESCE(sampling_interval, 0)) AS highest_sampling,
+			MIN(MIN(COALESCE(engine_type, 0))) OVER () AS first_type, MAX(MAX(COALESCE(engine_type, 0))) OVER () AS last_type,
 			MIN(MIN(COALESCE(engine_id, 0))) OVER () AS first_engine, MAX(MAX(COALESCE(engine_id, 0))) OVER () AS last_engine
 			FROM (' . implode(' UNION ALL ', $parts) . ') AS flow_rows
 			GROUP BY address
@@ -156,7 +160,7 @@ final class FlowviewQuery {
 			return new FlowviewTopTalkersResult(error: $rows);
 		}
 
-		if ($rows && $rows[0]['first_engine'] != $rows[0]['last_engine']) {
+		if ($rows && ($rows[0]['first_type'] != $rows[0]['last_type'] || $rows[0]['first_engine'] != $rows[0]['last_engine'])) {
 			return new FlowviewTopTalkersResult(error: 'ambiguous_interface');
 		}
 
@@ -191,11 +195,12 @@ final class FlowviewQuery {
 	 * @return bool
 	 */
 	private static function areOptionsValid(array $options): bool {
-		return count($options) === 5
+		return count($options) === 6
 			&& in_array($options['group_by'], ['source_ip', 'destination_ip'], true)
 			&& is_int($options['limit']) && $options['limit'] >= 1 && $options['limit'] <= self::MAX_LIMIT
 			&& ($options['listener_id'] === null || (is_int($options['listener_id']) && $options['listener_id'] > 0))
 			&& ($options['exporter'] === null || (is_string($options['exporter']) && filter_var($options['exporter'], FILTER_VALIDATE_IP)))
+			&& ($options['engine_type'] === null || (is_int($options['engine_type']) && $options['engine_type'] >= 0))
 			&& ($options['engine_id'] === null || (is_int($options['engine_id']) && $options['engine_id'] >= 0));
 	}
 

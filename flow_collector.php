@@ -1230,7 +1230,7 @@ function process_fv5($p, $ex_addr): void {
 		return;
 	}
 
-	$header = unpack('nversion/ncount/Nsysuptime/Nunix_secs/Nunix_nsecs/Nflow_sequence/Cengine_type/Cengine_id/nsample_int', substr($p, 0, 24)) ?: [];
+	$header = flowview_v5_header($p);
 
 	/* prepare to process records */
 	$records     = flowview_v5_record_count(strlen($p), (int) $header['count']);

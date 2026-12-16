@@ -654,6 +654,23 @@ function flowview_v5_flow_dates(int|float $first, int|float $last, int|float $sy
 }
 
 /**
+ * The fields of a NetFlow v5 packet header.  The exporter sends its sampling
+ * mode in the upper two bits of sample_int, so only the interval in the other
+ * 14 bits is kept.
+ *
+ * @param string $packet The packet, with a complete 24 byte header
+ *
+ * @return array
+ */
+function flowview_v5_header(string $packet): array {
+	$header = unpack('nversion/ncount/Nsysuptime/Nunix_secs/Nunix_nsecs/Nflow_sequence/Cengine_type/Cengine_id/nsample_int', $packet);
+
+	$header['sample_int'] &= 0x3FFF;
+
+	return $header;
+}
+
+/**
  * The number of NetFlow v5 records to read from a packet: no more than its
  * header counts, the 30 a v5 export can hold, or the whole 48 byte records
  * the packet carries after its 24 byte header.

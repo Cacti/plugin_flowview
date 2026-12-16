@@ -27,7 +27,7 @@ include(__DIR__ . '/../../../include/cli_check.php');
 require_once(dirname(__DIR__) . '/setup.php');
 require_once(dirname(__DIR__) . '/includes/FlowviewQuery.php');
 
-$names   = ['user-id', 'device-id', 'if-index', 'direction', 'since', 'until', 'group-by', 'limit', 'listener-id', 'exporter', 'engine-id'];
+$names   = ['user-id', 'device-id', 'if-index', 'direction', 'since', 'until', 'group-by', 'limit', 'listener-id', 'exporter', 'engine-type', 'engine-id'];
 $options = [];
 
 foreach (array_slice($_SERVER['argv'], 1) as $argument) {
@@ -71,7 +71,7 @@ $until  = $options['until'] ?? time();
 $since  = $options['since'] ?? $until - 900;
 $choice = [];
 
-foreach (['group-by' => 'group_by', 'limit' => 'limit', 'listener-id' => 'listener_id', 'exporter' => 'exporter', 'engine-id' => 'engine_id'] as $name => $key) {
+foreach (['group-by' => 'group_by', 'limit' => 'limit', 'listener-id' => 'listener_id', 'exporter' => 'exporter', 'engine-type' => 'engine_type', 'engine-id' => 'engine_id'] as $name => $key) {
 	if (isset($options[$name])) {
 		$choice[$key] = $options[$name];
 	}
@@ -90,7 +90,7 @@ if ($result->error !== null) {
 		'invalid_request'     => 'An ID, the time window or an option is not valid.',
 		'access_denied'       => 'The user is missing, disabled or has no NetFlow User permission, or Cacti authentication is off.',
 		'not_found'           => 'The device does not exist, the user may not view it, or FlowView has no matching stream from it.',
-		'ambiguous_interface' => 'The device has more than one stream, or more than one engine uses this interface number. Choose one with --listener-id, --exporter or --engine-id.',
+		'ambiguous_interface' => 'The device has more than one stream, or more than one engine uses this interface number. Choose one with --listener-id, --exporter, --engine-type or --engine-id.',
 		'query_too_large'     => 'The time window is longer than an hour or covers too many partitions.',
 		'timeout'             => 'The query took too long. Try a shorter time window.',
 		'read_failed'         => 'The flows could not be read. See the Cacti log.'
@@ -121,7 +121,7 @@ function flowview_talkers_display_help(): void {
 
 	print PHP_EOL . 'usage: top_talkers.php --user-id=<id> --device-id=<id> --if-index=<index> --direction=ingress|egress' . PHP_EOL;
 	print '    [--since=<time>] [--until=<time>] [--group-by=source_ip|destination_ip] [--limit=<rows>]' . PHP_EOL;
-	print '    [--listener-id=<id>] [--exporter=<address>] [--engine-id=<id>]' . PHP_EOL . PHP_EOL;
+	print '    [--listener-id=<id>] [--exporter=<address>] [--engine-type=<type>] [--engine-id=<id>]' . PHP_EOL . PHP_EOL;
 	print 'Prints the addresses that moved the most bytes through an interface as JSON. Changes nothing.' . PHP_EOL . PHP_EOL;
 	print 'Required:' . PHP_EOL;
 	print '    --user-id     - The Cacti user whose permissions apply.' . PHP_EOL;
@@ -135,7 +135,8 @@ function flowview_talkers_display_help(): void {
 	print '    --limit       - Addresses to print, from 1 to ' . FlowviewQuery::MAX_LIMIT . '. Defaults to 10.' . PHP_EOL;
 	print '    --listener-id - Only the flows of this FlowView listener.' . PHP_EOL;
 	print '    --exporter    - Only the flows sent from this address.' . PHP_EOL;
-	print '    --engine-id   - Only the flows of this engine of the exporter.' . PHP_EOL;
+	print '    --engine-type - Only the flows of engines of this type.' . PHP_EOL;
+	print '    --engine-id   - Only the flows of the engine with this number.' . PHP_EOL;
 	print '    --version     - Display version information.' . PHP_EOL;
 	print '    --help        - Display this help.' . PHP_EOL . PHP_EOL;
 }
