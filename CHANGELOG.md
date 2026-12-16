@@ -2,7 +2,7 @@
 
 --- 5.2 ---
 
-* security#426: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored
+* security#426: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored. The Cacti server now needs outbound TCP port 443 and a trusted CA bundle for PHP's curl to verify the certificates of the AFRINIC, APNIC, JPNIC, KRNIC, TWNIC and RIPE downloads; without them the import fails and the old records of those registries stay in use
 * issue#422: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
 * issue#426: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
