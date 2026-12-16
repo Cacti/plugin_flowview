@@ -87,7 +87,8 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	resp, err := s.eng.RunQueries(ctx, req.QueryIDs)
 	s.eng.settings.metrics.requests.observe(time.Since(start))
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	// a driver can report the end of the request as an error of its own
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		s.eng.settings.metrics.cancelled.Add(1)
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {

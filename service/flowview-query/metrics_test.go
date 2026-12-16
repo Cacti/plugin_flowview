@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -194,6 +196,27 @@ func TestHealthGaugesReturnToZeroOnCancel(t *testing.T) {
 	m := health(t, srv).Metrics
 	if m.Shards.Active != 0 || m.Shards.Waiting != 0 || m.Shards.Waits.Count != 1 || m.Cancelled != 1 || m.Requests.Count != 1 {
 		t.Fatalf("after cancel: %+v", m)
+	}
+}
+
+// A run that reaches its limit counts as cancelled, also when the driver
+// reports an error that does not name the deadline.
+func TestHealthCountsARunPastItsLimit(t *testing.T) {
+	flow, mock, cleanup := newMock(t)
+	defer cleanup()
+
+	mock.ExpectQuery("SELECT id, md5sum_tables").WithArgs(int64(9)).
+		WillDelayFor(200 * time.Millisecond).WillReturnError(errors.New("invalid connection"))
+
+	settings := defaultSettings()
+	settings.runLimit = 20 * time.Millisecond
+	srv := &Server{eng: NewEngine(flow, nil, nil, settings)}
+
+	w := httptest.NewRecorder()
+	srv.handleRun(w, httptest.NewRequest("POST", "/run", strings.NewReader(`{"query_ids":[9]}`)))
+
+	if m := health(t, srv).Metrics; w.Code != http.StatusGatewayTimeout || m.Cancelled != 1 {
+		t.Fatalf("status %d, metrics %+v", w.Code, m)
 	}
 }
 
