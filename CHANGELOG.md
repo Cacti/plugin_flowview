@@ -6,6 +6,7 @@
 * issue#437: Include overlapping hourly and daily partitions, enforce report worker limits and mark timed out queries as failed
 * issue#437: Preserve pending work when a filter lookup fails and record the new plugin version only after migrations succeed
 * issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
+* feature#433: Report in the FlowView Query Service's `/health` where reports wait: the active shards and worker limit, shards waiting for a worker slot and how long they waited, request times, cancellations, cache hits, map scans, and the connection waits of each database pool
 * issue#432: Refuse a negative `scheduler_interval` or `settings_refresh` in the FlowView Query Service config with an error that names the setting, where the service used to stop with a panic; an omitted or `0s` value still means 60 seconds
 * issue#431: Let active query requests finish before closing the database connections and refresh incomplete cache entries
 * issue#430: Scan a cold partition once in the FlowView Query Service when reports miss its cache together; the other requests wait without a worker slot or database connection and then use the cached result, or scan it themselves when that scan failed or the partition changed. PHP workers and other service processes are not coordinated with
