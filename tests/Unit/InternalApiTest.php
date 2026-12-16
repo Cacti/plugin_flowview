@@ -574,7 +574,7 @@ it('sends only a private plan ID and removes the plan even if the service goes a
 	$path   = tempnam(sys_get_temp_dir(), 'flow-plan-');
 	$server = proc_open([PHP_BINARY, '-r', <<<'SERVICE'
 $socket = stream_socket_server('tcp://127.0.0.1:0');
-echo stream_socket_get_name($socket, false), "\n";
+echo parse_url(stream_socket_get_name($socket, false), PHP_URL_PORT), "\n";
 flush();
 foreach (['valid', 'missing', 'slot', 'address', 'interval', 'engine', 'direction', 'timeout'] as $case) {
 	$client = stream_socket_accept($socket, 10);
@@ -625,7 +625,7 @@ SERVICE, $path], [1 => ['pipe', 'w']], $pipes);
 				map_create TEXT, map_query TEXT, reduce_query TEXT, results TEXT, time_to_live INT)");
 		$local                                                  = FlowQueryApi::run($this->caller, $this->query);
 		$GLOBALS['__test_config']['flowview_parallel_backend']  = 'service';
-		$GLOBALS['__test_config']['flowview_query_service_url'] = 'http://' . trim(fgets($pipes[1]));
+		$GLOBALS['__test_config']['flowview_query_service_url'] = 'http://127.0.0.1:' . (int) fgets($pipes[1]);
 		expect(FlowQueryApi::run($this->caller, $this->query))->toBe($local);
 
 		foreach (['missing', 'slot', 'address', 'interval', 'engine'] as $case) {
