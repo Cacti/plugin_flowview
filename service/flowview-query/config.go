@@ -276,6 +276,7 @@ type Settings struct {
 	runLimit     time.Duration
 	timeToLive   time.Duration
 	useMaxScale  bool
+	metrics      metrics
 }
 
 func defaultSettings() *Settings {
@@ -294,6 +295,14 @@ func (s *Settings) Threads() int {
 
 // Share the live limit across requests. Lowering it lets existing shards finish.
 func (s *Settings) acquireShard(ctx context.Context) error {
+	var waitStart time.Time
+	defer func() {
+		if !waitStart.IsZero() {
+			s.metrics.slotWaiting.Add(-1)
+			s.metrics.slotWaits.observe(time.Since(waitStart))
+		}
+	}()
+
 	for {
 		s.mu.Lock()
 		if err := ctx.Err(); err != nil {
@@ -310,6 +319,11 @@ func (s *Settings) acquireShard(ctx context.Context) error {
 		}
 		wait := s.shardWait
 		s.mu.Unlock()
+
+		if waitStart.IsZero() {
+			waitStart = time.Now()
+			s.metrics.slotWaiting.Add(1)
+		}
 
 		select {
 		case <-wait:

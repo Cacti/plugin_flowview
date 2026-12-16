@@ -66,6 +66,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, map[string]any{
 		"status":  status,
 		"threads": s.eng.settings.Threads(),
+		"metrics": s.eng.metricsReport(),
 	})
 }
 
@@ -83,7 +84,12 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.eng.settings.RunLimit())
 	defer cancel()
 
+	start := time.Now()
 	resp, err := s.eng.RunQueries(ctx, req.QueryIDs)
+	s.eng.settings.metrics.requests.observe(time.Since(start))
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		s.eng.settings.metrics.cancelled.Add(1)
+	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		writeJSON(w, http.StatusGatewayTimeout, map[string]any{"error": "timeout", "completed": resp.Completed})
 		return

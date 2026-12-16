@@ -141,6 +141,11 @@ func (e *Engine) runShard(ctx context.Context, q *queryRow, s shardRow) (bool, e
 	if err != nil {
 		return false, fmt.Errorf("map shard %s: %w", s.MapTable, err)
 	}
+	if cached {
+		e.settings.metrics.cacheHits.Add(1)
+	} else {
+		e.settings.metrics.mapScans.Add(1)
+	}
 
 	if len(rows) > 0 {
 		if err := insertRows(ctx, e.flow, q.MapTable, rows); err != nil {
