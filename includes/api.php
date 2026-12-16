@@ -58,6 +58,11 @@ function flowview_api_user(array $context): int {
 		throw new InvalidArgumentException('INVALID_ARGUMENT');
 	}
 
+	// Cacti keeps a disabled account's realms, so is_realm_allowed() alone still accepts it.
+	if (!db_fetch_cell_prepared("SELECT id FROM user_auth WHERE id = ? AND enabled = 'on'", [$context['user_id']])) {
+		throw new RuntimeException('FORBIDDEN');
+	}
+
 	return $context['user_id'];
 }
 

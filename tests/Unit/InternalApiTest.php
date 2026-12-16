@@ -45,6 +45,7 @@ beforeEach(function () {
 	$this->oldConnection                                    = $GLOBALS['flowview_cnn'] ?? null;
 	$this->db                                               = $db = $GLOBALS['flowview_cnn'] = new PDO('sqlite::memory:');
 	$GLOBALS['__test_user_realms']                          = [25 => [101], 26 => [101]];
+	$GLOBALS['__test_columns']                              = array_fill_keys(['plugin_flowview_raw_197000000', 'plugin_flowview_raw_197000001'], ['app_id' => true]);
 	$GLOBALS['__test_config']                               = ['auth_method' => 1, 'flowview_partition' => 1];
 	$GLOBALS['__test_db_results']['db_fetch_cell_prepared'] = array_fill(0, 60, 1);
 	$this->caller                                           = ['user_id' => 25, 'source' => 'cli'];
@@ -103,6 +104,26 @@ it('ranks combined partitions, breaks ties by binary IP and keeps stored counter
 
 	$query = ['direction' => 'egress', 'if_index' => 4, 'group_by' => 'destination_ip'] + $this->query;
 	expect(FlowAggregationApi::topTalkers($this->caller, $query)['rows'][0]['bytes'])->toBe('24');
+});
+
+it('refuses an account that is disabled in Cacti', function () {
+	$GLOBALS['__test_db_results']['db_fetch_cell_prepared'] = [''];
+	expect(fn () => FlowAggregationApi::topTalkers($this->caller, $this->query))->toThrow(RuntimeException::class, 'FORBIDDEN');
+});
+
+it('reads a partition without application support as application 0', function () {
+	// The column check keeps its answer for the process, so these names are used here only.
+	$this->db->exec("UPDATE information_schema.TABLES SET TABLE_NAME = 'plugin_flowview_raw_197000002' WHERE TABLE_NAME LIKE '%001';
+		UPDATE information_schema.TABLES SET TABLE_NAME = 'plugin_flowview_raw_197000003' WHERE TABLE_NAME LIKE '%000';
+		ALTER TABLE plugin_flowview_raw_197000000 RENAME TO plugin_flowview_raw_197000003;
+		ALTER TABLE plugin_flowview_raw_197000001 RENAME TO plugin_flowview_raw_197000002;
+		ALTER TABLE plugin_flowview_raw_197000002 DROP COLUMN app_id;
+		UPDATE plugin_flowview_raw_197000003 SET end_time = '1970-01-01 03:00:00';
+		UPDATE plugin_flowview_raw_197000002 SET end_time = '1970-01-01 02:30:00'");
+	$GLOBALS['__test_columns']['plugin_flowview_raw_197000003']['app_id'] = true;
+	$query = ['since' => 9000, 'until' => 12600, 'group_by' => 'application'] + $this->query;
+	expect(array_column(FlowAggregationApi::topTalkers($this->caller, $query)['rows'], 'application'))->toBe([0, 7])
+		->and(array_column(FlowAggregationApi::topTalkers($this->caller, ['filters' => ['application' => [7]]] + $query)['rows'], 'application'))->toBe([7]);
 });
 
 it('distinguishes empty results, an absent partition and a failed query', function () {

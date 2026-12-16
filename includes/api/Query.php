@@ -213,7 +213,8 @@ trait FlowTalkerQuery {
 				$params[] = $plan['saved']['template'];
 			}
 
-			$parts[] = $part;
+			// A partition from before application support reads as application 0.
+			$parts[] = flowview_app_safe_sql($part, $table);
 		}
 
 		$rows      = [];
