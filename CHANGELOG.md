@@ -6,6 +6,7 @@
 * issue#437: Include overlapping hourly and daily partitions, enforce report worker limits and mark timed out queries as failed
 * issue#437: Preserve pending work when a filter lookup fails and record the new plugin version only after migrations succeed
 * issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
+* issue#432: Refuse a negative `scheduler_interval` or `settings_refresh` in the FlowView Query Service config with an error that names the setting, where the service used to stop with a panic; an omitted or `0s` value still means 60 seconds
 * issue#431: Let active query requests finish before closing the database connections and refresh incomplete cache entries
 * issue#428: Apply changes to the FlowView Query Service thread limit to queued shards and rescan partitions when the cached result is malformed
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI

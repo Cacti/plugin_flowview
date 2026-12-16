@@ -152,6 +152,13 @@ func LoadConfig(path string) (*Config, error) {
 	if c.ListenPort < 1 || c.ListenPort > 65535 {
 		return nil, fmt.Errorf("listen_port %d is out of range (1-65535)", c.ListenPort)
 	}
+	// time.NewTicker panics on a negative interval, so it is refused here; 0 keeps the default
+	if c.SchedulerInterval.D() < 0 {
+		return nil, fmt.Errorf("scheduler_interval %s must not be negative", c.SchedulerInterval.D())
+	}
+	if c.SettingsRefresh.D() < 0 {
+		return nil, fmt.Errorf("settings_refresh %s must not be negative", c.SettingsRefresh.D())
+	}
 	if c.SchedulerInterval.D() == 0 {
 		c.SchedulerInterval = Duration(60 * time.Second)
 	}
