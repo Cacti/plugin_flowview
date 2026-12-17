@@ -381,6 +381,12 @@ func sqlInt(v any) int64 {
 	switch t := v.(type) {
 	case int64:
 		return t
+	case uint64:
+		// the driver returns an UNSIGNED column, as MAX(sequence) is, as uint64
+		if t > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(t)
 	case string:
 		n, _ := strconv.ParseInt(t, 10, 64)
 		return n

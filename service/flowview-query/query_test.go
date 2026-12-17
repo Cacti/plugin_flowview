@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"strconv"
 	"testing"
 	"time"
@@ -380,6 +381,17 @@ func TestSignatureReadsTheDriversValues(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"min_date", "max_date", "max_sequence"}).AddRow(nil, nil, int64(1)))
 	if sig := eng.signature(context.Background(), "plugin_flowview_raw_2024001"); sig.ok || sig.empty {
 		t.Fatalf("a partition with a sequence is not empty, got %#v", sig)
+	}
+}
+
+func TestSqlIntKeepsUnsignedValues(t *testing.T) {
+	// go-sql-driver/mysql returns a BIGINT UNSIGNED column, as MAX(sequence) is, as uint64.
+	// Read as 0, every cached shard looks stale and is removed by the next materialization.
+	if got := sqlInt(uint64(1711215)); got != 1711215 {
+		t.Fatalf("sqlInt(uint64) = %d, want 1711215", got)
+	}
+	if got := sqlInt(uint64(math.MaxUint64)); got != math.MaxInt64 {
+		t.Fatalf("sqlInt(MaxUint64) = %d, want MaxInt64", got)
 	}
 }
 
