@@ -34,6 +34,20 @@ jobs:
 
     name: Build, vet and test the Go query service
 
+    services:
+      mariadb:
+        image: mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
+        env:
+          MARIADB_ROOT_PASSWORD: flowview
+          MARIADB_DATABASE: flowview_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     defaults:
       run:
         working-directory: service/flowview-query
@@ -66,4 +80,7 @@ jobs:
       run: go build ./...
 
     - name: Test
+      env:
+        # the throwaway CI database above, so the driver's own value types are tested
+        FLOWVIEW_QUERY_TEST_DSN: root:flowview@tcp(127.0.0.1:3306)/flowview_test?charset=utf8mb4
       run: go test -race -cover ./...
