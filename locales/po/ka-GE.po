@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:56-0500\n"
-"PO-Revision-Date: 2026-12-15 08:18+0000\n"
-"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-16 14:56-0500\nPO-Revision-Date: 2026-12-18 00:00+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: setup.php
 #, php-format
@@ -1539,10 +1527,8 @@ msgid "Dashboard"
 msgstr "სამუშაო დაფა"
 
 #: flowview_sections.php setup.php
-#, fuzzy
-#| msgid "Report"
 msgid "Flow Reports"
-msgstr "ანგარიში"
+msgstr "დინების ანგარიშები"
 
 #: flowview_sections.php
 msgid "Application Usage"
@@ -2237,7 +2223,7 @@ msgstr ""
 #: includes/dashboard.php
 #, php-format
 msgid "+%s more"
-msgstr ""
+msgstr "კიდევ +%s"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2519,10 +2505,8 @@ msgid "Partitioning"
 msgstr "დანაყოფებად დაყოფა"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Largest Partitions"
-msgstr "დანაყოფები"
+msgstr "უდიდესი დანაყოფები"
 
 #: includes/dashboard.php
 msgid "Rows"
@@ -2547,10 +2531,8 @@ msgid "Gaps in the Flows"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Table information"
-msgstr "დანიშნულების ადგილი"
+msgstr "ცხრილის ინფორმაცია"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -3731,7 +3713,7 @@ msgstr ""
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
+msgstr "აპლიკაცია %s"
 
 #: includes/nbar_chart.php
 msgid "Top 5 applications"
