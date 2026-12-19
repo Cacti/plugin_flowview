@@ -7,9 +7,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: FlowView 5.2
-"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-19 13:29-0500\n"
+"POT-Creation-Date: 2026-12-19 14:14-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -62,6 +61,30 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
+msgstr ""
+
+#: flowview_databases.php
+msgid "The details of this row could not be found."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Loading the details…"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The details could not be loaded."
+msgstr ""
+
+#: flowview_databases.php
+msgid "This row is no longer in the registry."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Close the details"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Details"
 msgstr ""
 
 #: flowview_databases.php
@@ -504,10 +527,6 @@ msgid "Clear Filters"
 msgstr ""
 
 #: flowview_databases.php
-msgid "Purge the DNS Cache"
-msgstr ""
-
-#: flowview_databases.php
 msgid "Not Specified"
 msgstr ""
 
@@ -551,6 +570,10 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "Purge"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Purge the DNS Cache"
 msgstr ""
 
 #: flowview_databases.php includes/arrays.php
@@ -2781,16 +2804,13 @@ msgstr ""
 msgid "%s (Disabled)"
 msgstr ""
 
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
+#: includes/database_details.php includes/functions.php
+msgid "General"
 msgstr ""
 
 #: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr ""
-
-#: includes/database_details.php
-msgid "No Details Found"
+#, php-format
+msgid "Maintainer %s"
 msgstr ""
 
 #: includes/functions-pre13.php
@@ -2806,10 +2826,6 @@ msgstr ""
 #: includes/functions-pre13.php
 #, php-format
 msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
-msgstr ""
-
-#: includes/functions.php
-msgid "General"
 msgstr ""
 
 #: includes/functions.php
