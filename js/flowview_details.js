@@ -226,7 +226,7 @@ function flowviewDetailsInit(tab) {
 				if (copied) {
 					resolve();
 				} else {
-					reject();
+					reject(new Error('The browser did not copy the text'));
 				}
 			});
 		}
