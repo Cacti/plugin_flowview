@@ -79,7 +79,16 @@ it('sends the record as text, with its labels decoded, for the flyout to insert 
 		'title'    => 'AS64500',
 		'subtitle' => 'TEST',
 		'sections' => [['title' => 'General', 'fields' => [['Aut num', 'AS64500'], ['Source', 'TEST'], ['Description & Notes', 'Example <b>network</b>']]]],
+		'record'   => ['aut_num' => 'AS64500', 'source' => 'TEST', 'descr' => 'Example <b>network</b>'],
 	]);
+});
+
+it('sends the record to copy without its generated columns, and an unset date as null', function () {
+	$details = flowview_test_item_details(['aut_num' => 'AS64500'], [
+		'aut_num' => 'AS64500', 'source' => 'TEST', 'country' => '', 'origin_asn' => 64500, 'present' => 1, 'last_modified' => '0000-00-00 00:00:00',
+	]);
+
+	expect($details['record'])->toBe(['aut_num' => 'AS64500', 'source' => 'TEST', 'country' => '', 'last_modified' => null]);
 });
 
 it('leaves out generated and empty columns, and shows free text and long values as blocks', function () {
@@ -135,5 +144,5 @@ it('titles a set in capitals and a route with its origin', function () {
 it('handles empty row identifiers and missing rows', function () {
 	expect(flowview_test_item_details([]))->toBeFalse();
 	plugin_test_reset();
-	expect(flowview_test_item_details(['aut_num' => 'AS64500'], []))->toBe(['title' => '', 'subtitle' => '', 'sections' => []]);
+	expect(flowview_test_item_details(['aut_num' => 'AS64500'], []))->toBe(['title' => '', 'subtitle' => '', 'sections' => [], 'record' => []]);
 });
