@@ -160,9 +160,9 @@ function flowview_irr_tables(): array {
 			'columns'  => 'route source descr remarks origin mnt_by mnt_lower mnt_routes aggr_bndry aggr_mtd holes status org country admin_c tech_c member_of notify geoidx roa_uri export_comps components pingable ping_hdl inject changed created present last_modified family route_start prefix_len origin_asn',
 			'keys'     => [
 				'PRIMARY KEY (`route`,`source`,`origin`)', 'KEY `route` (`route`)', 'KEY `source` (`source`)', 'KEY `origin` (`origin`)',
-				// the CIDR/Routes page sorts and filters by these, and searches the text
-				'KEY `route_sort` (`family`,`route_start`,`prefix_len`)', 'KEY `source_route` (`source`,`family`,`route_start`,`prefix_len`)',
-				'KEY `origin_asn` (`origin_asn`)', 'FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)',
+				// the CIDR/Routes page sorts and filters by these, and searches the text; each holds a sort of flowview_irr_route_sorts() in full
+				'KEY `route_sort` (`family`,`route_start`,`prefix_len`,`source`,`origin`)', 'KEY `source_route` (`source`,`family`,`route_start`,`prefix_len`,`origin`)',
+				'KEY `origin_asn` (`origin_asn`,`family`,`route_start`,`prefix_len`,`source`)', 'FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)',
 			],
 			'comment'  => 'Holds the basic whois database from RADB',
 		],
