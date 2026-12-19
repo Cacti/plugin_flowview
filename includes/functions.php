@@ -9819,14 +9819,14 @@ function flowview_check_local_iprange($ip): bool {
 
 
 /**
- * @param string|false $import_only A single source to import
- * @param bool         $force       Import even when the serial has not changed
- * @param string       $mirror      Fetch every source from this location instead of its own site
+ * The Internet Routing Registries FlowView imports, by source name, with the
+ * name of each one's serial file, its database files and where they are
+ * downloaded from.
  *
- * @return bool
+ * @return array
  */
-function flowview_check_databases($import_only = false, bool $force = false, string $mirror = ''): bool {
-	$databases = array(
+function flowview_irr_databases(): array {
+	return array(
 		'afrinic' => [
 			'serial'  => 'AFRINIC.CURRENTSERIAL',
 			'files'   => 'afrinic.db.gz',
@@ -9952,6 +9952,17 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		]
 	);
+}
+
+/**
+ * @param string|false $import_only A single source to import
+ * @param bool         $force       Import even when the serial has not changed
+ * @param string       $mirror      Fetch every source from this location instead of its own site
+ *
+ * @return bool
+ */
+function flowview_check_databases($import_only = false, bool $force = false, string $mirror = ''): bool {
+	$databases = flowview_irr_databases();
 
 	$supported_tables = [
 		'as_block',

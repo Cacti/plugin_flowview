@@ -1,5 +1,9 @@
 # Changelog
 
+--- develop ---
+
+* feature: Add cli/load_irrdb.php, which downloads the Internet Routing Registry databases and loads them into the registry tables on demand; `--force` reloads every registry even when its serial did not change, `--source` reloads only the named registries, `--mirror` reads the files from another location and `--list` shows the serial each registry was last loaded at
+
 --- 5.2 ---
 
 * security#426: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored. The Cacti server now needs outbound TCP port 443 and a trusted CA bundle for PHP's curl to verify the certificates of the AFRINIC, APNIC, JPNIC, KRNIC, TWNIC and RIPE downloads; without them the import fails and the old records of those registries stay in use
