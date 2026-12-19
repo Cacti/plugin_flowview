@@ -581,7 +581,9 @@ describe('a retired registry', function () {
 
 it('dates a record without a last-modified date by the latest valid date of its changed lines', function () {
 	expect(flowview_irr_changed_date("adminp@bellglobal.com 19951206\nhostmaster@example.net 20010102\nnot a date 20011399"))->toBe('2001-01-02 00:00:00')
-		->and(flowview_irr_changed_date('no dates here'))->toBe('');
+		->and(flowview_irr_changed_date('no dates here'))->toBe('')
+		->and(flowview_irr_changed_date("20251201@example.net 20000101\n  19990101@example.net 19980101"))->toBe('2000-01-01 00:00:00')
+		->and(flowview_irr_changed_date('20251201@example.net'))->toBe('');
 
 	$records  = ['route' => [
 		1 => ['route' => '192.0.2.0/24', 'source' => 'BELL', 'changed' => "a@example.net 19951206\nb@example.net 20010102", 'last_modified' => '', 'present' => 1],

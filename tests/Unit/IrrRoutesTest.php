@@ -16,9 +16,11 @@ beforeEach(function () {
 });
 
 it('sorts by the columns of the index that keeps the routes in order', function () {
-	expect(flowview_irr_route_order('route', 'asc'))->toBe('`family` ASC, `route_start` ASC, `prefix_len` ASC, `source` ASC, `origin` ASC')
-		->and(flowview_irr_route_order('origin', 'DESC'))->toBe('`origin_asn` DESC, `family` DESC, `route_start` DESC, `prefix_len` DESC, `source` DESC')
-		->and(flowview_irr_route_order('descr', 'sideways'))->toBe(flowview_irr_route_order('route', 'ASC'));
+	expect(flowview_irr_route_order('route', 'asc'))->toBe('`family` ASC, `route_start` ASC, `prefix_len` ASC, `source` ASC, `origin` ASC, `route` ASC')
+		->and(flowview_irr_route_order('origin', 'DESC'))->toBe('`origin_asn` DESC, `family` DESC, `route_start` DESC, `prefix_len` DESC, `source` DESC, `origin` DESC, `route` DESC')
+		->and(flowview_irr_route_order('descr', 'sideways'))->toBe(flowview_irr_route_order('route', 'ASC'))
+		// a registry chosen orders nothing, and left in would keep the routes of that registry from being read from its index
+		->and(flowview_irr_route_order('route', 'DESC', ['source']))->toBe('`family` DESC, `route_start` DESC, `prefix_len` DESC, `origin` DESC, `route` DESC');
 });
 
 it('cuts an address to a prefix length, or fills in the rest for the last address', function () {
@@ -77,9 +79,9 @@ describe('a search', function () {
 });
 
 it('adds the version and the registry to a search', function () {
-	expect(flowview_irr_route_where('', '-1', '-1'))->toBe(['', []])
-		->and(flowview_irr_route_where('AS1', '1', 'RIPE'))->toBe(['WHERE (`origin_asn` = ?) AND `family` = ? AND `source` = ?', [1, 6, 'RIPE']])
-		->and(flowview_irr_route_where('', '0', '-1'))->toBe(['WHERE `family` = ?', [4]]);
+	expect(flowview_irr_route_where('', '-1', '-1'))->toBe(['', [], []])
+		->and(flowview_irr_route_where('AS1', '1', 'RIPE'))->toBe(['WHERE (`origin_asn` = ?) AND `family` = ? AND `source` = ?', [1, 6, 'RIPE'], ['family', 'source']])
+		->and(flowview_irr_route_where('', '0', '-1'))->toBe(['WHERE `family` = ?', [4], ['family']]);
 });
 
 describe('a page of routes', function () {
@@ -94,19 +96,19 @@ describe('a page of routes', function () {
 			['route' => '192.0.2.0/24', 'source' => 'RADB', 'origin' => 'AS1', 'descr' => 'a'],
 		]);
 
-		$page  = flowview_irr_route_page('WHERE `family` = ?', [4], '`family` ASC', 3, 2);
+		$page  = flowview_irr_route_page('WHERE `family` = ?', [4], 'route', 'ASC', 3, 2, [], ['family']);
 		$calls = plugin_test_db_calls('db_fetch_assoc_prepared', 'plugin_flowview_irr_route');
 
 		expect($page)->toBe(['rows' => [
 				['route' => '192.0.2.0/24', 'source' => 'RADB', 'origin' => 'AS1', 'descr' => 'a'],
 				['route' => '192.0.2.0/24', 'source' => 'RIPE', 'origin' => 'AS1', 'descr' => 'b'],
-			], 'more' => true])
-			->and($calls[0]['sql'])->toContain('WHERE `family` = ?', 'ORDER BY `family` ASC', 'LIMIT 4, 3')
+			], 'more' => true, 'last' => ['route' => '192.0.2.0/24', 'source' => 'RIPE', 'origin' => 'AS1']])
+			->and($calls[0]['sql'])->toContain('SELECT `route_start`, `prefix_len`, `source`, `origin`, `route`', 'WHERE `family` = ?', 'ORDER BY `route_start` ASC, `prefix_len` ASC', 'LIMIT 4, 3')
 			->and($calls[1]['params'])->toBe(['192.0.2.0/24', 'RADB', 'AS1', '192.0.2.0/24', 'RIPE', 'AS1']);
 	});
 
 	it('is empty after the last route, without reading any in full', function () {
-		expect(flowview_irr_route_page('', [], '`family` ASC', 9, 30))->toBe(['rows' => [], 'more' => false])
+		expect(flowview_irr_route_page('', [], 'route', 'ASC', 9, 30))->toBe(['rows' => [], 'more' => false, 'last' => []])
 			->and(plugin_test_db_calls('db_fetch_assoc_prepared', 'plugin_flowview_irr_route'))->toHaveCount(1);
 	});
 
@@ -119,9 +121,65 @@ describe('a page of routes', function () {
 			['route' => '198.51.100.0/24', 'source' => 'ARIN', 'origin' => 'AS2', 'descr' => 'kept'],
 		]);
 
-		expect(flowview_irr_route_page('', [], '`family` ASC', 1, 30))->toBe(['rows' => [
+		expect(flowview_irr_route_page('', [], 'route', 'ASC', 1, 30))->toBe(['rows' => [
 			['route' => '198.51.100.0/24', 'source' => 'ARIN', 'origin' => 'AS2', 'descr' => 'kept'],
-		], 'more' => false]);
+		], 'more' => false, 'last' => ['route' => '198.51.100.0/24', 'source' => 'ARIN', 'origin' => 'AS2']]);
+	});
+
+	it('is read on from the last route of the page before, rather than counted off from the first', function () {
+		$after = ['source' => 'RIPE', 'family' => 4, 'route_start' => 'c0000200', 'prefix_len' => 24, 'origin' => 'AS1', 'route' => '192.0.2.0/24'];
+
+		flowview_irr_route_page('WHERE `family` = ?', [4], 'source', 'DESC', 500, 30, $after, ['family']);
+
+		$call = plugin_test_db_calls('db_fetch_assoc_prepared', 'plugin_flowview_irr_route')[0];
+
+		expect($call['sql'])->toContain('WHERE `family` = ? AND ((`source` < ?) OR (`source` = ? AND `route_start` < ?) OR (`source` = ? AND `route_start` = ? AND `prefix_len` < ?)')
+			->toContain('(`source` = ? AND `route_start` = ? AND `prefix_len` = ? AND `origin` = ? AND `route` < ?))')
+			->toContain('LIMIT 0, 31')
+			->and(array_slice($call['params'], 0, 4))->toBe([4, 'RIPE', 'RIPE', 'c0000200'])
+			->and(cacti_sizeof($call['params']))->toBe(1 + 15);
+
+		// a last route without every column of the sort, as kept for another one, is not read on from
+		plugin_test_reset();
+		flowview_irr_route_page('', [], 'origin', 'ASC', 3, 30, $after);
+
+		expect(plugin_test_db_calls('db_fetch_assoc_prepared', 'plugin_flowview_irr_route')[0]['sql'])->toContain('LIMIT 60, 31')->not->toContain('<')->not->toContain('>');
+	});
+});
+
+describe('where the pages of the routes ended', function () {
+	it('is kept for one filter, sort and page size, and forgotten when they change', function () {
+		$store = flowview_irr_route_keep('a', 1, ['route' => 'r1'], []);
+		$store = flowview_irr_route_keep('a', 2, ['route' => 'r2'], $store);
+		$store = flowview_irr_route_keep('a', 3, [], $store);
+
+		expect(flowview_irr_route_after('a', 3, $store))->toBe(['route' => 'r2'])
+			->and(flowview_irr_route_after('a', 2, $store))->toBe(['route' => 'r1'])
+			->and(flowview_irr_route_after('a', 1, $store))->toBe([])
+			->and(flowview_irr_route_after('b', 3, $store))->toBe([])
+			->and(flowview_irr_route_keep('b', 1, ['route' => 'x'], $store))->toBe(['key' => 'b', 'pages' => [1 => ['route' => 'x']]]);
+	});
+
+	it('keeps the pages nearest the one shown when it holds as many as it may', function () {
+		$store = [];
+
+		for ($page = 1; $page <= FLOWVIEW_IRR_ROUTE_PAGES_KEPT; $page++) {
+			$store = flowview_irr_route_keep('a', $page, ['route' => "r$page"], $store);
+		}
+
+		// one page more lets the first go, as the furthest from it
+		$store = flowview_irr_route_keep('a', FLOWVIEW_IRR_ROUTE_PAGES_KEPT + 1, ['route' => 'next'], $store);
+
+		expect($store['pages'])->toHaveCount(FLOWVIEW_IRR_ROUTE_PAGES_KEPT)
+			->and($store['pages'])->not->toHaveKey(1)
+			->and($store['pages'])->toHaveKey(FLOWVIEW_IRR_ROUTE_PAGES_KEPT + 1);
+
+		// back at the start, the last page is now the furthest
+		$store = flowview_irr_route_keep('a', 1, ['route' => 'r1'], $store);
+
+		expect($store['pages'])->toHaveCount(FLOWVIEW_IRR_ROUTE_PAGES_KEPT)
+			->and($store['pages'])->toHaveKey(1)
+			->and($store['pages'])->not->toHaveKey(FLOWVIEW_IRR_ROUTE_PAGES_KEPT + 1);
 	});
 });
 

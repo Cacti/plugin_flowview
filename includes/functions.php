@@ -10829,11 +10829,12 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 function flowview_irr_changed_date(string $changed): string {
 	$latest = '';
 
-	preg_match_all('/\b(\d{4})(\d{2})(\d{2})\b/', $changed, $matches, PREG_SET_ORDER);
+	// the date follows the address, which may hold eight digits itself
+	preg_match_all('/^[ \t]*\S+[ \t]+(\d{4})(\d{2})(\d{2})(?!\S)/m', $changed, $matches, PREG_SET_ORDER);
 
-	foreach ($matches as [$date, $year, $month, $day]) {
-		if (checkdate((int) $month, (int) $day, (int) $year) && $date > $latest) {
-			$latest = $date;
+	foreach ($matches as [, $year, $month, $day]) {
+		if (checkdate((int) $month, (int) $day, (int) $year) && "$year$month$day" > $latest) {
+			$latest = "$year$month$day";
 		}
 	}
 

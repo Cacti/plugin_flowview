@@ -31,6 +31,11 @@
  * or those whose description or maintainer has its words.
  */
 
+// the pages of the routes whose end is kept for a user, see flowview_irr_route_keep()
+if (!defined('FLOWVIEW_IRR_ROUTE_PAGES_KEPT')) {
+	define('FLOWVIEW_IRR_ROUTE_PAGES_KEPT', 500);
+}
+
 /**
  * The columns the routes can be sorted by, each with the columns of the index
  * that keeps the routes in that order.
@@ -39,23 +44,40 @@
  */
 function flowview_irr_route_sorts(): array {
 	return [
-		'route'  => ['family', 'route_start', 'prefix_len', 'source', 'origin'],
-		'origin' => ['origin_asn', 'family', 'route_start', 'prefix_len', 'source'],
-		'source' => ['source', 'family', 'route_start', 'prefix_len', 'origin'],
+		'route'  => ['family', 'route_start', 'prefix_len', 'source', 'origin', 'route'],
+		'origin' => ['origin_asn', 'family', 'route_start', 'prefix_len', 'source', 'origin', 'route'],
+		'source' => ['source', 'family', 'route_start', 'prefix_len', 'origin', 'route'],
 	];
 }
 
 /**
- * @param string $column    The column the page is sorted by
- * @param string $direction ASC or DESC
+ * The columns a page is ordered by: those of its sort but the ones the
+ * filters hold to one value.  Such a column, as the registry when one is
+ * chosen, orders nothing, and left in the middle of the order it keeps the
+ * database from reading the routes from the index that starts with it.
+ *
+ * @param string       $column The column the page is sorted by
+ * @param list<string> $fixed  The columns the filters hold to one value
+ *
+ * @return list<string>
+ */
+function flowview_irr_route_columns(string $column, array $fixed = []): array {
+	$sorts = flowview_irr_route_sorts();
+
+	return array_values(array_diff($sorts[$column] ?? $sorts['route'], $fixed));
+}
+
+/**
+ * @param string       $column    The column the page is sorted by
+ * @param string       $direction ASC or DESC
+ * @param list<string> $fixed     The columns the filters hold to one value
  *
  * @return string The ORDER BY clause, without the words ORDER BY
  */
-function flowview_irr_route_order(string $column, string $direction): string {
-	$sorts     = flowview_irr_route_sorts();
+function flowview_irr_route_order(string $column, string $direction, array $fixed = []): string {
 	$direction = strtoupper($direction) == 'DESC' ? 'DESC' : 'ASC';
 
-	return implode(', ', array_map(fn ($column) => "`$column` $direction", $sorts[$column] ?? $sorts['route']));
+	return implode(', ', array_map(fn ($column) => "`$column` $direction", flowview_irr_route_columns($column, $fixed)));
 }
 
 /**
@@ -162,57 +184,113 @@ function flowview_irr_route_search(string $term): array {
  * @param string $version -1 for any, 0 for IPv4 or 1 for IPv6
  * @param string $source  The registry, or -1 for any
  *
- * @return array{0: string, 1: array} The WHERE clause, empty without a filter, and its parameters
+ * @return array{0: string, 1: array, 2: list<string>} The WHERE clause, empty without a filter, its parameters and the columns it holds to one value
  */
 function flowview_irr_route_where(string $search, string $version, string $source): array {
 	[$where, $params] = flowview_irr_route_search($search);
 
 	$conditions = $where != '' ? ["($where)"] : [];
+	$fixed      = [];
 
 	if ($version == '0' || $version == '1') {
 		$conditions[] = '`family` = ?';
 		$params[]     = $version == '1' ? 6 : 4;
+		$fixed[]      = 'family';
 	}
 
 	if ($source != '-1') {
 		$conditions[] = '`source` = ?';
 		$params[]     = $source;
+		$fixed[]      = 'source';
 	}
 
-	return [cacti_sizeof($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '', $params];
+	return [cacti_sizeof($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '', $params, $fixed];
+}
+
+/**
+ * The condition that keeps the routes after a route in the order of a sort,
+ * such as the last route of the page before, so a page is read from there in
+ * the index rather than counted off from the first route.
+ *
+ * @param list<string>         $columns   The columns of the sort, see flowview_irr_route_sorts()
+ * @param string               $direction ASC or DESC
+ * @param array<string, mixed> $after     The values of the columns of that route
+ *
+ * @return array{0: string, 1: array} The condition and its parameters
+ */
+function flowview_irr_route_seek(array $columns, string $direction, array $after): array {
+	$compare = $direction == 'DESC' ? '<' : '>';
+	$terms   = [];
+	$params  = [];
+
+	// (a, b, c) > (x, y, z) as a > x OR (a = x AND b > y) OR (a = x AND b = y AND c > z), which the index reads as ranges
+	foreach ($columns as $index => $column) {
+		$term = [];
+
+		foreach (array_slice($columns, 0, $index) as $equal) {
+			$term[]   = "`$equal` = ?";
+			$params[] = $after[$equal];
+		}
+
+		$term[]   = "`$column` $compare ?";
+		$params[] = $after[$column];
+		$terms[]  = '(' . implode(' AND ', $term) . ')';
+	}
+
+	return ['(' . implode(' OR ', $terms) . ')', $params];
 }
 
 /**
  * A page of the routes.  The keys of the page are found from the index first,
  * so only the routes shown are read in full, and one more is looked for to
- * know whether there is a next page without counting them all.
+ * know whether there is a next page without counting them all.  Given the
+ * last route of the page before, the page is read on from it in the index;
+ * else the routes before the page are counted off, which takes longer the
+ * further the page is.
  *
- * @param string $where  The WHERE clause of the filters
- * @param array  $params Its parameters
- * @param string $order  The ORDER BY clause, without the words ORDER BY
- * @param int    $page   The page, from 1
- * @param int    $rows   The routes on a page
+ * @param string               $where     The WHERE clause of the filters
+ * @param array                $params    Its parameters
+ * @param string               $sort      The column the page is sorted by, see flowview_irr_route_sorts()
+ * @param string               $direction ASC or DESC
+ * @param int                  $page      The page, from 1
+ * @param int                  $rows      The routes on a page
+ * @param array<string, mixed> $after     The last route of the page before, as 'last' gave it, or none
+ * @param list<string>         $fixed     The columns the filters hold to one value, see flowview_irr_route_where()
  *
- * @return array{rows: array, more: bool} The routes of the page in order, and whether more follow
+ * @return array{rows: array, more: bool, last: array<string, mixed>} The routes of the page in order, whether more follow, and the last of them
  */
-function flowview_irr_route_page(string $where, array $params, string $order, int $page, int $rows): array {
-	$keys = flowview_db_fetch_assoc_prepared("SELECT `route`, `source`, `origin`
+function flowview_irr_route_page(string $where, array $params, string $sort, string $direction, int $page, int $rows, array $after = [], array $fixed = []): array {
+	$columns   = flowview_irr_route_columns($sort, $fixed);
+	$selected  = array_values(array_unique(array_merge($columns, ['route', 'source', 'origin'])));
+	$direction = strtoupper($direction) == 'DESC' ? 'DESC' : 'ASC';
+	$offset    = ($page - 1) * $rows;
+
+	if (cacti_sizeof($after) && !array_diff($columns, array_keys($after))) {
+		[$seek, $seek_params] = flowview_irr_route_seek($columns, $direction, $after);
+
+		$where  = ($where != '' ? "$where AND " : 'WHERE ') . $seek;
+		$params = array_merge($params, $seek_params);
+		$offset = 0;
+	}
+
+	// every column of the sort is in its index, the key of the route too, so the keys are read from the index alone
+	$keys = flowview_db_fetch_assoc_prepared('SELECT `' . implode('`, `', $selected) . "`
 		FROM plugin_flowview_irr_route
 		$where
-		ORDER BY $order
-		LIMIT " . (($page - 1) * $rows) . ', ' . ($rows + 1), $params) ?: [];
+		ORDER BY " . flowview_irr_route_order($sort, $direction, $fixed) . "
+		LIMIT $offset, " . ($rows + 1), $params) ?: [];
 
 	$more = cacti_sizeof($keys) > $rows;
 	$keys = array_slice($keys, 0, $rows);
 
 	if (!cacti_sizeof($keys)) {
-		return ['rows' => [], 'more' => false];
+		return ['rows' => [], 'more' => false, 'last' => []];
 	}
 
 	$found = flowview_db_fetch_assoc_prepared('SELECT `route`, `source`, `origin`, `descr`, `mnt_by`, `last_modified`
 		FROM plugin_flowview_irr_route
 		WHERE ' . implode(' OR ', array_fill(0, cacti_sizeof($keys), '(`route` = ? AND `source` = ? AND `origin` = ?)')),
-		array_merge(...array_map('array_values', $keys))) ?: [];
+		array_merge(...array_map(fn ($key) => [$key['route'], $key['source'], $key['origin']], $keys))) ?: [];
 
 	$by_key = [];
 
@@ -231,7 +309,56 @@ function flowview_irr_route_page(string $where, array $params, string $order, in
 		}
 	}
 
-	return ['rows' => $page_rows, 'more' => $more];
+	return ['rows' => $page_rows, 'more' => $more, 'last' => end($keys)];
+}
+
+/**
+ * Where each page of the routes a user has gone through ended, so the next
+ * page, and a page gone back to, is read on from the one before it.  What is
+ * kept is for one filter, sort and page size, and is forgotten when they change.
+ *
+ * @param string $key   The filter, sort and page size
+ * @param int    $page  The page asked for
+ * @param array  $store What was kept, from the session
+ *
+ * @return array<string, mixed> The last route of the page before, or none
+ */
+function flowview_irr_route_after(string $key, int $page, array $store): array {
+	if (($store['key'] ?? '') !== $key) {
+		return [];
+	}
+
+	return is_array($store['pages'][$page - 1] ?? null) ? $store['pages'][$page - 1] : [];
+}
+
+/**
+ * Keep where a page of the routes ended, see flowview_irr_route_after().
+ *
+ * @param string $key   The filter, sort and page size
+ * @param int    $page  The page shown
+ * @param array  $last  Its last route
+ * @param array  $store What was kept, from the session
+ *
+ * @return array What to keep in the session
+ */
+function flowview_irr_route_keep(string $key, int $page, array $last, array $store): array {
+	if (($store['key'] ?? '') !== $key) {
+		$store = ['key' => $key, 'pages' => []];
+	}
+
+	if (cacti_sizeof($last)) {
+		$store['pages'][$page] = $last;
+
+		// a few hundred pages are kept, the furthest from this one go first
+		while (cacti_sizeof($store['pages']) > FLOWVIEW_IRR_ROUTE_PAGES_KEPT) {
+			$pages = array_keys($store['pages']);
+
+			usort($pages, fn ($a, $b) => abs($b - $page) <=> abs($a - $page));
+			unset($store['pages'][$pages[0]]);
+		}
+	}
+
+	return $store;
 }
 
 /**
