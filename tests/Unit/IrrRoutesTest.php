@@ -125,6 +125,14 @@ describe('a page of routes', function () {
 	});
 });
 
+it('never counts the routes: the bar offers Next only when another route follows', function () {
+	expect(flowview_irr_route_nav(3, 30, 30, true))->toBe([30, false])
+		->and(flowview_irr_route_nav(4, 30, 30, false))->toBe([29, false])
+		->and(flowview_irr_route_nav(4, 30, 7, false))->toBe([7, false])
+		->and(flowview_irr_route_nav(1, 30, 30, false))->toBe([30, true])
+		->and(flowview_irr_route_nav(1, 30, 12, false))->toBe([12, true]);
+});
+
 it('lists the registries that publish each route of a page', function () {
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [
 		['route' => '192.0.2.0/24', 'source' => 'RADB'],
