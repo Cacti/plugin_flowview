@@ -60,6 +60,7 @@ function flowview_irr_columns(): array {
 		'export'           => 'mediumtext NOT NULL DEFAULT \'\'',
 		'export_comps'     => 'varchar(128) NOT NULL DEFAULT \'\'',
 		'export_via'       => 'text NOT NULL DEFAULT \'\'',
+		'family'           => 'tinyint unsigned AS (IF(LOCATE(\':\', `route`) > 0, 6, 4)) STORED',
 		'fax_no'           => 'varchar(64) NOT NULL DEFAULT \'\'',
 		'filter'           => 'text NOT NULL DEFAULT \'\'',
 		'filter_set'       => 'varchar(64) NOT NULL DEFAULT \'\'',
@@ -107,6 +108,7 @@ function flowview_irr_columns(): array {
 		'org_type'         => 'varchar(20) NOT NULL DEFAULT \'\'',
 		'organisation'     => 'varchar(32) NOT NULL DEFAULT \'\'',
 		'origin'           => 'varchar(20) NOT NULL DEFAULT \'\'',
+		'origin_asn'       => 'bigint unsigned AS (IF(`origin` REGEXP \'^AS[0-9]{1,10}$\', CAST(SUBSTRING(`origin`, 3) AS UNSIGNED), 0)) STORED',
 		'peer'             => 'text NOT NULL DEFAULT \'\'',
 		'peering'          => 'text NOT NULL DEFAULT \'\'',
 		'peering_set'      => 'varchar(64) NOT NULL DEFAULT \'\'',
@@ -116,6 +118,7 @@ function flowview_irr_columns(): array {
 		'pingable'         => 'text NOT NULL DEFAULT \'\'',
 		'poem'             => 'varchar(64) NOT NULL DEFAULT \'\'',
 		'poetic_form'      => 'varchar(64) NOT NULL DEFAULT \'\'',
+		'prefix_len'       => 'smallint unsigned AS (IF(`route` REGEXP \'/[0-9]{1,3}$\', CAST(SUBSTRING_INDEX(`route`, \'/\', -1) AS UNSIGNED), IF(LOCATE(\':\', `route`) > 0, 128, 32))) STORED',
 		'prefixlen'        => 'varchar(255) NOT NULL DEFAULT \'\'',
 		'present'          => 'tinyint(3) unsigned not null default \'1\'',
 		'refer'            => 'varchar(32) NOT NULL DEFAULT \'\'',
@@ -126,6 +129,7 @@ function flowview_irr_columns(): array {
 		'role'             => 'varchar(192) NOT NULL DEFAULT \'\'',
 		'route'            => 'varchar(64) NOT NULL DEFAULT \'\'',
 		'route_set'        => 'varchar(128) NOT NULL DEFAULT \'\'',
+		'route_start'      => 'char(32) CHARACTER SET ascii AS (IF(LOCATE(\':\', `route`) > 0, COALESCE(LOWER(HEX(INET6_ATON(SUBSTRING_INDEX(`route`, \'/\', 1)))), \'\'), COALESCE(LPAD(LOWER(HEX(INET_ATON(SUBSTRING_INDEX(`route`, \'/\', 1)))), 8, \'0\'), \'\'))) STORED',
 		'rs_in'            => 'varchar(64) NOT NULL DEFAULT \'\'',
 		'rs_out'           => 'varchar(64) NOT NULL DEFAULT \'\'',
 		'rtr_set'          => 'varchar(64) NOT NULL DEFAULT \'\'',
@@ -153,8 +157,13 @@ function flowview_irr_columns(): array {
 function flowview_irr_tables(): array {
 	return [
 		'route' => [
-			'columns'  => 'route source descr remarks origin mnt_by mnt_lower mnt_routes aggr_bndry aggr_mtd holes status org country admin_c tech_c member_of notify geoidx roa_uri export_comps components pingable ping_hdl inject changed created present last_modified',
-			'keys'     => ['PRIMARY KEY (`route`,`source`,`origin`)', 'KEY `route` (`route`)', 'KEY `source` (`source`)', 'KEY `origin` (`origin`)'],
+			'columns'  => 'route source descr remarks origin mnt_by mnt_lower mnt_routes aggr_bndry aggr_mtd holes status org country admin_c tech_c member_of notify geoidx roa_uri export_comps components pingable ping_hdl inject changed created present last_modified family route_start prefix_len origin_asn',
+			'keys'     => [
+				'PRIMARY KEY (`route`,`source`,`origin`)', 'KEY `route` (`route`)', 'KEY `source` (`source`)', 'KEY `origin` (`origin`)',
+				// the CIDR/Routes page sorts and filters by these, and searches the text; each holds a sort of flowview_irr_route_sorts() in full
+				'KEY `route_sort` (`family`,`route_start`,`prefix_len`,`source`,`origin`)', 'KEY `source_route` (`source`,`family`,`route_start`,`prefix_len`,`origin`)',
+				'KEY `origin_asn` (`origin_asn`,`family`,`route_start`,`prefix_len`,`source`)', 'FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)',
+			],
 			'comment'  => 'Holds the basic whois database from RADB',
 		],
 		'as_block' => [
@@ -278,10 +287,11 @@ function flowview_create_irr_tables(): void {
 }
 
 /**
- * Adds the columns the registry tables are missing and widens those that are
- * smaller than flowview_irr_columns() defines them, so the tables of an
- * install created before a change hold what the registries publish.  A column
- * is never narrowed, and each table is altered once with all its changes.
+ * Adds the columns the registry tables are missing, widens those that are
+ * smaller than flowview_irr_columns() defines them and adds the keys they are
+ * missing, so the tables of an install created before a change hold what the
+ * registries publish.  A column is never narrowed, and each table is altered
+ * once with all its changes.
  *
  * @return bool False when a table could not be altered
  */
@@ -311,6 +321,14 @@ function flowview_irr_schema_upgrade(): bool {
 			}
 
 			$previous = $column;
+		}
+
+		$indexes = array_column(flowview_db_fetch_assoc("SHOW INDEX FROM `$db_table`") ?: [], 'Key_name', 'Key_name');
+
+		foreach ($table['keys'] as $key) {
+			if (preg_match('/KEY `(\w+)`/', $key, $matches) && !isset($indexes[$matches[1]])) {
+				$changes[] = "ADD $key";
+			}
 		}
 
 		if (cacti_sizeof($changes)) {

@@ -617,6 +617,27 @@ Permissions tab of a user or group:
 Administrators manage the plugin from the **FlowView** menu in the Console,
 which has the entries Listeners, Filters, Schedules and Databases.
 
+### Internet Routes
+
+The **CIDR/Routes** tab of Databases lists the routes of the Internet Routing
+Registries, which run to millions.  Each page is read from an index, so it
+shows at once however far it goes:
+
+* The routes sort by their address (IPv4 before IPv6, in numeric order), by AS
+  number or by source; the other columns can not be sorted.
+* The search finds the routes that hold an IP address or network, and a
+  network also those inside it; the routes an AS number (`AS3356` or `3356`)
+  originates; the routes that start with the start of an address
+  (`192.0.2`); or the routes whose description or maintainer has all the
+  given words of 4 letters or more.  Shorter text is looked for anywhere in
+  the description and the maintainer, which takes longer.
+* The routes are never counted, as that reads every one of them: the page
+  offers Previous and Next, and Next only when another route follows.
+* **Also In** lists the other sources that publish the same route.
+
+The address, AS number and full text indexes are added by the upgrade, or by
+the next IRR import, which rebuilds the route table once.
+
 ## Command Line Utilities
 
 * `cli/import_flows.php` - imports legacy flow data; see Upgrading from Prior

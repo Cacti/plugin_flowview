@@ -85,17 +85,19 @@ it('reads the size of a string column from its type or its definition', function
 		->and(flowview_irr_column_capacity('timestamp'))->toBe(0);
 });
 
-it('adds the missing columns and widens the narrow ones of the existing tables, and narrows none', function () {
+it('adds the missing columns, keys and widths of the existing tables, and narrows none', function () {
 	// route and as_block exist, the other tables do not yet; a wider column than defined is left alone
 	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('route', ['geoidx'], ['route' => 'varchar(20)', 'descr' => 'longtext']));
+	plugin_test_queue_db_result('db_fetch_assoc', array_map(fn ($key) => ['Key_name' => $key], ['PRIMARY', 'route', 'source', 'origin', 'route_sort', 'source_route', 'origin_asn']));
 	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('as_block', ['as_block']));
+	plugin_test_queue_db_result('db_fetch_assoc', [['Key_name' => 'PRIMARY'], ['Key_name' => 'source']]);
 
 	expect(flowview_irr_schema_upgrade())->toBeTrue();
 
 	$alters = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_starts_with($sql, 'ALTER TABLE')));
 
 	expect($alters)->toBe([
-		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(64) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(255) NOT NULL DEFAULT '' AFTER `notify`",
+		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(64) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(255) NOT NULL DEFAULT '' AFTER `notify`, ADD FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)",
 		"ALTER TABLE `plugin_flowview_irr_as_block` ADD COLUMN `as_block` varchar(32) NOT NULL DEFAULT '' FIRST",
 	]);
 });

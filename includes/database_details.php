@@ -25,7 +25,8 @@
 
 function flowview_render_item_details(array $cols): bool {
 	$tab   = get_nfilter_request_var('tab');
-	$ids   = json_decode(base64_decode(str_replace('line_', '', get_request_var('id'))), true);
+	// the key of the row, as JSON; each of its names is checked against the columns of the table and its values are bound
+	$ids   = json_decode(base64_decode(str_replace('line_', '', get_nfilter_request_var('id'))), true);
 	$table = "plugin_flowview_irr_$tab";
 
 	$sql_where  = '';
