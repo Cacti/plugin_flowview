@@ -9821,7 +9821,8 @@ function flowview_check_local_iprange($ip): bool {
 /**
  * The Internet Routing Registries FlowView imports, by source name, with the
  * name of each one's serial file, its database files and where they are
- * downloaded from.
+ * downloaded from.  A registry with 'ca' is checked against that certificate
+ * chain in includes/certs/ in place of the system CA bundle.
  *
  * @return array
  */
@@ -9864,7 +9865,7 @@ function flowview_irr_databases(): array {
 		'arin' => [
 			'serial'  => 'ARIN.CURRENTSERIAL',
 			'files'   => 'arin.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://ftp.arin.net/pub/rr/'
 		],
 		'bboi' => [
 			'serial'  => 'BBOI.CURRENTSERIAL',
@@ -9877,9 +9878,9 @@ function flowview_irr_databases(): array {
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		],
 		'canarie' => [
-			'serial'  => 'CANARIE.CURRENTSERIAL',
+			'serial'  => 'CURRENTSERIAL',
 			'files'   => 'canarie.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.canarie.ca/dbase/'
 		],
 		'idnic' => [
 			'serial'  => 'IDNIC.CURRENTSERIAL',
@@ -9911,15 +9912,18 @@ function flowview_irr_databases(): array {
 			'files'   => 'lacnic.db.gz',
 			'ftp'     => 'https://irr.lacnic.net/'
 		],
+		// rrftp.level3.net leaves out its intermediate certificate, so it is checked against includes/certs/level3-ca.pem
 		'level3' => [
 			'serial'  => 'LEVEL3.CURRENTSERIAL',
 			'files'   => 'level3.db.gz',
-			'ftp'     => 'ftp://rr.level3.net/'
+			'ftp'     => 'https://rrftp.level3.net/',
+			'ca'      => 'level3-ca.pem'
 		],
 		'wcgdb' => [
 			'serial'  => 'WCGDB.CURRENTSERIAL',
 			'files'   => 'wcgdb.db.gz',
-			'ftp'     => 'ftp://rr.level3.net/'
+			'ftp'     => 'https://rrftp.level3.net/',
+			'ca'      => 'level3-ca.pem'
 		],
 		'netegg' => array(
 			'serial'  => 'NETEGG.CURRENTSERIAL',
@@ -9931,10 +9935,15 @@ function flowview_irr_databases(): array {
 			'files'   => 'nttcom.db.gz',
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		],
+		'panix' => [
+			'serial'  => 'PANIX.CURRENTSERIAL',
+			'files'   => 'panix.db.gz',
+			'ftp'     => 'ftp://rrdb.access.net/'
+		],
 		'radb' => [
 			'serial'  => 'RADB.CURRENTSERIAL',
 			'files'   => 'radb.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'reach' => [
 			'serial'  => 'REACH.CURRENTSERIAL',
@@ -10035,7 +10044,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	}
 
 	foreach($databases as $source => $details) {
-		$ftp_base  = $mirror != '' ? $mirror : $details['ftp'];
+		$ftp_base  = rtrim($mirror != '' ? $mirror : $details['ftp'], '/');
 
 		if ($import_only !== false && $import_only != $source) {
 			continue;
@@ -10047,12 +10056,14 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 		flowview_debug("Checking the Serial of IRR Source:$source at $url");
 
-		curl_setopt($ch, CURLOPT_URL, $url );
+		$source_ch = flowview_irr_source_handle($ch, $details, $mirror);
+
+		curl_setopt($source_ch, CURLOPT_URL, $url );
 
 		// a request that fails is made once more
 		for ($attempt = 0; $attempt < 2; $attempt++) {
-			$response     = curl_exec($ch);
-			$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
+			$response     = curl_exec($source_ch);
+			$error_string = flowview_irr_transfer_error($url, curl_errno($source_ch), (int) curl_getinfo($source_ch, CURLINFO_RESPONSE_CODE));
 
 			if ($error_string == '') {
 				break;
@@ -10105,7 +10116,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				flowview_debug("Downloading $remote_file");
 
 				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
-				$return_var = flowview_irr_download($ch, $remote_file, $local_file);
+				$return_var = flowview_irr_download($source_ch, $remote_file, $local_file);
 
 				if ($return_var == 0) {
 					flowview_debug(sprintf('Downloaded %s, %d bytes', $file, filesize($local_file)));
@@ -11677,6 +11688,31 @@ function flowview_irr_download($ch, string $remote_file, string $local_file): in
 	cacti_log("IRR UPDATE: ERROR: Unable to Download $remote_file, Error: $error", true, 'FLOWVIEW');
 
 	return 1;
+}
+
+/**
+ * The curl handle a registry is downloaded with.  A registry with its own
+ * certificate chain, for a server that leaves out its intermediate certificate,
+ * gets a copy that checks against that chain alone, so the other registries
+ * keep the system CA bundle.  A mirror has its own certificates, so the
+ * registry's chain is not used with it.
+ *
+ * @param CurlHandle $ch      The curl handle with the proxy and timeouts
+ * @param array      $details The registry, as flowview_irr_databases() lists it
+ * @param string     $mirror  The location every registry is fetched from, if any
+ *
+ * @return CurlHandle
+ */
+function flowview_irr_source_handle($ch, array $details, string $mirror) {
+	if ($mirror != '' || !isset($details['ca'])) {
+		return $ch;
+	}
+
+	$source_ch = curl_copy_handle($ch);
+
+	curl_setopt($source_ch, CURLOPT_CAINFO, __DIR__ . '/certs/' . $details['ca']);
+
+	return $source_ch;
 }
 
 /**

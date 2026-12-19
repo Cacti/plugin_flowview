@@ -4,6 +4,7 @@
 
 * feature: Add cli/load_irrdb.php, which downloads the Internet Routing Registry databases and loads them into the registry tables on demand; `--force` reloads every registry even when its serial did not change, `--source` reloads only the named registries, `--mirror` reads the files from another location, `--list` shows the serial each registry was last loaded at and `--debug` shows each serial check, download and record count
 * feature: Log, and print on the command line, how many records of each registry table an IRR import stored, how many of them were new or updated, and how many it removed, for each registry and file; this comes from the row counts MySQL already returns, without extra queries. The "Writing Database Records" line the import printed for each batch is gone, and its line counter is shown with `--debug` as `DEBUG: Processed NM lines`
+* feature: Import the PANIX registry from rrdb.access.net, and download ARIN, CANARIE and RADB over HTTPS from their own sites as the irr.net registry list gives them (ARIN's is ahead of the RADb mirror used before). LEVEL3 and WCGDB move from rr.level3.net, whose FTP no longer answers, to https://rrftp.level3.net/; as that server leaves out its intermediate certificate, they are checked against the DigiCert chain in includes/certs/level3-ca.pem in place of the system CA bundle. A registry's location may now end with a slash without the file names getting a double slash, which rrftp.level3.net refuses
 
 --- 5.2 ---
 

@@ -445,3 +445,46 @@ it('sends the proxy login unchanged', function (string $user, string $password) 
 	'percent' => ['us%41er', 'p%2Fw%'],
 	'others'  => ['us@er/x', 'p:w+ #?&'],
 ]);
+
+it('ships a chain for each registry that has one, from a self-signed root to an intermediate that root signed', function () {
+	$chains = array_filter(array_column(flowview_irr_databases(), 'ca'));
+
+	expect($chains)->not->toBe([]);
+
+	foreach (array_unique($chains) as $chain) {
+		preg_match_all('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', (string) file_get_contents(dirname(__DIR__, 2) . '/includes/certs/' . $chain), $pems);
+
+		expect($pems[0])->toHaveCount(2);
+
+		[$intermediate, $root] = $pems[0];
+
+		expect(openssl_x509_verify($root, $root))->toBe(1)
+			->and(openssl_x509_verify($intermediate, $root))->toBe(1)
+			->and(openssl_x509_parse($intermediate)['validTo_time_t'])->toBeGreaterThan(time());
+	}
+});
+
+it('gives only a registry with its own chain a handle of its own, and not when a mirror is used', function () {
+	$ch = curl_init();
+
+	expect(flowview_irr_source_handle($ch, ['ftp' => 'https://registry.example/'], ''))->toBe($ch)
+		->and(flowview_irr_source_handle($ch, ['ftp' => 'https://registry.example/', 'ca' => 'level3-ca.pem'], 'https://mirror.example'))->toBe($ch)
+		->and(flowview_irr_source_handle($ch, ['ftp' => 'https://registry.example/', 'ca' => 'level3-ca.pem'], ''))->not->toBe($ch);
+});
+
+it('joins a location that ends with a slash to the file names with a single slash', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+
+	$GLOBALS['debug'] = true;
+
+	try {
+		ob_start();
+		flowview_check_databases('altdb', false, 'file://' . $this->dir . '/');
+		$output = ob_get_clean();
+	} finally {
+		$GLOBALS['debug'] = false;
+	}
+
+	expect($output)->toContain('DEBUG: Checking the Serial of IRR Source:altdb at file://' . $this->dir . "/ALTDB.CURRENTSERIAL\n")
+		->and($output)->toContain('DEBUG: Downloading file://' . $this->dir . "/altdb.db.gz\n");
+});
