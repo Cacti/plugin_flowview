@@ -10559,6 +10559,11 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 				$sql_insert = $sql_prefix;
 
 				foreach($section_chunk as $index => $row) {
+					// a registry without last-modified dates, such as BELL or AFRINIC, dates its changes in its changed lines
+					if (isset($row['last_modified'], $row['changed']) && ($row['last_modified'] == '' || $row['last_modified'] == '0000-00-00 00:00:00')) {
+						$row['last_modified'] = flowview_irr_changed_date((string) $row['changed']);
+					}
+
 					$columns     = cacti_sizeof($row);
 					$sql_insert .= ($index > 0 ? ', ':'') . ' (' . trim(str_repeat('?, ', $columns), ', ') . ')';
 
@@ -10593,6 +10598,28 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 	}
 
 	return $ok;
+}
+
+/**
+ * The date of the latest change of a registry object from its changed
+ * attribute, whose lines are an address and a YYYYMMDD date (RFC 2622).
+ *
+ * @param string $changed The changed lines of the object
+ *
+ * @return string The date at midnight, or '' when no line has a valid date
+ */
+function flowview_irr_changed_date(string $changed): string {
+	$latest = '';
+
+	preg_match_all('/\b(\d{4})(\d{2})(\d{2})\b/', $changed, $matches, PREG_SET_ORDER);
+
+	foreach ($matches as [$date, $year, $month, $day]) {
+		if (checkdate((int) $month, (int) $day, (int) $year) && $date > $latest) {
+			$latest = $date;
+		}
+	}
+
+	return $latest == '' ? '' : substr($latest, 0, 4) . '-' . substr($latest, 4, 2) . '-' . substr($latest, 6, 2) . ' 00:00:00';
 }
 
 /**

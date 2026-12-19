@@ -578,3 +578,21 @@ describe('a retired registry', function () {
 		expect($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: WARNING: Unable to remove all the records of a retired registry, the next import tries again');
 	});
 });
+
+it('dates a record without a last-modified date by the latest valid date of its changed lines', function () {
+	expect(flowview_irr_changed_date("adminp@bellglobal.com 19951206\nhostmaster@example.net 20010102\nnot a date 20011399"))->toBe('2001-01-02 00:00:00')
+		->and(flowview_irr_changed_date('no dates here'))->toBe('');
+
+	$records  = ['route' => [
+		1 => ['route' => '192.0.2.0/24', 'source' => 'BELL', 'changed' => "a@example.net 19951206\nb@example.net 20010102", 'last_modified' => '', 'present' => 1],
+		2 => ['route' => '198.51.100.0/24', 'source' => 'RADB', 'changed' => 'a@example.net 19951206', 'last_modified' => '2026-12-18 13:51:26', 'present' => 1],
+	]];
+	$prefixes = ['route' => '(`route`, `source`, `changed`, `last_modified`, `present`)'];
+	$sections = ['route'];
+
+	expect(flowview_insert_irr_sections($records, $prefixes, $sections))->toBeTrue()
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toBe([
+			'192.0.2.0/24', 'BELL', "a@example.net 19951206\nb@example.net 20010102", '2001-01-02 00:00:00', 1,
+			'198.51.100.0/24', 'RADB', 'a@example.net 19951206', '2026-12-18 13:51:26', 1,
+		]);
+});
