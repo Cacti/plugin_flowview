@@ -17,6 +17,7 @@
         <testsuite name="Plugin FlowView">
             <directory>tests/Security</directory>
             <directory>tests/Unit</directory>
+            <file>tests/Integration/FlowviewFullStackTest.php</file>
         </testsuite>
     </testsuites>
 
@@ -38,6 +39,7 @@
             <file>Net/DNS2/Resolver.php</file>
             <file>Net/DNS2/Updater.php</file>
             <file>includes/FlowviewQuery.php</file>
+            <file>includes/flowview_enhancements.php</file>
             <file>includes/functions.php</file>
             <file>includes/database.php</file>
             <file>includes/nbar_chart.php</file>

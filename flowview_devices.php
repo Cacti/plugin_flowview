@@ -33,6 +33,7 @@ require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/flowview_security.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/capture.php');
+require_once($config['base_path'] . '/plugins/flowview/includes/flowview_enhancements.php');
 
 flowview_connect();
 
@@ -1107,12 +1108,12 @@ function show_devices(): void {
 		$rows = get_request_var('rows');
 	}
 
-	$sql_where = (get_request_var('filter') != '' ? 'WHERE name LIKE ' . db_qstr('%' . get_request_var('filter') . '%'):'');
+	$sql_where = (get_request_var('filter') != '' ? 'WHERE fd.name LIKE ' . db_qstr('%' . get_request_var('filter') . '%'):'');
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$sql = "SELECT fd.*, COUNT(*) AS streams, GROUP_CONCAT(DISTINCT version) AS versions, MAX(fs.last_updated) AS last_updated
+	$sql = "SELECT fd.*, COUNT(fs.device_id) AS streams, GROUP_CONCAT(DISTINCT version) AS versions, MAX(fs.last_updated) AS last_updated
 		FROM plugin_flowview_devices AS fd
 		LEFT JOIN plugin_flowview_device_streams AS fs
 		ON fd.id = fs.device_id
@@ -1123,7 +1124,7 @@ function show_devices(): void {
 
 	$result = flowview_db_fetch_assoc($sql);
 
-	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*) FROM plugin_flowview_devices $sql_where");
+	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*) FROM plugin_flowview_devices AS fd $sql_where");
 
 	html_start_box(__('FlowView Listeners', 'flowview'), '100%', false, 4, 'center', 'flowview_devices.php?action=edit');
 
@@ -1252,41 +1253,54 @@ function show_devices(): void {
 	html_header_sort_checkbox($display_array, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
 	if (cacti_sizeof($result)) {
+		$reg_rows = db_fetch_assoc_prepared(
+			'SELECT taskname, pid, TIMESTAMPDIFF(SECOND, heartbeat, NOW()) AS age FROM processes WHERE tasktype = ?',
+			array('flowview')
+		);
+		$processes = is_array($reg_rows) ? array_rekey($reg_rows, 'taskname', array('pid', 'age')) : array();
+
 		foreach ($result as $row) {
-			$status = '';
-			$parts  = array();
+			$status    = '';
+			$parts     = array();
+			$column    = -1;
+			$scolumn   = -1;
+			$proc_info = flowview_listener_process_status((int) $row['id'], $processes);
 
-			if ($os == 'freebsd') {
-				$status_cmd = flowview_build_listener_status_command($os, $row['port']);
-				$column = 3;
-				$scolumn = -1;
+			if ($proc_info['known']) {
+				$status = $proc_info['running'] ? 3 : 1;
 			} else {
-				$status_cmd = flowview_build_listener_status_command($os, $row['port']);
-				$column = 4;
-				$scolumn = 2;
-			}
+				if ($os == 'freebsd') {
+					$status_cmd = flowview_build_listener_status_command($os, $row['port']);
+					$column = 3;
+					$scolumn = -1;
+				} else {
+					$status_cmd = flowview_build_listener_status_command($os, $row['port']);
+					$column = 4;
+					$scolumn = 2;
+				}
 
-			if ($status_cmd !== false) {
-				$status = shell_exec($status_cmd);
+				if ($status_cmd !== false) {
+					$status = shell_exec($status_cmd);
 
-				if ($os != 'freebsd' && empty($status)) {
-					$status_cmd = flowview_build_listener_status_command($os, $row['port'], true);
-					if ($status_cmd !== false) {
-						$status = shell_exec($status_cmd);
-						$column = 3;
-						$scolumn = 1;
+					if ($os != 'freebsd' && empty($status)) {
+						$status_cmd = flowview_build_listener_status_command($os, $row['port'], true);
+						if ($status_cmd !== false) {
+							$status = shell_exec($status_cmd);
+							$column = 3;
+							$scolumn = 1;
+						}
 					}
 				}
-			}
 
-			if (is_string($status)) {
-				$parts = preg_split('/[\s]+/', trim($status));
-			}
+				if (is_string($status)) {
+					$parts = preg_split('/[\s]+/', trim($status));
+				}
 
-			if ($status != '') {
-				$status = 3;
-			} else {
-				$status = 1;
+				if ($status != '') {
+					$status = 3;
+				} else {
+					$status = 1;
+				}
 			}
 
 			if ($row['versions'] == '') {
