@@ -1680,18 +1680,8 @@ function view_routes($tab): void {
 	$routes  = $result['rows'];
 	$sources = flowview_irr_route_sources($routes);
 
-	if ($sql_where == '') {
-		// counting every route is cheap without a filter, but not with one
-		$total_rows = (int) flowview_db_fetch_cell('SELECT COUNT(*) FROM plugin_flowview_irr_route');
-		$page_count = true;
-	} elseif (!$result['more']) {
-		// the last page of a filter tells how many routes there are
-		$total_rows = ($page - 1) * $rows + cacti_sizeof($routes);
-		$page_count = true;
-	} else {
-		$total_rows = $rows;
-		$page_count = false;
-	}
+	// the routes are never counted, as that reads every one of them
+	[$total_rows, $page_count] = flowview_irr_route_nav($page, $rows, cacti_sizeof($routes), $result['more']);
 
 	$nav = html_nav_bar('flowview_databases.php?tab=route&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, $page, $rows, $total_rows, 8, __('Entries', 'flowview'), 'page', 'main', $page_count);
 

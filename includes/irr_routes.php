@@ -235,6 +235,32 @@ function flowview_irr_route_page(string $where, array $params, string $order, in
 }
 
 /**
+ * The total and the kind of page bar html_nav_bar() is given for a page of
+ * routes, which are never counted: the bar offers Previous and Next, and Next
+ * only when another route follows.  Only when every route fits on the first
+ * page is their number shown, as it is the number of rows read.
+ *
+ * @param int  $page  The page, from 1
+ * @param int  $rows  The routes on a page
+ * @param int  $shown The routes on this page
+ * @param bool $more  Whether another route follows
+ *
+ * @return array{0: int, 1: bool} The total rows and the page count argument of html_nav_bar()
+ */
+function flowview_irr_route_nav(int $page, int $rows, int $shown, bool $more): array {
+	if ($more) {
+		return [$rows, false];
+	}
+
+	if ($page == 1) {
+		return [$shown, true];
+	}
+
+	// fewer than a page, so the bar offers no Next
+	return [min($shown, $rows - 1), false];
+}
+
+/**
  * The registries that publish each of some routes, from the index of the route.
  *
  * @param array $rows The routes of a page

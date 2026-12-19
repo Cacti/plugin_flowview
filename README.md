@@ -631,8 +631,8 @@ shows at once however far it goes:
   (`192.0.2`); or the routes whose description or maintainer has all the
   given words of 4 letters or more.  Shorter text is looked for anywhere in
   the description and the maintainer, which takes longer.
-* With a filter the routes are not counted: the page offers Previous and Next,
-  and shows the total once its last page is reached.
+* The routes are never counted, as that reads every one of them: the page
+  offers Previous and Next, and Next only when another route follows.
 * **Also In** lists the other sources that publish the same route.
 
 The address, AS number and full text indexes are added by the upgrade, or by
