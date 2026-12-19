@@ -6,22 +6,18 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: FlowView 5.2\n"
+"Project-Id-Version: FlowView 5.2
+"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:56-0500\n"
+"POT-Creation-Date: 2026-12-19 13:29-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Cacti Developers <developers@cacti.net>>\n"
-"Language-Team: Cacti Developers <developers@cacti.net>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: cli/materialize_queries.php
 #, php-format
@@ -618,6 +614,14 @@ msgid "Flowview Internet Routes"
 msgstr ""
 
 #: flowview_databases.php
+msgid "Address, network, AS number or words"
+msgstr ""
+
+#: flowview_databases.php
+msgid "An IP address or network finds the routes that hold it, and a network also those inside it.  An AS number finds the routes it originates.  Words of 4 or more letters find the routes whose description or maintainer has them; shorter text is looked for anywhere in them, which takes longer."
+msgstr ""
+
+#: flowview_databases.php
 msgid "IP Version"
 msgstr ""
 
@@ -655,6 +659,14 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "The source database used to publish the route."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Also In"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The other source databases that publish the route."
 msgstr ""
 
 #: flowview_databases.php
@@ -4055,6 +4067,11 @@ msgstr ""
 
 #: nbar_setup_guide.php
 msgid "Reading reports"
+msgstr ""
+
+#: setup.php
+#, php-format
+msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
 msgstr ""
 
 #: setup.php

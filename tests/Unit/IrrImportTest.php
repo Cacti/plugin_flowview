@@ -503,6 +503,9 @@ it('warns once for each attribute without a column and each column too small for
 	$route = array_map(fn ($field, $type) => ['Field' => $field, 'Type' => $type, 'Null' => 'NO', 'Default' => '', 'Extra' => ''],
 		['route', 'source', 'descr', 'origin', 'present'], ['varchar(40)', 'varchar(20)', 'varchar(10)', 'varchar(20)', 'tinyint(3) unsigned']);
 
+	// the database works out a generated column, so it is left out of the insert
+	$route[] = ['Field' => 'family', 'Type' => 'tinyint(3) unsigned', 'Null' => 'YES', 'Default' => null, 'Extra' => 'STORED GENERATED'];
+
 	// the sections from as-block to role have no table here; route and route6 share one
 	for ($i = 0; $i < 16; $i++) {
 		plugin_test_queue_db_result('db_fetch_assoc', []);
@@ -526,7 +529,8 @@ it('warns once for each attribute without a column and each column too small for
 			'IRR UPDATE: WARNING: Source:altdb File:altdb.db.gz Table:plugin_flowview_irr_route Column:descr is varchar(10), but 2 values were longer, up to 12 characters, so the database cut them to fit, or refused them in strict mode',
 		])
 		// a continuation line adds to its attribute, or fills it when it was empty
-		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toContain('short' . PHP_EOL . 'more', 'twelve chars');
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toContain('short' . PHP_EOL . 'more', 'twelve chars')
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['sql'])->toStartWith('INSERT INTO plugin_flowview_irr_route (`route`, `source`, `descr`, `origin`, `present`) VALUES');
 });
 
 it('imports what fits when the columns of the registry tables could not be brought up to date', function () {
