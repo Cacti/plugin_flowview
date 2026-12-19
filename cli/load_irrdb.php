@@ -60,18 +60,17 @@ if (cacti_sizeof($parms)) {
 
 				break;
 			case '--source':
-				foreach (explode(',', strtolower($value)) as $source) {
-					if (trim($source) != '') {
-						$sources[] = trim($source);
-					}
-				}
+				// each --source must name a registry, however many came before it
+				$named = array_filter(array_map('trim', explode(',', strtolower($value))), 'strlen');
 
-				if (!cacti_sizeof($sources)) {
+				if (!cacti_sizeof($named)) {
 					print 'ERROR: The --source option needs the name of a registry' . PHP_EOL . PHP_EOL;
 					display_help();
 
 					exit(1);
 				}
+
+				$sources = array_merge($sources, $named);
 
 				break;
 			case '--mirror':
