@@ -1728,7 +1728,7 @@ function view_routes($tab): void {
 			form_selectable_cell(filter_value($l['source'], get_request_var('filter')), $rid);
 			form_selectable_cell(html_escape(implode(', ', array_diff($sources[$l['route']] ?? [], [$l['source']]))), $rid);
 			form_selectable_cell("<span class='flowviewEllipsis'>" . filter_value($l['mnt_by'], get_request_var('filter')) . '</span>', $rid);
-			form_selectable_cell(html_escape($l['last_modified']), $rid, '', 'right');
+			form_selectable_cell(html_escape($l['last_modified'] == '0000-00-00 00:00:00' ? __('Not Specified', 'flowview') : $l['last_modified']), $rid, '', 'right');
 			form_end_row();
 		}
 	} else {
