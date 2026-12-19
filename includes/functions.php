@@ -10045,6 +10045,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 		$url = $ftp_base . '/' . $details['serial'];
 
+		flowview_debug("Checking the Serial of IRR Source:$source at $url");
+
 		curl_setopt($ch, CURLOPT_URL, $url );
 
 		// a request that fails is made once more
@@ -10098,10 +10100,14 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				$local_file  = "$directory/$file";
 				$remote_file = "$ftp_base/$file";
 
+				flowview_debug("Downloading $remote_file");
+
 				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
 				$return_var = flowview_irr_download($ch, $remote_file, $local_file);
 
 				if ($return_var == 0) {
+					flowview_debug(sprintf('Downloaded %s, %d bytes', $file, filesize($local_file)));
+
 					cacti_log("IRR UPDATE: Importing Database File: $file", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
 					if (filesize($local_file) > 0) {
@@ -10121,6 +10127,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 					unlink($local_file);
 				}
 			}
+
+			flowview_debug("Found $imported records for IRR Source:$source");
 
 			// a file can hold only sections that are not imported, but a source can not
 			if (!$files_broken && $imported == 0) {
@@ -10143,6 +10151,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 					set_config_option("flowview_{$source}_serial", $curr_serial);
 				}
 			}
+		} else {
+			flowview_debug("Skipping IRR Source:$source, its Serial $curr_serial did not change");
 		}
 	}
 

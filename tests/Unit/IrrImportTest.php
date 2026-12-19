@@ -165,6 +165,34 @@ describe('a registry file', function () {
 	});
 });
 
+it('skips a registry whose serial did not change unless forced, and tells why with debug output', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records()));
+
+	$GLOBALS['debug'] = true;
+
+	try {
+		ob_start();
+		$unforced = flowview_check_databases(false, false, 'file://' . $this->dir);
+		$skipped  = ob_get_clean();
+		$updates  = plugin_test_db_calls('db_execute_prepared', 'UPDATE plugin_flowview_irr_');
+
+		ob_start();
+		$forced = flowview_check_databases(false, true, 'file://' . $this->dir);
+		$loaded = ob_get_clean();
+	} finally {
+		$GLOBALS['debug'] = false;
+	}
+
+	expect($unforced)->toBeTrue()
+		->and($skipped)->toContain('DEBUG: Skipping IRR Source:altdb, its Serial 42 did not change')
+		->and($updates)->toBe([])
+		->and($forced)->toBeTrue()
+		->and($loaded)->toContain('DEBUG: Downloading file://' . $this->dir . '/altdb.db.gz')
+		->and($loaded)->toContain('DEBUG: Found 1 records for IRR Source:altdb')
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route'))->toHaveCount(1);
+});
+
 it('keeps the old records and the serial when an earlier part could not be stored', function () {
 	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
 	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records(10100)));

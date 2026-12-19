@@ -2,7 +2,7 @@
 
 --- develop ---
 
-* feature: Add cli/load_irrdb.php, which downloads the Internet Routing Registry databases and loads them into the registry tables on demand; `--force` reloads every registry even when its serial did not change, `--source` reloads only the named registries, `--mirror` reads the files from another location and `--list` shows the serial each registry was last loaded at
+* feature: Add cli/load_irrdb.php, which downloads the Internet Routing Registry databases and loads them into the registry tables on demand; `--force` reloads every registry even when its serial did not change, `--source` reloads only the named registries, `--mirror` reads the files from another location, `--list` shows the serial each registry was last loaded at and `--debug` shows each serial check, download and record count
 
 --- 5.2 ---
 

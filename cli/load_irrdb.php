@@ -40,6 +40,7 @@ array_shift($parms);
 
 $force   = false;
 $list    = false;
+$debug   = false;
 $sources = [];
 $mirror  = '';
 
@@ -87,6 +88,11 @@ if (cacti_sizeof($parms)) {
 			case '--list':
 			case '-l':
 				$list = true;
+
+				break;
+			case '--debug':
+			case '-d':
+				$debug = true;
 
 				break;
 			case '--version':
@@ -235,7 +241,7 @@ function display_version(): void {
 function display_help(): void {
 	display_version();
 
-	print PHP_EOL . 'usage: load_irrdb.php [--force] [--source=NAME[,NAME...]] [--mirror=URL]' . PHP_EOL;
+	print PHP_EOL . 'usage: load_irrdb.php [--force] [--source=NAME[,NAME...]] [--mirror=URL] [--debug]' . PHP_EOL;
 	print '       load_irrdb.php --list [--source=NAME[,NAME...]]' . PHP_EOL . PHP_EOL;
 	print 'Downloads the Internet Routing Registry (IRR) databases and loads them into' . PHP_EOL;
 	print 'the FlowView registry tables now, as the poller does once a day when the' . PHP_EOL;
@@ -251,6 +257,8 @@ function display_help(): void {
 	print '                     from URL, for example file:///var/tmp/irr, in place of' . PHP_EOL;
 	print '                     the registry\'s own site.' . PHP_EOL;
 	print '    --list, -l       List each registry and the Serial it was last loaded at.' . PHP_EOL;
+	print '    --debug, -d      Show each Serial check, download and record count, and the' . PHP_EOL;
+	print '                     progress of large files.' . PHP_EOL;
 	print '    --version, -V    Show the version.' . PHP_EOL;
 	print '    --help, -H       Show this help.' . PHP_EOL . PHP_EOL;
 	print 'Registries:' . PHP_EOL;
