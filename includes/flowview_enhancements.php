@@ -290,3 +290,34 @@ function flowview_listener_process_status(int $listener_id, array $processes, in
 
 	return array('known' => false, 'running' => false, 'pid' => 0, 'age' => 0);
 }
+
+/**
+ * Checks whether Cacti core advertises a plugin decoupling capability,
+ * falling back cleanly on Cacti 1.2.x releases without lib/plugin_api.php.
+ */
+function flowview_core_supports(string $capability): bool {
+	if (function_exists('cacti_supports')) {
+		return cacti_supports($capability);
+	}
+
+	return false;
+}
+
+/**
+ * Emits a FlowView threshold event onto Cacti's inter-plugin event bus when
+ * core's event bus is available.
+ *
+ * @param array<string, mixed> $rule    Threshold rule.
+ * @param array<string, mixed> $metrics Measured flow metrics.
+ *
+ * @return array<int, mixed>
+ */
+function flowview_emit_threshold_event(array $rule, array $metrics): array {
+	$eval = flowview_evaluate_filter_threshold($metrics, $rule);
+
+	if ($eval['state'] !== 'ok' && function_exists('cacti_plugin_event_emit')) {
+		return cacti_plugin_event_emit('flowview.threshold_exceeded', $eval);
+	}
+
+	return array();
+}

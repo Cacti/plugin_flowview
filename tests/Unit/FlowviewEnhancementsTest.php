@@ -137,4 +137,9 @@ describe('rollups (#153), INET6 round-trip (#147), thresholds (#343), enrichment
 		expect($src)->toContain('WHERE fd.name LIKE ')
 			->and($src)->toContain('COUNT(fs.device_id) AS streams');
 	});
+
+	it('gracefully checks core capabilities and evaluates threshold event emission', function () {
+		expect(flowview_core_supports('event_bus'))->toBeBool()
+			->and(flowview_emit_threshold_event(['metric' => 'bytes_per_sec', 'warn' => 100], ['bytes_per_sec' => 10]))->toBe([]);
+	});
 });
