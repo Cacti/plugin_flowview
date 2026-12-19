@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FlowView 5.2
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-19 14:47-0500\n"
+"POT-Creation-Date: 2026-12-19 14:51-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -84,11 +84,11 @@ msgid "Close the details"
 msgstr ""
 
 #: flowview_databases.php
-msgid "Copied the record as JSON"
+msgid "Copied this record to the clipboard as JSON"
 msgstr ""
 
 #: flowview_databases.php
-msgid "Copy the record as JSON"
+msgid "Copy this record to the clipboard as JSON"
 msgstr ""
 
 #: flowview_databases.php

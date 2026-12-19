@@ -144,8 +144,8 @@ function flowviewDetailsInit(tab) {
 			subtitle.textContent = data.subtitle || '';
 
 			if (data.record && typeof data.record === 'object' && Object.keys(data.record).length) {
-				record        = data.record;
-				copy.disabled = false;
+				record = data.record;
+				copy.setAttribute('aria-disabled', 'false');
 			}
 
 			if (!Array.isArray(data.sections) || !data.sections.length) {
@@ -188,9 +188,10 @@ function flowviewDetailsInit(tab) {
 			});
 		}
 
+		// aria-disabled, not disabled, so the tip still shows while the record loads
 		function resetCopy() {
-			record        = null;
-			copy.disabled = true;
+			record = null;
+			copy.setAttribute('aria-disabled', 'true');
 			copy.classList.remove('flowviewCopied');
 			copy.title = copy.getAttribute('aria-label');
 		}

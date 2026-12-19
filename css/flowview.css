@@ -119,11 +119,11 @@
 	font-size: 15px;
 }
 
-#flowview_details .flowviewFlyoutButton:hover:not(:disabled) {
+#flowview_details .flowviewFlyoutButton:hover:not([aria-disabled="true"]) {
 	background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-#flowview_details .flowviewFlyoutButton:disabled {
+#flowview_details .flowviewFlyoutButton[aria-disabled="true"] {
 	opacity: .35;
 	cursor: default;
 }
