@@ -78,6 +78,7 @@ require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
 require_once(__DIR__ . '/irr_tables.php');
+require_once(__DIR__ . '/irr_routes.php');
 require_once(__DIR__ . '/geo.php');
 require_once(__DIR__ . '/materialize_queue.php');
 
@@ -10318,6 +10319,11 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$prefixes[$section] = '(';
 
 		foreach($columns as $name => $details) {
+			// the database works out a generated column, such as the sort key of a route, itself
+			if (stripos((string) $details['extra'], 'GENERATED') !== false) {
+				continue;
+			}
+
 			$prefixes[$section] .= ($i > 0 ? ', ':'') . "`{$name}`";
 
 			if ($name == 'source') {
@@ -10707,9 +10713,13 @@ function flowview_get_upsert_suffix($db_table) {
 
 	$suffix = '';
 
+	// a generated column, such as the sort key of a route, is worked out by the database
 	$columns = flowview_db_fetch_assoc("SELECT COLUMN_NAME
 		FROM `information_schema`.`columns`
-		WHERE TABLE_NAME = '$db_table' AND COLUMN_KEY != 'PRI'");
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = '$db_table'
+		AND COLUMN_KEY != 'PRI'
+		AND EXTRA NOT LIKE '%GENERATED%'");
 
 	if (cacti_sizeof($columns)) {
 		foreach($columns as $col) {
