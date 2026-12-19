@@ -2314,15 +2314,11 @@ function flowview_dashboard_duration(float $seconds): string {
 }
 
 /**
- * A card saying the registries are not imported, or not yet.
+ * A card saying no registry has been checked yet.
  *
  * @return array{state: string, body: string}
  */
-function flowview_dashboard_irr_off(): array {
-	if (read_config_option('flowview_download_irr') != 'on') {
-		return ['state' => 'none', 'body' => flowview_dashboard_empty(__('The Internet Routing Registries are not downloaded.  Turn on Download IRR Databases in the FlowView settings, or load them with cli/load_irrdb.php.', 'flowview'))];
-	}
-
+function flowview_dashboard_irr_none(): array {
 	return flowview_dashboard_unavailable(__('Registry import information', 'flowview'));
 }
 
@@ -2338,7 +2334,7 @@ function flowview_dashboard_card_irr_collection(bool $expanded, ?array $fit = nu
 	$imports = flowview_dashboard_irr_imports();
 
 	if ($imports === null || !cacti_sizeof(array_filter($imports))) {
-		return flowview_dashboard_irr_off();
+		return flowview_dashboard_irr_none();
 	}
 
 	$now      = time();
@@ -2388,12 +2384,6 @@ function flowview_dashboard_card_irr_collection(bool $expanded, ?array $fit = nu
 	$parts = [flowview_dashboard_part(flowview_dashboard_tiles($tiles), flowview_dashboard_tile_lines(cacti_sizeof($tiles), $fit), cacti_sizeof($tiles), 1)];
 	$state = flowview_dashboard_worst($severity);
 
-	if (read_config_option('flowview_download_irr') != 'on') {
-		$note    = '<p class="fvDashNote">' . __esc('Download IRR Databases is off, so the registries are only loaded by cli/load_irrdb.php.', 'flowview') . '</p>';
-		$parts[] = flowview_dashboard_part($note, flowview_dashboard_text_lines($note));
-		$state   = 'none';
-	}
-
 	$parts[] = flowview_dashboard_table_part(
 		[__('Registry', 'flowview'), __('Status', 'flowview'), '>' . __('Serial', 'flowview'), '>' . __('Checked', 'flowview'), '>' . __('Imported', 'flowview'), '>' . __('Took', 'flowview'), '>' . __('Records', 'flowview'), '>' . __('New / Updated / Removed', 'flowview')],
 		array_column($rows, 'cells'),
@@ -2417,7 +2407,7 @@ function flowview_dashboard_card_irr_quality(bool $expanded, ?array $fit = null)
 	$imports = array_filter(flowview_dashboard_irr_imports() ?? [], fn ($import) => $import !== null && (int) $import['records'] > 0);
 
 	if (!cacti_sizeof($imports)) {
-		return flowview_dashboard_irr_off();
+		return flowview_dashboard_irr_none();
 	}
 
 	$totals     = ['records' => 0, 'undated' => 0, 'too_long' => 0, 'unknown' => 0];
@@ -2484,7 +2474,7 @@ function flowview_dashboard_card_irr_size(bool $expanded, ?array $fit = null): a
 	}
 
 	if (!cacti_sizeof($imports)) {
-		return flowview_dashboard_irr_off();
+		return flowview_dashboard_irr_none();
 	}
 
 	$counts = [];
@@ -2573,12 +2563,20 @@ function flowview_dashboard_card_meta(): array {
 }
 
 /**
- * The card keys, in the default order.
+ * The card keys, in the default order.  The IRR cards are there only while
+ * the registries are downloaded, so turning that off takes them off the
+ * Dashboard and, at the next poller run, out of Intropage.
  *
  * @return string[]
  */
 function flowview_dashboard_available_cards(): array {
-	return array_keys(flowview_dashboard_card_meta());
+	$keys = array_keys(flowview_dashboard_card_meta());
+
+	if (read_config_option('flowview_download_irr') != 'on') {
+		$keys = array_values(array_filter($keys, fn ($key) => !str_starts_with($key, 'irr_')));
+	}
+
+	return $keys;
 }
 
 /**

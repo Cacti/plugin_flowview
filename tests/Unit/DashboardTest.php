@@ -1410,31 +1410,31 @@ describe('the Internet Routing Registry cards', function () {
 			->and(strpos($body, 'TC<'))->toBeLessThan(strpos($body, 'RIPE'))
 			->and(strpos($body, 'RIPE'))->toBeLessThan(strpos($body, 'AFRINIC'))
 			->and(strpos($body, 'APNIC'))->toBeLessThan(strpos($body, 'ALTDB'))
-			->and($body)->toContain('>Not Checked<')->toContain('>Counted<')->toContain('>Current<')->toContain('>Imported<')
-			->not->toContain('Download IRR Databases is off');
+			->and($body)->toContain('>Not Checked<')->toContain('>Counted<')->toContain('>Current<')->toContain('>Imported<');
 
-		// loaded by hand, so nothing is due
-		$GLOBALS['__test_config']['flowview_download_irr'] = '';
-
-		$card = flowview_dashboard_card_irr_collection(false, ['lines' => 5, 'tiles' => 4]);
-
-		expect($card['state'])->toBe('none')
-			->and($card['body'])->toContain('Download IRR Databases is off')->toContain('more');
+		expect(flowview_dashboard_card_irr_collection(false, ['lines' => 5, 'tiles' => 4])['body'])->toContain('+6 more');
 	});
 
-	it('says when the registries are not imported, or not yet', function () {
-		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = null;
-		$GLOBALS['flowview_dashboard_cache']['tables']      = [];
+	it('are cards only while the registries are downloaded', function () {
+		expect(array_slice(flowview_dashboard_available_cards(), -3))->toBe(['irr_collection', 'irr_quality', 'irr_size']);
 
-		foreach (['irr_collection', 'irr_quality', 'irr_size'] as $card) {
-			expect(call_user_func('flowview_dashboard_card_' . $card, false)['body'])->toContain('Registry import information is not available yet');
+		$GLOBALS['__test_config']['flowview_download_irr'] = '';
+
+		expect(preg_grep('/^irr_/', flowview_dashboard_available_cards()))->toBe([])
+			->and(flowview_dashboard_card_body('irr_collection'))->toBeNull()
+			->and(flowview_dashboard_render_card('irr_size'))->toBe('');
+	});
+
+	it('says when no registry has been checked yet', function () {
+		$GLOBALS['flowview_dashboard_cache']['tables'] = [];
+
+		foreach ([null, ['radb' => null]] as $imports) {
+			$GLOBALS['flowview_dashboard_cache']['irr_imports'] = $imports;
+
+			foreach (['irr_collection', 'irr_quality', 'irr_size'] as $card) {
+				expect(call_user_func('flowview_dashboard_card_' . $card, false)['body'])->toContain('Registry import information is not available yet');
+			}
 		}
-
-		$GLOBALS['__test_config']['flowview_download_irr']  = '';
-		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = ['radb' => null];
-
-		expect(flowview_dashboard_card_irr_collection(false)['body'])->toContain('The Internet Routing Registries are not downloaded.')
-			->and(flowview_dashboard_card_irr_quality(false)['body'])->toContain('The Internet Routing Registries are not downloaded.');
 
 		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
 

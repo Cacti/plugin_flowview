@@ -111,7 +111,7 @@ function flowview_intropage_descriptions(): array {
 }
 
 /**
- * The Intropage panel definitions, one per Dashboard card.  Each is of the
+ * The Intropage panel definitions, one per Dashboard card available.  Each is of the
  * normal height, which a user can grow, and fits its card to it, see
  * flowview_intropage_lines().
  *
@@ -119,13 +119,15 @@ function flowview_intropage_descriptions(): array {
  */
 function flowview_intropage_panels(): array {
 	$descriptions = flowview_intropage_descriptions();
+	$meta         = flowview_dashboard_card_meta();
 	$panels       = [];
 
-	foreach (flowview_dashboard_card_meta() as $key => $meta) {
+	// only the cards available now, so flowview_intropage_sync() unregisters a card that is not, such as the IRR cards while the registries are not downloaded
+	foreach (flowview_dashboard_available_cards() as $key) {
 		$panels[] = [
 			'panel_id'     => flowview_intropage_panel_id($key),
 			'plugin'       => 'flowview',
-			'name'         => $meta['title'],
+			'name'         => $meta[$key]['title'],
 			'description'  => $descriptions[$key] ?? '',
 			'class'        => 'flowview',
 			'level'        => defined('PANEL_USER') ? PANEL_USER : 1,

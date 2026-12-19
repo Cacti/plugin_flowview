@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FlowView 5.2
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-19 15:26-0500\n"
+"POT-Creation-Date: 2026-12-19 15:40-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2790,10 +2790,6 @@ msgid "%s hours"
 msgstr ""
 
 #: includes/dashboard.php
-msgid "The Internet Routing Registries are not downloaded.  Turn on Download IRR Databases in the FlowView settings, or load them with cli/load_irrdb.php."
-msgstr ""
-
-#: includes/dashboard.php
 msgid "Registry import information"
 msgstr ""
 
@@ -2812,10 +2808,6 @@ msgstr ""
 
 #: includes/dashboard.php nbar_report.php
 msgid "Records"
-msgstr ""
-
-#: includes/dashboard.php
-msgid "Download IRR Databases is off, so the registries are only loaded by cli/load_irrdb.php."
 msgstr ""
 
 #: includes/dashboard.php

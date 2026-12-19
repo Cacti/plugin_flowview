@@ -520,6 +520,11 @@ management pages are shown only to users who also have NetFlow Admin.
   take, each registry table's size shared out by the registry's part of its
   records, and the records and size of each kind of object.
 
+The IRR cards are shown only while Download IRR Databases is on.  Turning it
+off takes them off the Dashboard, and the next poller run unregisters their
+Intropage panels, which removes them from every user's Intropage dashboard;
+turning it on again registers them again, to be added back.
+
 Each IRR import keeps what it found for these cards in
 `plugin_flowview_irr_imports`, one row a registry.  The upgrade counts the
 records of the registries loaded before, once, so the cards show them before
@@ -578,7 +583,8 @@ is registered and FlowView works as before.
 
 Intropage lays its panels out on three columns: a quarter-panel takes one, as
 every core panel does, and a half-panel two.  Only the wide tables of the
-Listeners, Templates and IRR Collection panels take two columns.
+Listeners, Templates and IRR Collection panels take two columns.  The three
+IRR panels are registered only while Download IRR Databases is on.
 
 Every panel registers at the normal height, which a user can grow.  Like
 Intropage's own panels, each fits its content to the lines of its height: the

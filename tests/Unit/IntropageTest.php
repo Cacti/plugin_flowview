@@ -100,6 +100,8 @@ it('defines one user panel per Dashboard card within the registration limits', f
 });
 
 it('makes only the Listeners, Templates and IRR Collection panels two columns wide, and every panel of the normal height', function () {
+	$GLOBALS['__test_config']['flowview_download_irr'] = 'on';
+
 	$widths = array_column(flowview_intropage_panels(), 'width', 'panel_id');
 	$panels = array_column(flowview_intropage_panels(), null, 'panel_id');
 
@@ -178,6 +180,25 @@ it('keeps a panel an administrator disabled in Intropage disabled when it regist
 	expect($GLOBALS['__test_intropage']['enabled'][$ids[0]])->toBeTrue()
 		->and($GLOBALS['__test_intropage']['enabled'][$ids[1]])->toBeFalse()
 		->and($GLOBALS['__test_intropage']['enabled'][$ids[5]])->toBeTrue();
+});
+
+it('defines the IRR panels only while the registries are downloaded, so turning that off unregisters them', function () {
+	$GLOBALS['__test_config']['flowview_download_irr'] = 'on';
+
+	$ids = array_column(flowview_intropage_panels(), 'panel_id');
+	$irr = ['flowview_fleet_irr_collection', 'flowview_fleet_irr_quality', 'flowview_fleet_irr_size'];
+
+	expect(array_values(array_intersect($ids, $irr)))->toBe($irr);
+
+	$GLOBALS['__test_config']['flowview_intropage_sync'] = fv_intropage_hash();
+	$GLOBALS['__test_config']['flowview_download_irr']   = '';
+	$GLOBALS['__test_intropage']['existing']             = $ids;
+
+	flowview_intropage_sync();
+
+	expect($GLOBALS['__test_intropage']['unregistered'])->toBe($irr)
+		->and($GLOBALS['__test_intropage']['registered'])->toBe(array_values(array_diff($ids, $irr)))
+		->and(flowview_intropage_card_key('flowview_fleet_irr_size'))->toBe('');
 });
 
 it('unregisters a panel no longer defined', function () {
