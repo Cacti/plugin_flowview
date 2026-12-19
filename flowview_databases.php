@@ -1581,16 +1581,23 @@ function view_routes($tab): void {
 
 	html_end_box();
 
-	[$sql_where, $sql_params] = flowview_irr_route_where((string) get_request_var('filter'), (string) get_request_var('version'), (string) get_request_var('source'));
+	[$sql_where, $sql_params, $sql_fixed] = flowview_irr_route_where((string) get_request_var('filter'), (string) get_request_var('version'), (string) get_request_var('source'));
 
 	// only the columns with an index that keeps the routes in their order can be sorted by
 	$sort_column = array_key_exists(get_request_var('sort_column'), flowview_irr_route_sorts()) ? get_request_var('sort_column') : 'route';
+	$direction   = (string) get_request_var('sort_direction');
 	$page        = (int) get_request_var('page');
 	$rows        = (int) $rows;
 
-	$result  = flowview_irr_route_page($sql_where, $sql_params, flowview_irr_route_order($sort_column, (string) get_request_var('sort_direction')), $page, $rows);
+	// a page is read on from where the page before it ended, when this user has been there with the same filter and sort
+	$seek_key = hash('sha256', (string) json_encode([$sql_where, $sql_params, $sort_column, $direction, $rows]));
+	$seek     = is_array($_SESSION['sess_fv_routes_seek'] ?? null) ? $_SESSION['sess_fv_routes_seek'] : [];
+
+	$result  = flowview_irr_route_page($sql_where, $sql_params, $sort_column, $direction, $page, $rows, flowview_irr_route_after($seek_key, $page, $seek), $sql_fixed);
 	$routes  = $result['rows'];
 	$sources = flowview_irr_route_sources($routes);
+
+	$_SESSION['sess_fv_routes_seek'] = flowview_irr_route_keep($seek_key, $page, $result['last'], $seek);
 
 	// the routes are never counted, as that reads every one of them
 	[$total_rows, $page_count] = flowview_irr_route_nav($page, $rows, cacti_sizeof($routes), $result['more']);

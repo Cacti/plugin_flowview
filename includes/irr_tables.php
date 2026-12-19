@@ -160,9 +160,10 @@ function flowview_irr_tables(): array {
 			'columns'  => 'route source descr remarks origin mnt_by mnt_lower mnt_routes aggr_bndry aggr_mtd holes status org country admin_c tech_c member_of notify geoidx roa_uri export_comps components pingable ping_hdl inject changed created present last_modified family route_start prefix_len origin_asn',
 			'keys'     => [
 				'PRIMARY KEY (`route`,`source`,`origin`)', 'KEY `route` (`route`)', 'KEY `source` (`source`)', 'KEY `origin` (`origin`)',
-				// the CIDR/Routes page sorts and filters by these, and searches the text; each holds a sort of flowview_irr_route_sorts() in full
-				'KEY `route_sort` (`family`,`route_start`,`prefix_len`,`source`,`origin`)', 'KEY `source_route` (`source`,`family`,`route_start`,`prefix_len`,`origin`)',
-				'KEY `origin_asn` (`origin_asn`,`family`,`route_start`,`prefix_len`,`source`)', 'FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)',
+				// the CIDR/Routes page sorts and filters by these, and searches the text; each holds a sort of flowview_irr_route_sorts() in full,
+				// and the key of the route, so the keys of a page are read from the index alone, as Aria and MyISAM keep no key in an index
+				'KEY `route_sort` (`family`,`route_start`,`prefix_len`,`source`,`origin`,`route`)', 'KEY `source_route` (`source`,`family`,`route_start`,`prefix_len`,`origin`,`route`)',
+				'KEY `origin_asn` (`origin_asn`,`family`,`route_start`,`prefix_len`,`source`,`origin`,`route`)', 'FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)',
 			],
 			'comment'  => 'Holds the basic whois database from RADB',
 		],
@@ -323,10 +324,28 @@ function flowview_irr_schema_upgrade(): bool {
 			$previous = $column;
 		}
 
-		$indexes = array_column(flowview_db_fetch_assoc("SHOW INDEX FROM `$db_table`") ?: [], 'Key_name', 'Key_name');
+		$indexes = [];
+
+		foreach (flowview_db_fetch_assoc("SHOW INDEX FROM `$db_table`") ?: [] as $index) {
+			$indexes[$index['Key_name']][(int) $index['Seq_in_index']] = $index['Column_name'];
+		}
 
 		foreach ($table['keys'] as $key) {
-			if (preg_match('/KEY `(\w+)`/', $key, $matches) && !isset($indexes[$matches[1]])) {
+			if (!preg_match('/KEY `(\w+)` \(([^)]+)\)/', $key, $matches)) {
+				continue;
+			}
+
+			if (!isset($indexes[$matches[1]])) {
+				$changes[] = "ADD $key";
+
+				continue;
+			}
+
+			ksort($indexes[$matches[1]]);
+
+			// a key of an older release that holds other columns is made again
+			if (array_values($indexes[$matches[1]]) !== array_map(fn ($column) => trim($column, ' `'), explode(',', $matches[2]))) {
+				$changes[] = "DROP KEY `{$matches[1]}`";
 				$changes[] = "ADD $key";
 			}
 		}
