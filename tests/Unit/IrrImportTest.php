@@ -193,6 +193,24 @@ it('skips a registry whose serial did not change unless forced, and tells why wi
 		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route'))->toHaveCount(1);
 });
 
+it('counts the lines of a large file with debug output, and prints nothing for each batch it stores', function () {
+	$file = $this->dir . '/altdb.db.gz';
+	file_put_contents($file, gzencode("route: 10.0.0.0/24\n" . str_repeat("+\n", 1000000) . "origin: AS64500\nsource: ALTDB\n\n"));
+
+	$GLOBALS['debug'] = true;
+
+	try {
+		ob_start();
+		$stored = flowview_update_database('altdb', $file);
+		$output = ob_get_clean();
+	} finally {
+		$GLOBALS['debug'] = false;
+	}
+
+	expect($stored)->toBeTrue()
+		->and($output)->toBe("DEBUG: Processed 1M lines\n");
+});
+
 it('keeps the old records and the serial when an earlier part could not be stored', function () {
 	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
 	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records(10100)));

@@ -10171,8 +10171,6 @@ function flowview_check_databases($import_only = false, bool $force = false, str
  * @return bool
  */
 function flowview_update_database($source, $irr_file = false, int &$imported = 0): bool {
-	global $debug;
-
 	if ($irr_file === false) {
 		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s as it was not specified', $irr_file), true, 'FLOWVIEW');
 		return false;
@@ -10404,9 +10402,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		if ($line_no % 1000000 == 0) {
 			$total_count++;
 
-			if ($debug) {
-				print "Processed {$total_count}M lines" . PHP_EOL;
-			}
+			flowview_debug("Processed {$total_count}M lines");
 		}
 	}
 
@@ -10436,12 +10432,6 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
  * @return bool True when every batch insert succeeded, false if any failed.
  */
 function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections): bool {
-	global $debug;
-
-	if ($debug) {
-		print "Writing Database Records" . PHP_EOL;
-	}
-
 	$ok = true;
 
 	/* do the table inserts now */
