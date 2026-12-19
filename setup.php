@@ -630,6 +630,8 @@ function flowview_page_head(): void {
 
 	$theme = get_selected_theme();
 
+	print get_md5_include_css('plugins/flowview/css/flowview.css');
+
 	if (file_exists($config['base_path'] . '/plugins/flowview/css/' . $theme . '.css')) {
 		print get_md5_include_css('plugins/flowview/css/' . $theme . '.css');
 	} else {

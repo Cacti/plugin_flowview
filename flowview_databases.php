@@ -993,6 +993,9 @@ function view_db_table($tab, &$tabs): void {
 
 	html_header_sort($odisplay_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, "flowview_databases.php?tab=$tab");
 
+	// lists that can run long, cut short on one line; the details of a row show them in full
+	$long_lists = ['admin_c', 'auth', 'mnt_by', 'mnt_domains', 'mnt_irt', 'mnt_lower', 'mnt_nfy', 'mnt_ref', 'mnt_routes', 'notify', 'nserver', 'tech_c', 'upd_to', 'zone_c'];
+
 	$i = 0;
 	if (cacti_sizeof($results)) {
 		foreach($results as $result) {
@@ -1022,20 +1025,18 @@ function view_db_table($tab, &$tabs): void {
 				}
 
 				if (in_array($c, $search, true)) {
-					form_selectable_cell(filter_value($result[$c], get_request_var('filter')), $i, '', $align);
+					$content = filter_value($result[$c], get_request_var('filter'));
+				} elseif (($c == 'last_modified' || $c == 'created') && $result[$c] == '0000-00-00 00:00:00') {
+					$content = html_escape(__('Not Specified', 'flowview'));
 				} else {
-					if ($c == 'last_modified' || $c == 'created') {
-						if ($result[$c] == '0000-00-00 00:00:00') {
-							$value = __('Not Specified', 'flowview');
-						} else {
-							$value = $result[$c];
-						}
-
-						form_selectable_cell(html_escape($value), $i, '', $align);
-					} else {
-						form_selectable_cell(html_escape($result[$c]), $i, '', $align);
-					}
+					$content = html_escape($result[$c]);
 				}
+
+				if (in_array($c, $long_lists, true)) {
+					$content = "<span class='flowviewEllipsis'>$content</span>";
+				}
+
+				form_selectable_cell($content, $i, '', $align);
 			}
 
 			form_end_row();
@@ -1746,7 +1747,7 @@ function view_routes($tab): void {
 			form_selectable_cell(filter_value($l['descr'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['source'], get_request_var('filter')), $rid);
 			form_selectable_cell(html_escape(implode(', ', array_diff($sources[$l['route']] ?? [], [$l['source']]))), $rid);
-			form_selectable_cell(filter_value($l['mnt_by'], get_request_var('filter')), $rid);
+			form_selectable_cell("<span class='flowviewEllipsis'>" . filter_value($l['mnt_by'], get_request_var('filter')) . '</span>', $rid);
 			form_selectable_cell(html_escape($l['last_modified']), $rid, '', 'right');
 			form_end_row();
 		}
