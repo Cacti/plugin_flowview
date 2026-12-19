@@ -65,15 +65,22 @@ switch (get_request_var('action')) {
 }
 
 /**
- * @return bool
+ * Answers the details flyout of the Databases tabs with the record of a row, as JSON.
+ *
+ * @return void
  */
-function flowview_get_item_details(): bool {
+function flowview_get_item_details(): void {
 	global $config, $db_tabs;
 	global $graph_timeshifts, $graph_timespans, $graph_heights;
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
-	return flowview_render_item_details(get_all_columns());
+	$details = flowview_item_details(get_all_columns());
+
+	header('Content-Type: application/json');
+
+	// a registry file can hold bytes that are not UTF-8
+	print json_encode($details === false ? ['error' => __('The details of this row could not be found.', 'flowview')] : $details, JSON_INVALID_UTF8_SUBSTITUTE);
 }
 
 /**
@@ -108,6 +115,31 @@ function view_databases(): void {
 	} else {
 		view_db_table($current_tab, $db_tabs);
 	}
+
+	if ($current_tab != 'dns_cache') {
+		flowview_details_flyout($current_tab);
+	}
+}
+
+/**
+ * The details flyout of the registry tabs: a click on a row opens it on the
+ * right with the row's record, as js/flowview_details.js fills it in.
+ *
+ * @param string $tab The tab, which names the registry table
+ *
+ * @return void
+ */
+function flowview_details_flyout(string $tab): void {
+	global $config;
+
+	print "<aside id='flowview_details' class='flowviewFlyout' hidden role='dialog' aria-modal='false' aria-labelledby='flowview_details_title' tabindex='-1'
+		data-loading='" . __esc('Loading the details…', 'flowview') . "' data-none='" . __esc('This row is no longer in the registry.', 'flowview') . "' data-error='" . __esc('The details could not be loaded.', 'flowview') . "'>
+		<header class='flowviewFlyoutHead'><i class='fa fa-file-alt' aria-hidden='true'></i><div class='flowviewFlyoutTitle'><h3 id='flowview_details_title'>" . __esc('Details', 'flowview') . "</h3><span id='flowview_details_subtitle'></span></div><button type='button' id='flowview_details_close' aria-label='" . __esc('Close the details', 'flowview') . "'>×</button></header>
+		<div id='flowview_details_body' aria-live='polite'></div>
+	</aside>";
+
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . html_escape($config['url_path'] . 'plugins/flowview/js/flowview_details.js?v=' . (int) @filemtime(__DIR__ . '/js/flowview_details.js')) . '"></script>';
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . '>flowviewDetailsInit(' . json_encode($tab) . ');</script>';
 }
 
 /**
@@ -901,55 +933,6 @@ function view_db_table($tab, &$tabs): void {
 				loadPageNoHeader(strURL);
 			}
 
-			function initializeTips() {
-				// Servers need tooltips
-				$('table[id^="flowview_databases_"]').tooltip({
-					items: 'tr.selectable',
-					open: function(event, ui) {
-						if (typeof(event.originalEvent) == 'undefined') {
-							return false;
-						}
-
-						var id = $(ui.tooltip).attr('id');
-
-						$('div.ui-tooltip').not('#'+ id).remove();
-
-						$('#'+id).tooltip();
-
-						ui.tooltip.position({
-							my: 'left+20 top',
-							at: 'right+15 center',
-							of: event
-						});
-
-						ui.tooltip.css('width', '800px');
-						ui.tooltip.css('max-width', '800px');
-						ui.tooltip.css('height', '350px');
-						ui.tooltip.css('max-height', '350px');
-						ui.tooltip.css('overflow-y', 'scroll');
-					},
-					close: function(event, ui) {
-						ui.tooltip.hover(
-							function () {
-								$(this).stop(true).fadeTo(400, 1);
-							},
-							function() {
-								$(this).fadeOut('400', function() {
-								$(this).remove();
-							});
-						});
-					},
-					position: {my: "left:15 top", at: "right center", of:self},
-					content: function(callback) {
-						var id = $(this).attr('id');
-
-						$.get('flowview_databases.php?action=database_details&tab='+tab+'&id='+id, function(data) {
-							callback(data);
-						});
-					}
-				});
-			}
-
 			$(function() {
 				$('#source, #rows, #verified, #version').change(function() {
 					applyFilter();
@@ -963,8 +946,6 @@ function view_db_table($tab, &$tabs): void {
 					event.preventDefault();
 					applyFilter();
 				});
-
-				initializeTips();
 			});
 
 			</script>
@@ -1577,55 +1558,6 @@ function view_routes($tab): void {
 				loadPageNoHeader(strURL);
 			}
 
-			function initializeTips() {
-				// Servers need tooltips
-				$('table[id^="flowview_databases_"]').tooltip({
-					items: 'tr.selectable',
-					open: function(event, ui) {
-						if (typeof(event.originalEvent) == 'undefined') {
-							return false;
-						}
-
-						var id = $(ui.tooltip).attr('id');
-
-						$('div.ui-tooltip').not('#'+ id).remove();
-
-						$('#'+id).tooltip();
-
-						ui.tooltip.position({
-							my: 'left+20 top',
-							at: 'right+15 center',
-							of: event
-						});
-
-						ui.tooltip.css('width', '800px');
-						ui.tooltip.css('max-width', '800px');
-						ui.tooltip.css('height', '350px');
-						ui.tooltip.css('max-height', '350px');
-						ui.tooltip.css('overflow-y', 'scroll');
-					},
-					close: function(event, ui) {
-						ui.tooltip.hover(
-							function () {
-								$(this).stop(true).fadeTo(400, 1);
-							},
-							function() {
-								$(this).fadeOut('400', function() {
-								$(this).remove();
-							});
-						});
-					},
-					position: {my: "left:15 top", at: "right center", of:self},
-					content: function(callback) {
-						var id = $(this).attr('id');
-
-						$.get('flowview_databases.php?action=database_details&tab='+tab+'&id='+id, function(data) {
-							callback(data);
-						});
-					}
-				});
-			}
-
 			$(function() {
 				$('#source, #rows, #verified, #version').change(function() {
 					applyFilter();
@@ -1639,8 +1571,6 @@ function view_routes($tab): void {
 					event.preventDefault();
 					applyFilter();
 				});
-
-				initializeTips();
 			});
 
 			</script>
