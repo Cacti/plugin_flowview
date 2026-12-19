@@ -9838,7 +9838,7 @@ function flowview_irr_databases(): array {
 		'altdb' => [
 			'serial'  => 'ALTDB.CURRENTSERIAL',
 			'files'   => 'altdb.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'apnic' => array(
 			'serial'  => 'APNIC.CURRENTSERIAL',
@@ -9872,12 +9872,12 @@ function flowview_irr_databases(): array {
 		'bboi' => [
 			'serial'  => 'BBOI.CURRENTSERIAL',
 			'files'   => 'bboi.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'bell' => [
 			'serial'  => 'BELL.CURRENTSERIAL',
 			'files'   => 'bell.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'canarie' => [
 			'serial'  => 'CURRENTSERIAL',
@@ -9892,7 +9892,7 @@ function flowview_irr_databases(): array {
 		'jpirr' => [
 			'serial'  => 'JPIRR.CURRENTSERIAL',
 			'files'   => 'jpirr.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'jpnic' => [
 			'serial'  => 'JPNIC.CURRENTSERIAL',
@@ -9923,18 +9923,19 @@ function flowview_irr_databases(): array {
 		],
 		'netegg' => array(
 			'serial'  => 'NETEGG.CURRENTSERIAL',
-			'files'   => ['netegg.db.gz', 'nestegg.db.gz'],
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'files'   => 'nestegg.db.gz',
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		),
 		'nttcom' => [
 			'serial'  => 'NTTCOM.CURRENTSERIAL',
 			'files'   => 'nttcom.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
+		// PANIX publishes its serial only on its own server, whose HTTPS certificate is for another name and which refuses FTPS
 		'panix' => [
 			'serial'  => 'PANIX.CURRENTSERIAL',
 			'files'   => 'panix.db.gz',
-			'ftp'     => 'ftp://rrdb.access.net/'
+			'ftp'     => 'ftp://rrdb.access.net/' // NOSONAR: no secure transport is offered for this registry
 		],
 		'radb' => [
 			'serial'  => 'RADB.CURRENTSERIAL',
@@ -9944,7 +9945,7 @@ function flowview_irr_databases(): array {
 		'reach' => [
 			'serial'  => 'REACH.CURRENTSERIAL',
 			'files'   => 'reach.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'ripe' => [
 			'serial'  => 'RIPE.CURRENTSERIAL',
@@ -9954,7 +9955,7 @@ function flowview_irr_databases(): array {
 		'tc' => [
 			'serial'  => 'TC.CURRENTSERIAL',
 			'files'   => 'tc.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		]
 	);
 }
