@@ -28,8 +28,13 @@ it('creates every registry table in the fast engine of the raw partitions', func
 		expect($sql)->toContain("ENGINE=$engine", $row_format);
 	}
 
-	expect($creates[0])->toContain('`plugin_flowview_irr_route`', "`member_of` varchar(30) NOT NULL DEFAULT ''", 'PRIMARY KEY (`route`,`source`,`origin`)', "COMMENT='Holds the basic whois database from RADB'");
-	expect(implode("\n", $creates))->toContain("`member_of` varchar(64) NOT NULL DEFAULT ''");
+	expect($creates[0])->toContain('`plugin_flowview_irr_route`', "`route` varchar(64) NOT NULL DEFAULT ''", "`member_of` text NOT NULL DEFAULT ''", 'PRIMARY KEY (`route`,`source`,`origin`)', "COMMENT='Holds the basic whois database from RADB'");
+
+	// the address of a role is part of its key, so it keeps a length the key can hold
+	$role = array_values(array_filter($creates, fn ($sql) => str_contains($sql, '`plugin_flowview_irr_role`')))[0];
+
+	expect($role)->toContain("`address` varchar(255) NOT NULL DEFAULT ''", "`contact` varchar(255) NOT NULL DEFAULT ''")
+		->and(implode("\n", $creates))->toContain("`address` text NOT NULL DEFAULT ''", "`reg_nr` varchar(128) NOT NULL DEFAULT ''", "`prefixlen` varchar(255) NOT NULL DEFAULT ''");
 })->with([
 	'Aria'   => ['Aria', 'ROW_FORMAT=Page'],
 	'InnoDB' => ['InnoDB', 'ROW_FORMAT=Dynamic'],
@@ -81,8 +86,8 @@ it('reads the size of a string column from its type or its definition', function
 });
 
 it('adds the missing columns and widens the narrow ones of the existing tables, and narrows none', function () {
-	// route and as_block exist, the other tables do not yet
-	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('route', ['geoidx'], ['route' => 'varchar(20)', 'descr' => 'text']));
+	// route and as_block exist, the other tables do not yet; a wider column than defined is left alone
+	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('route', ['geoidx'], ['route' => 'varchar(20)', 'descr' => 'longtext']));
 	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('as_block', ['as_block']));
 
 	expect(flowview_irr_schema_upgrade())->toBeTrue();
@@ -90,7 +95,7 @@ it('adds the missing columns and widens the narrow ones of the existing tables, 
 	$alters = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_starts_with($sql, 'ALTER TABLE')));
 
 	expect($alters)->toBe([
-		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(40) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(20) NOT NULL DEFAULT '' AFTER `notify`",
+		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(64) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(255) NOT NULL DEFAULT '' AFTER `notify`",
 		"ALTER TABLE `plugin_flowview_irr_as_block` ADD COLUMN `as_block` varchar(32) NOT NULL DEFAULT '' FIRST",
 	]);
 });

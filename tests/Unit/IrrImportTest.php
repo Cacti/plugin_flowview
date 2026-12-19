@@ -513,10 +513,10 @@ it('warns once for each attribute without a column and each column too small for
 
 	$file = $this->dir . '/altdb.db.gz';
 	file_put_contents($file, gzencode(
-		"route: 10.0.0.0/24\ndescr: short\norigin: AS1\nreg-nr: 123\n                continued\nsource: ALTDB\n\n" .
+		"route: 10.0.0.0/24\ndescr: short\n                more\norigin: AS1\nreg-nr: 123\n                continued\nsource: ALTDB\n\n" .
 		"route: 10.0.1.0/24\ndescr: ÄÄÄÄÄÄÄÄÄÄ\norigin: AS2\nsource: ALTDB\n\n" .
 		"route: 10.0.2.0/24\ndescr: eleven char\nreg-nr: 456\norigin: AS3\nsource: ALTDB\n\n" .
-		"route: 10.0.3.0/24\ndescr: twelve chars\norigin: AS4\nsource: ALTDB\n\n"));
+		"route: 10.0.3.0/24\ndescr:\n                twelve chars\norigin: AS4\nsource: ALTDB\n\n"));
 
 	$logged = count($GLOBALS['__test_cacti_log'] ?? []);
 
@@ -524,7 +524,9 @@ it('warns once for each attribute without a column and each column too small for
 		->and(array_values(preg_grep('/WARNING/', array_slice($GLOBALS['__test_cacti_log'], $logged))))->toBe([
 			'IRR UPDATE: WARNING: Source:altdb File:altdb.db.gz Table:plugin_flowview_irr_route has no column for the attribute reg-nr, so its 2 values were not stored',
 			'IRR UPDATE: WARNING: Source:altdb File:altdb.db.gz Table:plugin_flowview_irr_route Column:descr is varchar(10), but 2 values were longer, up to 12 characters, so the database cut them to fit, or refused them in strict mode',
-		]);
+		])
+		// a continuation line adds to its attribute, or fills it when it was empty
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toContain('short' . PHP_EOL . 'more', 'twelve chars');
 });
 
 it('imports what fits when the columns of the registry tables could not be brought up to date', function () {

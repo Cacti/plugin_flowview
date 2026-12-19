@@ -10455,7 +10455,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 						}
 					}
 				} elseif (substr($line, 0, 1) == '+') {
-					if (($records[$section][$record_num[$section]][$db_column] ?? '') != '') {
+					if ($records[$section][$record_num[$section]][$db_column] != '') {
 						$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . trim(str_replace('+', '', $col_value));
 					}
 				} elseif (trim($line) == '') {
