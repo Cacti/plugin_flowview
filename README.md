@@ -659,7 +659,9 @@ which has the entries Listeners, Filters, Schedules and Databases.
   `--mirror` downloads the files from another location, such as a
   `file:///` directory holding copies of them, `--list` shows the serial
   each registry was last loaded at, and `--debug` shows each serial check,
-  download and record count.
+  download and record count.  For each registry it loads, it shows how many
+  records of each table were stored, how many of them were new or updated,
+  and how many were removed.
 * `cli/top_talkers.php --user-id=ID --device-id=ID --if-index=INDEX --direction=ingress|egress` -
   prints the busiest addresses of an interface as JSON; see Top Talkers from
   Scripts and Plugins below.

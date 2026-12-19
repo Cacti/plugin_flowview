@@ -3,6 +3,7 @@
 --- develop ---
 
 * feature: Add cli/load_irrdb.php, which downloads the Internet Routing Registry databases and loads them into the registry tables on demand; `--force` reloads every registry even when its serial did not change, `--source` reloads only the named registries, `--mirror` reads the files from another location, `--list` shows the serial each registry was last loaded at and `--debug` shows each serial check, download and record count
+* feature: Log, and print on the command line, how many records of each registry table an IRR import stored, how many of them were new or updated, and how many it removed, for each registry and file; this comes from the row counts MySQL already returns, without extra queries. The "Writing Database Records" line the import printed for each batch is gone, and its line counter is shown with `--debug` as `DEBUG: Processed NM lines`
 
 --- 5.2 ---
 

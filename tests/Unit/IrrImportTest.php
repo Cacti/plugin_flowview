@@ -189,7 +189,7 @@ it('skips a registry whose serial did not change unless forced, and tells why wi
 		->and($updates)->toBe([])
 		->and($forced)->toBeTrue()
 		->and($loaded)->toContain('DEBUG: Downloading file://' . $this->dir . '/altdb.db.gz')
-		->and($loaded)->toContain('DEBUG: Found 1 records for IRR Source:altdb')
+		->and($loaded)->toContain('DEBUG: File:altdb.db.gz Category:route Records:1 New:1 Updated:0')
 		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route'))->toHaveCount(1);
 });
 
@@ -208,7 +208,33 @@ it('counts the lines of a large file with debug output, and prints nothing for e
 	}
 
 	expect($stored)->toBeTrue()
-		->and($output)->toBe("DEBUG: Processed 1M lines\n");
+		->and($output)->toBe("DEBUG: Processed 1M lines\nDEBUG: File:altdb.db.gz Category:route Records:1 New:1 Updated:0\n");
+});
+
+it('counts the records of each table that are new, updated and removed, for each file and registry', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+	file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records(3)));
+
+	// the 3 routes upserted in one batch, 1 of them new; then 4 old as-blocks deleted
+	plugin_test_queue_db_result('db_affected_rows', 5);
+	plugin_test_queue_db_result('db_affected_rows', 4);
+
+	$GLOBALS['debug'] = true;
+
+	try {
+		ob_start();
+		$imported = flowview_check_databases('altdb', false, 'file://' . $this->dir);
+		$output   = ob_get_clean();
+	} finally {
+		$GLOBALS['debug'] = false;
+	}
+
+	expect($imported)->toBeTrue()
+		->and($output)->toContain('DEBUG: File:altdb.db.gz Category:route Records:3 New:1 Updated:2')
+		->and($GLOBALS['__test_cacti_log'])->toContain('STATS IRR UPDATE: Source:altdb Category:as_block Records:0 New:0 Updated:0 Removed:4')
+		->and($GLOBALS['__test_cacti_log'])->toContain('STATS IRR UPDATE: Source:altdb Category:route Records:3 New:1 Updated:2 Removed:0')
+		->and(preg_grep('/^STATS IRR UPDATE: Time:[0-9.]+ File:altdb\.db\.gz Source:altdb Records:3 New:1 Updated:2$/', $GLOBALS['__test_cacti_log']))->toHaveCount(1)
+		->and(preg_grep('/^STATS IRR UPDATE: Time:[0-9.]+ Source:altdb Records:3 New:1 Updated:2 Removed:4$/', $GLOBALS['__test_cacti_log']))->toHaveCount(1);
 });
 
 it('keeps the old records and the serial when an earlier part could not be stored', function () {
