@@ -877,7 +877,6 @@ function view_db_table($tab, &$tabs): void {
 						<span>
 							<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' id='refresh' title='<?php print __esc('Set/Refresh Filters', 'flowview');?>'><?php print __esc('Go', 'flowview');?></button>
 							<button type='button' class='ui-button ui-corner-all ui-widget' id='clear' title='<?php print __esc('Clear Filters', 'flowview');?>'><?php print __esc('Clear', 'flowview');?></button>
-							<button type='button' class='ui-button ui-corner-all ui-widget' id='purge' title='<?php print __esc('Purge the DNS Cache', 'flowview');?>'></button>
 						</span>
 					</td>
 				</tr>
@@ -900,12 +899,6 @@ function view_db_table($tab, &$tabs): void {
 			function clearFilter() {
 				strURL = 'flowview_databases.php?tab='+tab+'&clear=1&header=false';
 				loadPageNoHeader(strURL);
-			}
-
-			function purgeFilter() {
-				$.post('flowview_databases.php?action=purge', {__csrf_magic: csrfMagicToken}, function() {
-					loadPageNoHeader('flowview_databases.php?tab='+tab+'&header=false');
-				});
 			}
 
 			function initializeTips() {
@@ -964,10 +957,6 @@ function view_db_table($tab, &$tabs): void {
 
 				$('#clear').on('click', function() {
 					clearFilter();
-				});
-
-				$('#purge').on('click', function() {
-					purgeFilter();
 				});
 
 				$('#form_db_table').on('submit', function(event) {
@@ -1588,11 +1577,6 @@ function view_routes($tab): void {
 				loadPageNoHeader(strURL);
 			}
 
-			function purgeFilter() {
-				strURL = 'flowview_databases.php?tab=route&action=purge&header=false';
-				loadPageNoHeader(strURL);
-			}
-
 			function initializeTips() {
 				// Servers need tooltips
 				$('table[id^="flowview_databases_"]').tooltip({
@@ -1649,10 +1633,6 @@ function view_routes($tab): void {
 
 				$('#clear').on('click', function() {
 					clearFilter();
-				});
-
-				$('#purge').on('click', function() {
-					purgeFilter();
 				});
 
 				$('#form_routes').on('submit', function(event) {
