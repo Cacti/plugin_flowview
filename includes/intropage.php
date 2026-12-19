@@ -76,14 +76,15 @@ function flowview_intropage_card_key(string $panel_id): string {
 /**
  * The Intropage panel width of a card.  Intropage lays panels out on three
  * columns: a quarter-panel takes one, as every core panel does, and any other
- * width two.  Only the wide tables of the Listeners and Templates take two.
+ * width two.  Only the wide tables of the Listeners, Templates and IRR
+ * Collection take two.
  *
  * @param string $key The card key
  *
  * @return string
  */
 function flowview_intropage_width(string $key): string {
-	return in_array($key, ['listeners', 'templates'], true) ? 'half-panel' : 'quarter-panel';
+	return in_array($key, ['listeners', 'templates', 'irr_collection'], true) ? 'half-panel' : 'quarter-panel';
 }
 
 /**
@@ -93,16 +94,19 @@ function flowview_intropage_width(string $key): string {
  */
 function flowview_intropage_descriptions(): array {
 	return [
-		'events'     => __('Gaps in the stored flows of the last day, newest first.', 'flowview'),
-		'listeners'  => __('Each FlowView Listener with its collector, exporters and counters.', 'flowview'),
-		'streams'    => __('The exporters sending flows, their rates and whether they are stale.', 'flowview'),
-		'rates'      => __('The rates FlowView receives and stores flows at.', 'flowview'),
-		'storage'    => __('The size of the FlowView database and the disk it is on.', 'flowview'),
-		'partitions' => __('The raw flow partitions, the largest of them and any gaps in the flows.', 'flowview'),
-		'tables'     => __('The size of the FlowView tables by group, and the largest of them.', 'flowview'),
-		'filters'    => __('The FlowView Filters and how far they are materialized.', 'flowview'),
-		'options'    => __('The sampling and interface names each exporter has sent.', 'flowview'),
-		'templates'  => __('The flow templates the exporters have sent, and whether they are supported.', 'flowview'),
+		'events'         => __('Gaps in the stored flows of the last day, newest first.', 'flowview'),
+		'listeners'      => __('Each FlowView Listener with its collector, exporters and counters.', 'flowview'),
+		'streams'        => __('The exporters sending flows, their rates and whether they are stale.', 'flowview'),
+		'rates'          => __('The rates FlowView receives and stores flows at.', 'flowview'),
+		'storage'        => __('The size of the FlowView database and the disk it is on.', 'flowview'),
+		'partitions'     => __('The raw flow partitions, the largest of them and any gaps in the flows.', 'flowview'),
+		'tables'         => __('The size of the FlowView tables by group, and the largest of them.', 'flowview'),
+		'filters'        => __('The FlowView Filters and how far they are materialized.', 'flowview'),
+		'options'        => __('The sampling and interface names each exporter has sent.', 'flowview'),
+		'templates'      => __('The flow templates the exporters have sent, and whether they are supported.', 'flowview'),
+		'irr_collection' => __('The last check and import of each Internet Routing Registry, and whether its records are current.', 'flowview'),
+		'irr_quality'    => __('The registry records without a date, and the values cut short or not stored, by registry.', 'flowview'),
+		'irr_size'       => __('The records and space of each Internet Routing Registry, and of each kind of object.', 'flowview'),
 	];
 }
 

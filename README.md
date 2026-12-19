@@ -505,6 +505,25 @@ management pages are shown only to users who also have NetFlow Admin.
   number, length and support.
 * **Exporter Options** - the sampling rate and the interface names each
   exporter told about in its options records.
+* **IRR Collection** - each Internet Routing Registry FlowView imports, with
+  its status, serial, when it was last checked and imported, how long the
+  import took, its records and how many the import added, updated and removed.
+  A registry whose serial could not be read or whose import failed is down,
+  and keeps the records of its last good import; one not confirmed current for
+  7 days is stale.
+* **IRR Data Quality** - for each registry, its records without a date of
+  their last change, the values longer than their column, which the database
+  cut short, and the values of attributes the tables have no column for (the
+  Cacti log names the columns and attributes).  It warns when a value was cut
+  short.
+* **IRR Size by Registry** - the records of each registry and the space they
+  take, each registry table's size shared out by the registry's part of its
+  records, and the records and size of each kind of object.
+
+Each IRR import keeps what it found for these cards in
+`plugin_flowview_irr_imports`, one row a registry.  The upgrade counts the
+records of the registries loaded before, once, so the cards show them before
+each registry next changes; their quality is measured by that import.
 
 The Dashboard follows the Cacti theme.  `css/dashboard.css` draws the status
 pills, tiles, bars and title bar washes of the cards from variables that the
@@ -553,10 +572,13 @@ is registered and FlowView works as before.
 | `flowview_fleet_filters` | Filters | User | quarter-panel |
 | `flowview_fleet_options` | Exporter Options | User | quarter-panel |
 | `flowview_fleet_templates` | Templates | User | half-panel |
+| `flowview_fleet_irr_collection` | IRR Collection | User | half-panel |
+| `flowview_fleet_irr_quality` | IRR Data Quality | User | quarter-panel |
+| `flowview_fleet_irr_size` | IRR Size by Registry | User | quarter-panel |
 
 Intropage lays its panels out on three columns: a quarter-panel takes one, as
 every core panel does, and a half-panel two.  Only the wide tables of the
-Listeners and Templates panels take two columns.
+Listeners, Templates and IRR Collection panels take two columns.
 
 Every panel registers at the normal height, which a user can grow.  Like
 Intropage's own panels, each fits its content to the lines of its height: the

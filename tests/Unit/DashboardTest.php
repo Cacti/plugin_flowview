@@ -1337,3 +1337,158 @@ describe('the Dashboard following the Cacti theme', function () {
 		}
 	})->with(['cacti', 'dark', 'deepness', 'emerald', 'midwinter', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']);
 });
+
+// a row of plugin_flowview_irr_imports as the database returns it
+function fv_irr_import(array $values = []): array {
+	return $values + [
+		'source'       => 'radb',
+		'serial'       => '7',
+		'status'       => 'ok',
+		'message'      => '',
+		'last_check'   => time() - 60,
+		'last_current' => time() - 60,
+		'last_import'  => time() - 60,
+		'duration'     => 7.5,
+		'records'      => 100,
+		'new_records'  => 1,
+		'updated'      => 2,
+		'removed'      => 3,
+		'undated'      => 0,
+		'too_long'     => 0,
+		'unknown'      => 0,
+		'tables'       => '{"route":100}',
+	];
+}
+
+describe('the Internet Routing Registry cards', function () {
+	beforeEach(function () {
+		$GLOBALS['__test_config']['flowview_download_irr'] = 'on';
+	});
+
+	it('reads the record of every registry imported, with those never checked as null', function () {
+		fv_dash_tables(['plugin_flowview_irr_imports']);
+		plugin_test_queue_db_result('db_fetch_assoc', [fv_irr_import(), fv_irr_import(['source' => 'wcgdb'])]);
+
+		$imports = flowview_dashboard_irr_imports();
+		$sources = array_keys(flowview_irr_databases());
+
+		sort($sources);
+
+		expect(array_keys($imports))->toBe($sources)
+			->and($imports['radb']['serial'])->toBe('7')
+			->and($imports['ripe'])->toBeNull()
+			->and($imports)->not->toHaveKey('wcgdb');
+
+		flowview_dashboard_reset();
+		fv_dash_tables([]);
+
+		expect(flowview_dashboard_irr_imports())->toBeNull();
+	});
+
+	it('shows each registry with its status, the failing and stale first', function () {
+		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = [
+			'afrinic' => null,
+			'altdb'   => fv_irr_import(['source' => 'altdb', 'status' => 'unchanged', 'duration' => 125]),
+			'apnic'   => fv_irr_import(['source' => 'apnic', 'status' => 'counted', 'last_check' => 0, 'last_current' => 0, 'last_import' => 0, 'too_long' => null]),
+			'idnic'   => fv_irr_import(['source' => 'idnic', 'status' => 'unreachable', 'message' => "Couldn't connect to server"]),
+			'radb'    => fv_irr_import(['duration' => 7200]),
+			'ripe'    => fv_irr_import(['source' => 'ripe', 'last_current' => time() - 8 * 86400, 'last_import' => time() - 8 * 86400]),
+			'tc'      => fv_irr_import(['source' => 'tc', 'status' => 'failed', 'message' => 'Unable to import tc.db.gz']),
+		];
+
+		$card = flowview_dashboard_card_irr_collection(false);
+		$body = $card['body'];
+
+		expect($card['state'])->toBe('down')
+			->and($body)->toContain('<span class="ccTileValue">7</span><span class="ccTileLabel">Registries</span>')
+			->toContain('<span class="ccTileValue">2</span><span class="ccTileLabel">Current</span>')
+			->toContain('<span class="ccTileValue">2</span><span class="ccTileLabel">Failing</span>')
+			->toContain('<span class="ccTileValue">1</span><span class="ccTileLabel">Stale</span>')
+			->toContain('Couldn&apos;t connect to server')->toContain('It has not been confirmed current for 8 days.')
+			->toContain('+1 / 2 / -3')->toContain('7.5 sec')->toContain('2.1 min')->toContain('2.0 hours')
+			->and(strpos($body, 'IDNIC'))->toBeLessThan(strpos($body, 'TC<'))
+			->and(strpos($body, 'TC<'))->toBeLessThan(strpos($body, 'RIPE'))
+			->and(strpos($body, 'RIPE'))->toBeLessThan(strpos($body, 'AFRINIC'))
+			->and(strpos($body, 'APNIC'))->toBeLessThan(strpos($body, 'ALTDB'))
+			->and($body)->toContain('>Not Checked<')->toContain('>Counted<')->toContain('>Current<')->toContain('>Imported<')
+			->not->toContain('Download IRR Databases is off');
+
+		// loaded by hand, so nothing is due
+		$GLOBALS['__test_config']['flowview_download_irr'] = '';
+
+		$card = flowview_dashboard_card_irr_collection(false, ['lines' => 5, 'tiles' => 4]);
+
+		expect($card['state'])->toBe('none')
+			->and($card['body'])->toContain('Download IRR Databases is off')->toContain('more');
+	});
+
+	it('says when the registries are not imported, or not yet', function () {
+		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = null;
+		$GLOBALS['flowview_dashboard_cache']['tables']      = [];
+
+		foreach (['irr_collection', 'irr_quality', 'irr_size'] as $card) {
+			expect(call_user_func('flowview_dashboard_card_' . $card, false)['body'])->toContain('Registry import information is not available yet');
+		}
+
+		$GLOBALS['__test_config']['flowview_download_irr']  = '';
+		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = ['radb' => null];
+
+		expect(flowview_dashboard_card_irr_collection(false)['body'])->toContain('The Internet Routing Registries are not downloaded.')
+			->and(flowview_dashboard_card_irr_quality(false)['body'])->toContain('The Internet Routing Registries are not downloaded.');
+
+		$GLOBALS['flowview_dashboard_cache']['tables'] = null;
+
+		expect(flowview_dashboard_card_irr_size(false)['body'])->toContain('Table information is not available yet');
+	});
+
+	it('shows what is wrong with the records of each registry, the values cut short first', function () {
+		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = [
+			'afrinic' => null,
+			'apnic'   => fv_irr_import(['source' => 'apnic', 'status' => 'counted', 'records' => 20, 'undated' => 0, 'too_long' => null, 'unknown' => null]),
+			'radb'    => fv_irr_import(['undated' => 10, 'too_long' => 2, 'unknown' => 5]),
+			'ripe'    => fv_irr_import(['source' => 'ripe', 'records' => 50, 'undated' => 50]),
+			'tc'      => fv_irr_import(['source' => 'tc', 'records' => 0]),
+		];
+
+		$card = flowview_dashboard_card_irr_quality(false);
+		$body = $card['body'];
+
+		expect($card['state'])->toBe('warn')
+			->and($body)->toContain('<span class="ccTileValue">35.3%</span><span class="ccTileLabel">Undated</span>')
+			->toContain('<span class="ccTileValue">2</span><span class="ccTileLabel">Values Cut Short</span>')
+			->toContain('<span class="ccTileValue">1</span><span class="ccTileLabel">Not Measured</span>')
+			->toContain('100.0%')->toContain('<td class="right">-</td>')->not->toContain('AFRINIC')->not->toContain('TC<')
+			->and(strpos($body, 'RADB'))->toBeLessThan(strpos($body, 'RIPE'))
+			->and(strpos($body, 'RIPE'))->toBeLessThan(strpos($body, 'APNIC'));
+
+		unset($GLOBALS['flowview_dashboard_cache']['irr_imports']['radb']);
+
+		expect(flowview_dashboard_card_irr_quality(false)['state'])->toBe('up');
+	});
+
+	it('shares the size of each table out to the registries by their records in it', function () {
+		fv_dash_tables([
+			'plugin_flowview_irr_route'   => fv_dash_table('plugin_flowview_irr_route', 4, 600, 400),
+			'plugin_flowview_irr_inetnum' => fv_dash_table('plugin_flowview_irr_inetnum', 10, 2000, 1000),
+			'plugin_flowview_irr_as_set'  => fv_dash_table('plugin_flowview_irr_as_set', 5, 100, 0),
+		]);
+
+		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = [
+			'afrinic' => null,
+			'radb'    => fv_irr_import(['records' => 3, 'tables' => '{"route":3}']),
+			'ripe'    => fv_irr_import(['source' => 'ripe', 'records' => 11, 'tables' => '{"route":1,"inetnum":10}']),
+		];
+
+		$card = flowview_dashboard_card_irr_size(false);
+		$body = $card['body'];
+
+		// RIPE: 1 of the 4 routes and every inetnum; the as-set table is not shared out, as no registry counted its records
+		expect($card['state'])->toBe('none')
+			->and($body)->toContain('RIPE (11)')->toContain('3.2 KB')->toContain('RADB (3)')->toContain('750 B')
+			->toContain('<span class="ccTileValue">4.0 KB</span><span class="ccTileLabel">Registry Tables</span>')
+			->toContain('<span class="ccTileValue">14</span><span class="ccTileLabel">Records</span>')
+			->toContain('<td class="left">as-set</td><td class="right">5</td>')
+			->and(strpos($body, 'RIPE (11)'))->toBeLessThan(strpos($body, 'RADB (3)'))
+			->and(strpos($body, '>inetnum<'))->toBeLessThan(strpos($body, '>route<'));
+	});
+});

@@ -99,11 +99,11 @@ it('defines one user panel per Dashboard card within the registration limits', f
 	}
 });
 
-it('makes only the Listeners and Templates panels two columns wide, and every panel of the normal height', function () {
+it('makes only the Listeners, Templates and IRR Collection panels two columns wide, and every panel of the normal height', function () {
 	$widths = array_column(flowview_intropage_panels(), 'width', 'panel_id');
 	$panels = array_column(flowview_intropage_panels(), null, 'panel_id');
 
-	expect(array_keys(array_filter($widths, fn ($width) => $width !== 'quarter-panel')))->toBe(['flowview_fleet_listeners', 'flowview_fleet_templates'])
+	expect(array_keys(array_filter($widths, fn ($width) => $width !== 'quarter-panel')))->toBe(['flowview_fleet_listeners', 'flowview_fleet_templates', 'flowview_fleet_irr_collection'])
 		->and($widths['flowview_fleet_listeners'])->toBe('half-panel')
 		->and($widths['flowview_fleet_templates'])->toBe('half-panel')
 		->and($widths['flowview_fleet_events'])->toBe('quarter-panel')

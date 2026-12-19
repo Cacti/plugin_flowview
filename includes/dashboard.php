@@ -40,6 +40,11 @@ if (!defined('FLOWVIEW_DASHBOARD_STALE')) {
 	define('FLOWVIEW_DASHBOARD_STALE', 900);
 }
 
+// the days a registry may go without its data confirmed current before it is stale
+if (!defined('FLOWVIEW_DASHBOARD_IRR_STALE_DAYS')) {
+	define('FLOWVIEW_DASHBOARD_IRR_STALE_DAYS', 7);
+}
+
 /* the most what the poller kept for the Dashboard may be behind before it is worked out on the page instead */
 if (!defined('FLOWVIEW_DASHBOARD_CACHE_AGE')) {
 	define('FLOWVIEW_DASHBOARD_CACHE_AGE', 900);
@@ -2218,6 +2223,327 @@ function flowview_dashboard_card_options(bool $expanded, ?array $fit = null): ar
 	];
 }
 
+// ---- the Internet Routing Registry cards ----
+
+/**
+ * The last check and import of each registry FlowView imports, read once
+ * per request, with the registries never checked yet as null.
+ *
+ * @return array<string, array<string, mixed>|null>|null By registry, or null when the table is not there
+ */
+function flowview_dashboard_irr_imports(): ?array {
+	if (!array_key_exists('irr_imports', $GLOBALS['flowview_dashboard_cache'] ?? [])) {
+		$imports = null;
+
+		if (flowview_dashboard_has_table('plugin_flowview_irr_imports')) {
+			$rows = flowview_db_fetch_assoc('SELECT *
+				FROM plugin_flowview_irr_imports', false);
+
+			if (is_array($rows)) {
+				$rows    = array_column($rows, null, 'source');
+				$imports = [];
+
+				foreach (array_keys(flowview_irr_databases()) as $source) {
+					$imports[$source] = $rows[$source] ?? null;
+				}
+
+				ksort($imports);
+			}
+		}
+
+		$GLOBALS['flowview_dashboard_cache']['irr_imports'] = $imports;
+	}
+
+	return $GLOBALS['flowview_dashboard_cache']['irr_imports'];
+}
+
+/**
+ * The status of a registry: its label, severity and what it means.
+ *
+ * @param array<string, mixed>|null $import Its row of plugin_flowview_irr_imports, null when it was never checked
+ * @param int                       $now
+ *
+ * @return array{0: string, 1: string, 2: string}
+ */
+function flowview_dashboard_irr_status(?array $import, int $now): array {
+	if ($import === null) {
+		return [__('Not Checked', 'flowview'), 'none', __('This registry has not been checked since FlowView began keeping its imports.', 'flowview')];
+	}
+
+	$message = (string) $import['message'];
+
+	switch ($import['status']) {
+		case 'unreachable':
+			return [__('Unreachable', 'flowview'), 'down', __('Its Serial could not be read, so its records are those of its last import: %s', $message, 'flowview')];
+		case 'failed':
+			return [__('Failed', 'flowview'), 'down', __('Its last import failed, so its records are those of the import before: %s', $message, 'flowview')];
+		case 'counted':
+			return [__('Counted', 'flowview'), 'none', __('Its records were counted by the upgrade; its next check tells whether they are current.', 'flowview')];
+	}
+
+	$days = intdiv(max(0, $now - (int) $import['last_current']), 86400);
+
+	if ($days >= FLOWVIEW_DASHBOARD_IRR_STALE_DAYS) {
+		return [__('Stale', 'flowview'), 'warn', __('It has not been confirmed current for %d days.', $days, 'flowview')];
+	}
+
+	if ($import['status'] == 'unchanged') {
+		return [__('Current', 'flowview'), 'up', __('Its Serial has not changed since its last import.', 'flowview')];
+	}
+
+	return [__('Imported', 'flowview'), 'up', __('Its last change was imported.', 'flowview')];
+}
+
+/**
+ * A length of time in seconds, in the largest unit it fills.
+ *
+ * @param float $seconds
+ *
+ * @return string
+ */
+function flowview_dashboard_duration(float $seconds): string {
+	if ($seconds < 60) {
+		return __('%s sec', flowview_dashboard_num($seconds, $seconds < 10 ? 1 : 0), 'flowview');
+	}
+
+	if ($seconds < 3600) {
+		return __('%s min', flowview_dashboard_num($seconds / 60, 1), 'flowview');
+	}
+
+	return __('%s hours', flowview_dashboard_num($seconds / 3600, 1), 'flowview');
+}
+
+/**
+ * A card saying the registries are not imported, or not yet.
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_irr_off(): array {
+	if (read_config_option('flowview_download_irr') != 'on') {
+		return ['state' => 'none', 'body' => flowview_dashboard_empty(__('The Internet Routing Registries are not downloaded.  Turn on Download IRR Databases in the FlowView settings, or load them with cli/load_irrdb.php.', 'flowview'))];
+	}
+
+	return flowview_dashboard_unavailable(__('Registry import information', 'flowview'));
+}
+
+/**
+ * The IRR Collection card: the last check and import of each registry.
+ *
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_irr_collection(bool $expanded, ?array $fit = null): array {
+	$imports = flowview_dashboard_irr_imports();
+
+	if ($imports === null || !cacti_sizeof(array_filter($imports))) {
+		return flowview_dashboard_irr_off();
+	}
+
+	$now      = time();
+	$rows     = [];
+	$counts   = ['up' => 0, 'warn' => 0, 'down' => 0];
+	$records  = 0;
+	$order    = ['down' => 0, 'warn' => 1, 'none' => 2, 'up' => 3];
+	$severity = [];
+
+	foreach ($imports as $source => $import) {
+		[$label, $state, $title] = flowview_dashboard_irr_status($import, $now);
+
+		$severity[] = $state;
+		$records   += (int) ($import['records'] ?? 0);
+
+		if (isset($counts[$state])) {
+			$counts[$state]++;
+		}
+
+		$imported = $import !== null && (int) $import['last_import'] > 0;
+
+		$rows[] = [
+			'order' => $order[$state] . strtoupper($source),
+			'cells' => [
+				html_escape(strtoupper($source)),
+				'<span title="' . html_escape($title) . '">' . flowview_dashboard_pill($label, $state) . '</span>',
+				html_escape((string) ($import['serial'] ?? '')),
+				html_escape($import === null ? '-' : flowview_dashboard_age((int) $import['last_check'], $now)),
+				html_escape($imported ? flowview_dashboard_age((int) $import['last_import'], $now) : '-'),
+				html_escape($imported ? flowview_dashboard_duration((float) $import['duration']) : '-'),
+				flowview_dashboard_num((int) ($import['records'] ?? 0)),
+				$imported ? html_escape('+' . flowview_dashboard_num((int) $import['new_records']) . ' / ' . flowview_dashboard_num((int) $import['updated']) . ' / -' . flowview_dashboard_num((int) $import['removed'])) : '-',
+			],
+		];
+	}
+
+	usort($rows, fn ($a, $b) => strcmp($a['order'], $b['order']));
+
+	$tiles = [
+		['value' => flowview_dashboard_num(cacti_sizeof($imports)), 'label' => __('Registries', 'flowview')],
+		['value' => flowview_dashboard_num($counts['up']), 'label' => __('Current', 'flowview'), 'severity' => $counts['up'] ? 'up' : 'none'],
+		['value' => flowview_dashboard_num($counts['down']), 'label' => __('Failing', 'flowview'), 'severity' => $counts['down'] ? 'down' : 'none'],
+		['value' => flowview_dashboard_num($counts['warn']), 'label' => __('Stale', 'flowview'), 'severity' => $counts['warn'] ? 'warn' : 'none', 'title' => __('Not confirmed current for %d days or more', FLOWVIEW_DASHBOARD_IRR_STALE_DAYS, 'flowview')],
+		['value' => flowview_dashboard_num($records), 'label' => __('Records', 'flowview')],
+	];
+
+	$parts = [flowview_dashboard_part(flowview_dashboard_tiles($tiles), flowview_dashboard_tile_lines(cacti_sizeof($tiles), $fit), cacti_sizeof($tiles), 1)];
+	$state = flowview_dashboard_worst($severity);
+
+	if (read_config_option('flowview_download_irr') != 'on') {
+		$note    = '<p class="fvDashNote">' . __esc('Download IRR Databases is off, so the registries are only loaded by cli/load_irrdb.php.', 'flowview') . '</p>';
+		$parts[] = flowview_dashboard_part($note, flowview_dashboard_text_lines($note));
+		$state   = 'none';
+	}
+
+	$parts[] = flowview_dashboard_table_part(
+		[__('Registry', 'flowview'), __('Status', 'flowview'), '>' . __('Serial', 'flowview'), '>' . __('Checked', 'flowview'), '>' . __('Imported', 'flowview'), '>' . __('Took', 'flowview'), '>' . __('Records', 'flowview'), '>' . __('New / Updated / Removed', 'flowview')],
+		array_column($rows, 'cells'),
+		__('No registries are imported.', 'flowview')
+	);
+
+	return ['state' => $state, 'body' => flowview_dashboard_fit($parts, $fit)];
+}
+
+/**
+ * The IRR Data Quality card: the records without a date, the values the
+ * database cut short and the attributes without a column, as the last import
+ * of each registry found them.
+ *
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_irr_quality(bool $expanded, ?array $fit = null): array {
+	$imports = array_filter(flowview_dashboard_irr_imports() ?? [], fn ($import) => $import !== null && (int) $import['records'] > 0);
+
+	if (!cacti_sizeof($imports)) {
+		return flowview_dashboard_irr_off();
+	}
+
+	$totals     = ['records' => 0, 'undated' => 0, 'too_long' => 0, 'unknown' => 0];
+	$unmeasured = 0;
+	$rows       = [];
+
+	foreach ($imports as $source => $import) {
+		$records  = (int) $import['records'];
+		$measured = $import['too_long'] !== null;
+
+		$totals['records']  += $records;
+		$totals['undated']  += (int) $import['undated'];
+		$totals['too_long'] += (int) $import['too_long'];
+		$totals['unknown']  += (int) $import['unknown'];
+		$unmeasured         += $measured ? 0 : 1;
+
+		$rows[] = [
+			'rank'  => [(int) $import['too_long'], (int) $import['undated'] / $records],
+			'cells' => [
+				html_escape(strtoupper($source)),
+				flowview_dashboard_num($records),
+				flowview_dashboard_num((int) $import['undated']),
+				html_escape(flowview_dashboard_num((int) $import['undated'] / $records * 100, 1) . '%'),
+				$measured ? (string) ((int) $import['too_long'] > 0 ? flowview_dashboard_pill(flowview_dashboard_num((int) $import['too_long']), 'warn') : flowview_dashboard_num(0)) : '-',
+				$measured ? flowview_dashboard_num((int) $import['unknown']) : '-',
+			],
+		];
+	}
+
+	usort($rows, fn ($a, $b) => $b['rank'] <=> $a['rank']);
+
+	$tiles = [
+		['value' => flowview_dashboard_num($totals['undated'] / max(1, $totals['records']) * 100, 1) . '%', 'label' => __('Undated', 'flowview'), 'title' => __('%s records have no date of their last change, in their last-modified or changed attributes', flowview_dashboard_num($totals['undated']), 'flowview')],
+		['value' => flowview_dashboard_num($totals['too_long']), 'label' => __('Values Cut Short', 'flowview'), 'severity' => $totals['too_long'] ? 'warn' : 'none', 'title' => __('Values longer than their column, which the database cut short; the Cacti log names the columns', 'flowview')],
+		['value' => flowview_dashboard_num($totals['unknown']), 'label' => __('Not Stored', 'flowview'), 'title' => __('Values of attributes the registry tables have no column for; the Cacti log names the attributes', 'flowview')],
+		['value' => flowview_dashboard_num($unmeasured), 'label' => __('Not Measured', 'flowview'), 'title' => __('Registries whose records were counted by the upgrade, and are measured by their next import', 'flowview')],
+	];
+
+	return [
+		'state' => $totals['too_long'] ? 'warn' : 'up',
+		'body'  => flowview_dashboard_fit([
+			flowview_dashboard_part(flowview_dashboard_tiles($tiles), flowview_dashboard_tile_lines(cacti_sizeof($tiles), $fit), cacti_sizeof($tiles), 1),
+			flowview_dashboard_table_part([__('Registry', 'flowview'), '>' . __('Records', 'flowview'), '>' . __('Undated', 'flowview'), '>' . '%', '>' . __('Cut Short', 'flowview'), '>' . __('Not Stored', 'flowview')], array_column($rows, 'cells'), __('No registries are imported.', 'flowview')),
+		], $fit),
+	];
+}
+
+/**
+ * The IRR Size by Registry card: the records of each registry and the space
+ * they take, which is each table's size shared out by the registry's part of
+ * its records, and the records and size of each kind of object.
+ *
+ * @param bool                    $expanded
+ * @param array<string, int>|null $fit      The lines to fit in, see flowview_dashboard_fit()
+ *
+ * @return array{state: string, body: string}
+ */
+function flowview_dashboard_card_irr_size(bool $expanded, ?array $fit = null): array {
+	$imports = array_filter(flowview_dashboard_irr_imports() ?? [], fn ($import) => $import !== null && (int) $import['records'] > 0);
+	$tables  = flowview_dashboard_tables();
+
+	if ($tables === null) {
+		return flowview_dashboard_unavailable(__('Table information', 'flowview'));
+	}
+
+	if (!cacti_sizeof($imports)) {
+		return flowview_dashboard_irr_off();
+	}
+
+	$counts = [];
+
+	foreach ($imports as $source => $import) {
+		foreach (json_decode((string) $import['tables'], true) ?: [] as $table => $records) {
+			$counts[(string) $table][$source] = (int) $records;
+		}
+	}
+
+	$sources = array_fill_keys(array_keys($imports), 0.0);
+	$types   = [];
+	$total   = 0.0;
+
+	foreach (array_keys(flowview_irr_tables()) as $table) {
+		$info    = $tables["plugin_flowview_irr_$table"] ?? null;
+		$size    = $info === null ? 0.0 : (float) $info['data_length'] + (float) $info['index_length'];
+		$records = array_sum($counts[$table] ?? []);
+		$total  += $size;
+
+		foreach ($counts[$table] ?? [] as $source => $count) {
+			$sources[$source] += $records > 0 ? $size * $count / $records : 0.0;
+		}
+
+		if ($size > 0 || $records > 0) {
+			$types[] = ['name' => str_replace('_', '-', $table), 'records' => $records ?: (int) ($info['rows'] ?? 0), 'size' => $size];
+		}
+	}
+
+	arsort($sources);
+	usort($types, fn ($a, $b) => $b['size'] <=> $a['size']);
+
+	$dist = [];
+
+	foreach ($sources as $source => $size) {
+		$dist[] = ['label' => strtoupper($source) . ' (' . flowview_dashboard_num((int) $imports[$source]['records']) . ')', 'value' => $size, 'display' => flowview_dashboard_bytes($size)];
+	}
+
+	$rows = [];
+
+	foreach ($types as $type) {
+		$rows[] = [html_escape($type['name']), flowview_dashboard_num($type['records']), html_escape(flowview_dashboard_bytes($type['size']))];
+	}
+
+	$tiles = [
+		['value' => flowview_dashboard_bytes($total), 'label' => __('Registry Tables', 'flowview')],
+		['value' => flowview_dashboard_num(array_sum(array_column($imports, 'records'))), 'label' => __('Records', 'flowview')],
+	];
+
+	return [
+		'state' => 'none',
+		'body'  => flowview_dashboard_fit([
+			flowview_dashboard_part(flowview_dashboard_tiles($tiles), flowview_dashboard_tile_lines(cacti_sizeof($tiles), $fit), cacti_sizeof($tiles), 2),
+			flowview_dashboard_rows_part($dist, fn (array $shown) => flowview_dashboard_dist($shown)),
+			flowview_dashboard_table_part([__('Object Type', 'flowview'), '>' . __('Records', 'flowview'), '>' . __('Size', 'flowview')], $rows, __('There are no registry tables yet.', 'flowview'), 1),
+		], $fit),
+	];
+}
+
 /* ---- registry, chrome and layout ---- */
 
 /**
@@ -2230,16 +2556,19 @@ function flowview_dashboard_card_options(bool $expanded, ?array $fit = null): ar
  */
 function flowview_dashboard_card_meta(): array {
 	return [
-		'events'     => ['title' => __('Events', 'flowview'),                 'span' => 8, 'expandable' => true],
-		'listeners'  => ['title' => __('Collection / Listeners', 'flowview'), 'span' => 8, 'expandable' => true],
-		'streams'    => ['title' => __('Exporters', 'flowview'),              'span' => 8, 'expandable' => true],
-		'rates'      => ['title' => __('Data Rates', 'flowview'),             'span' => 4, 'expandable' => false],
-		'storage'    => ['title' => __('Database Storage', 'flowview'),       'span' => 4, 'expandable' => false],
-		'partitions' => ['title' => __('Raw Partitions', 'flowview'),         'span' => 4, 'expandable' => true],
-		'tables'     => ['title' => __('Table Sizes', 'flowview'),            'span' => 4, 'expandable' => true],
-		'filters'    => ['title' => __('Filters', 'flowview'),                'span' => 4, 'expandable' => false],
-		'options'    => ['title' => __('Exporter Options', 'flowview'),       'span' => 4, 'expandable' => true],
-		'templates'  => ['title' => __('Templates', 'flowview'),              'span' => 8, 'expandable' => true],
+		'events'         => ['title' => __('Events', 'flowview'),                  'span' => 8, 'expandable' => true],
+		'listeners'      => ['title' => __('Collection / Listeners', 'flowview'),  'span' => 8, 'expandable' => true],
+		'streams'        => ['title' => __('Exporters', 'flowview'),               'span' => 8, 'expandable' => true],
+		'rates'          => ['title' => __('Data Rates', 'flowview'),              'span' => 4, 'expandable' => false],
+		'storage'        => ['title' => __('Database Storage', 'flowview'),        'span' => 4, 'expandable' => false],
+		'partitions'     => ['title' => __('Raw Partitions', 'flowview'),          'span' => 4, 'expandable' => true],
+		'tables'         => ['title' => __('Table Sizes', 'flowview'),             'span' => 4, 'expandable' => true],
+		'filters'        => ['title' => __('Filters', 'flowview'),                 'span' => 4, 'expandable' => false],
+		'options'        => ['title' => __('Exporter Options', 'flowview'),        'span' => 4, 'expandable' => true],
+		'templates'      => ['title' => __('Templates', 'flowview'),               'span' => 8, 'expandable' => true],
+		'irr_collection' => ['title' => __('IRR Collection', 'flowview'),          'span' => 8, 'expandable' => true],
+		'irr_quality'    => ['title' => __('IRR Data Quality', 'flowview'),        'span' => 4, 'expandable' => true],
+		'irr_size'       => ['title' => __('IRR Size by Registry', 'flowview'),    'span' => 4, 'expandable' => true],
 	];
 }
 
