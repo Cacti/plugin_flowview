@@ -77,6 +77,7 @@ if (
 require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
+require_once(__DIR__ . '/irr_tables.php');
 require_once(__DIR__ . '/geo.php');
 require_once(__DIR__ . '/materialize_queue.php');
 
@@ -9919,12 +9920,6 @@ function flowview_irr_databases(): array {
 			'ftp'     => 'https://rrftp.level3.net/',
 			'ca'      => 'level3-ca.pem'
 		],
-		'wcgdb' => [
-			'serial'  => 'WCGDB.CURRENTSERIAL',
-			'files'   => 'wcgdb.db.gz',
-			'ftp'     => 'https://rrftp.level3.net/',
-			'ca'      => 'level3-ca.pem'
-		],
 		'netegg' => array(
 			'serial'  => 'NETEGG.CURRENTSERIAL',
 			'files'   => ['netegg.db.gz', 'nestegg.db.gz'],
@@ -9961,6 +9956,56 @@ function flowview_irr_databases(): array {
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		]
 	);
+}
+
+/**
+ * The registries FlowView imported before that no longer publish their
+ * records.  WCGDB's file on rrftp.level3.net holds none, and the irr.net
+ * list of routing registries no longer has it.
+ *
+ * @return array
+ */
+function flowview_irr_retired_databases(): array {
+	return ['wcgdb'];
+}
+
+/**
+ * Removes the records of the retired registries from the registry tables.  The
+ * serial a registry was last loaded at is kept until every table is cleared,
+ * so a failure is retried by the next run, and a registry without one has
+ * nothing left to remove.
+ *
+ * @return bool False when the records of a retired registry could not all be removed
+ */
+function flowview_irr_prune_retired(): bool {
+	$ok = true;
+
+	foreach (flowview_irr_retired_databases() as $source) {
+		if (read_config_option("flowview_{$source}_serial", true) == '') {
+			continue;
+		}
+
+		$cleared = true;
+		$removed = 0;
+
+		foreach (array_keys(flowview_irr_tables()) as $table) {
+			if (flowview_db_execute_prepared("DELETE FROM plugin_flowview_irr_$table WHERE source = ?", [strtoupper($source)]) === false) {
+				$cleared = false;
+			} else {
+				$removed += (int) flowview_db_affected_rows();
+			}
+		}
+
+		if ($cleared) {
+			db_execute_prepared('DELETE FROM settings WHERE name = ?', ["flowview_{$source}_serial"]);
+
+			cacti_log("IRR UPDATE: NOTE: Removed the $removed records of the retired IRR Source:$source", true, 'FLOWVIEW');
+		} else {
+			$ok = false;
+		}
+	}
+
+	return $ok;
 }
 
 /**
@@ -10021,6 +10066,15 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		flowview_lock_release('flowview_irr_import');
 
 		return false;
+	}
+
+	// the registries add attributes and lengthen values, so the tables of an older install are brought up to date first
+	if (!flowview_irr_schema_upgrade()) {
+		cacti_log('IRR UPDATE: WARNING: Unable to add or widen the columns of the registry tables, so some values will not be stored in full', true, 'FLOWVIEW');
+	}
+
+	if (!flowview_irr_prune_retired()) {
+		cacti_log('IRR UPDATE: WARNING: Unable to remove all the records of a retired registry, the next import tries again', true, 'FLOWVIEW');
 	}
 
 	$proxy          = read_config_option('settings_proxy_server');
@@ -10222,6 +10276,9 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 	$curr_section = '';
 	$start        = microtime(true);
 	$file_stats   = [];
+	$limits       = [];
+	$unknown      = [];
+	$too_long     = [];
 
 	$supported_sections = [
 		'as-block',
@@ -10267,6 +10324,12 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				$record[$section][$name] = strtoupper($source);
 			} else {
 				$record[$section][$name] = '';
+			}
+
+			$limit = flowview_irr_column_limit((string) $details['type']);
+
+			if ($limit !== null) {
+				$limits[$section][$name] = $limit;
 			}
 
 			$i++;
@@ -10342,7 +10405,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				if ($sections_done > 10000) {
 					$sections_done = 0;
 
-					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats)) {
+					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long)) {
 						$inserted = false;
 					}
 
@@ -10383,13 +10446,16 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				$skip = true;
 			} elseif (!$skip) {
 				if (trim(substr($line, 0, 16)) == '') {
-					if ($records[$section][$record_num[$section]][$db_column] != '') {
-						$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . $col_value;
-					} else {
-						$records[$section][$record_num[$section]][$db_column]  = $col_value;
+					// the continuation of an attribute without a column was counted with its first line
+					if (isset($records[$section][$record_num[$section]][$db_column])) {
+						if ($records[$section][$record_num[$section]][$db_column] != '') {
+							$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . $col_value;
+						} else {
+							$records[$section][$record_num[$section]][$db_column]  = $col_value;
+						}
 					}
 				} elseif (substr($line, 0, 1) == '+') {
-					if ($records[$section][$record_num[$section]][$db_column] != '') {
+					if (($records[$section][$record_num[$section]][$db_column] ?? '') != '') {
 						$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . trim(str_replace('+', '', $col_value));
 					}
 				} elseif (trim($line) == '') {
@@ -10401,7 +10467,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 						}
 
 						if (!isset($records[$section][$record_num[$section]][$db_column])) {
-							cacti_log("WARNING: Table Schema Issues, Line: $line_no, Previous Section: $prev_section, Section: $section, Column: $db_column", true, 'FLOWVIEW');
+							$unknown[$section][$db_column] = ($unknown[$section][$db_column] ?? 0) + 1;
 						} elseif ($records[$section][$record_num[$section]][$db_column] != '') {
 							$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . $col_value;
 						} else {
@@ -10434,11 +10500,13 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$inserted = false;
 	}
 
-	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats)) {
+	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long)) {
 		$inserted = false;
 	}
 
 	$end = microtime(true);
+
+	flowview_irr_log_schema_issues(strtolower($source), basename($irr_file), $unknown, $too_long);
 
 	ksort($file_stats);
 
@@ -10460,10 +10528,12 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
  * @param mixed $prefixes
  * @param mixed $supported_sections
  * @param array $stats              Counts of the records stored, by registry table
+ * @param array $limits             The size of each column, by section, as flowview_irr_column_limit() gives it
+ * @param array $too_long           Raised by the values longer than their column, by section and column
  *
  * @return bool True when every batch insert succeeded, false if any failed.
  */
-function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = []): bool {
+function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = [], array $limits = [], array &$too_long = []): bool {
 	$ok = true;
 
 	/* do the table inserts now */
@@ -10485,7 +10555,18 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 					$columns     = cacti_sizeof($row);
 					$sql_insert .= ($index > 0 ? ', ':'') . ' (' . trim(str_repeat('?, ', $columns), ', ') . ')';
 
-					foreach($row as $column) {
+					foreach($row as $name => $column) {
+						// the database cuts a value that does not fit, without an error unless it is in strict mode
+						if (isset($limits[$section][$name])) {
+							$length = flowview_irr_oversize((string) $column, $limits[$section][$name]);
+
+							if ($length > 0) {
+								$too_long[$section][$name] ??= $limits[$section][$name] + ['count' => 0, 'longest' => 0];
+								$too_long[$section][$name]['count']++;
+								$too_long[$section][$name]['longest'] = max($too_long[$section][$name]['longest'], $length);
+							}
+						}
+
 						$sql_params[] = $column;
 					}
 				}
@@ -10566,6 +10647,50 @@ function flowview_irr_log_counts(string $source, array $stats, float $time): voi
 	$totals = flowview_irr_total_counts($stats);
 
 	cacti_log(sprintf('STATS IRR UPDATE: Time:%0.2f Source:%s Records:%d New:%d Updated:%d Removed:%d', $time, $source, $totals['records'], $totals['new'], $totals['updated'], $totals['removed']), true, 'SYSTEM');
+}
+
+/**
+ * @param string $value A value to store
+ * @param array  $limit Its column's size, as flowview_irr_column_limit() gives it
+ *
+ * @return int The length of the value in the column's unit when it does not fit, else 0
+ */
+function flowview_irr_oversize(string $value, array $limit): int {
+	$bytes = strlen($value);
+
+	// a character takes at least a byte, so a value that fits in bytes fits
+	if ($bytes <= $limit['size']) {
+		return 0;
+	}
+
+	$length = $limit['unit'] == 'bytes' ? $bytes : mb_strlen($value, 'UTF-8');
+
+	return $length > $limit['size'] ? $length : 0;
+}
+
+/**
+ * Logs, once for each table and column of a registry file, the attributes the
+ * tables have no column for and the values longer than their column.
+ *
+ * @param string $source   The registry
+ * @param string $file     The file of the registry
+ * @param array  $unknown  The values not stored, by section and attribute
+ * @param array  $too_long The values too long, by section and column, with the column's size
+ *
+ * @return void
+ */
+function flowview_irr_log_schema_issues(string $source, string $file, array $unknown, array $too_long): void {
+	foreach ($unknown as $section => $columns) {
+		foreach ($columns as $column => $count) {
+			cacti_log(sprintf('IRR UPDATE: WARNING: Source:%s File:%s Table:plugin_flowview_irr_%s has no column for the attribute %s, so its %d values were not stored', $source, $file, str_replace('-', '_', $section), str_replace('_', '-', $column), $count), true, 'FLOWVIEW');
+		}
+	}
+
+	foreach ($too_long as $section => $columns) {
+		foreach ($columns as $column => $issue) {
+			cacti_log(sprintf('IRR UPDATE: WARNING: Source:%s File:%s Table:plugin_flowview_irr_%s Column:%s is %s, but %d values were longer, up to %d %s, so the database cut them to fit, or refused them in strict mode', $source, $file, str_replace('-', '_', $section), $column, $issue['type'], $issue['count'], $issue['longest'], $issue['unit']), true, 'FLOWVIEW');
+		}
+	}
 }
 
 /**

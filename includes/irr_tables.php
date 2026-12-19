@@ -272,3 +272,82 @@ function flowview_create_irr_tables(): void {
 			COMMENT=\'' . $table['comment'] . '\'');
 	}
 }
+
+/**
+ * Adds the columns the registry tables are missing and widens those that are
+ * smaller than flowview_irr_columns() defines them, so the tables of an
+ * install created before a change hold what the registries publish.  A column
+ * is never narrowed, and each table is altered once with all its changes.
+ *
+ * @return bool False when a table could not be altered
+ */
+function flowview_irr_schema_upgrade(): bool {
+	$catalog = flowview_irr_columns();
+	$ok      = true;
+
+	foreach (flowview_irr_tables() as $name => $table) {
+		$db_table = 'plugin_flowview_irr_' . $name;
+		$existing = flowview_db_get_table_column_types($db_table);
+
+		// a table that does not exist yet is created in full by flowview_create_irr_tables()
+		if (!cacti_sizeof($existing)) {
+			continue;
+		}
+
+		$changes  = [];
+		$previous = '';
+
+		foreach (explode(' ', $table['columns']) as $column) {
+			$definition = $table['override'][$column] ?? $catalog[$column];
+
+			if (!isset($existing[$column])) {
+				$changes[] = "ADD COLUMN `$column` $definition " . ($previous == '' ? 'FIRST' : "AFTER `$previous`");
+			} elseif (flowview_irr_column_capacity($definition) > flowview_irr_column_capacity($existing[$column]['type'])) {
+				$changes[] = "MODIFY COLUMN `$column` $definition";
+			}
+
+			$previous = $column;
+		}
+
+		if (cacti_sizeof($changes)) {
+			cacti_log("NOTE: Upgrading $db_table: " . implode(', ', $changes), false, 'FLOWVIEW');
+
+			if (flowview_db_execute("ALTER TABLE `$db_table` " . implode(', ', $changes)) === false) {
+				$ok = false;
+			}
+		}
+	}
+
+	return $ok;
+}
+
+/**
+ * @param string $type A column type, or a column definition starting with one
+ *
+ * @return int How much a string column holds, to compare one with another; 0 for any other type
+ */
+function flowview_irr_column_capacity(string $type): int {
+	return flowview_irr_column_limit($type)['size'] ?? 0;
+}
+
+/**
+ * The size of a registry table column of a string type.
+ *
+ * @param string $type A column type, as SHOW COLUMNS gives it, or a column definition starting with one
+ *
+ * @return array{size: int, unit: string, type: string}|null Null for a type that is not a string
+ */
+function flowview_irr_column_limit(string $type): ?array {
+	if (preg_match('/^(?:var)?char\((\d+)\)/i', $type, $matches)) {
+		return ['size' => (int) $matches[1], 'unit' => 'characters', 'type' => strtolower($matches[0])];
+	}
+
+	$sizes = ['tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215, 'longtext' => 4294967295];
+	$base  = strtolower((string) strtok($type, ' ('));
+
+	if (isset($sizes[$base])) {
+		return ['size' => $sizes[$base], 'unit' => 'bytes', 'type' => $base];
+	}
+
+	return null;
+}

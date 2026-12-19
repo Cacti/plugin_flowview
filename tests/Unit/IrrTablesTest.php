@@ -53,3 +53,51 @@ it('keeps the full role key when the other registry tables use MyISAM', function
 		}
 	}
 });
+
+/**
+ * The SHOW COLUMNS rows of a registry table with the columns it defines, less
+ * some, and with the types of some changed.
+ */
+function irr_test_existing_columns(string $table, array $drop = [], array $types = []): array {
+	$catalog = flowview_irr_columns();
+	$rows    = [];
+
+	foreach (explode(' ', flowview_irr_tables()[$table]['columns']) as $column) {
+		if (!in_array($column, $drop, true)) {
+			$rows[] = ['Field' => $column, 'Type' => $types[$column] ?? strtok($catalog[$column], ' '), 'Null' => 'NO', 'Default' => '', 'Extra' => ''];
+		}
+	}
+
+	return $rows;
+}
+
+it('reads the size of a string column from its type or its definition', function () {
+	expect(flowview_irr_column_limit('varchar(30)'))->toBe(['size' => 30, 'unit' => 'characters', 'type' => 'varchar(30)'])
+		->and(flowview_irr_column_limit("varchar(128) NOT NULL DEFAULT ''"))->toBe(['size' => 128, 'unit' => 'characters', 'type' => 'varchar(128)'])
+		->and(flowview_irr_column_limit("text NOT NULL DEFAULT ''"))->toBe(['size' => 65535, 'unit' => 'bytes', 'type' => 'text'])
+		->and(flowview_irr_column_capacity('longtext'))->toBe(4294967295)
+		->and(flowview_irr_column_limit('int unsigned'))->toBeNull()
+		->and(flowview_irr_column_capacity('timestamp'))->toBe(0);
+});
+
+it('adds the missing columns and widens the narrow ones of the existing tables, and narrows none', function () {
+	// route and as_block exist, the other tables do not yet
+	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('route', ['geoidx'], ['route' => 'varchar(20)', 'descr' => 'text']));
+	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('as_block', ['as_block']));
+
+	expect(flowview_irr_schema_upgrade())->toBeTrue();
+
+	$alters = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_starts_with($sql, 'ALTER TABLE')));
+
+	expect($alters)->toBe([
+		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(40) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(20) NOT NULL DEFAULT '' AFTER `notify`",
+		"ALTER TABLE `plugin_flowview_irr_as_block` ADD COLUMN `as_block` varchar(32) NOT NULL DEFAULT '' FIRST",
+	]);
+});
+
+it('reports a table it could not alter', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('route', ['geoidx']));
+	plugin_test_queue_db_result('db_execute', false);
+
+	expect(flowview_irr_schema_upgrade())->toBeFalse();
+});
