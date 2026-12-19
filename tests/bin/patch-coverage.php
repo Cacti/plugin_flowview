@@ -187,6 +187,8 @@ $unmeasured_allowlist = [
 	'cli/upgrade_nat_columns.php',
 	// thin CLI wrapper; its argument parsing and import live in includes/geo.php
 	'cli/geo_import.php',
+	// thin CLI wrapper around flowview_check_databases() in includes/functions.php
+	'cli/load_irrdb.php',
 	// FlowviewQueryTest runs this command in a child process
 	'cli/top_talkers.php',
 	'run_schedule.php',

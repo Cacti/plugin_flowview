@@ -9819,14 +9819,14 @@ function flowview_check_local_iprange($ip): bool {
 
 
 /**
- * @param string|false $import_only A single source to import
- * @param bool         $force       Import even when the serial has not changed
- * @param string       $mirror      Fetch every source from this location instead of its own site
+ * The Internet Routing Registries FlowView imports, by source name, with the
+ * name of each one's serial file, its database files and where they are
+ * downloaded from.
  *
- * @return bool
+ * @return array
  */
-function flowview_check_databases($import_only = false, bool $force = false, string $mirror = ''): bool {
-	$databases = array(
+function flowview_irr_databases(): array {
+	return array(
 		'afrinic' => [
 			'serial'  => 'AFRINIC.CURRENTSERIAL',
 			'files'   => 'afrinic.db.gz',
@@ -9952,6 +9952,17 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		]
 	);
+}
+
+/**
+ * @param string|false $import_only A single source to import
+ * @param bool         $force       Import even when the serial has not changed
+ * @param string       $mirror      Fetch every source from this location instead of its own site
+ *
+ * @return bool
+ */
+function flowview_check_databases($import_only = false, bool $force = false, string $mirror = ''): bool {
+	$databases = flowview_irr_databases();
 
 	$supported_tables = [
 		'as_block',
@@ -10034,6 +10045,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 		$url = $ftp_base . '/' . $details['serial'];
 
+		flowview_debug("Checking the Serial of IRR Source:$source at $url");
+
 		curl_setopt($ch, CURLOPT_URL, $url );
 
 		// a request that fails is made once more
@@ -10080,6 +10093,8 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 			$files_broken = false;
 			$imported     = 0;
+			$stats        = [];
+			$source_start = microtime(true);
 
 			foreach($details['files'] as $file) {
 				cacti_log("IRR UPDATE: Downloading {$file}", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
@@ -10087,14 +10102,18 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				$local_file  = "$directory/$file";
 				$remote_file = "$ftp_base/$file";
 
+				flowview_debug("Downloading $remote_file");
+
 				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
 				$return_var = flowview_irr_download($ch, $remote_file, $local_file);
 
 				if ($return_var == 0) {
+					flowview_debug(sprintf('Downloaded %s, %d bytes', $file, filesize($local_file)));
+
 					cacti_log("IRR UPDATE: Importing Database File: $file", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
 					if (filesize($local_file) > 0) {
-						if (!flowview_update_database($source, $local_file, $imported)) {
+						if (!flowview_update_database($source, $local_file, $imported, $stats)) {
 							cacti_log("IRR UPDATE: ERROR: Failed to import Database File: $local_file", true, 'FLOWVIEW');
 							$files_broken = true;
 						}
@@ -10123,6 +10142,12 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				foreach($supported_tables as $table) {
 					if (flowview_db_execute_prepared("DELETE FROM plugin_flowview_irr_$table WHERE present = 0 AND source = ?", [$source]) === false) {
 						$cleanup_ok = false;
+					} else {
+						$removed = (int) flowview_db_affected_rows();
+
+						if ($removed > 0) {
+							flowview_irr_add_counts($stats, $table, 0, 0, $removed);
+						}
 					}
 				}
 
@@ -10132,6 +10157,10 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 					set_config_option("flowview_{$source}_serial", $curr_serial);
 				}
 			}
+
+			flowview_irr_log_counts($source, $stats, microtime(true) - $source_start);
+		} else {
+			flowview_debug("Skipping IRR Source:$source, its Serial $curr_serial did not change");
 		}
 	}
 
@@ -10146,12 +10175,11 @@ function flowview_check_databases($import_only = false, bool $force = false, str
  * @param mixed $source
  * @param string|false $irr_file
  * @param int          $imported Raised by the number of records found in the file
+ * @param array        $stats    Raised by the counts of the records stored, by registry table
  *
  * @return bool
  */
-function flowview_update_database($source, $irr_file = false, int &$imported = 0): bool {
-	global $debug;
-
+function flowview_update_database($source, $irr_file = false, int &$imported = 0, array &$stats = []): bool {
 	if ($irr_file === false) {
 		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s as it was not specified', $irr_file), true, 'FLOWVIEW');
 		return false;
@@ -10182,6 +10210,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 	$section      = '';
 	$curr_section = '';
 	$start        = microtime(true);
+	$file_stats   = [];
 
 	$supported_sections = [
 		'as-block',
@@ -10302,7 +10331,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				if ($sections_done > 10000) {
 					$sections_done = 0;
 
-					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections)) {
+					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats)) {
 						$inserted = false;
 					}
 
@@ -10383,9 +10412,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		if ($line_no % 1000000 == 0) {
 			$total_count++;
 
-			if ($debug) {
-				print "Processed {$total_count}M lines" . PHP_EOL;
-			}
+			flowview_debug("Processed {$total_count}M lines");
 		}
 	}
 
@@ -10396,13 +10423,23 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$inserted = false;
 	}
 
-	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections)) {
+	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats)) {
 		$inserted = false;
 	}
 
 	$end = microtime(true);
 
-	cacti_log(sprintf('STATS IRR UPDATE: Time:%0.2f File:%s Source:%s', $end - $start, basename($irr_file), strtolower($source)), true, 'SYSTEM');
+	ksort($file_stats);
+
+	foreach ($file_stats as $category => $counts) {
+		flowview_debug(sprintf('File:%s Category:%s Records:%d New:%d Updated:%d', basename($irr_file), $category, $counts['records'], $counts['new'], $counts['updated']));
+
+		flowview_irr_add_counts($stats, $category, $counts['records'], $counts['new']);
+	}
+
+	$totals = flowview_irr_total_counts($file_stats);
+
+	cacti_log(sprintf('STATS IRR UPDATE: Time:%0.2f File:%s Source:%s Records:%d New:%d Updated:%d', $end - $start, basename($irr_file), strtolower($source), $totals['records'], $totals['new'], $totals['updated']), true, 'SYSTEM');
 
 	return $inserted;
 }
@@ -10411,16 +10448,11 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
  * @param mixed $records
  * @param mixed $prefixes
  * @param mixed $supported_sections
+ * @param array $stats              Counts of the records stored, by registry table
  *
  * @return bool True when every batch insert succeeded, false if any failed.
  */
-function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections): bool {
-	global $debug;
-
-	if ($debug) {
-		print "Writing Database Records" . PHP_EOL;
-	}
-
+function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = []): bool {
 	$ok = true;
 
 	/* do the table inserts now */
@@ -10449,12 +10481,80 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 
 				if (flowview_db_execute_prepared($sql_insert . $sql_suffix, $sql_params) === false) {
 					$ok = false;
+				} else {
+					/* the import clears the present flag of the registry's records first, so the
+					 * upsert changes every record it finds: 2 affected rows, where a new one is 1 */
+					$rows     = cacti_sizeof($section_chunk);
+					$affected = (int) flowview_db_affected_rows();
+
+					flowview_irr_add_counts($stats, $db_section, $rows, max(0, min($rows, 2 * $rows - $affected)));
 				}
 			}
 		}
 	}
 
 	return $ok;
+}
+
+/**
+ * Adds records to the counts of a registry table, creating them when needed.
+ *
+ * @param array  $stats    Counts of records, new, updated and removed, by table
+ * @param string $category The registry table, such as route or aut_num
+ * @param int    $records  Records stored
+ * @param int    $new      Of the records stored, those that were not in the table
+ * @param int    $removed  Records removed as the registry no longer has them
+ *
+ * @return void
+ */
+function flowview_irr_add_counts(array &$stats, string $category, int $records, int $new, int $removed = 0): void {
+	if (!isset($stats[$category])) {
+		$stats[$category] = ['records' => 0, 'new' => 0, 'updated' => 0, 'removed' => 0];
+	}
+
+	$stats[$category]['records'] += $records;
+	$stats[$category]['new']     += $new;
+	$stats[$category]['updated'] += $records - $new;
+	$stats[$category]['removed'] += $removed;
+}
+
+/**
+ * @param array $stats Counts by registry table, as flowview_irr_add_counts() keeps them
+ *
+ * @return array The counts of every table added together
+ */
+function flowview_irr_total_counts(array $stats): array {
+	$totals = ['records' => 0, 'new' => 0, 'updated' => 0, 'removed' => 0];
+
+	foreach ($stats as $counts) {
+		foreach ($totals as $key => $value) {
+			$totals[$key] += $counts[$key];
+		}
+	}
+
+	return $totals;
+}
+
+/**
+ * Logs, and prints on the command line, the records of each table of a
+ * registry that were stored, new, updated and removed, and their totals.
+ *
+ * @param string $source The registry
+ * @param array  $stats  Counts by registry table, as flowview_irr_add_counts() keeps them
+ * @param float  $time   Seconds the registry took
+ *
+ * @return void
+ */
+function flowview_irr_log_counts(string $source, array $stats, float $time): void {
+	ksort($stats);
+
+	foreach ($stats as $category => $counts) {
+		cacti_log(sprintf('STATS IRR UPDATE: Source:%s Category:%s Records:%d New:%d Updated:%d Removed:%d', $source, $category, $counts['records'], $counts['new'], $counts['updated'], $counts['removed']), true, 'SYSTEM');
+	}
+
+	$totals = flowview_irr_total_counts($stats);
+
+	cacti_log(sprintf('STATS IRR UPDATE: Time:%0.2f Source:%s Records:%d New:%d Updated:%d Removed:%d', $time, $source, $totals['records'], $totals['new'], $totals['updated'], $totals['removed']), true, 'SYSTEM');
 }
 
 /**
