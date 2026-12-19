@@ -63,11 +63,20 @@ function flowview_item_details(array $cols): array|false {
 		LIMIT 1", $sql_params);
 
 	if (!cacti_sizeof($details)) {
-		return ['title' => '', 'subtitle' => '', 'sections' => []];
+		return ['title' => '', 'subtitle' => '', 'sections' => [], 'record' => []];
 	}
 
 	// a generated column, such as the sort key of a route, says nothing the record does not
 	$hidden = array_keys(array_filter($columns, fn ($column) => stripos((string) ($column['extra'] ?? ''), 'GENERATED') !== false));
+
+	// the record as the registry gave it, for the flyout to copy as JSON
+	$record = [];
+
+	foreach ($details as $column => $value) {
+		if ($column != 'present' && !in_array($column, $hidden, true)) {
+			$record[$column] = $value === '0000-00-00 00:00:00' ? null : $value;
+		}
+	}
 
 	$title = (string) ($details[$tab] ?? reset($details));
 
@@ -81,10 +90,10 @@ function flowview_item_details(array $cols): array|false {
 		($details['last_modified'] ?? '') == '0000-00-00 00:00:00' ? '' : ($details['last_modified'] ?? ''),
 	], 'strlen');
 
-	$record   = flowview_details_fields($cols, $details, $hidden);
-	$sections = [['title' => __('General', 'flowview'), 'fields' => $record['fields']]];
+	$shown    = flowview_details_fields($cols, $details, $hidden);
+	$sections = [['title' => __('General', 'flowview'), 'fields' => $shown['fields']]];
 
-	foreach ($record['text'] as [$label, $text]) {
+	foreach ($shown['text'] as [$label, $text]) {
 		$sections[] = ['title' => $label, 'text' => $text];
 	}
 
@@ -105,7 +114,7 @@ function flowview_item_details(array $cols): array|false {
 		}
 	}
 
-	return ['title' => $title, 'subtitle' => implode(' · ', $subtitle), 'sections' => $sections];
+	return ['title' => $title, 'subtitle' => implode(' · ', $subtitle), 'sections' => $sections, 'record' => $record];
 }
 
 /**

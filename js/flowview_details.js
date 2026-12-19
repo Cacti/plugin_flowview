@@ -117,8 +117,10 @@ function flowviewDetailsInit(tab) {
 		var body     = document.getElementById('flowview_details_body');
 		var title    = document.getElementById('flowview_details_title');
 		var subtitle = document.getElementById('flowview_details_subtitle');
+		var copy     = document.getElementById('flowview_details_copy');
 		var active   = null;
 		var request  = 0;
+		var record   = null;
 
 		// start below Cacti's header and breadcrumb bar, so the navigation stays usable
 		function place() {
@@ -140,6 +142,11 @@ function flowviewDetailsInit(tab) {
 		function render(data) {
 			title.textContent    = data.title || title.dataset.label;
 			subtitle.textContent = data.subtitle || '';
+
+			if (data.record && typeof data.record === 'object' && Object.keys(data.record).length) {
+				record        = data.record;
+				copy.disabled = false;
+			}
 
 			if (!Array.isArray(data.sections) || !data.sections.length) {
 				note(data.error || pane.dataset.none);
@@ -181,9 +188,71 @@ function flowviewDetailsInit(tab) {
 			});
 		}
 
+		function resetCopy() {
+			record        = null;
+			copy.disabled = true;
+			copy.classList.remove('flowviewCopied');
+			copy.title = copy.getAttribute('aria-label');
+		}
+
+		// the Clipboard API needs HTTPS, so a plain HTTP Cacti copies through a hidden text area
+		function writeClipboard(text) {
+			if (navigator.clipboard && window.isSecureContext) {
+				return navigator.clipboard.writeText(text);
+			}
+
+			return new Promise(function(resolve, reject) {
+				var area = document.createElement('textarea');
+
+				area.value = text;
+				area.setAttribute('readonly', '');
+				area.style.position = 'fixed';
+				area.style.opacity  = '0';
+				pane.append(area);
+				area.select();
+
+				var copied = false;
+
+				try {
+					copied = document.execCommand('copy');
+				} catch (e) {
+					copied = false;
+				}
+
+				area.remove();
+				copy.focus();
+
+				if (copied) {
+					resolve();
+				} else {
+					reject();
+				}
+			});
+		}
+
+		function copyRecord() {
+			if (!record) {
+				return;
+			}
+
+			var shown = record;
+
+			writeClipboard(JSON.stringify(record, null, 2)).then(function() {
+				if (shown === record) {
+					copy.classList.add('flowviewCopied');
+					copy.title = copy.dataset.copied;
+				}
+			}, function() {
+				if (shown === record) {
+					copy.title = copy.dataset.failed;
+				}
+			});
+		}
+
 		function close() {
 			request++;
 			pane.hidden = true;
+			resetCopy();
 
 			if (active) {
 				active.classList.remove('flowviewSelected');
@@ -204,6 +273,7 @@ function flowviewDetailsInit(tab) {
 			row.classList.add('flowviewSelected');
 
 			place();
+			resetCopy();
 			title.textContent    = title.dataset.label;
 			subtitle.textContent = '';
 			note(pane.dataset.loading);
@@ -248,6 +318,7 @@ function flowviewDetailsInit(tab) {
 			});
 
 		document.getElementById('flowview_details_close').addEventListener('click', close);
+		copy.addEventListener('click', copyRecord);
 
 		pane.addEventListener('keydown', function(event) {
 			if (event.key === 'Escape') {

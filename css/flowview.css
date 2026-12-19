@@ -98,7 +98,7 @@
 	white-space: nowrap;
 }
 
-#flowview_details_close {
+#flowview_details .flowviewFlyoutButton {
 	min-width: 28px;
 	min-height: 28px;
 	margin: 0;
@@ -107,13 +107,30 @@
 	border-radius: 4px;
 	background: transparent;
 	color: inherit;
-	font-size: 20px;
 	line-height: 1;
 	cursor: pointer;
 }
 
-#flowview_details_close:hover {
+#flowview_details_close {
+	font-size: 20px;
+}
+
+#flowview_details_copy {
+	font-size: 15px;
+}
+
+#flowview_details .flowviewFlyoutButton:hover:not(:disabled) {
 	background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+#flowview_details .flowviewFlyoutButton:disabled {
+	opacity: .35;
+	cursor: default;
+}
+
+/* the record was copied: a check mark in place of the copy glyph until the next row */
+#flowview_details_copy.flowviewCopied i::before {
+	content: "\f00c";
 }
 
 #flowview_details .flowviewFlyoutSection {

@@ -134,7 +134,7 @@ function flowview_details_flyout(string $tab): void {
 
 	print "<aside id='flowview_details' class='flowviewFlyout' hidden role='dialog' aria-modal='false' aria-labelledby='flowview_details_title' tabindex='-1'
 		data-loading='" . __esc('Loading the details…', 'flowview') . "' data-none='" . __esc('This row is no longer in the registry.', 'flowview') . "' data-error='" . __esc('The details could not be loaded.', 'flowview') . "'>
-		<header class='flowviewFlyoutHead'><i class='fa fa-file-alt' aria-hidden='true'></i><div class='flowviewFlyoutTitle'><h3 id='flowview_details_title'>" . __esc('Details', 'flowview') . "</h3><span id='flowview_details_subtitle'></span></div><button type='button' id='flowview_details_close' aria-label='" . __esc('Close the details', 'flowview') . "'>×</button></header>
+		<header class='flowviewFlyoutHead'><i class='fa fa-file-alt' aria-hidden='true'></i><div class='flowviewFlyoutTitle'><h3 id='flowview_details_title'>" . __esc('Details', 'flowview') . "</h3><span id='flowview_details_subtitle'></span></div><button type='button' id='flowview_details_copy' class='flowviewFlyoutButton' disabled title='" . __esc('Copy the record as JSON', 'flowview') . "' aria-label='" . __esc('Copy the record as JSON', 'flowview') . "' data-copied='" . __esc('Copied the record as JSON', 'flowview') . "' data-failed='" . __esc('The record could not be copied', 'flowview') . "'><i class='fa fa-copy' aria-hidden='true'></i></button><button type='button' id='flowview_details_close' class='flowviewFlyoutButton' aria-label='" . __esc('Close the details', 'flowview') . "'>×</button></header>
 		<div id='flowview_details_body' aria-live='polite'></div>
 	</aside>";
 
@@ -986,7 +986,8 @@ function view_db_table($tab, &$tabs): void {
 					$c == 'members' ||
 					$c == 'filter' ||
 					$c == 'netname') {
-					$align = 'white-space:pre-wrap;text-align:left';
+					// registry text can hold long runs without a space, which would keep the column from narrowing
+					$align = 'white-space:pre-wrap;overflow-wrap:anywhere;text-align:left';
 					$result[$c] = str_replace("\n", ', ', $result[$c]);
 				}
 
