@@ -77,6 +77,7 @@ if (
 require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
+require_once(__DIR__ . '/irr_tables.php');
 require_once(__DIR__ . '/geo.php');
 require_once(__DIR__ . '/materialize_queue.php');
 
@@ -9821,7 +9822,8 @@ function flowview_check_local_iprange($ip): bool {
 /**
  * The Internet Routing Registries FlowView imports, by source name, with the
  * name of each one's serial file, its database files and where they are
- * downloaded from.
+ * downloaded from.  A registry with 'ca' is checked against that certificate
+ * chain in includes/certs/ in place of the system CA bundle.
  *
  * @return array
  */
@@ -9864,7 +9866,7 @@ function flowview_irr_databases(): array {
 		'arin' => [
 			'serial'  => 'ARIN.CURRENTSERIAL',
 			'files'   => 'arin.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://ftp.arin.net/pub/rr/'
 		],
 		'bboi' => [
 			'serial'  => 'BBOI.CURRENTSERIAL',
@@ -9877,9 +9879,9 @@ function flowview_irr_databases(): array {
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		],
 		'canarie' => [
-			'serial'  => 'CANARIE.CURRENTSERIAL',
+			'serial'  => 'CURRENTSERIAL',
 			'files'   => 'canarie.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.canarie.ca/dbase/'
 		],
 		'idnic' => [
 			'serial'  => 'IDNIC.CURRENTSERIAL',
@@ -9911,15 +9913,12 @@ function flowview_irr_databases(): array {
 			'files'   => 'lacnic.db.gz',
 			'ftp'     => 'https://irr.lacnic.net/'
 		],
+		// rrftp.level3.net leaves out its intermediate certificate, so it is checked against includes/certs/level3-ca.pem
 		'level3' => [
 			'serial'  => 'LEVEL3.CURRENTSERIAL',
 			'files'   => 'level3.db.gz',
-			'ftp'     => 'ftp://rr.level3.net/'
-		],
-		'wcgdb' => [
-			'serial'  => 'WCGDB.CURRENTSERIAL',
-			'files'   => 'wcgdb.db.gz',
-			'ftp'     => 'ftp://rr.level3.net/'
+			'ftp'     => 'https://rrftp.level3.net/',
+			'ca'      => 'level3-ca.pem'
 		],
 		'netegg' => array(
 			'serial'  => 'NETEGG.CURRENTSERIAL',
@@ -9931,10 +9930,15 @@ function flowview_irr_databases(): array {
 			'files'   => 'nttcom.db.gz',
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		],
+		'panix' => [
+			'serial'  => 'PANIX.CURRENTSERIAL',
+			'files'   => 'panix.db.gz',
+			'ftp'     => 'ftp://rrdb.access.net/'
+		],
 		'radb' => [
 			'serial'  => 'RADB.CURRENTSERIAL',
 			'files'   => 'radb.db.gz',
-			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
+			'ftp'     => 'https://whois.radb.net/dbase/'
 		],
 		'reach' => [
 			'serial'  => 'REACH.CURRENTSERIAL',
@@ -9952,6 +9956,56 @@ function flowview_irr_databases(): array {
 			'ftp'     => 'ftp://ftp.radb.net/radb/dbase/'
 		]
 	);
+}
+
+/**
+ * The registries FlowView imported before that no longer publish their
+ * records.  WCGDB's file on rrftp.level3.net holds none, and the irr.net
+ * list of routing registries no longer has it.
+ *
+ * @return array
+ */
+function flowview_irr_retired_databases(): array {
+	return ['wcgdb'];
+}
+
+/**
+ * Removes the records of the retired registries from the registry tables.  The
+ * serial a registry was last loaded at is kept until every table is cleared,
+ * so a failure is retried by the next run, and a registry without one has
+ * nothing left to remove.
+ *
+ * @return bool False when the records of a retired registry could not all be removed
+ */
+function flowview_irr_prune_retired(): bool {
+	$ok = true;
+
+	foreach (flowview_irr_retired_databases() as $source) {
+		if (read_config_option("flowview_{$source}_serial", true) == '') {
+			continue;
+		}
+
+		$cleared = true;
+		$removed = 0;
+
+		foreach (array_keys(flowview_irr_tables()) as $table) {
+			if (flowview_db_execute_prepared("DELETE FROM plugin_flowview_irr_$table WHERE source = ?", [strtoupper($source)]) === false) {
+				$cleared = false;
+			} else {
+				$removed += (int) flowview_db_affected_rows();
+			}
+		}
+
+		if ($cleared) {
+			db_execute_prepared('DELETE FROM settings WHERE name = ?', ["flowview_{$source}_serial"]);
+
+			cacti_log("IRR UPDATE: NOTE: Removed the $removed records of the retired IRR Source:$source", true, 'FLOWVIEW');
+		} else {
+			$ok = false;
+		}
+	}
+
+	return $ok;
 }
 
 /**
@@ -10014,6 +10068,15 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 		return false;
 	}
 
+	// the registries add attributes and lengthen values, so the tables of an older install are brought up to date first
+	if (!flowview_irr_schema_upgrade()) {
+		cacti_log('IRR UPDATE: WARNING: Unable to add or widen the columns of the registry tables, so some values will not be stored in full', true, 'FLOWVIEW');
+	}
+
+	if (!flowview_irr_prune_retired()) {
+		cacti_log('IRR UPDATE: WARNING: Unable to remove all the records of a retired registry, the next import tries again', true, 'FLOWVIEW');
+	}
+
 	$proxy          = read_config_option('settings_proxy_server');
 	$proxy_user     = read_config_option('settings_proxy_user');
 	$proxy_password = read_config_option('settings_proxy_password');
@@ -10035,7 +10098,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 	}
 
 	foreach($databases as $source => $details) {
-		$ftp_base  = $mirror != '' ? $mirror : $details['ftp'];
+		$ftp_base  = rtrim($mirror != '' ? $mirror : $details['ftp'], '/');
 
 		if ($import_only !== false && $import_only != $source) {
 			continue;
@@ -10047,12 +10110,14 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 		flowview_debug("Checking the Serial of IRR Source:$source at $url");
 
-		curl_setopt($ch, CURLOPT_URL, $url );
+		$source_ch = flowview_irr_source_handle($ch, $details, $mirror);
+
+		curl_setopt($source_ch, CURLOPT_URL, $url );
 
 		// a request that fails is made once more
 		for ($attempt = 0; $attempt < 2; $attempt++) {
-			$response     = curl_exec($ch);
-			$error_string = flowview_irr_transfer_error($url, curl_errno($ch), (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
+			$response     = curl_exec($source_ch);
+			$error_string = flowview_irr_transfer_error($url, curl_errno($source_ch), (int) curl_getinfo($source_ch, CURLINFO_RESPONSE_CODE));
 
 			if ($error_string == '') {
 				break;
@@ -10105,7 +10170,7 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 				flowview_debug("Downloading $remote_file");
 
 				/* downloaded with the curl handle, which has the proxy, so nothing goes through a shell */
-				$return_var = flowview_irr_download($ch, $remote_file, $local_file);
+				$return_var = flowview_irr_download($source_ch, $remote_file, $local_file);
 
 				if ($return_var == 0) {
 					flowview_debug(sprintf('Downloaded %s, %d bytes', $file, filesize($local_file)));
@@ -10211,6 +10276,9 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 	$curr_section = '';
 	$start        = microtime(true);
 	$file_stats   = [];
+	$limits       = [];
+	$unknown      = [];
+	$too_long     = [];
 
 	$supported_sections = [
 		'as-block',
@@ -10256,6 +10324,12 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				$record[$section][$name] = strtoupper($source);
 			} else {
 				$record[$section][$name] = '';
+			}
+
+			$limit = flowview_irr_column_limit((string) $details['type']);
+
+			if ($limit !== null) {
+				$limits[$section][$name] = $limit;
 			}
 
 			$i++;
@@ -10331,7 +10405,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				if ($sections_done > 10000) {
 					$sections_done = 0;
 
-					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats)) {
+					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long)) {
 						$inserted = false;
 					}
 
@@ -10372,10 +10446,13 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				$skip = true;
 			} elseif (!$skip) {
 				if (trim(substr($line, 0, 16)) == '') {
-					if ($records[$section][$record_num[$section]][$db_column] != '') {
-						$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . $col_value;
-					} else {
-						$records[$section][$record_num[$section]][$db_column]  = $col_value;
+					// the continuation of an attribute without a column was counted with its first line
+					if (isset($records[$section][$record_num[$section]][$db_column])) {
+						if ($records[$section][$record_num[$section]][$db_column] != '') {
+							$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . $col_value;
+						} else {
+							$records[$section][$record_num[$section]][$db_column]  = $col_value;
+						}
 					}
 				} elseif (substr($line, 0, 1) == '+') {
 					if ($records[$section][$record_num[$section]][$db_column] != '') {
@@ -10390,7 +10467,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 						}
 
 						if (!isset($records[$section][$record_num[$section]][$db_column])) {
-							cacti_log("WARNING: Table Schema Issues, Line: $line_no, Previous Section: $prev_section, Section: $section, Column: $db_column", true, 'FLOWVIEW');
+							$unknown[$section][$db_column] = ($unknown[$section][$db_column] ?? 0) + 1;
 						} elseif ($records[$section][$record_num[$section]][$db_column] != '') {
 							$records[$section][$record_num[$section]][$db_column] .= PHP_EOL . $col_value;
 						} else {
@@ -10423,11 +10500,13 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$inserted = false;
 	}
 
-	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats)) {
+	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long)) {
 		$inserted = false;
 	}
 
 	$end = microtime(true);
+
+	flowview_irr_log_schema_issues(strtolower($source), basename($irr_file), $unknown, $too_long);
 
 	ksort($file_stats);
 
@@ -10449,10 +10528,12 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
  * @param mixed $prefixes
  * @param mixed $supported_sections
  * @param array $stats              Counts of the records stored, by registry table
+ * @param array $limits             The size of each column, by section, as flowview_irr_column_limit() gives it
+ * @param array $too_long           Raised by the values longer than their column, by section and column
  *
  * @return bool True when every batch insert succeeded, false if any failed.
  */
-function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = []): bool {
+function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = [], array $limits = [], array &$too_long = []): bool {
 	$ok = true;
 
 	/* do the table inserts now */
@@ -10474,7 +10555,18 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 					$columns     = cacti_sizeof($row);
 					$sql_insert .= ($index > 0 ? ', ':'') . ' (' . trim(str_repeat('?, ', $columns), ', ') . ')';
 
-					foreach($row as $column) {
+					foreach($row as $name => $column) {
+						// the database cuts a value that does not fit, without an error unless it is in strict mode
+						if (isset($limits[$section][$name])) {
+							$length = flowview_irr_oversize((string) $column, $limits[$section][$name]);
+
+							if ($length > 0) {
+								$too_long[$section][$name] ??= $limits[$section][$name] + ['count' => 0, 'longest' => 0];
+								$too_long[$section][$name]['count']++;
+								$too_long[$section][$name]['longest'] = max($too_long[$section][$name]['longest'], $length);
+							}
+						}
+
 						$sql_params[] = $column;
 					}
 				}
@@ -10555,6 +10647,50 @@ function flowview_irr_log_counts(string $source, array $stats, float $time): voi
 	$totals = flowview_irr_total_counts($stats);
 
 	cacti_log(sprintf('STATS IRR UPDATE: Time:%0.2f Source:%s Records:%d New:%d Updated:%d Removed:%d', $time, $source, $totals['records'], $totals['new'], $totals['updated'], $totals['removed']), true, 'SYSTEM');
+}
+
+/**
+ * @param string $value A value to store
+ * @param array  $limit Its column's size, as flowview_irr_column_limit() gives it
+ *
+ * @return int The length of the value in the column's unit when it does not fit, else 0
+ */
+function flowview_irr_oversize(string $value, array $limit): int {
+	$bytes = strlen($value);
+
+	// a character takes at least a byte, so a value that fits in bytes fits
+	if ($bytes <= $limit['size']) {
+		return 0;
+	}
+
+	$length = $limit['unit'] == 'bytes' ? $bytes : mb_strlen($value, 'UTF-8');
+
+	return $length > $limit['size'] ? $length : 0;
+}
+
+/**
+ * Logs, once for each table and column of a registry file, the attributes the
+ * tables have no column for and the values longer than their column.
+ *
+ * @param string $source   The registry
+ * @param string $file     The file of the registry
+ * @param array  $unknown  The values not stored, by section and attribute
+ * @param array  $too_long The values too long, by section and column, with the column's size
+ *
+ * @return void
+ */
+function flowview_irr_log_schema_issues(string $source, string $file, array $unknown, array $too_long): void {
+	foreach ($unknown as $section => $columns) {
+		foreach ($columns as $column => $count) {
+			cacti_log(sprintf('IRR UPDATE: WARNING: Source:%s File:%s Table:plugin_flowview_irr_%s has no column for the attribute %s, so its %d values were not stored', $source, $file, str_replace('-', '_', $section), str_replace('_', '-', $column), $count), true, 'FLOWVIEW');
+		}
+	}
+
+	foreach ($too_long as $section => $columns) {
+		foreach ($columns as $column => $issue) {
+			cacti_log(sprintf('IRR UPDATE: WARNING: Source:%s File:%s Table:plugin_flowview_irr_%s Column:%s is %s, but %d values were longer, up to %d %s, so the database cut them to fit, or refused them in strict mode', $source, $file, str_replace('-', '_', $section), $column, $issue['type'], $issue['count'], $issue['longest'], $issue['unit']), true, 'FLOWVIEW');
+		}
+	}
 }
 
 /**
@@ -11677,6 +11813,31 @@ function flowview_irr_download($ch, string $remote_file, string $local_file): in
 	cacti_log("IRR UPDATE: ERROR: Unable to Download $remote_file, Error: $error", true, 'FLOWVIEW');
 
 	return 1;
+}
+
+/**
+ * The curl handle a registry is downloaded with.  A registry with its own
+ * certificate chain, for a server that leaves out its intermediate certificate,
+ * gets a copy that checks against that chain alone, so the other registries
+ * keep the system CA bundle.  A mirror has its own certificates, so the
+ * registry's chain is not used with it.
+ *
+ * @param CurlHandle $ch      The curl handle with the proxy and timeouts
+ * @param array      $details The registry, as flowview_irr_databases() lists it
+ * @param string     $mirror  The location every registry is fetched from, if any
+ *
+ * @return CurlHandle
+ */
+function flowview_irr_source_handle($ch, array $details, string $mirror) {
+	if ($mirror != '' || !isset($details['ca'])) {
+		return $ch;
+	}
+
+	$source_ch = curl_copy_handle($ch);
+
+	curl_setopt($source_ch, CURLOPT_CAINFO, __DIR__ . '/certs/' . $details['ca']);
+
+	return $source_ch;
 }
 
 /**
