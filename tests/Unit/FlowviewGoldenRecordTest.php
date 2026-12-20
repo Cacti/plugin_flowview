@@ -58,10 +58,10 @@ describe('golden records: NetFlow v5 & template unpacking', function () {
 
 		expect(flowview_export_version($packet))->toBe(5)
 			->and(flowview_v5_header($packet))->toBe([
-				'version'     => 5,
-				'count'       => 2,
-				'sysuptime'   => 120000,
-				'unix_secs'   => 1700000120,
+				'version'       => 5,
+				'count'         => 2,
+				'sysuptime'     => 120000,
+				'unix_secs'     => 1700000120,
 				'unix_nsecs'    => 0,
 				'flow_sequence' => 42,
 				'engine_type'   => 1,

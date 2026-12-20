@@ -48,6 +48,7 @@ describe('fuzz tests: binary parsers and untrusted inputs', function () {
 		for ($i = 0; $i < 200; $i++) {
 			$len     = mt_rand(0, 256);
 			$payload = '';
+
 			for ($j = 0; $j < $len; $j++) {
 				$payload .= chr(mt_rand(0, 255));
 			}

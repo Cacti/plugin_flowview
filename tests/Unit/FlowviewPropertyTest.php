@@ -108,7 +108,7 @@ describe('property tests: packet & CIDR invariants', function () {
 				$bodyLen    = mt_rand(16, 64);
 				$msg        = pack('nnNNN', 10, $bodyLen, 1700000000, $j, 0) . str_repeat(chr(65 + ($j % 26)), $bodyLen - 16);
 				$payloads[] = $msg;
-				$wire      .= $msg;
+				$wire .= $msg;
 			}
 
 			// Split at an arbitrary offset to verify reassembly across chunks
