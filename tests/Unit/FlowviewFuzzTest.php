@@ -43,14 +43,14 @@ describe('fuzz tests: binary parsers and untrusted inputs', function () {
 			8 => ['name' => 'sourceIPv4Address', 'pack' => 'ipv4Address'],
 		];
 
-		mt_srand(9001);
+		$rng = new Random\Randomizer(new Random\Engine\Mt19937(9001));
 
 		for ($i = 0; $i < 200; $i++) {
-			$len     = mt_rand(0, 256);
+			$len     = $rng->getInt(0, 256);
 			$payload = '';
 
 			for ($j = 0; $j < $len; $j++) {
-				$payload .= chr(mt_rand(0, 255));
+				$payload .= chr($rng->getInt(0, 255));
 			}
 
 			$ver = flowview_export_version($payload);

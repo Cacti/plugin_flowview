@@ -24,27 +24,13 @@
 
 /*
  * Full-stack integration test exercising FlowView's listener validation,
- * NetFlow v9 options + data packet decoding, FlowviewQuery permission/window
- * guards, and SQL query path together.
+ * NetFlow v9 options + data packet decoding, and the FlowviewQuery permission guard.
  */
 
-beforeAll(function () {
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/flow_templates.php');
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/flowview_security.php');
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/FlowviewQuery.php');
-});
+require_once dirname(__DIR__) . '/helpers/flowview_packet.php';
 
 beforeEach(function () {
-	plugin_test_reset();
-
-	$GLOBALS['allfields'] = [
-		1   => ['name' => 'octetDeltaCount',        'pack' => 'unsigned64'],
-		2   => ['name' => 'packetDeltaCount',       'pack' => 'unsigned64'],
-		8   => ['name' => 'sourceIPv4Address',      'pack' => 'ipv4Address'],
-		12  => ['name' => 'destinationIPv4Address', 'pack' => 'ipv4Address'],
-		34  => ['name' => 'samplingInterval',       'pack' => 'unsigned32'],
-		35  => ['name' => 'samplingAlgorithm',      'pack' => 'unsigned8'],
-	];
+	flowview_test_packet_setup();
 });
 
 it('runs the end-to-end listener, template, options-learning, and query guard pipeline', function () {
@@ -66,12 +52,7 @@ it('runs the end-to-end listener, template, options-learning, and query guard pi
 	expect($sampling)->toBe(['selector' => 0, 'interval' => 100, 'algorithm' => 1]);
 
 	// 3. Data template + data record decode
-	$tplBody = pack('nn', 256, 4)
-		. pack('nn', 8, 4)
-		. pack('nn', 12, 4)
-		. pack('nn', 1, 4)
-		. pack('nn', 2, 4);
-	$parsed  = flowview_parse_template_set($tplBody, 0, strlen($tplBody), 9, false);
+	$parsed  = flowview_test_v9_template();
 	$dataBuf = pack('CCCC', 192, 0, 2, 5) . pack('CCCC', 198, 51, 100, 9) . pack('NN', 5000, 10);
 	$records = flowview_decode_data_set($dataBuf, 0, strlen($dataBuf), $parsed[0]['fields'], $parsed[0]['length'], 9);
 

@@ -34,11 +34,11 @@ beforeAll(function () {
 
 describe('property tests: packet & CIDR invariants', function () {
 	it('maintains record count bounds for all packet lengths and header counts', function () {
-		mt_srand(20261219);
+		$rng = new Random\Randomizer(new Random\Engine\Mt19937(20261219));
 
 		for ($i = 0; $i < 100; $i++) {
-			$len   = mt_rand(0, 4096);
-			$count = mt_rand(0, 200);
+			$len   = $rng->getInt(0, 4096);
+			$count = $rng->getInt(0, 200);
 			$recs  = flowview_v5_record_count($len, $count);
 
 			expect($recs)->toBeGreaterThanOrEqual(0)
@@ -53,11 +53,11 @@ describe('property tests: packet & CIDR invariants', function () {
 	});
 
 	it('maintains non-negative finite bytes-per-packet across random inputs', function () {
-		mt_srand(20261220);
+		$rng = new Random\Randomizer(new Random\Engine\Mt19937(20261220));
 
 		for ($i = 0; $i < 100; $i++) {
-			$octets  = mt_rand(0, 10000000);
-			$packets = mt_rand(0, 100000);
+			$octets  = $rng->getInt(0, 10000000);
+			$packets = $rng->getInt(0, 100000);
 			$bpp     = flowview_bytes_per_packet($octets, $packets);
 
 			expect($bpp)->toBeFloat()
@@ -71,25 +71,25 @@ describe('property tests: packet & CIDR invariants', function () {
 	});
 
 	it('satisfies IPv4 and IPv6 CIDR reflexivity and wildcard acceptance in flowview_peer_allowed', function () {
-		mt_srand(20261221);
+		$rng = new Random\Randomizer(new Random\Engine\Mt19937(20261221));
 
 		for ($i = 0; $i < 60; $i++) {
-			$ip4 = mt_rand(1, 223) . '.' . mt_rand(0, 255) . '.' . mt_rand(0, 255) . '.' . mt_rand(1, 254);
+			$ip4 = $rng->getInt(1, 223) . '.' . $rng->getInt(0, 255) . '.' . $rng->getInt(0, 255) . '.' . $rng->getInt(1, 254);
 
 			expect(flowview_peer_allowed($ip4, '0.0.0.0'))->toBeTrue()
 				->and(flowview_peer_allowed($ip4, $ip4))->toBeTrue()
 				->and(flowview_peer_allowed($ip4, $ip4 . '/32'))->toBeTrue();
 
-			$hex = sprintf('2001:db8:%x:%x::%x', mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(1, 0xffff));
+			$hex = sprintf('2001:db8:%x:%x::%x', $rng->getInt(0, 0xffff), $rng->getInt(0, 0xffff), $rng->getInt(1, 0xffff));
 			expect(flowview_peer_allowed($hex, $hex))->toBeTrue();
 		}
 	});
 
 	it('always normalizes listener ports into 1..65535 or false', function () {
-		mt_srand(20261222);
+		$rng = new Random\Randomizer(new Random\Engine\Mt19937(20261222));
 
 		for ($i = 0; $i < 100; $i++) {
-			$raw  = (string) mt_rand(-5000, 100000);
+			$raw  = (string) $rng->getInt(-5000, 100000);
 			$port = flowview_normalize_listener_port($raw);
 
 			expect($port === false || (is_int($port) && $port >= 1 && $port <= 65535))->toBeTrue();
@@ -97,22 +97,22 @@ describe('property tests: packet & CIDR invariants', function () {
 	});
 
 	it('preserves IPFIX framing invariants in flowview_tcp_split_messages', function () {
-		mt_srand(20261223);
+		$rng = new Random\Randomizer(new Random\Engine\Mt19937(20261223));
 
 		for ($i = 0; $i < 50; $i++) {
 			$payloads = [];
 			$wire     = '';
-			$n        = mt_rand(1, 4);
+			$n        = $rng->getInt(1, 4);
 
 			for ($j = 0; $j < $n; $j++) {
-				$bodyLen    = mt_rand(16, 64);
+				$bodyLen    = $rng->getInt(16, 64);
 				$msg        = pack('nnNNN', 10, $bodyLen, 1700000000, $j, 0) . str_repeat(chr(65 + ($j % 26)), $bodyLen - 16);
 				$payloads[] = $msg;
 				$wire .= $msg;
 			}
 
 			// Split at an arbitrary offset to verify reassembly across chunks
-			$cut    = mt_rand(0, strlen($wire));
+			$cut    = $rng->getInt(0, strlen($wire));
 			$buffer = substr($wire, 0, $cut);
 			$first  = flowview_tcp_split_messages($buffer);
 			$buffer .= substr($wire, $cut);

@@ -30,25 +30,10 @@
  *   - FlowviewQuery validation & error codes in includes/FlowviewQuery.php
  */
 
-beforeAll(function () {
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/flow_templates.php');
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/flowview_security.php');
-	flowview_test_load(dirname(__DIR__, 2) . '/includes/FlowviewQuery.php');
-});
+require_once dirname(__DIR__) . '/helpers/flowview_packet.php';
 
 beforeEach(function () {
-	plugin_test_reset();
-
-	$GLOBALS['allfields'] = [
-		1   => ['name' => 'octetDeltaCount',        'pack' => 'unsigned64'],
-		2   => ['name' => 'packetDeltaCount',       'pack' => 'unsigned64'],
-		4   => ['name' => 'protocolIdentifier',     'pack' => 'unsigned8'],
-		7   => ['name' => 'sourceTransportPort',    'pack' => 'unsigned16'],
-		8   => ['name' => 'sourceIPv4Address',      'pack' => 'ipv4Address'],
-		10  => ['name' => 'ingressInterface',       'pack' => 'unsigned32'],
-		12  => ['name' => 'destinationIPv4Address', 'pack' => 'ipv4Address'],
-		11  => ['name' => 'destinationTransportPort', 'pack' => 'unsigned16'],
-	];
+	flowview_test_packet_setup();
 });
 
 describe('golden records: NetFlow v5 & template unpacking', function () {
@@ -77,13 +62,7 @@ describe('golden records: NetFlow v5 & template unpacking', function () {
 	});
 
 	it('matches the golden NetFlow v9 template and data set decode', function () {
-		// Template ID 256 with 4 fields: srcIP(8,4), dstIP(12,4), octets(1,4), packets(2,4)
-		$templateBody = pack('nn', 256, 4)
-			. pack('nn', 8, 4)
-			. pack('nn', 12, 4)
-			. pack('nn', 1, 4)
-			. pack('nn', 2, 4);
-		$parsed = flowview_parse_template_set($templateBody, 0, strlen($templateBody), 9, false);
+		$parsed = flowview_test_v9_template();
 
 		expect($parsed)->toHaveCount(1)
 			->and($parsed[0]['id'])->toBe(256)
