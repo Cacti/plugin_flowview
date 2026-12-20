@@ -11703,3 +11703,30 @@ function flowview_irr_remove_old_directories(): void {
 		}
 	}
 }
+
+/**
+ * Resolves a listener's running status from Cacti's process registry rows,
+ * supplementing socket probes with the most recent child heartbeat.
+ *
+ * @param int                                     $listener_id Listener id.
+ * @param array<int|string, array<string, mixed>> $processes   Process rows keyed by taskname.
+ * @param int                                     $max_age     Stale heartbeat threshold in seconds.
+ *
+ * @return array{known:bool, running:bool, pid:int, age:int}
+ */
+function flowview_listener_process_status(int $listener_id, array $processes, int $max_age = 180): array {
+	$process = $processes['child_' . $listener_id] ?? null;
+
+	if ($process !== null && isset($process['age'])) {
+		$age = (int) $process['age'];
+
+		return [
+			'known'   => true,
+			'running' => $age <= $max_age,
+			'pid'     => (int) ($process['pid'] ?? 0),
+			'age'     => $age,
+		];
+	}
+
+	return ['known' => false, 'running' => false, 'pid' => 0, 'age' => 0];
+}

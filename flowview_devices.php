@@ -33,7 +33,6 @@ require_once($config['base_path'] . '/plugins/flowview/includes/functions.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/flowview_security.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/collector_stats.php');
 require_once($config['base_path'] . '/plugins/flowview/includes/capture.php');
-require_once($config['base_path'] . '/plugins/flowview/includes/flowview_enhancements.php');
 
 flowview_connect();
 
@@ -1108,7 +1107,9 @@ function show_devices(): void {
 		$rows = get_request_var('rows');
 	}
 
-	$sql_where = (get_request_var('filter') != '' ? 'WHERE fd.name LIKE ' . db_qstr('%' . get_request_var('filter') . '%'):'');
+	$filter    = get_request_var('filter');
+	$sql_where = $filter != '' ? 'WHERE fd.name LIKE ?' : '';
+	$params    = $filter != '' ? ['%' . $filter . '%'] : [];
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
@@ -1122,9 +1123,9 @@ function show_devices(): void {
 		$sql_order
 		$sql_limit";
 
-	$result = flowview_db_fetch_assoc($sql);
+	$result = flowview_db_fetch_assoc_prepared($sql, $params);
 
-	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*) FROM plugin_flowview_devices AS fd $sql_where");
+	$total_rows = flowview_db_fetch_cell_prepared("SELECT COUNT(*) FROM plugin_flowview_devices AS fd $sql_where", $params);
 
 	html_start_box(__('FlowView Listeners', 'flowview'), '100%', false, 4, 'center', 'flowview_devices.php?action=edit');
 
@@ -1261,50 +1262,43 @@ function show_devices(): void {
 		$processes = is_array($reg_rows) ? array_rekey($reg_rows, 'taskname', array('pid', 'age')) : array();
 
 		foreach ($result as $row) {
-			$status    = '';
-			$parts     = array();
-			$column    = -1;
-			$scolumn   = -1;
+			$status = '';
+			$parts  = array();
 
-			// Each peer refreshes at most once per five minutes.
-			$proc_info = flowview_listener_process_status((int) $row['id'], $processes, 600);
-
-			// An idle listener may receive no traffic for several refresh cycles.
-			if ($proc_info['known'] && $proc_info['running']) {
-				$status = 3;
+			if ($os == 'freebsd') {
+				$status_cmd = flowview_build_listener_status_command($os, $row['port']);
+				$column = 3;
+				$scolumn = -1;
 			} else {
-				if ($os == 'freebsd') {
-					$status_cmd = flowview_build_listener_status_command($os, $row['port']);
-					$column = 3;
-					$scolumn = -1;
-				} else {
-					$status_cmd = flowview_build_listener_status_command($os, $row['port']);
-					$column = 4;
-					$scolumn = 2;
-				}
+				$status_cmd = flowview_build_listener_status_command($os, $row['port']);
+				$column = 4;
+				$scolumn = 2;
+			}
 
-				if ($status_cmd !== false) {
-					$status = shell_exec($status_cmd);
+			if ($status_cmd !== false) {
+				$status = shell_exec($status_cmd);
 
-					if ($os != 'freebsd' && empty($status)) {
-						$status_cmd = flowview_build_listener_status_command($os, $row['port'], true);
-						if ($status_cmd !== false) {
-							$status = shell_exec($status_cmd);
-							$column = 3;
-							$scolumn = 1;
-						}
+				if ($os != 'freebsd' && empty($status)) {
+					$status_cmd = flowview_build_listener_status_command($os, $row['port'], true);
+					if ($status_cmd !== false) {
+						$status = shell_exec($status_cmd);
+						$column = 3;
+						$scolumn = 1;
 					}
 				}
+			}
 
-				if (is_string($status)) {
-					$parts = preg_split('/[\s]+/', trim($status));
-				}
+			if (is_string($status)) {
+				$parts = preg_split('/[\s]+/', trim($status));
+			}
 
-				if ($status != '') {
-					$status = 3;
-				} else {
-					$status = 1;
-				}
+			// Retain the socket details even when a recent heartbeat confirms activity.
+			$activity = flowview_listener_process_status((int) $row['id'], $processes, 600);
+
+			if ($status != '' || $activity['running']) {
+				$status = 3;
+			} else {
+				$status = 1;
 			}
 
 			if ($row['versions'] == '') {

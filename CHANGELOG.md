@@ -5,6 +5,7 @@
 * security#426: Download the IRR database files into a private directory, over HTTPS where the registry offers it, and take only a complete database file of the registry as one; the old records and the serial are kept until every record of the new files is stored. The Cacti server now needs outbound TCP port 443 and a trusted CA bundle for PHP's curl to verify the certificates of the AFRINIC, APNIC, JPNIC, KRNIC, TWNIC and RIPE downloads; without them the import fails and the old records of those registries stay in use
 * issue#422: Keep the FlowView Query Service on the same port across restarts: it now listens on `listen_port` from its config file (default 8699 when unset or 0, where it used to pick a free port on each start), or on the port the `FLOWVIEW_QUERY_PORT` environment variable sets, which can go in the systemd unit
 * issue#423: Check the PHP version before launching an automatic upgrade and again in the upgrade CLI
+* issue#425: Match listener names in both list queries, count only attached streams and check activity on the current poller
 * issue#426: Repeat an IRR request that fails once, run one IRR import at a time, and remove the download directories that stopped imports left behind
 * issue#426: Send a proxy login that holds a percent sign unchanged. A proxy user or password that was stored already encoded as a workaround (for example `%25` for `%`) must be saved again with the real character
 * issue#427: Treat a database query that fails as one that returned no rows where a list of rows is read, so that a failed read no longer stops the poller's materialization of rotated partitions with a fatal error or logs "foreach() argument must be of type array|object" warnings from the Scheduled Report cleanup and the NBAR hourly, daily and date backfill workers. A failed read never stops the collector of an enabled Listener, cancels the materialization of an enabled Filter, or marks a date backfill job done
@@ -17,7 +18,6 @@
 * issue#437: Preserve pending work when a filter lookup fails and record the new plugin version only after migrations succeed
 * issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
 * issue#440: Store the sampling interval of a NetFlow v5 exporter without the sampling mode that shares its header field, so that 1 in 100 is no longer stored as 16484. Flows stored before the upgrade keep the old value until they expire
-* issue#451: Read listener activity from the current poller’s child processes using the recorded update time
 * feature#433: Report in the FlowView Query Service's `/health` where reports wait: the active shards and worker limit, shards waiting for a worker slot and how long they waited, request times, cancellations, cache hits, map scans, and the connection waits of each database pool
 * feature#438: Add cli/top_talkers.php and the FlowviewQuery class, which list the busiest addresses of an interface for scripts and other plugins under a Cacti user's permissions, and order equally busy addresses of a Source IP or Destination IP report by address
 
