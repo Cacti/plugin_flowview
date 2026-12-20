@@ -1257,9 +1257,9 @@ function show_devices(): void {
 		$reg_rows = db_fetch_assoc_prepared(
 			'SELECT taskname, pid, TIMESTAMPDIFF(SECOND, last_update, NOW()) AS age
 			FROM processes WHERE tasktype = ? AND taskid = ?',
-			array('flowview', $config['poller_id'])
+			['flowview', $config['poller_id']]
 		);
-		$processes = is_array($reg_rows) ? array_rekey($reg_rows, 'taskname', array('pid', 'age')) : array();
+		$processes = is_array($reg_rows) ? array_rekey($reg_rows, 'taskname', ['pid', 'age']) : [];
 
 		foreach ($result as $row) {
 			$status = '';

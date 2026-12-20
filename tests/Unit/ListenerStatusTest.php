@@ -41,8 +41,8 @@ it('uses the listener alias for both filtered queries and counts only joined str
 });
 
 it('collects socket details before checking the child heartbeat', function () {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/flowview_devices.php');
-	$probe = strpos($src, '$status = shell_exec($status_cmd)');
+	$src      = file_get_contents(dirname(__DIR__, 2) . '/flowview_devices.php');
+	$probe    = strpos($src, '$status = shell_exec($status_cmd)');
 	$activity = strpos($src, '$activity = flowview_listener_process_status(');
 
 	expect($probe)->not->toBeFalse()
