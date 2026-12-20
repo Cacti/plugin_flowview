@@ -61,7 +61,8 @@ final class FlowviewToolkit {
 	 * @return array{version:int, address_type:int, agent_address:string, sub_agent_id:int, sequence_number:int, uptime:int, num_samples:int}|null
 	 */
 	public static function parseSflowV5Header(string $packet): ?array {
-		if (strlen($packet) < 28) {
+		// Read only the version and address type before checking the family-specific length.
+		if (strlen($packet) < 8) {
 			return null;
 		}
 

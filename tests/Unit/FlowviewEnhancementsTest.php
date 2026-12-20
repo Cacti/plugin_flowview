@@ -71,6 +71,10 @@ describe('sFlow v5 datagram header parser (#345)', function () {
 			'num_samples'     => 5,
 		]);
 
+		expect(flowview_parse_sflow_v5_header(substr($v4, 0, -1)))->toBeNull()
+			->and(flowview_parse_sflow_v5_header(substr($v6, 0, -1)))->toBeNull()
+			->and(flowview_parse_sflow_v5_header(pack('NN', 5, 3) . substr($v6, 8)))->toBeNull();
+
 		mt_srand(9002);
 		for ($i = 0; $i < 100; $i++) {
 			$len = mt_rand(0, 64);
@@ -163,6 +167,9 @@ describe('rollups (#153), INET6 round-trip (#147), thresholds (#343), enrichment
 		$v4 = pack('NN', 5, 1) . inet_pton('192.0.2.10') . pack('NNNN', 0, 42, 9999, 3);
 		expect(\Cacti\Plugin\Flowview\FlowviewToolkit::parseSflowV5Header($v4))->toBe(flowview_parse_sflow_v5_header($v4));
 
+		expect(flowview_rollup_bucket_key(599, 300))->toBe(300)
+			->and(flowview_rollup_bucket_key(600, 300))->toBe(600);
+
 		$rollups = \Cacti\Plugin\Flowview\FlowviewToolkit::aggregateRollup([
 			['end_time' => 1700000110, 'listener_id' => 1, 'protocol' => 6, 'dst_port' => 443, 'src_prefix' => '24', 'dst_prefix' => '24', 'bytes' => 100, 'packets' => 1, 'flows' => 1, 'sampling_interval' => 2],
 		], 300);
@@ -179,4 +186,18 @@ describe('rollups (#153), INET6 round-trip (#147), thresholds (#343), enrichment
 			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::enrichmentCacheLookup('203.0.113.10', $fetcher, 60, 2010)['asn'])->toBe(65001)
 			->and($calls)->toBe(1);
 	});
+});
+
+it('evicts the oldest enrichment entry when the cache fills', function () {
+	$fetch = static fn (string $ip): array => ['ip' => $ip];
+
+	for ($i = 1; $i <= 4096; $i++) {
+		flowview_enrichment_cache_lookup('2001:db8:7::' . dechex($i), $fetch, 60, 100);
+	}
+
+	flowview_enrichment_cache_lookup('2001:db8:7::1001', $fetch, 60, 100);
+	$refresh = static fn (): array => ['refreshed' => true];
+
+	expect(flowview_enrichment_cache_lookup('2001:db8:7::2', $refresh, 60, 101))->toBe(['ip' => '2001:db8:7::2'])
+		->and(flowview_enrichment_cache_lookup('2001:db8:7::1', $refresh, 60, 101))->toBe(['refreshed' => true]);
 });
