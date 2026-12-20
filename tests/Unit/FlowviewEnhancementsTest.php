@@ -142,4 +142,40 @@ describe('rollups (#153), INET6 round-trip (#147), thresholds (#343), enrichment
 		expect(flowview_core_supports('event_bus'))->toBeBool()
 			->and(flowview_emit_threshold_event(['metric' => 'bytes_per_sec', 'warn' => 100], ['bytes_per_sec' => 10]))->toBe([]);
 	});
+
+	it('exposes all helpers via Cacti\\Plugin\\Flowview\\FlowviewToolkit', function () {
+		expect(class_exists(\Cacti\Plugin\Flowview\FlowviewToolkit::class))->toBeTrue()
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::scaleSampledCounts(100, 2, 1, 5))->toBe([
+				'bytes'             => 500,
+				'packets'           => 10,
+				'flows'             => 5,
+				'sampling_interval' => 5,
+			])
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::rollupBucketKey(1700000110, 300))->toBe(1700000100)
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::ipToInet6Bin('192.0.2.1'))->toBe(flowview_ip_to_inet6_bin('192.0.2.1'))
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::inet6BinToIp((string) \Cacti\Plugin\Flowview\FlowviewToolkit::ipToInet6Bin('2001:db8::1')))->toBe('2001:db8::1')
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::evaluateThreshold(['bytes_per_sec' => 200], ['metric' => 'bytes_per_sec', 'warn' => 100, 'alert' => 500])['state'])->toBe('warn')
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::listenerProcessStatus(5, ['collector:5' => ['pid' => 4242, 'age' => 15]])['running'])->toBeTrue()
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::coreSupports('event_bus'))->toBeBool()
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::emitThresholdEvent(['metric' => 'bytes_per_sec', 'warn' => 100], ['bytes_per_sec' => 10]))->toBe([]);
+
+		$v4 = pack('NN', 5, 1) . inet_pton('192.0.2.10') . pack('NNNN', 0, 42, 9999, 3);
+		expect(\Cacti\Plugin\Flowview\FlowviewToolkit::parseSflowV5Header($v4))->toBe(flowview_parse_sflow_v5_header($v4));
+
+		$rollups = \Cacti\Plugin\Flowview\FlowviewToolkit::aggregateRollup([
+			['end_time' => 1700000110, 'listener_id' => 1, 'protocol' => 6, 'dst_port' => 443, 'src_prefix' => '24', 'dst_prefix' => '24', 'bytes' => 100, 'packets' => 1, 'flows' => 1, 'sampling_interval' => 2],
+		], 300);
+		expect($rollups)->toHaveCount(1)
+			->and(array_values($rollups)[0]['bytes'])->toBe(200);
+
+		$calls   = 0;
+		$fetcher = function (string $ip) use (&$calls): array {
+			$calls++;
+
+			return ['asn' => 65001, 'ip' => $ip];
+		};
+		expect(\Cacti\Plugin\Flowview\FlowviewToolkit::enrichmentCacheLookup('203.0.113.10', $fetcher, 60, 2000)['asn'])->toBe(65001)
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::enrichmentCacheLookup('203.0.113.10', $fetcher, 60, 2010)['asn'])->toBe(65001)
+			->and($calls)->toBe(1);
+	});
 });
