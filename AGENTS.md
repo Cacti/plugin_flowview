@@ -77,6 +77,7 @@ flowview/                               # Repository root (install to plugins/fl
 │   ├── drop_raw_tables.php             # CLI: drop raw flow partitions
 │   ├── fixprivate.php                  # CLI: repair domains of private-range addresses
 │   ├── import_flows.php                # CLI flow file importer
+│   ├── load_irrdb.php                  # CLI: download and load the Internet Routing Registry now
 │   ├── materialize_queries.php         # CLI: pre-build each query's partition cache (NAT on/off)
 │   ├── repair_tables.php               # CLI: widen the raw partition table columns
 │   ├── upgrade.php                     # Background schema upgrade runner
