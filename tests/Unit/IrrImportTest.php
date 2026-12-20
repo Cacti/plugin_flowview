@@ -445,3 +445,132 @@ it('sends the proxy login unchanged', function (string $user, string $password) 
 	'percent' => ['us%41er', 'p%2Fw%'],
 	'others'  => ['us@er/x', 'p:w+ #?&'],
 ]);
+
+it('ships a chain for each registry that has one, from a self-signed root to an intermediate that root signed', function () {
+	$chains = array_filter(array_column(flowview_irr_databases(), 'ca'));
+
+	expect($chains)->not->toBe([]);
+
+	foreach (array_unique($chains) as $chain) {
+		preg_match_all('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', (string) file_get_contents(dirname(__DIR__, 2) . '/includes/certs/' . $chain), $pems);
+
+		expect($pems[0])->toHaveCount(2);
+
+		[$intermediate, $root] = $pems[0];
+
+		expect(openssl_x509_verify($root, $root))->toBe(1)
+			->and(openssl_x509_verify($intermediate, $root))->toBe(1)
+			->and(openssl_x509_parse($intermediate)['validTo_time_t'])->toBeGreaterThan(time());
+	}
+});
+
+it('gives only a registry with its own chain a handle of its own, and not when a mirror is used', function () {
+	$ch = curl_init();
+
+	expect(flowview_irr_source_handle($ch, ['ftp' => 'https://registry.example/'], ''))->toBe($ch)
+		->and(flowview_irr_source_handle($ch, ['ftp' => 'https://registry.example/', 'ca' => 'level3-ca.pem'], 'https://mirror.example'))->toBe($ch)
+		->and(flowview_irr_source_handle($ch, ['ftp' => 'https://registry.example/', 'ca' => 'level3-ca.pem'], ''))->not->toBe($ch);
+});
+
+it('joins a location that ends with a slash to the file names with a single slash', function () {
+	file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+
+	$GLOBALS['debug'] = true;
+
+	try {
+		ob_start();
+		flowview_check_databases('altdb', false, 'file://' . $this->dir . '/');
+		$output = ob_get_clean();
+	} finally {
+		$GLOBALS['debug'] = false;
+	}
+
+	expect($output)->toContain('DEBUG: Checking the Serial of IRR Source:altdb at file://' . $this->dir . "/ALTDB.CURRENTSERIAL\n")
+		->and($output)->toContain('DEBUG: Downloading file://' . $this->dir . "/altdb.db.gz\n");
+});
+
+it('measures a value against its column in characters, or in bytes for text', function () {
+	$varchar = flowview_irr_column_limit('varchar(4)');
+	$text    = ['size' => 4, 'unit' => 'bytes', 'type' => 'text'];
+
+	expect(flowview_irr_oversize('abcd', $varchar))->toBe(0)
+		->and(flowview_irr_oversize('ÄÄÄÄ', $varchar))->toBe(0)
+		->and(flowview_irr_oversize('abcde', $varchar))->toBe(5)
+		->and(flowview_irr_oversize('ÄÄÄ', $text))->toBe(6);
+});
+
+it('warns once for each attribute without a column and each column too small for its values', function () {
+	$route = array_map(fn ($field, $type) => ['Field' => $field, 'Type' => $type, 'Null' => 'NO', 'Default' => '', 'Extra' => ''],
+		['route', 'source', 'descr', 'origin', 'present'], ['varchar(40)', 'varchar(20)', 'varchar(10)', 'varchar(20)', 'tinyint(3) unsigned']);
+
+	// the sections from as-block to role have no table here; route and route6 share one
+	for ($i = 0; $i < 16; $i++) {
+		plugin_test_queue_db_result('db_fetch_assoc', []);
+	}
+
+	plugin_test_queue_db_result('db_fetch_assoc', $route);
+	plugin_test_queue_db_result('db_fetch_assoc', $route);
+
+	$file = $this->dir . '/altdb.db.gz';
+	file_put_contents($file, gzencode(
+		"route: 10.0.0.0/24\ndescr: short\n                more\norigin: AS1\nreg-nr: 123\n                continued\nsource: ALTDB\n\n" .
+		"route: 10.0.1.0/24\ndescr: ÄÄÄÄÄÄÄÄÄÄ\norigin: AS2\nsource: ALTDB\n\n" .
+		"route: 10.0.2.0/24\ndescr: eleven char\nreg-nr: 456\norigin: AS3\nsource: ALTDB\n\n" .
+		"route: 10.0.3.0/24\ndescr:\n                twelve chars\norigin: AS4\nsource: ALTDB\n\n"));
+
+	$logged = count($GLOBALS['__test_cacti_log'] ?? []);
+
+	expect(flowview_update_database('altdb', $file))->toBeTrue()
+		->and(array_values(preg_grep('/WARNING/', array_slice($GLOBALS['__test_cacti_log'], $logged))))->toBe([
+			'IRR UPDATE: WARNING: Source:altdb File:altdb.db.gz Table:plugin_flowview_irr_route has no column for the attribute reg-nr, so its 2 values were not stored',
+			'IRR UPDATE: WARNING: Source:altdb File:altdb.db.gz Table:plugin_flowview_irr_route Column:descr is varchar(10), but 2 values were longer, up to 12 characters, so the database cut them to fit, or refused them in strict mode',
+		])
+		// a continuation line adds to its attribute, or fills it when it was empty
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toContain('short' . PHP_EOL . 'more', 'twelve chars');
+});
+
+it('imports what fits when the columns of the registry tables could not be brought up to date', function () {
+	plugin_test_queue_db_result('db_fetch_assoc', array_map(fn ($field) => ['Field' => $field, 'Type' => 'varchar(1)', 'Null' => 'NO', 'Default' => '', 'Extra' => ''], ['route']));
+	plugin_test_queue_db_result('db_execute', false);
+
+	flowview_check_databases('altdb', false, 'file://' . $this->dir);
+
+	expect($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: WARNING: Unable to add or widen the columns of the registry tables, so some values will not be stored in full');
+});
+
+describe('a retired registry', function () {
+	beforeEach(function () {
+		$GLOBALS['__test_config']['flowview_wcgdb_serial'] = '28000';
+	});
+
+	it('has its records removed from every table, and then its serial', function () {
+		plugin_test_queue_db_result('db_affected_rows', 5);
+		plugin_test_queue_db_result('db_affected_rows', 7);
+
+		expect(flowview_irr_prune_retired())->toBeTrue()
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_'), 'params'))->toBe(array_fill(0, 18, ['WCGDB']))
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe([['flowview_wcgdb_serial']])
+			->and($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: NOTE: Removed the 12 records of the retired IRR Source:wcgdb')
+			->and(array_keys(flowview_irr_databases()))->not->toContain('wcgdb');
+	});
+
+	it('is left alone once its serial is gone', function () {
+		unset($GLOBALS['__test_config']['flowview_wcgdb_serial']);
+
+		expect(flowview_irr_prune_retired())->toBeTrue()
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE'))->toBe([]);
+	});
+
+	it('keeps its serial when a table could not be cleared, so the next import tries again', function () {
+		plugin_test_queue_db_result('db_execute_prepared', false);
+
+		expect(flowview_irr_prune_retired())->toBeFalse()
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'))->toBe([]);
+
+		plugin_test_queue_db_result('db_execute_prepared', false);
+
+		flowview_check_databases('altdb', false, 'file://' . $this->dir);
+
+		expect($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: WARNING: Unable to remove all the records of a retired registry, the next import tries again');
+	});
+});
