@@ -696,6 +696,14 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to upgrade the AS number and country tables, the upgrade will run again');
 	}
 
+	if (!flowview_irr_schema_upgrade()) {
+		throw new RuntimeException('Unable to add or widen the columns of the Internet Routing Registry tables, the upgrade will run again');
+	}
+
+	if (!flowview_irr_prune_retired()) {
+		throw new RuntimeException('Unable to remove the records of a retired Internet Routing Registry, the upgrade will run again');
+	}
+
 	if (!flowview_if_stream_host_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the host_id column to the Streams, the upgrade will run again');
 	}

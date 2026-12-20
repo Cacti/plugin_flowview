@@ -161,6 +161,10 @@ function capture_test_collectors(array $pids): void {
 // #380
 describe('the collectors of disabled or deleted listeners', function () {
 	beforeEach(function () {
+		if (!is_dir('/proc/' . getmypid())) {
+			$this->markTestSkipped('procfs is required to inspect collector command lines.');
+		}
+
 		$GLOBALS['__test_unregistered'] = [];
 	});
 

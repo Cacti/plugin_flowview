@@ -7,16 +7,20 @@
          failOnWarning="true"
          failOnNotice="true"
          failOnDeprecation="true"
-         beStrictAboutOutputDuringTests="false">
+         beStrictAboutOutputDuringTests="false"
+         defaultTestSuite="unit">
     <php>
         <ini name="error_reporting" value="-1"/>
         <ini name="date.timezone" value="UTC"/>
         <env name="CACTI_TEST_BOOTSTRAP" value="1"/>
     </php>
     <testsuites>
-        <testsuite name="Plugin FlowView">
-            <directory>tests/Security</directory>
-            <directory>tests/Unit</directory>
+        <testsuite name="unit">
+            <directory suffix="_test.php">tests/security</directory>
+            <directory suffix="_test.php">tests/unit</directory>
+        </testsuite>
+        <testsuite name="integration">
+            <directory suffix="_test.php">tests/integration</directory>
         </testsuite>
     </testsuites>
 

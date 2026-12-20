@@ -35,9 +35,9 @@ jobs:
       test_command: |
         "$CACTI_PEST_BIN" --configuration=plugins/flowview/phpunit.xml --coverage-clover="$CACTI_COVERAGE_CLOVER"
 
-        # tests/Integration is not in phpunit.xml's test suites, so the unit run above
-        # leaves it out and it is named here.
-        "$CACTI_PEST_BIN" --configuration=plugins/flowview/phpunit.xml --no-coverage plugins/flowview/tests/Integration
+        # tests/integration is not in the default unit testsuite, so the run above
+        # leaves it out and it is selected explicitly here.
+        "$CACTI_PEST_BIN" --configuration=plugins/flowview/phpunit.xml --no-coverage --testsuite=integration
       e2e_prefix: FLOWVIEW
       # The web and CLI entry points that cannot load in the isolated unit
       # process, as listed in tests/bin/patch-coverage.php.
@@ -62,6 +62,7 @@ jobs:
         cli/upgrade.php
         cli/upgrade_nat_columns.php
         cli/geo_import.php
+        cli/load_irrdb.php
         cli/top_talkers.php
         run_schedule.php
         includes/functions-pre13.php
