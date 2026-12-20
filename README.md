@@ -650,6 +650,18 @@ which has the entries Listeners, Filters, Schedules and Databases.
 * `cli/geo_import.php --type=asn|country --file=FILE` - loads the AS number or
   country database used to enrich addresses; see AS Number and Country
   Enrichment below.
+* `cli/load_irrdb.php [--force] [--source=NAME[,NAME...]] [--mirror=URL] [--list] [--debug]` -
+  downloads the Internet Routing Registry databases and loads them into the
+  registry tables now, as the poller does once a day when **Download the
+  Internet Registry Daily** is enabled.  A registry is loaded only when its
+  serial changed since it was last loaded; `--force` reloads every registry
+  regardless, and a registry named with `--source` is always reloaded.
+  `--mirror` downloads the files from another location, such as a
+  `file:///` directory holding copies of them, `--list` shows the serial
+  each registry was last loaded at, and `--debug` shows each serial check,
+  download and record count.  For each registry it loads, it shows how many
+  records of each table were stored, how many of them were new or updated,
+  and how many were removed.
 * `cli/top_talkers.php --user-id=ID --device-id=ID --if-index=INDEX --direction=ingress|egress` -
   prints the busiest addresses of an interface as JSON; see Top Talkers from
   Scripts and Plugins below.
