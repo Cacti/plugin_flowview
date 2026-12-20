@@ -17,6 +17,7 @@
 * issue#437: Preserve pending work when a filter lookup fails and record the new plugin version only after migrations succeed
 * issue#437: Keep listener ports and exporter templates stable across packets and supervise only the local poller's collectors
 * issue#440: Store the sampling interval of a NetFlow v5 exporter without the sampling mode that shares its header field, so that 1 in 100 is no longer stored as 16484. Flows stored before the upgrade keep the old value until they expire
+* issue#451: Read listener activity from the current poller’s child processes using the recorded update time
 * feature#433: Report in the FlowView Query Service's `/health` where reports wait: the active shards and worker limit, shards waiting for a worker slot and how long they waited, request times, cancellations, cache hits, map scans, and the connection waits of each database pool
 * feature#438: Add cli/top_talkers.php and the FlowviewQuery class, which list the busiest addresses of an interface for scripts and other plugins under a Cacti user's permissions, and order equally busy addresses of a Source IP or Destination IP report by address
 

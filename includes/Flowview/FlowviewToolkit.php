@@ -280,20 +280,17 @@ final class FlowviewToolkit {
 	 * @return array{known:bool, running:bool, pid:int, age:int}
 	 */
 	public static function listenerProcessStatus(int $listener_id, array $processes, int $max_age = 180): array {
-		$candidates = ['collector:' . $listener_id, 'child:' . $listener_id];
+		$process = $processes['child_' . $listener_id] ?? null;
 
-		foreach ($candidates as $task) {
-			if (isset($processes[$task])) {
-				$p   = $processes[$task];
-				$age = (int) ($p['age'] ?? 0);
+		if ($process !== null && isset($process['age'])) {
+			$age = (int) $process['age'];
 
-				return [
-					'known'   => true,
-					'running' => $age <= $max_age,
-					'pid'     => (int) ($p['pid'] ?? 0),
-					'age'     => $age,
-				];
-			}
+			return [
+				'known'   => true,
+				'running' => $age <= $max_age,
+				'pid'     => (int) ($process['pid'] ?? 0),
+				'age'     => $age,
+			];
 		}
 
 		return ['known' => false, 'running' => false, 'pid' => 0, 'age' => 0];

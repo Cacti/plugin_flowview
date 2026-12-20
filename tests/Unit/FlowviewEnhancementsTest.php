@@ -127,8 +127,9 @@ describe('rollups (#153), INET6 round-trip (#147), thresholds (#343), enrichment
 			->and(flowview_enrichment_cache_lookup('198.51.100.1', $fetch, 60, 1100)['asn'])->toBe(64512)
 			->and($calls)->toBe(2);
 
-		$procs = ['collector:5' => ['pid' => 4242, 'age' => 15]];
+		$procs = ['child_5' => ['pid' => 4242, 'age' => 15]];
 		expect(flowview_listener_process_status(5, $procs))->toBe(['known' => true, 'running' => true, 'pid' => 4242, 'age' => 15])
+			->and(flowview_listener_process_status(5, $procs, 10)['running'])->toBeFalse()
 			->and(flowview_listener_process_status(99, $procs)['known'])->toBeFalse();
 	});
 
@@ -155,7 +156,7 @@ describe('rollups (#153), INET6 round-trip (#147), thresholds (#343), enrichment
 			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::ipToInet6Bin('192.0.2.1'))->toBe(flowview_ip_to_inet6_bin('192.0.2.1'))
 			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::inet6BinToIp((string) \Cacti\Plugin\Flowview\FlowviewToolkit::ipToInet6Bin('2001:db8::1')))->toBe('2001:db8::1')
 			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::evaluateThreshold(['bytes_per_sec' => 200], ['metric' => 'bytes_per_sec', 'warn' => 100, 'alert' => 500])['state'])->toBe('warn')
-			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::listenerProcessStatus(5, ['collector:5' => ['pid' => 4242, 'age' => 15]])['running'])->toBeTrue()
+			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::listenerProcessStatus(5, ['child_5' => ['pid' => 4242, 'age' => 15]])['running'])->toBeTrue()
 			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::coreSupports('event_bus'))->toBeBool()
 			->and(\Cacti\Plugin\Flowview\FlowviewToolkit::emitThresholdEvent(['metric' => 'bytes_per_sec', 'warn' => 100], ['bytes_per_sec' => 10]))->toBe([]);
 

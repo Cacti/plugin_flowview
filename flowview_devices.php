@@ -1254,8 +1254,9 @@ function show_devices(): void {
 
 	if (cacti_sizeof($result)) {
 		$reg_rows = db_fetch_assoc_prepared(
-			'SELECT taskname, pid, TIMESTAMPDIFF(SECOND, heartbeat, NOW()) AS age FROM processes WHERE tasktype = ?',
-			array('flowview')
+			'SELECT taskname, pid, TIMESTAMPDIFF(SECOND, last_update, NOW()) AS age
+			FROM processes WHERE tasktype = ? AND taskid = ?',
+			array('flowview', $config['poller_id'])
 		);
 		$processes = is_array($reg_rows) ? array_rekey($reg_rows, 'taskname', array('pid', 'age')) : array();
 
@@ -1264,10 +1265,13 @@ function show_devices(): void {
 			$parts     = array();
 			$column    = -1;
 			$scolumn   = -1;
-			$proc_info = flowview_listener_process_status((int) $row['id'], $processes);
 
-			if ($proc_info['known']) {
-				$status = $proc_info['running'] ? 3 : 1;
+			// Each peer refreshes at most once per five minutes.
+			$proc_info = flowview_listener_process_status((int) $row['id'], $processes, 600);
+
+			// An idle listener may receive no traffic for several refresh cycles.
+			if ($proc_info['known'] && $proc_info['running']) {
+				$status = 3;
 			} else {
 				if ($os == 'freebsd') {
 					$status_cmd = flowview_build_listener_status_command($os, $row['port']);
