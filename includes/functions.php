@@ -11992,3 +11992,78 @@ function flowview_listener_process_status(int $listener_id, array $processes, in
 
 	return ['known' => false, 'running' => false, 'pid' => 0, 'age' => 0];
 }
+
+/**
+ * Escapes the LIKE wildcards in a user supplied value so it matches literally.
+ * The caller pairs the result with an ESCAPE '!' clause, which behaves the
+ * same whatever the NO_BACKSLASH_ESCAPES SQL mode is.
+ *
+ * @param string $value The text to match
+ *
+ * @return string The text with '!', '%' and '_' escaped
+ */
+function flowview_like_escape(string $value): string {
+	return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
+}
+
+/**
+ * Reads one page of the Listeners list, with the number of listeners that match
+ * the filter. Both queries filter on the listener's own name, as the streams
+ * table has a name column too, and the stream count only counts joined streams.
+ *
+ * @param string $filter    Text to find in the listener name, matched literally
+ * @param string $sql_order The ORDER BY clause built by Cacti
+ * @param string $sql_limit The LIMIT clause for the page
+ *
+ * @return array{rows:mixed, total:mixed}
+ */
+function flowview_listener_list(string $filter, string $sql_order, string $sql_limit): array {
+	$sql_where = '';
+	$params    = [];
+
+	if ($filter != '') {
+		$sql_where = "WHERE fd.name LIKE ? ESCAPE '!'";
+		$params    = ['%' . flowview_like_escape($filter) . '%'];
+	}
+
+	$rows = flowview_db_fetch_assoc_prepared("SELECT fd.*, COUNT(fs.device_id) AS streams, GROUP_CONCAT(DISTINCT version) AS versions, MAX(fs.last_updated) AS last_updated
+		FROM plugin_flowview_devices AS fd
+		LEFT JOIN plugin_flowview_device_streams AS fs
+		ON fd.id = fs.device_id
+		$sql_where
+		GROUP BY fd.id
+		$sql_order
+		$sql_limit", $params);
+
+	$total = flowview_db_fetch_cell_prepared("SELECT COUNT(*) FROM plugin_flowview_devices AS fd $sql_where", $params);
+
+	return ['rows' => $rows, 'total' => $total];
+}
+
+/**
+ * Works out what the Listeners list shows for one listener from the output of
+ * its socket probe and its registry heartbeat. The socket columns are kept when
+ * a heartbeat alone shows the listener is active.
+ *
+ * @param mixed                $probe    Output of the socket status command, or null/false when it did not run
+ * @param array<string, mixed> $activity Result of flowview_listener_process_status()
+ * @param int                  $column   Index of the observed value in the probe output
+ * @param int                  $scolumn  Index of the backlog value, or 0 or less when the platform has none
+ * @param bool                 $disabled Whether the listener is disabled
+ *
+ * @return array{status:int, observed:string, backlog:string}
+ */
+function flowview_listener_socket_state(mixed $probe, array $activity, int $column, int $scolumn, bool $disabled): array {
+	$parts  = is_string($probe) ? preg_split('/[\s]+/', trim($probe)) : [];
+	$status = ($probe != '' || !empty($activity['running'])) ? 3 : 1;
+
+	if ($disabled) {
+		return ['status' => $status, 'observed' => __('N/A', 'flowview'), 'backlog' => __('N/A', 'flowview')];
+	}
+
+	return [
+		'status'   => $status,
+		'observed' => isset($parts[$column]) ? (string) $parts[$column] : '-',
+		'backlog'  => $scolumn > 0 ? (isset($parts[$scolumn]) ? (string) $parts[$scolumn] : '-') : __('N/A', 'flowview'),
+	];
+}
