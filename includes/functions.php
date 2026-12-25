@@ -7094,15 +7094,21 @@ function flowview_filter_report_key(array $filter): string {
  * flowview_get_filter_shard_keys - Every cache key (md5sum_tables) that a
  * filter, with NAT or without, stores its partitions under.
  *
- * @return array|null The keys as the array keys, or null when the keys of a
- *                    filter that has a report could not be worked out, as
- *                    what belongs to which filter is not known then
+ * @return array|null The keys as the array keys, or null when the filters could
+ *                    not be read, or the keys of a filter that has a report
+ *                    could not be worked out, as what belongs to which filter
+ *                    is not known then
  */
 function flowview_get_filter_shard_keys(): ?array {
-	$keys = [];
+	$keys    = [];
+	$filters = flowview_db_fetch_assoc('SELECT *
+		FROM plugin_flowview_queries');
 
-	foreach (flowview_db_fetch_assoc('SELECT *
-		FROM plugin_flowview_queries') ?: [] as $filter) {
+	if ($filters === false) {
+		return null;
+	}
+
+	foreach ($filters as $filter) {
 		/**
 		 * A Filter saved with an invalid address is not materialized, but its
 		 * report still runs without that address and caches under these keys,
