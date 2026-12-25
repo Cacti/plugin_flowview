@@ -687,9 +687,8 @@ describe('the record of each registry for the Dashboard', function () {
 		plugin_test_reset();
 		plugin_test_queue_db_result('db_execute', false);
 
-		flowview_irr_record('altdb', ['status' => 'failed']);
-
-		expect(irr_test_imports())->toBe([]);
+		expect(flowview_irr_record('altdb', ['status' => 'failed']))->toBeFalse()
+			->and(irr_test_imports())->toBe([]);
 	});
 
 	it('forgets a retired registry with its records', function () {
@@ -707,7 +706,7 @@ describe('the records of the registries loaded before their imports were kept', 
 		$GLOBALS['__test_config']['flowview_radb_serial'] = '7';
 		$GLOBALS['__test_config']['flowview_ripe_serial'] = '9';
 
-		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'radb']]);
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'radb', 'serial' => '7', 'last_check' => 0, 'last_import' => 0, 'undated' => 0]]);
 		// the route table exists, the others are not created yet
 		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
 		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0], ['source' => 'OTHER', 'records' => 2, 'undated' => 2]]);
@@ -721,11 +720,56 @@ describe('the records of the registries loaded before their imports were kept', 
 	});
 
 	it('are not counted again once every registry is kept', function () {
-		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'altdb']]);
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'altdb', 'serial' => '42', 'last_check' => 0, 'last_import' => 1700000000, 'undated' => null]]);
 
 		expect(flowview_irr_imports_seed())->toBeTrue()
 			->and(plugin_test_db_calls('db_fetch_assoc', 'GROUP BY source'))->toBe([])
 			->and(irr_test_imports())->toBe([]);
+	});
+
+	it('are counted for a registry only checked before the upgrade, leaving its check as it is', function () {
+		$GLOBALS['__test_config']['flowview_radb_serial'] = '7';
+
+		// altdb was found unchanged and radb unreachable before the upgrade, so neither has counts
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['source' => 'altdb', 'serial' => '42', 'last_check' => 1700000100, 'last_import' => 0, 'undated' => null],
+			['source' => 'radb', 'serial' => '', 'last_check' => 1700000200, 'last_import' => 0, 'undated' => null],
+		]);
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0]]);
+
+		expect(flowview_irr_imports_seed())->toBeTrue()
+			->and(array_map(fn ($record) => array_diff_key($record, ['sql' => 1]), irr_test_imports()))->toBe([
+				['source' => 'altdb', 'last_check' => 1700000100, 'records' => 3, 'undated' => 1, 'tables' => '{"route":3}'],
+				['source' => 'radb', 'last_check' => 1700000200, 'serial' => '7', 'records' => 9, 'undated' => 0, 'tables' => '{"route":9}'],
+			])
+			->and(irr_test_imports()[0]['sql'])->not->toContain('`status` = VALUES')->not->toContain('`message` = VALUES');
+	});
+
+	it('fail the upgrade when a count can not be written, and are written by the next one', function () {
+		$GLOBALS['__test_config']['flowview_radb_serial'] = '7';
+
+		plugin_test_queue_db_result('db_fetch_assoc', []);
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0]]);
+		plugin_test_queue_db_result('db_execute_prepared', false);
+
+		expect(flowview_irr_imports_seed())->toBeFalse()
+			->and(array_column(irr_test_imports(), 'source'))->toBe(['altdb', 'radb']);
+
+		plugin_test_reset();
+		$GLOBALS['__test_config']['flowview_altdb_serial'] = '42';
+		$GLOBALS['__test_config']['flowview_radb_serial']  = '7';
+
+		// radb was written; altdb was not, so it is counted again
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'radb', 'serial' => '7', 'last_check' => 0, 'last_import' => 0, 'undated' => 0]]);
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0]]);
+
+		expect(flowview_irr_imports_seed())->toBeTrue()
+			->and(array_map(fn ($record) => array_diff_key($record, ['sql' => 1]), irr_test_imports()))->toBe([
+				['source' => 'altdb', 'serial' => '42', 'status' => 'counted', 'last_check' => 0, 'records' => 3, 'undated' => 1, 'tables' => '{"route":3}'],
+			]);
 	});
 
 	it('are counted again by the next upgrade when they can not be read', function (string $fails) {

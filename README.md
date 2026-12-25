@@ -528,7 +528,10 @@ turning it on again registers them again, to be added back.
 Each IRR import keeps what it found for these cards in
 `plugin_flowview_irr_imports`, one row a registry.  The upgrade counts the
 records of the registries loaded before, once, so the cards show them before
-each registry next changes; their quality is measured by that import.
+each registry next changes; their quality is measured by that import.  A
+registry only checked before the upgrade gets its counts there too, keeping the
+status of its check, and a count that can not be written fails the upgrade, so
+it runs again.
 
 The Dashboard follows the Cacti theme.  `css/dashboard.css` draws the status
 pills, tiles, bars and title bar washes of the cards from variables that the

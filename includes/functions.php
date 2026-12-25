@@ -10054,11 +10054,11 @@ function flowview_irr_imports_create(): bool {
  * @param string               $source The registry
  * @param array<string, mixed> $values By column of plugin_flowview_irr_imports; last_check is now unless given
  *
- * @return void
+ * @return bool False when the table could not be created or the row could not be written
  */
-function flowview_irr_record(string $source, array $values): void {
+function flowview_irr_record(string $source, array $values): bool {
 	if (!flowview_irr_imports_create()) {
-		return;
+		return false;
 	}
 
 	$values += ['last_check' => time()];
@@ -10071,11 +10071,11 @@ function flowview_irr_record(string $source, array $values): void {
 	$insert  = array_merge(['source'], isset($values['tables']) ? [] : ['tables'], $columns);
 	$params  = array_merge([$source], isset($values['tables']) ? [] : ['[]'], array_values($values));
 
-	flowview_db_execute_prepared('INSERT INTO plugin_flowview_irr_imports
+	return flowview_db_execute_prepared('INSERT INTO plugin_flowview_irr_imports
 		(`' . implode('`, `', $insert) . '`)
 		VALUES (' . implode(', ', array_fill(0, cacti_sizeof($insert), '?')) . ')
 		ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(fn ($column) => "`$column` = VALUES(`$column`)", $columns)),
-		$params, false);
+		$params, false) !== false;
 }
 
 /**
@@ -10126,30 +10126,46 @@ function flowview_irr_record_import(string $source, string $serial, array $stats
  * Count the records of the registries loaded before their imports were kept,
  * so the IRR cards of the Dashboard have them from the upgrade on, where they
  * would have them only after the next change of each registry.  Each table is
- * read once, for every registry that needs it, and a registry already kept is
- * left as it is, so this does nothing once every registry is kept.
+ * read once, for every registry that needs it, and a registry whose counts are
+ * kept is left as it is, so this does nothing once every registry is counted.
  *
- * @return bool False when the table or the counts could not be read
+ * A check that runs before the upgrade keeps a row with no counts: its counts
+ * are filled in here, and its status, message and times are left as they are.
+ *
+ * @return bool False when the table or the counts could not be read, or a row could not be written
  */
 function flowview_irr_imports_seed(): bool {
 	if (!flowview_irr_imports_create()) {
 		return false;
 	}
 
-	$held = flowview_db_fetch_assoc('SELECT source FROM plugin_flowview_irr_imports', false);
+	$held = flowview_db_fetch_assoc('SELECT source, serial, last_check, last_import, undated FROM plugin_flowview_irr_imports', false);
 
 	if (!is_array($held)) {
 		return false;
 	}
 
-	$held    = array_column($held, 'source', 'source');
+	$held    = array_column($held, null, 'source');
 	$missing = [];
 
 	foreach (array_keys(flowview_irr_databases()) as $source) {
 		$serial = (string) read_config_option("flowview_{$source}_serial", true);
 
-		if ($serial != '' && !isset($held[$source])) {
-			$missing[strtoupper($source)] = ['source' => $source, 'serial' => $serial, 'records' => 0, 'undated' => 0, 'tables' => []];
+		if ($serial == '') {
+			continue;
+		}
+
+		if (!isset($held[$source])) {
+			$missing[strtoupper($source)] = ['source' => $source, 'records' => 0, 'undated' => 0, 'tables' => [], 'values' => ['serial' => $serial, 'status' => 'counted', 'last_check' => 0]];
+		} elseif ((int) $held[$source]['last_import'] == 0 && $held[$source]['undated'] === null) {
+			// an import or this count always sets undated, so only a check has kept this row
+			$values = ['last_check' => (int) $held[$source]['last_check']];
+
+			if ((string) $held[$source]['serial'] == '') {
+				$values['serial'] = $serial;
+			}
+
+			$missing[strtoupper($source)] = ['source' => $source, 'records' => 0, 'undated' => 0, 'tables' => [], 'values' => $values];
 		}
 	}
 
@@ -10181,18 +10197,20 @@ function flowview_irr_imports_seed(): bool {
 		}
 	}
 
+	$ok = true;
+
 	foreach ($missing as $count) {
-		flowview_irr_record($count['source'], [
-			'serial'     => $count['serial'],
-			'status'     => 'counted',
-			'last_check' => 0,
-			'records'    => $count['records'],
-			'undated'    => $count['undated'],
-			'tables'     => (string) json_encode($count['tables']),
-		]);
+		// a registry written here is counted, so the upgrade run again counts only those that failed
+		if (!flowview_irr_record($count['source'], $count['values'] + [
+			'records' => $count['records'],
+			'undated' => $count['undated'],
+			'tables'  => (string) json_encode($count['tables']),
+		])) {
+			$ok = false;
+		}
 	}
 
-	return true;
+	return $ok;
 }
 
 /**
