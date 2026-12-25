@@ -704,6 +704,11 @@ function flowview_upgrade($current, $old): void {
 		throw new RuntimeException('Unable to remove the records of a retired Internet Routing Registry, the upgrade will run again');
 	}
 
+	// after the prune, so a retired registry is not counted
+	if (!flowview_irr_imports_seed()) {
+		throw new RuntimeException('Unable to count the records of the Internet Routing Registries for the Dashboard, the upgrade will run again');
+	}
+
 	if (!flowview_if_stream_host_schema_upgrade()) {
 		throw new RuntimeException('Unable to add the host_id column to the Streams, the upgrade will run again');
 	}

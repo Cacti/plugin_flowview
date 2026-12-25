@@ -1461,6 +1461,7 @@ function flowview_setup_table(): void {
 	require_once($config['base_path'] . '/plugins/flowview/includes/irr_tables.php');
 
 	flowview_create_irr_tables();
+	flowview_irr_imports_create();
 
 	require_once($config['base_path'] . '/plugins/flowview/includes/geo.php');
 

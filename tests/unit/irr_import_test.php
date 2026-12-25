@@ -96,6 +96,15 @@ function irr_test_kept(): void {
 		->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_'))->toBe([]);
 }
 
+/**
+ * Fail every write to the table the imports are kept in for the Dashboard, and no other.
+ */
+function irr_test_fail_imports_writes(): void {
+	for ($i = 0; $i < 60; $i++) {
+		plugin_test_queue_db_result('db_execute_prepared', fn () => !str_contains(end($GLOBALS['__test_db_calls'])['sql'], 'plugin_flowview_irr_imports'));
+	}
+}
+
 describe('a registry file', function () {
 	it('is imported when it is complete, in one part or several', function (string $data) {
 		file_put_contents($this->dir . '/altdb.db.gz', $data);
@@ -140,7 +149,7 @@ describe('a registry file', function () {
 
 		expect(flowview_check_databases('altdb', false, $url))->toBeTrue();
 		irr_test_kept();
-		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_'))->toBe([]);
+		expect(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route'))->toBe([]);
 	});
 
 	it('ends the import, without success, when it can no longer be read', function () {
@@ -272,7 +281,7 @@ it('keeps the old records and the serial when the last part could not be stored'
 	plugin_test_queue_db_result('db_execute_prepared', false);
 
 	expect(flowview_check_databases('altdb', true, 'file://' . $this->dir))->toBeTrue()
-		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_'))->toHaveCount(1);
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route'))->toHaveCount(1);
 
 	irr_test_kept();
 });
@@ -577,6 +586,29 @@ describe('a retired registry', function () {
 
 		expect($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: WARNING: Unable to remove all the records of a retired registry, the next import tries again');
 	});
+
+	it('keeps its serial when its Dashboard record could not be removed, so the next run tries again', function () {
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_imports');
+		irr_test_fail_imports_writes();
+
+		expect(flowview_irr_prune_retired())->toBeFalse()
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_imports'))->toHaveCount(1)
+			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'))->toBe([])
+			->and($GLOBALS['__test_cacti_log'])->not->toContain('IRR UPDATE: NOTE: Removed the 0 records of the retired IRR Source:wcgdb');
+	});
+
+	it('reports failure when its serial cannot be removed, so the next run tries again', function () {
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_imports');
+
+		for ($i = 0; $i < 20; $i++) {
+			plugin_test_queue_db_result('db_execute_prepared', fn () => !str_contains(end($GLOBALS['__test_db_calls'])['sql'], 'DELETE FROM settings'));
+		}
+
+		expect(flowview_irr_prune_retired())->toBeFalse()
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_imports'), 'params'))->toBe([['wcgdb']])
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe([['flowview_wcgdb_serial']])
+			->and($GLOBALS['__test_cacti_log'])->not->toContain('IRR UPDATE: NOTE: Removed the 0 records of the retired IRR Source:wcgdb');
+	});
 });
 
 it('dates a record without a last-modified date by the latest valid date of its changed lines', function () {
@@ -597,4 +629,217 @@ it('dates a record without a last-modified date by the latest valid date of its 
 			'192.0.2.0/24', 'BELL', "a@example.net 19951206\nb@example.net 20010102", '2001-01-02 00:00:00', 1,
 			'198.51.100.0/24', 'RADB', 'a@example.net 19951206', '2026-12-18 13:51:26', 1,
 		]);
+});
+
+/**
+ * The records of registries kept for the Dashboard, each as its columns and values.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function irr_test_imports(): array {
+	return array_map(function ($call) {
+		preg_match('/\(([^)]*)\)\s*VALUES/', $call['sql'], $matches);
+
+		return array_combine(array_map(fn ($column) => trim($column, " `\n\t"), explode(',', $matches[1])), $call['params']) + ['sql' => $call['sql']];
+	}, plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_imports'));
+}
+
+describe('the record of each registry for the Dashboard', function () {
+	it('keeps a successful import: its serial, its counts, the records of each table and what is wrong with them', function () {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records(3)));
+
+		// the 3 routes upserted in one batch, 1 of them new; then 4 old as-blocks deleted
+		plugin_test_queue_db_result('db_affected_rows', 5);
+		plugin_test_queue_db_result('db_affected_rows', 4);
+
+		expect(flowview_check_databases('altdb', false, 'file://' . $this->dir))->toBeTrue();
+
+		$record = irr_test_imports()[0];
+
+		// the tables have no columns here, so each route's origin and descr have none, and no route has a date
+		expect($record)->toMatchArray([
+			'source'      => 'altdb',
+			'serial'      => '43',
+			'status'      => 'ok',
+			'message'     => '',
+			'records'     => 3,
+			'new_records' => 1,
+			'updated'     => 2,
+			'removed'     => 4,
+			'undated'     => 3,
+			'too_long'    => 0,
+			'unknown'     => 6,
+			'tables'      => '{"route":3}',
+		])->and($record['last_import'])->toBe($record['last_check'])->toBe($record['last_current'])->toBeGreaterThan(0)
+			->and(plugin_test_db_calls('db_execute', 'CREATE TABLE IF NOT EXISTS `plugin_flowview_irr_imports`'))->not->toBe([]);
+	});
+
+	it('keeps the serial when the import could not be kept, so the next run imports it again', function () {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "43\n");
+		file_put_contents($this->dir . '/altdb.db.gz', gzencode(irr_test_records(3)));
+
+		irr_test_fail_imports_writes();
+
+		expect(flowview_check_databases('altdb', false, 'file://' . $this->dir))->toBeTrue()
+			->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_imports'))->toHaveCount(1)
+			->and($GLOBALS['__test_config']['flowview_altdb_serial'])->toBe('42')
+			->and($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: WARNING: Unable to keep the import of IRR Source:altdb for the Dashboard, the next run imports it again');
+	});
+
+	it('keeps a registry whose serial did not change as current, and leaves its counts', function () {
+		file_put_contents($this->dir . '/ALTDB.CURRENTSERIAL', "42\n");
+
+		flowview_check_databases(false, false, 'file://' . $this->dir);
+
+		$record = array_column(irr_test_imports(), null, 'source')['altdb'];
+
+		expect(array_keys($record))->toBe(['source', 'tables', 'status', 'message', 'serial', 'last_check', 'last_current', 'sql'])
+			->and($record)->toMatchArray(['source' => 'altdb', 'tables' => '[]', 'status' => 'unchanged', 'serial' => '42'])
+			->and($record['last_current'])->toBe($record['last_check'])
+			->and($record['sql'])->not->toContain('`tables` = VALUES')->not->toContain('`records` = VALUES');
+	});
+
+	it('keeps why a registry could not be checked or imported, and the counts of the records it kept', function (array $files, string $status, string $message) {
+		foreach ($files as $name => $data) {
+			file_put_contents($this->dir . '/' . $name, $data);
+		}
+
+		flowview_check_databases('altdb', false, 'file://' . $this->dir);
+
+		$record = irr_test_imports()[0];
+
+		expect($record)->toMatchArray(['source' => 'altdb', 'status' => $status])
+			->and($record['message'])->toContain($message)
+			->and($record)->not->toHaveKey('records')
+			->and($record)->not->toHaveKey('serial')
+			// the duration shown beside the last successful import stays that import's
+			->and($record)->not->toHaveKey('duration');
+	})->with([
+		'its Serial can not be read' => [[], 'unreachable', "Couldn't read"],
+		'its Serial is empty'        => [['ALTDB.CURRENTSERIAL' => "\n"], 'failed', 'The Serial is empty'],
+		'its Serial is not a number' => [['ALTDB.CURRENTSERIAL' => "43a\n"], 'failed', 'The Serial is not a number'],
+		'its file is missing'        => [['ALTDB.CURRENTSERIAL' => "43\n"], 'failed', 'Unable to download altdb.db.gz'],
+		'its file is empty'          => [['ALTDB.CURRENTSERIAL' => "43\n", 'altdb.db.gz' => ''], 'failed', 'altdb.db.gz is empty'],
+		'its file is cut off'        => [['ALTDB.CURRENTSERIAL' => "43\n", 'altdb.db.gz' => 'route: 192.0.2.0/24'], 'failed', 'Unable to import altdb.db.gz'],
+		'its file has no records'    => [fn () => ['ALTDB.CURRENTSERIAL' => "43\n", 'altdb.db.gz' => gzencode("key-cert: X\n\n")], 'failed', 'No records were found'],
+	]);
+
+	it('cuts a long message to its column, and keeps nothing when its table can not be created', function () {
+		flowview_irr_record('altdb', ['status' => 'failed', 'message' => str_repeat('é', 300)]);
+
+		expect(mb_strlen(irr_test_imports()[0]['message']))->toBe(255);
+
+		plugin_test_reset();
+		plugin_test_queue_db_result('db_execute', false);
+
+		expect(flowview_irr_record('altdb', ['status' => 'failed']))->toBeFalse()
+			->and(irr_test_imports())->toBe([]);
+	});
+
+	it('forgets a retired registry with its records', function () {
+		$GLOBALS['__test_config']['flowview_wcgdb_serial'] = '28000';
+
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_imports');
+
+		expect(flowview_irr_prune_retired())->toBeTrue()
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_imports'), 'params'))->toBe([['wcgdb']]);
+	});
+});
+
+describe('the records of the registries loaded before their imports were kept', function () {
+	it('are counted once, a table at a time, for the registries not kept yet', function () {
+		$GLOBALS['__test_config']['flowview_radb_serial'] = '7';
+		$GLOBALS['__test_config']['flowview_ripe_serial'] = '9';
+
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'radb', 'serial' => '7', 'last_check' => 0, 'last_import' => 0, 'undated' => 0]]);
+		// the route table exists, the others are not created yet
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0], ['source' => 'OTHER', 'records' => 2, 'undated' => 2]]);
+
+		expect(flowview_irr_imports_seed())->toBeTrue()
+			->and(plugin_test_db_calls('db_fetch_assoc', 'GROUP BY source'))->toHaveCount(1)
+			->and(plugin_test_lock_events())->toBe(['register lock_irr_import', 'unregister lock_irr_import'])
+			->and(array_map(fn ($record) => array_diff_key($record, ['sql' => 1]), irr_test_imports()))->toBe([
+				['source' => 'altdb', 'serial' => '42', 'status' => 'counted', 'last_check' => 0, 'records' => 3, 'undated' => 1, 'tables' => '{"route":3}'],
+				['source' => 'ripe', 'serial' => '9', 'status' => 'counted', 'last_check' => 0, 'records' => 0, 'undated' => 0, 'tables' => '[]'],
+			]);
+	});
+
+	it('wait for an import that is running, so it is not overwritten with older counts, and are counted by the next upgrade', function () {
+		plugin_test_hold_lock('flowview_irr_import');
+
+		expect(flowview_irr_imports_seed())->toBeFalse()
+			->and(plugin_test_db_calls('db_fetch_assoc', 'FROM plugin_flowview_irr_imports'))->toBe([])
+			->and(irr_test_imports())->toBe([]);
+	});
+
+	it('are not counted again once every registry is kept', function () {
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'altdb', 'serial' => '42', 'last_check' => 0, 'last_import' => 1700000000, 'undated' => null]]);
+
+		expect(flowview_irr_imports_seed())->toBeTrue()
+			->and(plugin_test_db_calls('db_fetch_assoc', 'GROUP BY source'))->toBe([])
+			->and(irr_test_imports())->toBe([]);
+	});
+
+	it('are counted for a registry only checked before the upgrade, leaving its check as it is', function () {
+		$GLOBALS['__test_config']['flowview_radb_serial'] = '7';
+
+		// altdb was found unchanged and radb unreachable before the upgrade, so neither has counts
+		plugin_test_queue_db_result('db_fetch_assoc', [
+			['source' => 'altdb', 'serial' => '42', 'last_check' => 1700000100, 'last_import' => 0, 'undated' => null],
+			['source' => 'radb', 'serial' => '', 'last_check' => 1700000200, 'last_import' => 0, 'undated' => null],
+		]);
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0]]);
+
+		expect(flowview_irr_imports_seed())->toBeTrue()
+			->and(array_map(fn ($record) => array_diff_key($record, ['sql' => 1]), irr_test_imports()))->toBe([
+				['source' => 'altdb', 'last_check' => 1700000100, 'records' => 3, 'undated' => 1, 'tables' => '{"route":3}'],
+				['source' => 'radb', 'last_check' => 1700000200, 'serial' => '7', 'records' => 9, 'undated' => 0, 'tables' => '{"route":9}'],
+			])
+			->and(irr_test_imports()[0]['sql'])->not->toContain('`status` = VALUES')->not->toContain('`message` = VALUES');
+	});
+
+	it('fail the upgrade when a count can not be written, and are written by the next one', function () {
+		$GLOBALS['__test_config']['flowview_radb_serial'] = '7';
+
+		plugin_test_queue_db_result('db_fetch_assoc', []);
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0]]);
+		plugin_test_queue_db_result('db_execute_prepared', false);
+
+		expect(flowview_irr_imports_seed())->toBeFalse()
+			->and(array_column(irr_test_imports(), 'source'))->toBe(['altdb', 'radb']);
+
+		plugin_test_reset();
+		$GLOBALS['__test_config']['flowview_altdb_serial'] = '42';
+		$GLOBALS['__test_config']['flowview_radb_serial']  = '7';
+
+		// radb was written; altdb was not, so it is counted again
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'radb', 'serial' => '7', 'last_check' => 0, 'last_import' => 0, 'undated' => 0]]);
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+		plugin_test_queue_db_result('db_fetch_assoc', [['source' => 'ALTDB', 'records' => 3, 'undated' => 1], ['source' => 'RADB', 'records' => 9, 'undated' => 0]]);
+
+		expect(flowview_irr_imports_seed())->toBeTrue()
+			->and(array_map(fn ($record) => array_diff_key($record, ['sql' => 1]), irr_test_imports()))->toBe([
+				['source' => 'altdb', 'serial' => '42', 'status' => 'counted', 'last_check' => 0, 'records' => 3, 'undated' => 1, 'tables' => '{"route":3}'],
+			]);
+	});
+
+	it('are counted again by the next upgrade when they can not be read', function (string $fails) {
+		if ($fails == 'create') {
+			plugin_test_queue_db_result('db_execute', false);
+		} elseif ($fails == 'kept') {
+			plugin_test_queue_db_result('db_fetch_assoc', false);
+		} else {
+			plugin_test_queue_db_result('db_fetch_assoc', []);
+			plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_route');
+			plugin_test_queue_db_result('db_fetch_assoc', false);
+		}
+
+		expect(flowview_irr_imports_seed())->toBeFalse()
+			->and(plugin_test_held_locks())->toBe([])
+			->and(irr_test_imports())->toBe([]);
+	})->with(['create', 'kept', 'counts']);
 });
