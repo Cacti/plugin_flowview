@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-25 13:55-0500\n"
+"POT-Creation-Date: 2026-12-25 15:22-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Arabic (Egypt)\n"
@@ -810,6 +810,10 @@ msgid "The Listeners have been updated, and the Flow-Capture service has been to
 msgstr ""
 
 #: flowview_devices.php
+msgid "The Listeners have been updated.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload them.  Restart the service flow-capture to apply the change."
+msgstr ""
+
+#: flowview_devices.php
 #, fuzzy, php-format
 #| msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgid "The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is."
@@ -840,6 +844,10 @@ msgstr "يجب أن يكون منفذ الاستماع قيمة رقمية بي�
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved, and the service restarted."
 msgstr "حفظ ناجح.  تم حفظ مستمع Flowview، وإعادة تشغيل الخدمة."
+
+#: flowview_devices.php
+msgid "Save Successful.  The Flowview Listener has been saved.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload it.  Restart the service flow-capture to apply the change."
+msgstr ""
 
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."

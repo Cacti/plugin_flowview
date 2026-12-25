@@ -112,6 +112,10 @@ function flowview_capture_process_state(int $pid, string $program = 'flow_collec
 		return 'gone';
 	}
 
+	if (!function_exists('posix_kill')) {
+		return flowview_capture_unsignalled_process_state($pid, $program);
+	}
+
 	if (!posix_kill($pid, 0)) {
 		// EPERM: it runs, as another user
 		return posix_get_last_error() == 1 ? 'foreign' : 'gone';
@@ -120,6 +124,38 @@ function flowview_capture_process_state(int $pid, string $program = 'flow_collec
 	$cmdline = @file_get_contents("/proc/$pid/cmdline");
 
 	return $cmdline === false || strpos($cmdline, $program) !== false ? 'running' : 'gone';
+}
+
+/**
+ * flowview_capture_unsignalled_process_state - The state of a process where
+ *   PHP has no posix extension, as for a web server built without it.  No
+ *   signal can be sent from here, so a process that may still run is
+ *   'foreign' and is left registered; only one proven gone through /proc is
+ *   'gone'.
+ *
+ * @param int    $pid     - the registered pid
+ * @param string $program - what its command line runs
+ * @param string $proc    - the proc file system
+ *
+ * @return string - 'gone' or 'foreign'
+ */
+function flowview_capture_unsignalled_process_state(int $pid, string $program, string $proc = '/proc'): string {
+	if ($pid <= 0) {
+		return 'gone';
+	}
+
+	// without /proc, as on a BSD, whether it runs is unknown
+	if (!is_dir("$proc/self")) {
+		return 'foreign';
+	}
+
+	if (!file_exists("$proc/$pid")) {
+		return 'gone';
+	}
+
+	$cmdline = @file_get_contents("$proc/$pid/cmdline");
+
+	return $cmdline === false || strpos($cmdline, $program) !== false ? 'foreign' : 'gone';
 }
 
 /**
