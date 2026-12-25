@@ -279,3 +279,32 @@ describe('the collectors of disabled or deleted listeners', function () {
 			->and(capture_test_launched())->toBe([4]);
 	});
 });
+
+describe('without the posix extension', function () {
+	beforeEach(function () {
+		$this->proc = sys_get_temp_dir() . '/flowview-proc-' . getmypid();
+
+		mkdir($this->proc . '/self', 0700, true);
+		mkdir($this->proc . '/101');
+		mkdir($this->proc . '/102');
+		file_put_contents($this->proc . '/101/cmdline', "/usr/bin/php\0/cacti/plugins/flowview/flow_collector.php\0");
+		file_put_contents($this->proc . '/102/cmdline', "/usr/sbin/sshd\0");
+	});
+
+	afterEach(function () {
+		array_map('unlink', glob($this->proc . '/*/cmdline'));
+		array_map('rmdir', glob($this->proc . '/*'));
+		rmdir($this->proc);
+	});
+
+	it('leaves a process that still runs registered, as it can not be signalled', function () {
+		expect(flowview_capture_unsignalled_process_state(101, 'flow_collector.php', $this->proc))->toBe('foreign')
+			->and(flowview_capture_unsignalled_process_state(102, 'flow_collector.php', $this->proc))->toBe('gone')
+			->and(flowview_capture_unsignalled_process_state(103, 'flow_collector.php', $this->proc))->toBe('gone')
+			->and(flowview_capture_unsignalled_process_state(0, 'flow_collector.php', $this->proc))->toBe('gone');
+	});
+
+	it('treats a process as running where there is no proc file system', function () {
+		expect(flowview_capture_unsignalled_process_state(101, 'flow_collector.php', $this->proc . '/none'))->toBe('foreign');
+	});
+});
