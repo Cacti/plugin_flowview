@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:56-0500\n"
+"POT-Creation-Date: 2026-12-19 14:51-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Xhosa\n"
@@ -16,11 +16,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: cli/materialize_queries.php
 #, php-format
@@ -68,6 +63,44 @@ msgstr "Cima"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "I-Cache ye-DNS icinyiwe.  Iza kuphinda izale njengoko iirekhodi zingena."
+
+#: flowview_databases.php
+msgid "The details of this row could not be found."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Loading the details…"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The details could not be loaded."
+msgstr ""
+
+#: flowview_databases.php
+msgid "This row is no longer in the registry."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Close the details"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Copied this record to the clipboard as JSON"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Copy this record to the clipboard as JSON"
+msgstr ""
+
+#: flowview_databases.php
+#, fuzzy
+#| msgid "No Details Found"
+msgid "Details"
+msgstr "Akukho Nkcukacha Zifunyenweyo"
+
+#: flowview_databases.php
+msgid "The record could not be copied"
+msgstr ""
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -509,10 +542,6 @@ msgid "Clear Filters"
 msgstr "Sula Izihluzo"
 
 #: flowview_databases.php
-msgid "Purge the DNS Cache"
-msgstr "Coca i-Cache ye-DNS"
-
-#: flowview_databases.php
 msgid "Not Specified"
 msgstr "Ayichazwanga"
 
@@ -557,6 +586,10 @@ msgstr "Ayikaqinisekiswa"
 #: flowview_databases.php
 msgid "Purge"
 msgstr "Coca ngokupheleleyo"
+
+#: flowview_databases.php
+msgid "Purge the DNS Cache"
+msgstr "Coca i-Cache ye-DNS"
 
 #: flowview_databases.php includes/arrays.php
 msgid "IP Address"
@@ -619,6 +652,10 @@ msgid "Flowview Internet Routes"
 msgstr "Iindlela ze-Intanethi ze-Flowview"
 
 #: flowview_databases.php
+msgid "An IP address or network finds the routes that hold it, and a network also those inside it.  An AS number finds the routes it originates.  Words of 4 or more letters find the routes whose description or maintainer has them; shorter text is looked for anywhere in them, which takes longer."
+msgstr ""
+
+#: flowview_databases.php
 msgid "IP Version"
 msgstr "Uguqulelo lwe-IP"
 
@@ -656,6 +693,16 @@ msgstr "Inkcazelo erekhodwe nguMgcini weNdlela."
 
 #: flowview_databases.php
 msgid "The source database used to publish the route."
+msgstr "Idathabheyisi yomthombo esetyenziselwa ukupapasha indlela."
+
+#: flowview_databases.php
+msgid "Also In"
+msgstr ""
+
+#: flowview_databases.php
+#, fuzzy
+#| msgid "The source database used to publish the route."
+msgid "The other source databases that publish the route."
 msgstr "Idathabheyisi yomthombo esetyenziselwa ukupapasha indlela."
 
 #: flowview_databases.php
@@ -2960,17 +3007,15 @@ msgstr "Isalathiso se-MNT"
 msgid "%s (Disabled)"
 msgstr "Icinyiwe"
 
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Iinkcukacha zobhaliso lwendlela ye-Intanethi"
+#: includes/database_details.php includes/functions.php
+msgid "General"
+msgstr "Jikelele"
 
 #: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Iinkcukacha ze-Ejenti eGunyazisiweyo"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Akukho Nkcukacha Zifunyenweyo"
+#, fuzzy, php-format
+#| msgid "Maintained By"
+msgid "Maintainer %s"
+msgstr "Igcinwa ngu"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -2986,10 +3031,6 @@ msgstr "INgxelo '%1$s' evela kumthombo %2$s one-id %3$s icwangciselwe ukuba iseb
 #, php-format
 msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
 msgstr "INgxelo '%1$s' evela kumthombo %2$s one-id %3$s ayicwangciswanga ukuba isebenze ngenxa yempazamo!"
-
-#: includes/functions.php
-msgid "General"
-msgstr "Jikelele"
 
 #: includes/functions.php
 msgid "Logs"
@@ -4333,6 +4374,11 @@ msgid "Reading reports"
 msgstr ""
 
 #: setup.php
+#, php-format
+msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
+#: setup.php
 msgid "NetFlow User"
 msgstr "Umsebenzisi we-NetFlow"
 
@@ -4774,6 +4820,12 @@ msgstr "Flowview"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Internet Route Registry Details"
+#~ msgstr "Iinkcukacha zobhaliso lwendlela ye-Intanethi"
+
+#~ msgid "Authorized Agent Details"
+#~ msgstr "Iinkcukacha ze-Ejenti eGunyazisiweyo"
 
 #~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
 #~ msgstr "Cofa u-'Qhubeka' ukuze ucime ezi Zihluzi zilandelayo kunye naso sonke iSihluzi esihambelanayo."
