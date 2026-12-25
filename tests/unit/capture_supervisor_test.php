@@ -307,4 +307,36 @@ describe('without the posix extension', function () {
 	it('treats a process as running where there is no proc file system', function () {
 		expect(flowview_capture_unsignalled_process_state(101, 'flow_collector.php', $this->proc . '/none'))->toBe('foreign');
 	});
+
+	it('probes collectors through /proc, without a fatal error, where posix_kill() is missing', function () {
+		$command = [PHP_BINARY, '-d', 'xdebug.mode=coverage', '-d', 'disable_functions=posix_kill,posix_get_last_error'];
+		$extension = getenv('FLOWVIEW_TEST_COVERAGE_ZEND_EXTENSION');
+
+		if ($extension !== false && $extension !== '') {
+			array_push($command, '-d', 'zend_extension=' . $extension);
+		}
+
+		array_push($command, dirname(__DIR__) . '/fixtures/capture-without-posix.php', $this->proc . '/result.json');
+
+		$process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		fclose($pipes[0]);
+		$stdout = stream_get_contents($pipes[1]);
+		$stderr = stream_get_contents($pipes[2]);
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+
+		expect(proc_close($process))->toBe(0, $stderr)
+			->and($stdout . $stderr)->toBe('');
+
+		$result = json_decode(file_get_contents($this->proc . '/result.json'), true, 512, JSON_THROW_ON_ERROR);
+		unlink($this->proc . '/result.json');
+
+		expect($result)->toMatchArray(['posix' => false, 'running' => 'foreign', 'reused' => 'gone', 'gone' => 'gone']);
+
+		$coverage = \PHPUnit\Runner\CodeCoverage::instance();
+
+		if ($result['coverage'] && $coverage->isActive()) {
+			$coverage->codeCoverage()->append(\SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData::fromXdebugWithoutPathCoverage($result['coverage']));
+		}
+	});
 });
