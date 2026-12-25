@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-25 11:40-0500\n"
+"POT-Creation-Date: 2026-12-25 15:22-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -61,6 +61,42 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
+msgstr ""
+
+#: flowview_databases.php
+msgid "The details of this row could not be found."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Loading the details…"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The details could not be loaded."
+msgstr ""
+
+#: flowview_databases.php
+msgid "This row is no longer in the registry."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Close the details"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Copied this record to the clipboard as JSON"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Copy this record to the clipboard as JSON"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Details"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The record could not be copied"
 msgstr ""
 
 #: flowview_databases.php
@@ -503,10 +539,6 @@ msgid "Clear Filters"
 msgstr ""
 
 #: flowview_databases.php
-msgid "Purge the DNS Cache"
-msgstr ""
-
-#: flowview_databases.php
 msgid "Not Specified"
 msgstr ""
 
@@ -550,6 +582,10 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "Purge"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Purge the DNS Cache"
 msgstr ""
 
 #: flowview_databases.php includes/arrays.php
@@ -613,6 +649,10 @@ msgid "Flowview Internet Routes"
 msgstr ""
 
 #: flowview_databases.php
+msgid "An IP address or network finds the routes that hold it, and a network also those inside it.  An AS number finds the routes it originates.  Words of 4 or more letters find the routes whose description or maintainer has them; shorter text is looked for anywhere in them, which takes longer."
+msgstr ""
+
+#: flowview_databases.php
 msgid "IP Version"
 msgstr ""
 
@@ -650,6 +690,14 @@ msgstr ""
 
 #: flowview_databases.php
 msgid "The source database used to publish the route."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Also In"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The other source databases that publish the route."
 msgstr ""
 
 #: flowview_databases.php
@@ -2680,6 +2728,170 @@ msgid "Sampling"
 msgstr ""
 
 #: includes/dashboard.php
+msgid "Not Checked"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "This registry has not been checked since FlowView began keeping its imports."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Its Serial could not be read, so its records are those of its last import: %s"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Unreachable"
+msgstr ""
+
+#: includes/dashboard.php includes/functions.php
+msgid "Failed"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Its last import failed, so its records are those of the import before: %s"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Counted"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Its records were counted by the upgrade; its next check tells whether they are current."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "It has not been confirmed current for %d days."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Current"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Its Serial has not changed since its last import."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Imported"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Its last change was imported."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s sec"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s min"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s hours"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registry import information"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registries"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Failing"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Not confirmed current for %d days or more"
+msgstr ""
+
+#: includes/dashboard.php nbar_report.php
+msgid "Records"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Checked"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "New / Updated / Removed"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registry"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Serial"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Took"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "No registries are imported."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s records have no date of their last change, in their last-modified or changed attributes"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Undated"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Values Cut Short"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Values longer than their column, which the database cut short; the Cacti log names the columns"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Not Stored"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Values of attributes the registry tables have no column for; the Cacti log names the attributes"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Not Measured"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registries whose records were counted by the upgrade, and are measured by their next import"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Cut Short"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registry Tables"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Object Type"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "There are no registry tables yet."
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Events"
 msgstr ""
 
@@ -2701,6 +2913,18 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Exporter Options"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "IRR Collection"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "IRR Data Quality"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "IRR Size by Registry"
 msgstr ""
 
 #: includes/dashboard.php
@@ -2772,16 +2996,13 @@ msgstr ""
 msgid "%s (Disabled)"
 msgstr ""
 
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
+#: includes/database_details.php includes/functions.php
+msgid "General"
 msgstr ""
 
 #: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr ""
-
-#: includes/database_details.php
-msgid "No Details Found"
+#, php-format
+msgid "Maintainer %s"
 msgstr ""
 
 #: includes/functions-pre13.php
@@ -2797,10 +3018,6 @@ msgstr ""
 #: includes/functions-pre13.php
 #, php-format
 msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
-msgstr ""
-
-#: includes/functions.php
-msgid "General"
 msgstr ""
 
 #: includes/functions.php
@@ -3318,10 +3535,6 @@ msgid "Cancelling"
 msgstr ""
 
 #: includes/functions.php
-msgid "Failed"
-msgstr ""
-
-#: includes/functions.php
 msgid "Required"
 msgstr ""
 
@@ -3570,6 +3783,18 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "The flow templates the exporters have sent, and whether they are supported."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The last check and import of each Internet Routing Registry, and whether its records are current."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The registry records without a date, and the values cut short or not stored, by registry."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The records and space of each Internet Routing Registry, and of each kind of object."
 msgstr ""
 
 #: includes/intropage.php
@@ -3958,10 +4183,6 @@ msgstr ""
 
 #: nbar_report.php
 msgid "Last FlowView observation in the selected period"
-msgstr ""
-
-#: nbar_report.php
-msgid "Records"
 msgstr ""
 
 #: nbar_report.php

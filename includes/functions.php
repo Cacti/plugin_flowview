@@ -78,6 +78,7 @@ require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
 require_once(__DIR__ . '/irr_tables.php');
+require_once(__DIR__ . '/irr_routes.php');
 require_once(__DIR__ . '/geo.php');
 require_once(__DIR__ . '/materialize_queue.php');
 
@@ -9998,10 +9999,238 @@ function flowview_irr_prune_retired(): bool {
 		}
 
 		if ($cleared) {
-			db_execute_prepared('DELETE FROM settings WHERE name = ?', ["flowview_{$source}_serial"]);
+			// the import row goes before the serial: a registry without a serial is never pruned again
+			if (flowview_db_table_exists('plugin_flowview_irr_imports')
+				&& flowview_db_execute_prepared('DELETE FROM plugin_flowview_irr_imports WHERE source = ?', [$source], false) === false) {
+				$ok = false;
+
+				continue;
+			}
+
+			if (!db_execute_prepared('DELETE FROM settings WHERE name = ?', ["flowview_{$source}_serial"])) {
+				$ok = false;
+
+				continue;
+			}
 
 			cacti_log("IRR UPDATE: NOTE: Removed the $removed records of the retired IRR Source:$source", true, 'FLOWVIEW');
 		} else {
+			$ok = false;
+		}
+	}
+
+	return $ok;
+}
+
+/**
+ * Create the table the last check and import of each registry are kept in,
+ * for the IRR cards of the Dashboard, when it is not there yet.  An import
+ * can run before the upgrade has, so it is created on first use too.
+ *
+ * @return bool False when it could not be created
+ */
+function flowview_irr_imports_create(): bool {
+	return flowview_db_execute("CREATE TABLE IF NOT EXISTS `plugin_flowview_irr_imports` (
+		`source` varchar(20) NOT NULL default '',
+		`serial` varchar(20) NOT NULL default '',
+		`status` varchar(12) NOT NULL default '',
+		`message` varchar(255) NOT NULL default '',
+		`last_check` int unsigned NOT NULL default '0',
+		`last_current` int unsigned NOT NULL default '0',
+		`last_import` int unsigned NOT NULL default '0',
+		`duration` double NOT NULL default '0',
+		`records` int unsigned NOT NULL default '0',
+		`new_records` int unsigned NOT NULL default '0',
+		`updated` int unsigned NOT NULL default '0',
+		`removed` int unsigned NOT NULL default '0',
+		`undated` int unsigned default NULL,
+		`too_long` int unsigned default NULL,
+		`unknown` int unsigned default NULL,
+		`tables` text NOT NULL,
+		PRIMARY KEY (`source`))
+		ENGINE=InnoDB
+		ROW_FORMAT=DYNAMIC
+		COMMENT='Plugin Flowview - The last check and import of each Internet Routing Registry'", false) !== false;
+}
+
+/**
+ * Keep what a check or import of a registry found.  The columns given are
+ * set, and the others keep what an earlier run set, so a failed import
+ * leaves the counts of the records it kept.
+ *
+ * @param string               $source The registry
+ * @param array<string, mixed> $values By column of plugin_flowview_irr_imports; last_check is now unless given
+ *
+ * @return bool False when the table could not be created or the row could not be written
+ */
+function flowview_irr_record(string $source, array $values): bool {
+	if (!flowview_irr_imports_create()) {
+		return false;
+	}
+
+	$values += ['last_check' => time()];
+
+	if (isset($values['message'])) {
+		$values['message'] = mb_substr((string) $values['message'], 0, 255);
+	}
+
+	$columns = array_keys($values);
+	$insert  = array_merge(['source'], isset($values['tables']) ? [] : ['tables'], $columns);
+	$params  = array_merge([$source], isset($values['tables']) ? [] : ['[]'], array_values($values));
+
+	return flowview_db_execute_prepared('INSERT INTO plugin_flowview_irr_imports
+		(`' . implode('`, `', $insert) . '`)
+		VALUES (' . implode(', ', array_fill(0, cacti_sizeof($insert), '?')) . ')
+		ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(fn ($column) => "`$column` = VALUES(`$column`)", $columns)),
+		$params, false) !== false;
+}
+
+/**
+ * Keep a successful import of a registry: its serial, how long it took, the
+ * records of each table it stored and what it found wrong with them.
+ *
+ * @param string $source  The registry
+ * @param string $serial  The serial it was loaded at
+ * @param array  $stats   Counts by registry table, as flowview_irr_add_counts() keeps them
+ * @param array  $quality The records without a date, the values cut short and the attributes without a column
+ * @param float  $time    Seconds the import took
+ *
+ * @return bool False when the table could not be created or the row could not be written
+ */
+function flowview_irr_record_import(string $source, string $serial, array $stats, array $quality, float $time): bool {
+	$totals = flowview_irr_total_counts($stats);
+	$tables = [];
+	$now    = time();
+
+	ksort($stats);
+
+	foreach ($stats as $table => $counts) {
+		if ($counts['records'] > 0) {
+			$tables[$table] = $counts['records'];
+		}
+	}
+
+	return flowview_irr_record($source, [
+		'serial'       => $serial,
+		'status'       => 'ok',
+		'message'      => '',
+		'last_check'   => $now,
+		'last_current' => $now,
+		'last_import'  => $now,
+		'duration'     => round($time, 2),
+		'records'      => $totals['records'],
+		'new_records'  => $totals['new'],
+		'updated'      => $totals['updated'],
+		'removed'      => $totals['removed'],
+		'undated'      => (int) ($quality['undated'] ?? 0),
+		'too_long'     => (int) ($quality['too_long'] ?? 0),
+		'unknown'      => (int) ($quality['unknown'] ?? 0),
+		'tables'       => (string) json_encode($tables),
+	]);
+}
+
+/**
+ * Count the records of the registries loaded before their imports were kept,
+ * so the IRR cards of the Dashboard have them from the upgrade on, where they
+ * would have them only after the next change of each registry.  Each table is
+ * read once, for every registry that needs it, and a registry whose counts are
+ * kept is left as it is, so this does nothing once every registry is counted.
+ *
+ * A check that runs before the upgrade keeps a row with no counts: its counts
+ * are filled in here, and its status, message and times are left as they are.
+ *
+ * @return bool False when an import is running, or the table or the counts could not be read, or a row could not be written
+ */
+function flowview_irr_imports_seed(): bool {
+	if (!flowview_irr_imports_create()) {
+		return false;
+	}
+
+	// an import finishing between the read and the writes below would have its row overwritten with older counts
+	if (!flowview_lock_acquire('flowview_irr_import', FLOWVIEW_LOCK_ALTER_TTL)) {
+		return false;
+	}
+
+	try {
+		return flowview_irr_imports_seed_locked();
+	} finally {
+		flowview_lock_release('flowview_irr_import');
+	}
+}
+
+/**
+ * The count of flowview_irr_imports_seed(), while it holds the import lock.
+ *
+ * @return bool False when the table or the counts could not be read, or a row could not be written
+ */
+function flowview_irr_imports_seed_locked(): bool {
+	$held = flowview_db_fetch_assoc('SELECT source, serial, last_check, last_import, undated FROM plugin_flowview_irr_imports', false);
+
+	if (!is_array($held)) {
+		return false;
+	}
+
+	$held    = array_column($held, null, 'source');
+	$missing = [];
+
+	foreach (array_keys(flowview_irr_databases()) as $source) {
+		$serial = (string) read_config_option("flowview_{$source}_serial", true);
+
+		if ($serial == '') {
+			continue;
+		}
+
+		if (!isset($held[$source])) {
+			$missing[strtoupper($source)] = ['source' => $source, 'records' => 0, 'undated' => 0, 'tables' => [], 'values' => ['serial' => $serial, 'status' => 'counted', 'last_check' => 0]];
+		} elseif ((int) $held[$source]['last_import'] == 0 && $held[$source]['undated'] === null) {
+			// an import or this count always sets undated, so only a check has kept this row
+			$values = ['last_check' => (int) $held[$source]['last_check']];
+
+			if ((string) $held[$source]['serial'] == '') {
+				$values['serial'] = $serial;
+			}
+
+			$missing[strtoupper($source)] = ['source' => $source, 'records' => 0, 'undated' => 0, 'tables' => [], 'values' => $values];
+		}
+	}
+
+	if (!cacti_sizeof($missing)) {
+		return true;
+	}
+
+	foreach (array_keys(flowview_irr_tables()) as $table) {
+		if (!flowview_db_table_exists("plugin_flowview_irr_$table")) {
+			continue;
+		}
+
+		$rows = flowview_db_fetch_assoc("SELECT source, COUNT(*) AS records, SUM(last_modified < '1971-01-01') AS undated
+			FROM plugin_flowview_irr_$table
+			GROUP BY source", false);
+
+		if (!is_array($rows)) {
+			return false;
+		}
+
+		foreach ($rows as $row) {
+			$key = strtoupper((string) $row['source']);
+
+			if (isset($missing[$key]) && (int) $row['records'] > 0) {
+				$missing[$key]['records']        += (int) $row['records'];
+				$missing[$key]['undated']        += (int) $row['undated'];
+				$missing[$key]['tables'][$table]  = (int) $row['records'];
+			}
+		}
+	}
+
+	$ok = true;
+
+	foreach ($missing as $count) {
+		// a registry written here is counted, so the upgrade run again counts only those that failed
+		if (!flowview_irr_record($count['source'], $count['values'] + [
+			'records' => $count['records'],
+			'undated' => $count['undated'],
+			'tables'  => (string) json_encode($count['tables']),
+		])) {
 			$ok = false;
 		}
 	}
@@ -10129,16 +10358,19 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 
 		if ($error_string != '') {
 			cacti_log("ERROR: Unable to Download Databases $source, Error: $error_string", true, 'FLOWVIEW');
+			flowview_irr_record($source, ['status' => 'unreachable', 'message' => $error_string]);
 			continue;
 		}
 
 		if ($curr_serial == '') {
 			cacti_log("ERROR: Databases $source, Empty Serial", true, 'FLOWVIEW');
+			flowview_irr_record($source, ['status' => 'failed', 'message' => 'The Serial is empty']);
 			continue;
 		}
 
 		if (!ctype_digit($curr_serial)) {
 			cacti_log("ERROR: Databases $source, the Serial is not a number", true, 'FLOWVIEW');
+			flowview_irr_record($source, ['status' => 'failed', 'message' => 'The Serial is not a number']);
 			continue;
 		}
 
@@ -10158,8 +10390,10 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			}
 
 			$files_broken = false;
+			$failure      = '';
 			$imported     = 0;
 			$stats        = [];
+			$quality      = [];
 			$source_start = microtime(true);
 
 			foreach($details['files'] as $file) {
@@ -10179,16 +10413,19 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 					cacti_log("IRR UPDATE: Importing Database File: $file", true, 'FLOWVIEW', POLLER_VERBOSITY_MEDIUM);
 
 					if (filesize($local_file) > 0) {
-						if (!flowview_update_database($source, $local_file, $imported, $stats)) {
+						if (!flowview_update_database($source, $local_file, $imported, $stats, $quality)) {
 							cacti_log("IRR UPDATE: ERROR: Failed to import Database File: $local_file", true, 'FLOWVIEW');
 							$files_broken = true;
+							$failure      = $failure ?: "Unable to import $file";
 						}
 					} else {
 						cacti_log("IRR UPDATE: WARNING: File: $local_file is empty", true, 'FLOWVIEW');
 						$files_broken = true;
+						$failure      = $failure ?: "$file is empty";
 					}
 				} else {
 					$files_broken = true;
+					$failure      = $failure ?: "Unable to download $file";
 				}
 
 				if (file_exists($local_file)) {
@@ -10200,7 +10437,10 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 			if (!$files_broken && $imported == 0) {
 				cacti_log("IRR UPDATE: ERROR: No records found for IRR Source:$source, keeping the existing ones", true, 'FLOWVIEW');
 				$files_broken = true;
+				$failure      = 'No records were found';
 			}
+
+			$cleanup_ok = false;
 
 			if (!$files_broken) {
 				$cleanup_ok = true;
@@ -10216,17 +10456,29 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 						}
 					}
 				}
-
-				/* advance the serial only after every cleanup query has completed, so a failed
-				 * DELETE (or an interrupted run) retries next time instead of being skipped */
-				if ($cleanup_ok) {
-					set_config_option("flowview_{$source}_serial", $curr_serial);
-				}
 			}
 
 			flowview_irr_log_counts($source, $stats, microtime(true) - $source_start);
+
+			if ($cleanup_ok) {
+				/* advance the serial only after every cleanup query has completed and the import
+				 * is kept for the Dashboard, so a failed write (or an interrupted run) retries
+				 * next time instead of being skipped */
+				if (flowview_irr_record_import($source, $curr_serial, $stats, $quality, microtime(true) - $source_start)) {
+					set_config_option("flowview_{$source}_serial", $curr_serial);
+				} else {
+					cacti_log("IRR UPDATE: WARNING: Unable to keep the import of IRR Source:$source for the Dashboard, the next run imports it again", true, 'FLOWVIEW');
+				}
+			} else {
+				// the duration shown is that of the last successful import, which the counts kept are from
+				flowview_irr_record($source, ['status' => 'failed', 'message' => $failure ?: 'Unable to remove the records the registry no longer has']);
+			}
 		} else {
 			flowview_debug("Skipping IRR Source:$source, its Serial $curr_serial did not change");
+
+			$now = time();
+
+			flowview_irr_record($source, ['status' => 'unchanged', 'message' => '', 'serial' => $curr_serial, 'last_check' => $now, 'last_current' => $now]);
 		}
 	}
 
@@ -10242,10 +10494,11 @@ function flowview_check_databases($import_only = false, bool $force = false, str
  * @param string|false $irr_file
  * @param int          $imported Raised by the number of records found in the file
  * @param array        $stats    Raised by the counts of the records stored, by registry table
+ * @param array        $quality  Raised by the records without a date (undated), the values cut short (too_long) and the values without a column (unknown)
  *
  * @return bool
  */
-function flowview_update_database($source, $irr_file = false, int &$imported = 0, array &$stats = []): bool {
+function flowview_update_database($source, $irr_file = false, int &$imported = 0, array &$stats = [], array &$quality = []): bool {
 	if ($irr_file === false) {
 		cacti_log(sprintf('IRR UPDATE: WARNING: Unable to open IRR database file %s as it was not specified', $irr_file), true, 'FLOWVIEW');
 		return false;
@@ -10280,6 +10533,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 	$limits       = [];
 	$unknown      = [];
 	$too_long     = [];
+	$undated      = 0;
 
 	$supported_sections = [
 		'as-block',
@@ -10319,6 +10573,11 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$prefixes[$section] = '(';
 
 		foreach($columns as $name => $details) {
+			// the database works out a generated column, such as the sort key of a route, itself
+			if (stripos((string) $details['extra'], 'GENERATED') !== false) {
+				continue;
+			}
+
 			$prefixes[$section] .= ($i > 0 ? ', ':'') . "`{$name}`";
 
 			if ($name == 'source') {
@@ -10406,7 +10665,7 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 				if ($sections_done > 10000) {
 					$sections_done = 0;
 
-					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long)) {
+					if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long, $undated)) {
 						$inserted = false;
 					}
 
@@ -10501,13 +10760,17 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$inserted = false;
 	}
 
-	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long)) {
+	if (!flowview_insert_irr_sections($records, $prefixes, $supported_sections, $file_stats, $limits, $too_long, $undated)) {
 		$inserted = false;
 	}
 
 	$end = microtime(true);
 
 	flowview_irr_log_schema_issues(strtolower($source), basename($irr_file), $unknown, $too_long);
+
+	$quality['undated']  = ($quality['undated'] ?? 0) + $undated;
+	$quality['too_long'] = ($quality['too_long'] ?? 0) + array_sum(array_map(fn ($columns) => array_sum(array_column($columns, 'count')), $too_long));
+	$quality['unknown']  = ($quality['unknown'] ?? 0) + array_sum(array_map('array_sum', $unknown));
 
 	ksort($file_stats);
 
@@ -10531,10 +10794,11 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
  * @param array $stats              Counts of the records stored, by registry table
  * @param array $limits             The size of each column, by section, as flowview_irr_column_limit() gives it
  * @param array $too_long           Raised by the values longer than their column, by section and column
+ * @param int   $undated            Raised by the records stored without a date of their last change
  *
  * @return bool True when every batch insert succeeded, false if any failed.
  */
-function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = [], array $limits = [], array &$too_long = []): bool {
+function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_sections, array &$stats = [], array $limits = [], array &$too_long = [], int &$undated = 0): bool {
 	$ok = true;
 
 	/* do the table inserts now */
@@ -10553,6 +10817,16 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 				$sql_insert = $sql_prefix;
 
 				foreach($section_chunk as $index => $row) {
+					// a registry without last-modified dates, such as BELL or AFRINIC, dates its changes in its changed lines
+					if (isset($row['last_modified'], $row['changed']) && ($row['last_modified'] == '' || $row['last_modified'] == '0000-00-00 00:00:00')) {
+						$row['last_modified'] = flowview_irr_changed_date((string) $row['changed']);
+					}
+
+					// empty, the zero date, or a date strtotime() could not read, which became 1970
+					if ((string) ($row['last_modified'] ?? '') < '1971') {
+						$undated++;
+					}
+
 					$columns     = cacti_sizeof($row);
 					$sql_insert .= ($index > 0 ? ', ':'') . ' (' . trim(str_repeat('?, ', $columns), ', ') . ')';
 
@@ -10587,6 +10861,29 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 	}
 
 	return $ok;
+}
+
+/**
+ * The date of the latest change of a registry object from its changed
+ * attribute, whose lines are an address and a YYYYMMDD date (RFC 2622).
+ *
+ * @param string $changed The changed lines of the object
+ *
+ * @return string The date at midnight, or '' when no line has a valid date
+ */
+function flowview_irr_changed_date(string $changed): string {
+	$latest = '';
+
+	// the date follows the address, which may hold eight digits itself
+	preg_match_all('/^[ \t]*\S+[ \t]+(\d{4})(\d{2})(\d{2})(?!\S)/m', $changed, $matches, PREG_SET_ORDER);
+
+	foreach ($matches as [, $year, $month, $day]) {
+		if (checkdate((int) $month, (int) $day, (int) $year) && "$year$month$day" > $latest) {
+			$latest = "$year$month$day";
+		}
+	}
+
+	return $latest == '' ? '' : substr($latest, 0, 4) . '-' . substr($latest, 4, 2) . '-' . substr($latest, 6, 2) . ' 00:00:00';
 }
 
 /**
@@ -10708,9 +11005,13 @@ function flowview_get_upsert_suffix($db_table) {
 
 	$suffix = '';
 
+	// a generated column, such as the sort key of a route, is worked out by the database
 	$columns = flowview_db_fetch_assoc("SELECT COLUMN_NAME
 		FROM `information_schema`.`columns`
-		WHERE TABLE_NAME = '$db_table' AND COLUMN_KEY != 'PRI'");
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = '$db_table'
+		AND COLUMN_KEY != 'PRI'
+		AND EXTRA NOT LIKE '%GENERATED%'");
 
 	if (cacti_sizeof($columns)) {
 		foreach($columns as $col) {
@@ -11964,4 +12265,106 @@ function flowview_irr_remove_old_directories(): void {
 			rmdir($directory);
 		}
 	}
+}
+
+/**
+ * Resolves a listener's running status from Cacti's process registry rows,
+ * supplementing socket probes with the most recent child heartbeat.
+ *
+ * @param int                                     $listener_id Listener id.
+ * @param array<int|string, array<string, mixed>> $processes   Process rows keyed by taskname.
+ * @param int                                     $max_age     Stale heartbeat threshold in seconds.
+ *
+ * @return array{known:bool, running:bool, pid:int, age:int}
+ */
+function flowview_listener_process_status(int $listener_id, array $processes, int $max_age = 180): array {
+	$process = $processes['child_' . $listener_id] ?? null;
+
+	if ($process !== null && isset($process['age'])) {
+		$age = (int) $process['age'];
+
+		return [
+			'known'   => true,
+			'running' => $age <= $max_age,
+			'pid'     => (int) ($process['pid'] ?? 0),
+			'age'     => $age,
+		];
+	}
+
+	return ['known' => false, 'running' => false, 'pid' => 0, 'age' => 0];
+}
+
+/**
+ * Escapes the LIKE wildcards in a user supplied value so it matches literally.
+ * The caller pairs the result with an ESCAPE '!' clause, which behaves the
+ * same whatever the NO_BACKSLASH_ESCAPES SQL mode is.
+ *
+ * @param string $value The text to match
+ *
+ * @return string The text with '!', '%' and '_' escaped
+ */
+function flowview_like_escape(string $value): string {
+	return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
+}
+
+/**
+ * Reads one page of the Listeners list, with the number of listeners that match
+ * the filter. Both queries filter on the listener's own name, as the streams
+ * table has a name column too, and the stream count only counts joined streams.
+ *
+ * @param string $filter    Text to find in the listener name, matched literally
+ * @param string $sql_order The ORDER BY clause built by Cacti
+ * @param string $sql_limit The LIMIT clause for the page
+ *
+ * @return array{rows:mixed, total:mixed}
+ */
+function flowview_listener_list(string $filter, string $sql_order, string $sql_limit): array {
+	$sql_where = '';
+	$params    = [];
+
+	if ($filter != '') {
+		$sql_where = "WHERE fd.name LIKE ? ESCAPE '!'";
+		$params    = ['%' . flowview_like_escape($filter) . '%'];
+	}
+
+	$rows = flowview_db_fetch_assoc_prepared("SELECT fd.*, COUNT(fs.device_id) AS streams, GROUP_CONCAT(DISTINCT version) AS versions, MAX(fs.last_updated) AS last_updated
+		FROM plugin_flowview_devices AS fd
+		LEFT JOIN plugin_flowview_device_streams AS fs
+		ON fd.id = fs.device_id
+		$sql_where
+		GROUP BY fd.id
+		$sql_order
+		$sql_limit", $params);
+
+	$total = flowview_db_fetch_cell_prepared("SELECT COUNT(*) FROM plugin_flowview_devices AS fd $sql_where", $params);
+
+	return ['rows' => $rows, 'total' => $total];
+}
+
+/**
+ * Works out what the Listeners list shows for one listener from the output of
+ * its socket probe and its registry heartbeat. The socket columns are kept when
+ * a heartbeat alone shows the listener is active.
+ *
+ * @param mixed                $probe    Output of the socket status command, or null/false when it did not run
+ * @param array<string, mixed> $activity Result of flowview_listener_process_status()
+ * @param int                  $column   Index of the observed value in the probe output
+ * @param int                  $scolumn  Index of the backlog value, or 0 or less when the platform has none
+ * @param bool                 $disabled Whether the listener is disabled
+ *
+ * @return array{status:int, observed:string, backlog:string}
+ */
+function flowview_listener_socket_state(mixed $probe, array $activity, int $column, int $scolumn, bool $disabled): array {
+	$parts  = is_string($probe) ? preg_split('/[\s]+/', trim($probe)) : [];
+	$status = ($probe != '' || !empty($activity['running'])) ? 3 : 1;
+
+	if ($disabled) {
+		return ['status' => $status, 'observed' => __('N/A', 'flowview'), 'backlog' => __('N/A', 'flowview')];
+	}
+
+	return [
+		'status'   => $status,
+		'observed' => isset($parts[$column]) ? (string) $parts[$column] : '-',
+		'backlog'  => $scolumn > 0 ? (isset($parts[$scolumn]) ? (string) $parts[$scolumn] : '-') : __('N/A', 'flowview'),
+	];
 }

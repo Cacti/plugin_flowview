@@ -23,28 +23,38 @@
  +-------------------------------------------------------------------------+
 */
 
-function flowview_render_item_details(array $cols): bool {
-	$tab   = get_nfilter_request_var('tab');
-	$ids   = json_decode(base64_decode(str_replace('line_', '', get_request_var('id'))), true);
+/**
+ * The details of a registry record for the details flyout of the Databases
+ * tabs.  The record is found by the key the page sends, as JSON, whose names
+ * must be columns of the table and whose values are bound.
+ *
+ * @param array $cols The labels of the columns, as get_all_columns() gives them
+ *
+ * @return array|false The title, subtitle and sections of the record (none when
+ *                     it is gone), or false when it can not be looked up
+ */
+function flowview_item_details(array $cols): array|false {
+	$tab = get_nfilter_request_var('tab');
+	// the key of the row, as JSON; each of its names is checked against the columns of the table and its values are bound
+	$ids   = json_decode(base64_decode(str_replace('line_', '', get_nfilter_request_var('id')), true), true);
 	$table = "plugin_flowview_irr_$tab";
 
 	$sql_where  = '';
 	$sql_params = [];
 
-	if (cacti_sizeof($ids) && flowview_db_table_exists($table)) {
-		// the keys are column names, which can not be bound, so only columns of the table are accepted
-		$columns = flowview_db_get_table_column_types($table);
-
-		foreach($ids as $col => $value) {
-			if (!isset($columns[$col])) {
-				return false;
-			}
-
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . "$col = ?";
-			$sql_params[] = $value;
-		}
-	} else {
+	if (!cacti_sizeof($ids) || !flowview_db_table_exists($table)) {
 		return false;
+	}
+
+	$columns = flowview_db_get_table_column_types($table);
+
+	foreach ($ids as $col => $value) {
+		if (!isset($columns[$col])) {
+			return false;
+		}
+
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "$col = ?";
+		$sql_params[] = $value;
 	}
 
 	$details = flowview_db_fetch_row_prepared("SELECT *
@@ -52,102 +62,93 @@ function flowview_render_item_details(array $cols): bool {
 		$sql_where
 		LIMIT 1", $sql_params);
 
-	ob_start();
+	if (!cacti_sizeof($details)) {
+		return ['title' => '', 'subtitle' => '', 'sections' => [], 'record' => []];
+	}
 
-	$mnt_by_present = false;
+	// a generated column, such as the sort key of a route, says nothing the record does not
+	$hidden = array_keys(array_filter($columns, fn ($column) => stripos((string) ($column['extra'] ?? ''), 'GENERATED') !== false));
 
-	print "<div style='height:350px;overflow-y:scroll'>";
+	// the record as the registry gave it, for the flyout to copy as JSON
+	$record = [];
 
-	html_start_box(__('Internet Route Registry Details', 'flowview'), '100%', false, 3, 'center', '');
-
-	$response = flowview_print_details($cols, $details);
-
-	html_end_box();
-
-	if ($response['mnt_by_present'] == true) {
-		$maintainers = preg_split('/[\s]+/', trim($response['mnt_by'])) ?: [];
-
-		foreach($maintainers as $m) {
-			$sql_params   = [];
-			$sql_params[] = $m;
-			$sql_params[] = $response['mnt_by_source'];
-
-			$details = flowview_db_fetch_row_prepared("SELECT *
-				FROM plugin_flowview_irr_mntner
-				WHERE mntner = ?
-				AND source = ?
-				LIMIT 1", $sql_params);
-
-			if (cacti_sizeof($details)) {
-				html_start_box(__('Authorized Agent Details', 'flowview'), '100%', false, 3, 'center', '');
-
-				flowview_print_details($cols, $details);
-
-				html_end_box();
-			}
+	foreach ($details as $column => $value) {
+		if ($column != 'present' && !in_array($column, $hidden, true)) {
+			$record[$column] = $value === '0000-00-00 00:00:00' ? null : $value;
 		}
 	}
 
-	print "</div>";
+	$title = (string) ($details[$tab] ?? reset($details));
 
-	ob_get_flush();
-	return true;
+	if (in_array($tab, ['as_set', 'route_set', 'filter_set', 'peering_set', 'rtr_set'], true)) {
+		$title = strtoupper($title);
+	}
+
+	$subtitle = array_filter([
+		$details['origin'] ?? '',
+		$details['source'] ?? '',
+		($details['last_modified'] ?? '') == '0000-00-00 00:00:00' ? '' : ($details['last_modified'] ?? ''),
+	], 'strlen');
+
+	$shown    = flowview_details_fields($cols, $details, $hidden);
+	$sections = [['title' => __('General', 'flowview'), 'fields' => $shown['fields']]];
+
+	foreach ($shown['text'] as [$label, $text]) {
+		$sections[] = ['title' => $label, 'text' => $text];
+	}
+
+	// the maintainers of the record, as their registry describes them
+	$maintainers = array_slice(preg_split('/\s+/', trim((string) ($details['mnt_by'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 10);
+
+	foreach ($maintainers as $maintainer) {
+		$mntner = flowview_db_fetch_row_prepared('SELECT *
+			FROM plugin_flowview_irr_mntner
+			WHERE mntner = ?
+			AND source = ?
+			LIMIT 1', [$maintainer, $details['source'] ?? '']);
+
+		if (cacti_sizeof($mntner)) {
+			$fields = flowview_details_fields($cols, $mntner, ['mntner', 'source']);
+
+			$sections[] = ['title' => __('Maintainer %s', $maintainer, 'flowview'), 'fields' => array_merge($fields['fields'], $fields['text'])];
+		}
+	}
+
+	return ['title' => $title, 'subtitle' => implode(' · ', $subtitle), 'sections' => $sections, 'record' => $record];
 }
 
 /**
- * @param mixed $cols
- * @param mixed $details
+ * The fields of a registry record with a value, labelled: the short ones, and
+ * the free text and routing policy, which are shown as blocks of text.
  *
- * @return array
+ * @param array $cols    The labels of the columns, as get_all_columns() gives them
+ * @param array $details The record
+ * @param array $hidden  The columns left out
+ *
+ * @return array{fields: list<array{0: string, 1: string}>, text: list<array{0: string, 1: string}>}
  */
-function flowview_print_details(&$cols, &$details): array {
-	$mnt_by_present = false;
-	$mnt_by         = '';
-	$mnt_by_source  = '';
+function flowview_details_fields(array $cols, array $details, array $hidden = []): array {
+	$blocks = ['remarks', 'members', 'mp_members', 'import', 'export', 'mp_import', 'mp_export', 'default', 'mp_default', 'filter', 'mp_filter', 'peering', 'mp_peering', 'text', 'address', 'trouble'];
+	$fields = [];
+	$text   = [];
 
-	if (cacti_sizeof($details)) {
-		foreach($details as $column => $value) {
-			if ($column == 'mnt_by' && $value != '') {
-				$mnt_by_present = true;
-				$mnt_by = $value;
-			}
+	foreach ($details as $column => $value) {
+		// get rid of some nagging hyphens
+		$value = str_replace("------------------------------------------\n", '', (string) $value);
 
-			if ($column == 'source') {
-				$mnt_by_source = $value;
-			}
-
-			/* get rid of some nagging hyphens */
-			$value = str_replace("------------------------------------------\n", '', $value);
-
-			if ($value != '' && $value != '0000-00-00 00:00:00' && $column != 'present') {
-				print '<tr>';
-
-				if ($column == 'as_set') {
-					$value = strtoupper($value);
-				}
-
-				if (isset($cols[$column])) {
-					print '<td style="width:18%;font-weight:bold;vertical-align:text-top">' . html_escape($cols[$column]['display']) . ':</td>';
-				} else {
-					print '<td style="width:18%;font-weight:bold;vertical-align:text-top">' . html_escape(ucfirst(str_replace('_', ' ', $column))) . ':</td>';
-				}
-
-				if ($column == 'remarks' ||
-					$column == 'import' ||
-					$column == 'export' ||
-					$column == 'mp_import' ||
-					$column == 'mp_export') {
-					print '<td style="width:82%">' . str_replace("\n", '<br>', html_escape($value)) . '</td>';
-				} else {
-					print '<td style="width:82%;white-space:pre-wrap">' . str_replace("\n", ', ', html_escape($value)) . '</td>';
-				}
-
-				print '</tr>';
-			}
+		if ($value == '' || $value == '0000-00-00 00:00:00' || $column == 'present' || in_array($column, $hidden, true)) {
+			continue;
 		}
-	} else {
-		print '<tr><td><em>' . __('No Details Found', 'flowview') . '</em></td></tr>';
+
+		// the labels are escaped for HTML, and the flyout shows them as text
+		$label = isset($cols[$column]) ? html_entity_decode((string) $cols[$column]['display'], ENT_QUOTES, 'UTF-8') : ucfirst(str_replace('_', ' ', (string) $column));
+
+		if (in_array($column, $blocks, true) || strlen($value) > 160) {
+			$text[] = [$label, $value];
+		} else {
+			$fields[] = [$label, $value];
+		}
 	}
 
-	return ['mnt_by_present' => $mnt_by_present, 'mnt_by' => $mnt_by, 'mnt_by_source' => $mnt_by_source];
+	return ['fields' => $fields, 'text' => $text];
 }

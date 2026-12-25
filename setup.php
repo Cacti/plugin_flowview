@@ -630,6 +630,8 @@ function flowview_page_head(): void {
 
 	$theme = get_selected_theme();
 
+	print get_md5_include_css('plugins/flowview/css/flowview.css');
+
 	if (file_exists($config['base_path'] . '/plugins/flowview/css/' . $theme . '.css')) {
 		print get_md5_include_css('plugins/flowview/css/' . $theme . '.css');
 	} else {
@@ -1459,6 +1461,7 @@ function flowview_setup_table(): void {
 	require_once($config['base_path'] . '/plugins/flowview/includes/irr_tables.php');
 
 	flowview_create_irr_tables();
+	flowview_irr_imports_create();
 
 	require_once($config['base_path'] . '/plugins/flowview/includes/geo.php');
 

@@ -1,0 +1,200 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/* The rules every theme shares; the theme's own file follows this one. */
+
+/* A list in a cell that can run long, such as the maintainers of an AS set,
+ * is cut short on one line; the details of the row show it in full. */
+.flowviewEllipsis {
+	display: block;
+	max-width: 24em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The details flyout of the Databases tabs, after the message details flyout
+ * of the Syslog plugin: fixed to the right edge below Cacti's header, in the
+ * colors of the live theme, which js/flowview_details.js reads into the
+ * --fv-flyout-* properties. */
+#flowview_details {
+	position: fixed;
+	z-index: 1001;
+	top: var(--fv-flyout-top, 0px);
+	right: 0;
+	bottom: 0;
+	box-sizing: border-box;
+	width: min(520px, 100vw);
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 0 20px 24px;
+	border-left: 1px solid var(--fv-flyout-border, #8884);
+	background: var(--fv-flyout-card, Canvas);
+	color: var(--fv-flyout-text, CanvasText);
+	box-shadow: -10px 0 28px #0006;
+	font-size: 13px;
+}
+
+#flowview_details[hidden] {
+	display: none;
+}
+
+#flowview_details .flowviewFlyoutHead {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 -20px;
+	padding: 14px 20px;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+	background: var(--fv-flyout-card, Canvas);
+}
+
+#flowview_details .flowviewFlyoutHead > i {
+	opacity: .8;
+}
+
+#flowview_details .flowviewFlyoutTitle {
+	flex: 1;
+	min-width: 0;
+}
+
+#flowview_details h3 {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+#flowview_details_subtitle {
+	display: block;
+	margin-top: 2px;
+	opacity: .7;
+	font-size: 12px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#flowview_details .flowviewFlyoutButton {
+	min-width: 28px;
+	min-height: 28px;
+	margin: 0;
+	padding: 2px 7px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	line-height: 1;
+	cursor: pointer;
+}
+
+#flowview_details_close {
+	font-size: 20px;
+}
+
+#flowview_details_copy {
+	font-size: 15px;
+}
+
+#flowview_details .flowviewFlyoutButton:hover:not([aria-disabled="true"]) {
+	background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+#flowview_details .flowviewFlyoutButton[aria-disabled="true"] {
+	opacity: .35;
+	cursor: default;
+}
+
+/* the record was copied: a check mark in place of the copy glyph until the next row */
+#flowview_details_copy.flowviewCopied i::before {
+	content: "\f00c";
+}
+
+#flowview_details .flowviewFlyoutSection {
+	padding: 18px 0;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+#flowview_details .flowviewFlyoutSection:last-child {
+	border-bottom: 0;
+}
+
+#flowview_details h4 {
+	margin: 0 0 12px;
+	opacity: .7;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+}
+
+#flowview_details dl {
+	display: grid;
+	grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+	gap: 10px 16px;
+	margin: 0;
+}
+
+#flowview_details dt {
+	opacity: .7;
+}
+
+/* a field holding a list, such as the maintainers, shows one entry a line */
+#flowview_details dd {
+	margin: 0;
+	text-align: right;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+#flowview_details .flowviewFlyoutText {
+	margin: 0;
+	max-height: 40vh;
+	overflow: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	padding: 12px;
+	border: 1px solid var(--fv-flyout-border, #8884);
+	border-radius: 4px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+	font: 12px/1.6 monospace;
+	user-select: text;
+}
+
+#flowview_details .flowviewFlyoutNote {
+	margin: 18px 0 0;
+	opacity: .7;
+}
+
+/* a row of a registry tab opens its details */
+#main tr.flowviewRowOpen {
+	cursor: pointer;
+}
+
+#main tr.flowviewSelected {
+	outline: 2px solid currentColor;
+	outline-offset: -2px;
+}

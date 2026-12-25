@@ -1111,23 +1111,12 @@ function show_devices(): void {
 		$rows = get_request_var('rows');
 	}
 
-	$sql_where = (get_request_var('filter') != '' ? 'WHERE name LIKE ' . db_qstr('%' . get_request_var('filter') . '%'):'');
-
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$sql = "SELECT fd.*, COUNT(*) AS streams, GROUP_CONCAT(DISTINCT version) AS versions, MAX(fs.last_updated) AS last_updated
-		FROM plugin_flowview_devices AS fd
-		LEFT JOIN plugin_flowview_device_streams AS fs
-		ON fd.id = fs.device_id
-		$sql_where
-		GROUP BY fd.id
-		$sql_order
-		$sql_limit";
-
-	$result = flowview_db_fetch_assoc($sql);
-
-	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*) FROM plugin_flowview_devices $sql_where");
+	$listeners  = flowview_listener_list((string) get_request_var('filter'), $sql_order, $sql_limit);
+	$result     = $listeners['rows'];
+	$total_rows = $listeners['total'];
 
 	html_start_box(__('FlowView Listeners', 'flowview'), '100%', false, 4, 'center', 'flowview_devices.php?action=edit');
 
@@ -1256,9 +1245,15 @@ function show_devices(): void {
 	html_header_sort_checkbox($display_array, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
 	if (cacti_sizeof($result)) {
+		$reg_rows = db_fetch_assoc_prepared(
+			'SELECT taskname, pid, TIMESTAMPDIFF(SECOND, last_update, NOW()) AS age
+			FROM processes WHERE tasktype = ? AND taskid = ?',
+			['flowview', $config['poller_id']]
+		);
+		$processes = is_array($reg_rows) ? array_rekey($reg_rows, 'taskname', ['pid', 'age']) : [];
+
 		foreach ($result as $row) {
 			$status = '';
-			$parts  = array();
 
 			if ($os == 'freebsd') {
 				$status_cmd = flowview_build_listener_status_command($os, $row['port']);
@@ -1283,15 +1278,10 @@ function show_devices(): void {
 				}
 			}
 
-			if (is_string($status)) {
-				$parts = preg_split('/[\s]+/', trim($status));
-			}
-
-			if ($status != '') {
-				$status = 3;
-			} else {
-				$status = 1;
-			}
+			// Retain the socket details even when a recent heartbeat confirms activity.
+			$activity = flowview_listener_process_status((int) $row['id'], $processes, 600);
+			$state    = flowview_listener_socket_state($status, $activity, $column, $scolumn, $row['enabled'] == '');
+			$status   = $state['status'];
 
 			if ($row['versions'] == '') {
 				$row['versions'] = __('None', 'flowview');
@@ -1301,24 +1291,13 @@ function show_devices(): void {
 				$row['last_updated'] = __('No Connections', 'flowview');
 			}
 
-			if ($row['enabled'] == '') {
-				$disabled        = true;
+			$disabled        = $row['enabled'] == '';
+			$row['observed'] = $state['observed'];
+			$row['backlog']  = $state['backlog'];
+
+			if ($disabled) {
 				$row['versions'] = __('N/A', 'flowview');
 				$row['streams']  = __('N/A', 'flowview');
-				$row['observed'] = __('N/A', 'flowview');
-			} else {
-				$disabled = false;
-				$row['observed'] = isset($parts[$column]) ? $parts[$column]:'-';
-			}
-
-			if ($scolumn > 0) {
-				if (!$disabled) {
-					$row['backlog'] = isset($parts[$scolumn]) ? $parts[$scolumn]:'-';
-				} else {
-					$row['backlog'] = __('N/A', 'flowview');
-				}
-			} else {
-				$row['backlog'] = __('N/A', 'flowview');
 			}
 
 			if ($row['allowfrom'] == '0.0.0.0') {

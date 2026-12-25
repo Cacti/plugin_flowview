@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-16 14:56-0500\n"
+"POT-Creation-Date: 2026-12-25 13:55-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Vietnamese <https://translate.cacti.net/projects/cacti/flowview/vi/>\n"
@@ -17,11 +17,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 5.11.4\n"
-
-#: setup.php
-#, php-format
-msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
 
 #: cli/materialize_queries.php
 #, php-format
@@ -69,6 +64,44 @@ msgstr "Xóa"
 #: flowview_databases.php
 msgid "DNS Cache has been purged.  It will refill as records come in."
 msgstr "DNS Cache đã bị xóa.  Nó sẽ nạp lại khi hồ sơ đến."
+
+#: flowview_databases.php
+msgid "The details of this row could not be found."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Loading the details…"
+msgstr ""
+
+#: flowview_databases.php
+msgid "The details could not be loaded."
+msgstr ""
+
+#: flowview_databases.php
+msgid "This row is no longer in the registry."
+msgstr ""
+
+#: flowview_databases.php
+msgid "Close the details"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Copied this record to the clipboard as JSON"
+msgstr ""
+
+#: flowview_databases.php
+msgid "Copy this record to the clipboard as JSON"
+msgstr ""
+
+#: flowview_databases.php
+#, fuzzy
+#| msgid "No Details Found"
+msgid "Details"
+msgstr "Không tìm thấy chi tiết nào"
+
+#: flowview_databases.php
+msgid "The record could not be copied"
+msgstr ""
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -510,10 +543,6 @@ msgid "Clear Filters"
 msgstr "Xóa bộ lọc"
 
 #: flowview_databases.php
-msgid "Purge the DNS Cache"
-msgstr "Xóa bộ nhớ cache DNS"
-
-#: flowview_databases.php
 msgid "Not Specified"
 msgstr "Không xác định"
 
@@ -556,6 +585,10 @@ msgstr "Chưa được xác minh"
 #: flowview_databases.php
 msgid "Purge"
 msgstr "Gỡ"
+
+#: flowview_databases.php
+msgid "Purge the DNS Cache"
+msgstr "Xóa bộ nhớ cache DNS"
 
 #: flowview_databases.php includes/arrays.php
 msgid "IP Address"
@@ -618,6 +651,10 @@ msgid "Flowview Internet Routes"
 msgstr "Các tuyến Internet FlowView"
 
 #: flowview_databases.php
+msgid "An IP address or network finds the routes that hold it, and a network also those inside it.  An AS number finds the routes it originates.  Words of 4 or more letters find the routes whose description or maintainer has them; shorter text is looked for anywhere in them, which takes longer."
+msgstr ""
+
+#: flowview_databases.php
 msgid "IP Version"
 msgstr "Phiên bản"
 
@@ -655,6 +692,16 @@ msgstr "Mô tả được ghi lại bởi người duy trì tuyến đường."
 
 #: flowview_databases.php
 msgid "The source database used to publish the route."
+msgstr "Cơ sở dữ liệu nguồn được sử dụng để xuất bản tuyến."
+
+#: flowview_databases.php
+msgid "Also In"
+msgstr ""
+
+#: flowview_databases.php
+#, fuzzy
+#| msgid "The source database used to publish the route."
+msgid "The other source databases that publish the route."
 msgstr "Cơ sở dữ liệu nguồn được sử dụng để xuất bản tuyến."
 
 #: flowview_databases.php
@@ -2842,6 +2889,193 @@ msgid "Sampling"
 msgstr ""
 
 #: includes/dashboard.php
+#, fuzzy
+#| msgid "Not Specified"
+msgid "Not Checked"
+msgstr "Không xác định"
+
+#: includes/dashboard.php
+msgid "This registry has not been checked since FlowView began keeping its imports."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Its Serial could not be read, so its records are those of its last import: %s"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Unreachable"
+msgstr ""
+
+#: includes/dashboard.php includes/functions.php
+msgid "Failed"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Its last import failed, so its records are those of the import before: %s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Country"
+msgid "Counted"
+msgstr "Quốc gia"
+
+#: includes/dashboard.php
+msgid "Its records were counted by the upgrade; its next check tells whether they are current."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "It has not been confirmed current for %d days."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Current"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Its Serial has not changed since its last import."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Import"
+msgid "Imported"
+msgstr "Nhập"
+
+#: includes/dashboard.php
+msgid "Its last change was imported."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s sec"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s min"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%s hours"
+msgstr "%d giờ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Registry import information"
+msgstr "Điểm đến"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Registration Date"
+msgid "Registries"
+msgstr "Ngày đăng ký"
+
+#: includes/dashboard.php
+msgid "Failing"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Not confirmed current for %d days or more"
+msgstr ""
+
+#: includes/dashboard.php nbar_report.php
+msgid "Records"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Checked"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "New / Updated / Removed"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registry"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Serial"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Took"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No registries are imported."
+msgstr "Trình nghe để sử dụng cho Bộ lọc."
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s records have no date of their last change, in their last-modified or changed attributes"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Undated"
+msgstr "Thời gian cập nhật"
+
+#: includes/dashboard.php
+msgid "Values Cut Short"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Values longer than their column, which the database cut short; the Cacti log names the columns"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Not Supported"
+msgid "Not Stored"
+msgstr "Không được hỗ trợ"
+
+#: includes/dashboard.php
+msgid "Values of attributes the registry tables have no column for; the Cacti log names the attributes"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Measured"
+msgstr "- chưa giải quyết -"
+
+#: includes/dashboard.php
+msgid "Registries whose records were counted by the upgrade, and are measured by their next import"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Cut Short"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Registration Date"
+msgid "Registry Tables"
+msgstr "Ngày đăng ký"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Report Type"
+msgid "Object Type"
+msgstr "Loại báo cáo"
+
+#: includes/dashboard.php
+msgid "There are no registry tables yet."
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Events"
 msgstr ""
 
@@ -2874,6 +3108,20 @@ msgstr "Bảng"
 #| msgid "Charting Options"
 msgid "Exporter Options"
 msgstr "Tùy chọn biểu đồ"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "IRR Collection"
+msgstr "Bộ sưu tập Medhod"
+
+#: includes/dashboard.php
+msgid "IRR Data Quality"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "IRR Size by Registry"
+msgstr ""
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2960,17 +3208,15 @@ msgstr "Tài liệu tham khảo MNT"
 msgid "%s (Disabled)"
 msgstr "0 (Vô hiệu hóa)"
 
-#: includes/database_details.php
-msgid "Internet Route Registry Details"
-msgstr "Chi tiết đăng ký tuyến Internet"
+#: includes/database_details.php includes/functions.php
+msgid "General"
+msgstr "Chung"
 
 #: includes/database_details.php
-msgid "Authorized Agent Details"
-msgstr "Chi tiết đại lý ủy quyền"
-
-#: includes/database_details.php
-msgid "No Details Found"
-msgstr "Không tìm thấy chi tiết nào"
+#, fuzzy, php-format
+#| msgid "Maintained By"
+msgid "Maintainer %s"
+msgstr "Được duy trì bởi"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -2986,10 +3232,6 @@ msgstr "Báo cáo '%s' từ nguồn %s với id %s đã được lên lịch ch�
 #, php-format
 msgid "The Report '%s' from source %s with id %s was not scheduled to run due to an error!"
 msgstr "Báo cáo '%s' từ nguồn %s với id %s không thể lên lịch chạy do gặp lỗi!"
-
-#: includes/functions.php
-msgid "General"
-msgstr "Chung"
 
 #: includes/functions.php
 msgid "Logs"
@@ -3540,10 +3782,6 @@ msgid "Cancelling"
 msgstr "Hủy"
 
 #: includes/functions.php
-msgid "Failed"
-msgstr ""
-
-#: includes/functions.php
 msgid "Required"
 msgstr "Cần thiết"
 
@@ -3796,6 +4034,18 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "The flow templates the exporters have sent, and whether they are supported."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The last check and import of each Internet Routing Registry, and whether its records are current."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The registry records without a date, and the values cut short or not stored, by registry."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The records and space of each Internet Routing Registry, and of each kind of object."
 msgstr ""
 
 #: includes/intropage.php
@@ -4234,10 +4484,6 @@ msgid "Last FlowView observation in the selected period"
 msgstr ""
 
 #: nbar_report.php
-msgid "Records"
-msgstr ""
-
-#: nbar_report.php
 msgid "No application records in this view yet. Try a longer period or another traffic view."
 msgstr ""
 
@@ -4335,6 +4581,11 @@ msgstr ""
 
 #: nbar_setup_guide.php
 msgid "Reading reports"
+msgstr ""
+
+#: setup.php
+#, php-format
+msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
 msgstr ""
 
 #: setup.php
@@ -4779,6 +5030,12 @@ msgstr "FlowView"
 #: setup.php
 msgid "NetFlow"
 msgstr "NetFlow"
+
+#~ msgid "Internet Route Registry Details"
+#~ msgstr "Chi tiết đăng ký tuyến Internet"
+
+#~ msgid "Authorized Agent Details"
+#~ msgstr "Chi tiết đại lý ủy quyền"
 
 #~ msgid "Click 'Continue' to delete the following Filter(s) and all matching Filter."
 #~ msgstr "Nhấp vào 'Tiếp tục' để xóa (các) Bộ lọc sau và tất cả các Bộ lọc khớp."

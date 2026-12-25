@@ -85,17 +85,45 @@ it('reads the size of a string column from its type or its definition', function
 		->and(flowview_irr_column_capacity('timestamp'))->toBe(0);
 });
 
-it('adds the missing columns and widens the narrow ones of the existing tables, and narrows none', function () {
+/**
+ * The rows SHOW INDEX gives for keys, listed in reverse to show their order is read from Seq_in_index.
+ *
+ * @param array<string, list<string>> $keys The columns of each key, in order
+ */
+function irr_test_existing_keys(array $keys): array {
+	$rows = [];
+
+	foreach ($keys as $name => $columns) {
+		foreach ($columns as $index => $column) {
+			$rows[] = ['Key_name' => $name, 'Seq_in_index' => $index + 1, 'Column_name' => $column];
+		}
+	}
+
+	return array_reverse($rows);
+}
+
+it('adds the missing columns, keys and widths of the existing tables, and narrows none', function () {
 	// route and as_block exist, the other tables do not yet; a wider column than defined is left alone
 	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('route', ['geoidx'], ['route' => 'varchar(20)', 'descr' => 'longtext']));
+	// route_sort is the key of an older release, which held fewer columns
+	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_keys([
+		'PRIMARY'      => ['route', 'source', 'origin'],
+		'route'        => ['route'],
+		'source'       => ['source'],
+		'origin'       => ['origin'],
+		'route_sort'   => ['family', 'route_start', 'prefix_len', 'source', 'origin'],
+		'source_route' => ['source', 'family', 'route_start', 'prefix_len', 'origin', 'route'],
+		'origin_asn'   => ['origin_asn', 'family', 'route_start', 'prefix_len', 'source', 'origin', 'route'],
+	]));
 	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_columns('as_block', ['as_block']));
+	plugin_test_queue_db_result('db_fetch_assoc', irr_test_existing_keys(['PRIMARY' => ['as_block', 'source'], 'source' => ['source']]));
 
 	expect(flowview_irr_schema_upgrade())->toBeTrue();
 
 	$alters = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_starts_with($sql, 'ALTER TABLE')));
 
 	expect($alters)->toBe([
-		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(64) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(255) NOT NULL DEFAULT '' AFTER `notify`",
+		"ALTER TABLE `plugin_flowview_irr_route` MODIFY COLUMN `route` varchar(64) NOT NULL DEFAULT '', ADD COLUMN `geoidx` varchar(255) NOT NULL DEFAULT '' AFTER `notify`, DROP KEY `route_sort`, ADD KEY `route_sort` (`family`,`route_start`,`prefix_len`,`source`,`origin`,`route`), ADD FULLTEXT KEY `descr_mnt_by` (`descr`,`mnt_by`)",
 		"ALTER TABLE `plugin_flowview_irr_as_block` ADD COLUMN `as_block` varchar(32) NOT NULL DEFAULT '' FIRST",
 	]);
 });
