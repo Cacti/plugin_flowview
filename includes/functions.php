@@ -9999,11 +9999,18 @@ function flowview_irr_prune_retired(): bool {
 		}
 
 		if ($cleared) {
-			db_execute_prepared('DELETE FROM settings WHERE name = ?', ["flowview_{$source}_serial"]);
+			// the import row goes before the serial: a registry without a serial is never pruned again
+			if (flowview_db_table_exists('plugin_flowview_irr_imports')
+				&& flowview_db_execute_prepared('DELETE FROM plugin_flowview_irr_imports WHERE source = ?', [$source], false) === false) {
+				$ok = false;
 
-			// the table is there once a registry was checked, which a retired one may never have been on this install
-			if (flowview_db_table_exists('plugin_flowview_irr_imports')) {
-				flowview_db_execute_prepared('DELETE FROM plugin_flowview_irr_imports WHERE source = ?', [$source], false);
+				continue;
+			}
+
+			if (!db_execute_prepared('DELETE FROM settings WHERE name = ?', ["flowview_{$source}_serial"])) {
+				$ok = false;
+
+				continue;
 			}
 
 			cacti_log("IRR UPDATE: NOTE: Removed the $removed records of the retired IRR Source:$source", true, 'FLOWVIEW');
@@ -10088,9 +10095,9 @@ function flowview_irr_record(string $source, array $values): bool {
  * @param array  $quality The records without a date, the values cut short and the attributes without a column
  * @param float  $time    Seconds the import took
  *
- * @return void
+ * @return bool False when the table could not be created or the row could not be written
  */
-function flowview_irr_record_import(string $source, string $serial, array $stats, array $quality, float $time): void {
+function flowview_irr_record_import(string $source, string $serial, array $stats, array $quality, float $time): bool {
 	$totals = flowview_irr_total_counts($stats);
 	$tables = [];
 	$now    = time();
@@ -10103,7 +10110,7 @@ function flowview_irr_record_import(string $source, string $serial, array $stats
 		}
 	}
 
-	flowview_irr_record($source, [
+	return flowview_irr_record($source, [
 		'serial'       => $serial,
 		'status'       => 'ok',
 		'message'      => '',
@@ -10132,13 +10139,31 @@ function flowview_irr_record_import(string $source, string $serial, array $stats
  * A check that runs before the upgrade keeps a row with no counts: its counts
  * are filled in here, and its status, message and times are left as they are.
  *
- * @return bool False when the table or the counts could not be read, or a row could not be written
+ * @return bool False when an import is running, or the table or the counts could not be read, or a row could not be written
  */
 function flowview_irr_imports_seed(): bool {
 	if (!flowview_irr_imports_create()) {
 		return false;
 	}
 
+	// an import finishing between the read and the writes below would have its row overwritten with older counts
+	if (!flowview_lock_acquire('flowview_irr_import', FLOWVIEW_LOCK_ALTER_TTL)) {
+		return false;
+	}
+
+	try {
+		return flowview_irr_imports_seed_locked();
+	} finally {
+		flowview_lock_release('flowview_irr_import');
+	}
+}
+
+/**
+ * The count of flowview_irr_imports_seed(), while it holds the import lock.
+ *
+ * @return bool False when the table or the counts could not be read, or a row could not be written
+ */
+function flowview_irr_imports_seed_locked(): bool {
 	$held = flowview_db_fetch_assoc('SELECT source, serial, last_check, last_import, undated FROM plugin_flowview_irr_imports', false);
 
 	if (!is_array($held)) {
@@ -10431,20 +10456,22 @@ function flowview_check_databases($import_only = false, bool $force = false, str
 						}
 					}
 				}
-
-				/* advance the serial only after every cleanup query has completed, so a failed
-				 * DELETE (or an interrupted run) retries next time instead of being skipped */
-				if ($cleanup_ok) {
-					set_config_option("flowview_{$source}_serial", $curr_serial);
-				}
 			}
 
 			flowview_irr_log_counts($source, $stats, microtime(true) - $source_start);
 
 			if ($cleanup_ok) {
-				flowview_irr_record_import($source, $curr_serial, $stats, $quality, microtime(true) - $source_start);
+				/* advance the serial only after every cleanup query has completed and the import
+				 * is kept for the Dashboard, so a failed write (or an interrupted run) retries
+				 * next time instead of being skipped */
+				if (flowview_irr_record_import($source, $curr_serial, $stats, $quality, microtime(true) - $source_start)) {
+					set_config_option("flowview_{$source}_serial", $curr_serial);
+				} else {
+					cacti_log("IRR UPDATE: WARNING: Unable to keep the import of IRR Source:$source for the Dashboard, the next run imports it again", true, 'FLOWVIEW');
+				}
 			} else {
-				flowview_irr_record($source, ['status' => 'failed', 'message' => $failure ?: 'Unable to remove the records the registry no longer has', 'duration' => round(microtime(true) - $source_start, 2)]);
+				// the duration shown is that of the last successful import, which the counts kept are from
+				flowview_irr_record($source, ['status' => 'failed', 'message' => $failure ?: 'Unable to remove the records the registry no longer has']);
 			}
 		} else {
 			flowview_debug("Skipping IRR Source:$source, its Serial $curr_serial did not change");
