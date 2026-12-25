@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-25 13:55-0500\n"
+"POT-Creation-Date: 2026-12-25 15:22-0500\n"
 "PO-Revision-Date: 2026-12-18 00:00+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\n"
@@ -801,6 +801,10 @@ msgid "The Listeners have been updated, and the Flow-Capture service has been to
 msgstr ""
 
 #: flowview_devices.php
+msgid "The Listeners have been updated.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload them.  Restart the service flow-capture to apply the change."
+msgstr ""
+
+#: flowview_devices.php
 #, php-format
 msgid "The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is."
 msgstr "მომსმენები განახლდა.   შემგროვებლები გაჩერდა: %d.  მაგრამ სერვისის დინება-ჩაჭერა გაშვებული არაა, ასე რომ სანამ ეს არ მოხდება, მომსმენები არ გაეშვება."
@@ -830,6 +834,10 @@ msgstr "მსმენელის პორტი უნდა იყოს �
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved, and the service restarted."
 msgstr "შენახვა წარმატებულია. Flowview მსმენელი შენახულია და სერვისი გადაიტვირთა."
+
+#: flowview_devices.php
+msgid "Save Successful.  The Flowview Listener has been saved.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload it.  Restart the service flow-capture to apply the change."
+msgstr ""
 
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
