@@ -11558,8 +11558,14 @@ function import_flows(): void {
 	global $config;
 
 	$flow_directory = read_config_option('path_flows_dir');
-	$listeners      = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices') ?: [];
+	$listeners      = flowview_db_fetch_assoc('SELECT * FROM plugin_flowview_devices');
 	$last_date      = time();
+
+	if ($listeners === false) {
+		print 'Unable to read the Listeners.' . PHP_EOL;
+
+		return;
+	}
 
 	if (file_exists($flow_directory)) {
 		foreach($listeners as $l) {

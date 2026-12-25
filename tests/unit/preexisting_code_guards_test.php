@@ -25,11 +25,26 @@ it('maps table column definitions and tolerates a failed column lookup', functio
 	expect(flowview_db_get_table_column_types('plugin_flowview_devices'))->toBe([]);
 });
 
-it('finishes the legacy import, rather than failing, when the Listeners can not be read', function () {
+it('does not mark the legacy import done when the Listeners can not be read', function () {
 	require_once __DIR__ . '/../../includes/functions.php';
 
 	$GLOBALS['__test_config']['path_flows_dir'] = __DIR__;
 	plugin_test_queue_db_result('db_fetch_assoc', false);
+
+	ob_start();
+	import_flows();
+	$output = ob_get_clean();
+
+	expect($GLOBALS['__test_config'])->not->toHaveKey('flowview_legacy_import_completed')
+		->and($GLOBALS['__test_config'])->not->toHaveKey('flowview_last')
+		->and($output)->toContain('Unable to read the Listeners');
+});
+
+it('marks the legacy import done when there are no Listeners', function () {
+	require_once __DIR__ . '/../../includes/functions.php';
+
+	$GLOBALS['__test_config']['path_flows_dir'] = __DIR__;
+	plugin_test_queue_db_result('db_fetch_assoc', []);
 
 	import_flows();
 
