@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: flowview on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-19 14:51-0500\n"
+"POT-Creation-Date: 2026-12-25 13:55-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/flowview/zh_Hans/>\n"
@@ -2891,6 +2891,193 @@ msgid "Sampling"
 msgstr ""
 
 #: includes/dashboard.php
+#, fuzzy
+#| msgid "Not Specified"
+msgid "Not Checked"
+msgstr "未指定"
+
+#: includes/dashboard.php
+msgid "This registry has not been checked since FlowView began keeping its imports."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Its Serial could not be read, so its records are those of its last import: %s"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Unreachable"
+msgstr ""
+
+#: includes/dashboard.php includes/functions.php
+msgid "Failed"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Its last import failed, so its records are those of the import before: %s"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Country"
+msgid "Counted"
+msgstr "国家"
+
+#: includes/dashboard.php
+msgid "Its records were counted by the upgrade; its next check tells whether they are current."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "It has not been confirmed current for %d days."
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Current"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Its Serial has not changed since its last import."
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Import"
+msgid "Imported"
+msgstr "导入"
+
+#: includes/dashboard.php
+msgid "Its last change was imported."
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s sec"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s min"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%s hours"
+msgstr "%d 时"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Destination"
+msgid "Registry import information"
+msgstr "目的地"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Registration Date"
+msgid "Registries"
+msgstr "注册日期"
+
+#: includes/dashboard.php
+msgid "Failing"
+msgstr ""
+
+#: includes/dashboard.php
+#, php-format
+msgid "Not confirmed current for %d days or more"
+msgstr ""
+
+#: includes/dashboard.php nbar_report.php
+msgid "Records"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Checked"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "New / Updated / Removed"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Registry"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Serial"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Took"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "The Listener to use for the Filter."
+msgid "No registries are imported."
+msgstr "用于过滤器的侦听器。"
+
+#: includes/dashboard.php
+#, php-format
+msgid "%s records have no date of their last change, in their last-modified or changed attributes"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Updated Time"
+msgid "Undated"
+msgstr "更新时间"
+
+#: includes/dashboard.php
+msgid "Values Cut Short"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Values longer than their column, which the database cut short; the Cacti log names the columns"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Not Supported"
+msgid "Not Stored"
+msgstr "不支持"
+
+#: includes/dashboard.php
+msgid "Values of attributes the registry tables have no column for; the Cacti log names the attributes"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "unresolved"
+msgid "Not Measured"
+msgstr "未解决"
+
+#: includes/dashboard.php
+msgid "Registries whose records were counted by the upgrade, and are measured by their next import"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Cut Short"
+msgstr ""
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Registration Date"
+msgid "Registry Tables"
+msgstr "注册日期"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Report Type"
+msgid "Object Type"
+msgstr "报告类型"
+
+#: includes/dashboard.php
+msgid "There are no registry tables yet."
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Events"
 msgstr ""
 
@@ -2923,6 +3110,20 @@ msgstr "表"
 #| msgid "Charting Options"
 msgid "Exporter Options"
 msgstr "图表选项"
+
+#: includes/dashboard.php
+#, fuzzy
+#| msgid "Collection Method"
+msgid "IRR Collection"
+msgstr "收集方法"
+
+#: includes/dashboard.php
+msgid "IRR Data Quality"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "IRR Size by Registry"
+msgstr ""
 
 #: includes/dashboard.php
 #, fuzzy
@@ -3585,10 +3786,6 @@ msgid "Cancelling"
 msgstr "取消"
 
 #: includes/functions.php
-msgid "Failed"
-msgstr ""
-
-#: includes/functions.php
 msgid "Required"
 msgstr "要求"
 
@@ -3841,6 +4038,18 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "The flow templates the exporters have sent, and whether they are supported."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The last check and import of each Internet Routing Registry, and whether its records are current."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The registry records without a date, and the values cut short or not stored, by registry."
+msgstr ""
+
+#: includes/intropage.php
+msgid "The records and space of each Internet Routing Registry, and of each kind of object."
 msgstr ""
 
 #: includes/intropage.php
@@ -4276,10 +4485,6 @@ msgstr ""
 
 #: nbar_report.php
 msgid "Last FlowView observation in the selected period"
-msgstr ""
-
-#: nbar_report.php
-msgid "Records"
 msgstr ""
 
 #: nbar_report.php
