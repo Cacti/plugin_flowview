@@ -596,6 +596,19 @@ describe('a retired registry', function () {
 			->and(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'))->toBe([])
 			->and($GLOBALS['__test_cacti_log'])->not->toContain('IRR UPDATE: NOTE: Removed the 0 records of the retired IRR Source:wcgdb');
 	});
+
+	it('reports failure when its serial cannot be removed, so the next run tries again', function () {
+		plugin_test_queue_db_result('db_fetch_cell', 'plugin_flowview_irr_imports');
+
+		for ($i = 0; $i < 20; $i++) {
+			plugin_test_queue_db_result('db_execute_prepared', fn () => !str_contains(end($GLOBALS['__test_db_calls'])['sql'], 'DELETE FROM settings'));
+		}
+
+		expect(flowview_irr_prune_retired())->toBeFalse()
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM plugin_flowview_irr_imports'), 'params'))->toBe([['wcgdb']])
+			->and(array_column(plugin_test_db_calls('db_execute_prepared', 'DELETE FROM settings'), 'params'))->toBe([['flowview_wcgdb_serial']])
+			->and($GLOBALS['__test_cacti_log'])->not->toContain('IRR UPDATE: NOTE: Removed the 0 records of the retired IRR Source:wcgdb');
+	});
 });
 
 it('dates a record without a last-modified date by the latest valid date of its changed lines', function () {
