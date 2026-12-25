@@ -78,6 +78,7 @@ require_once(__DIR__ . '/interfaces.php');
 require_once(__DIR__ . '/applications.php');
 require_once(__DIR__ . '/locks.php');
 require_once(__DIR__ . '/irr_tables.php');
+require_once(__DIR__ . '/irr_routes.php');
 require_once(__DIR__ . '/geo.php');
 require_once(__DIR__ . '/materialize_queue.php');
 
@@ -10319,6 +10320,11 @@ function flowview_update_database($source, $irr_file = false, int &$imported = 0
 		$prefixes[$section] = '(';
 
 		foreach($columns as $name => $details) {
+			// the database works out a generated column, such as the sort key of a route, itself
+			if (stripos((string) $details['extra'], 'GENERATED') !== false) {
+				continue;
+			}
+
 			$prefixes[$section] .= ($i > 0 ? ', ':'') . "`{$name}`";
 
 			if ($name == 'source') {
@@ -10553,6 +10559,11 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 				$sql_insert = $sql_prefix;
 
 				foreach($section_chunk as $index => $row) {
+					// a registry without last-modified dates, such as BELL or AFRINIC, dates its changes in its changed lines
+					if (isset($row['last_modified'], $row['changed']) && ($row['last_modified'] == '' || $row['last_modified'] == '0000-00-00 00:00:00')) {
+						$row['last_modified'] = flowview_irr_changed_date((string) $row['changed']);
+					}
+
 					$columns     = cacti_sizeof($row);
 					$sql_insert .= ($index > 0 ? ', ':'') . ' (' . trim(str_repeat('?, ', $columns), ', ') . ')';
 
@@ -10587,6 +10598,29 @@ function flowview_insert_irr_sections(&$records, &$prefixes, &$supported_section
 	}
 
 	return $ok;
+}
+
+/**
+ * The date of the latest change of a registry object from its changed
+ * attribute, whose lines are an address and a YYYYMMDD date (RFC 2622).
+ *
+ * @param string $changed The changed lines of the object
+ *
+ * @return string The date at midnight, or '' when no line has a valid date
+ */
+function flowview_irr_changed_date(string $changed): string {
+	$latest = '';
+
+	// the date follows the address, which may hold eight digits itself
+	preg_match_all('/^[ \t]*\S+[ \t]+(\d{4})(\d{2})(\d{2})(?!\S)/m', $changed, $matches, PREG_SET_ORDER);
+
+	foreach ($matches as [, $year, $month, $day]) {
+		if (checkdate((int) $month, (int) $day, (int) $year) && "$year$month$day" > $latest) {
+			$latest = "$year$month$day";
+		}
+	}
+
+	return $latest == '' ? '' : substr($latest, 0, 4) . '-' . substr($latest, 4, 2) . '-' . substr($latest, 6, 2) . ' 00:00:00';
 }
 
 /**
@@ -10708,9 +10742,13 @@ function flowview_get_upsert_suffix($db_table) {
 
 	$suffix = '';
 
+	// a generated column, such as the sort key of a route, is worked out by the database
 	$columns = flowview_db_fetch_assoc("SELECT COLUMN_NAME
 		FROM `information_schema`.`columns`
-		WHERE TABLE_NAME = '$db_table' AND COLUMN_KEY != 'PRI'");
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = '$db_table'
+		AND COLUMN_KEY != 'PRI'
+		AND EXTRA NOT LIKE '%GENERATED%'");
 
 	if (cacti_sizeof($columns)) {
 		foreach($columns as $col) {

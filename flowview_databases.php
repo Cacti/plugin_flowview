@@ -65,15 +65,22 @@ switch (get_request_var('action')) {
 }
 
 /**
- * @return bool
+ * Answers the details flyout of the Databases tabs with the record of a row, as JSON.
+ *
+ * @return void
  */
-function flowview_get_item_details(): bool {
+function flowview_get_item_details(): void {
 	global $config, $db_tabs;
 	global $graph_timeshifts, $graph_timespans, $graph_heights;
 
 	require($config['base_path'] . '/plugins/flowview/includes/arrays.php');
 
-	return flowview_render_item_details(get_all_columns());
+	$details = flowview_item_details(get_all_columns());
+
+	header('Content-Type: application/json');
+
+	// a registry file can hold bytes that are not UTF-8
+	print json_encode($details === false ? ['error' => __('The details of this row could not be found.', 'flowview')] : $details, JSON_INVALID_UTF8_SUBSTITUTE);
 }
 
 /**
@@ -108,6 +115,31 @@ function view_databases(): void {
 	} else {
 		view_db_table($current_tab, $db_tabs);
 	}
+
+	if ($current_tab != 'dns_cache') {
+		flowview_details_flyout($current_tab);
+	}
+}
+
+/**
+ * The details flyout of the registry tabs: a click on a row opens it on the
+ * right with the row's record, as js/flowview_details.js fills it in.
+ *
+ * @param string $tab The tab, which names the registry table
+ *
+ * @return void
+ */
+function flowview_details_flyout(string $tab): void {
+	global $config;
+
+	print "<aside id='flowview_details' class='flowviewFlyout' hidden role='dialog' aria-modal='false' aria-labelledby='flowview_details_title' tabindex='-1'
+		data-loading='" . __esc('Loading the details…', 'flowview') . "' data-none='" . __esc('This row is no longer in the registry.', 'flowview') . "' data-error='" . __esc('The details could not be loaded.', 'flowview') . "'>
+		<header class='flowviewFlyoutHead'><i class='fa fa-file-alt' aria-hidden='true'></i><div class='flowviewFlyoutTitle'><h3 id='flowview_details_title'>" . __esc('Details', 'flowview') . "</h3><span id='flowview_details_subtitle'></span></div><button type='button' id='flowview_details_copy' class='flowviewFlyoutButton' aria-disabled='true' title='" . __esc('Copy this record to the clipboard as JSON', 'flowview') . "' aria-label='" . __esc('Copy this record to the clipboard as JSON', 'flowview') . "' data-copied='" . __esc('Copied this record to the clipboard as JSON', 'flowview') . "' data-failed='" . __esc('The record could not be copied', 'flowview') . "'><i class='fa fa-copy' aria-hidden='true'></i></button><button type='button' id='flowview_details_close' class='flowviewFlyoutButton' aria-label='" . __esc('Close the details', 'flowview') . "'>×</button></header>
+		<div id='flowview_details_body' aria-live='polite'></div>
+	</aside>";
+
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . ' src="' . html_escape($config['url_path'] . 'plugins/flowview/js/flowview_details.js?v=' . (int) @filemtime(__DIR__ . '/js/flowview_details.js')) . '"></script>';
+	print '<script type="text/javascript" ' . plugin_flowview_csp_nonce() . '>flowviewDetailsInit(' . json_encode($tab) . ');</script>';
 }
 
 /**
@@ -877,7 +909,6 @@ function view_db_table($tab, &$tabs): void {
 						<span>
 							<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' id='refresh' title='<?php print __esc('Set/Refresh Filters', 'flowview');?>'><?php print __esc('Go', 'flowview');?></button>
 							<button type='button' class='ui-button ui-corner-all ui-widget' id='clear' title='<?php print __esc('Clear Filters', 'flowview');?>'><?php print __esc('Clear', 'flowview');?></button>
-							<button type='button' class='ui-button ui-corner-all ui-widget' id='purge' title='<?php print __esc('Purge the DNS Cache', 'flowview');?>'></button>
 						</span>
 					</td>
 				</tr>
@@ -902,61 +933,6 @@ function view_db_table($tab, &$tabs): void {
 				loadPageNoHeader(strURL);
 			}
 
-			function purgeFilter() {
-				$.post('flowview_databases.php?action=purge', {__csrf_magic: csrfMagicToken}, function() {
-					loadPageNoHeader('flowview_databases.php?tab='+tab+'&header=false');
-				});
-			}
-
-			function initializeTips() {
-				// Servers need tooltips
-				$('table[id^="flowview_databases_"]').tooltip({
-					items: 'tr.selectable',
-					open: function(event, ui) {
-						if (typeof(event.originalEvent) == 'undefined') {
-							return false;
-						}
-
-						var id = $(ui.tooltip).attr('id');
-
-						$('div.ui-tooltip').not('#'+ id).remove();
-
-						$('#'+id).tooltip();
-
-						ui.tooltip.position({
-							my: 'left+20 top',
-							at: 'right+15 center',
-							of: event
-						});
-
-						ui.tooltip.css('width', '800px');
-						ui.tooltip.css('max-width', '800px');
-						ui.tooltip.css('height', '350px');
-						ui.tooltip.css('max-height', '350px');
-						ui.tooltip.css('overflow-y', 'scroll');
-					},
-					close: function(event, ui) {
-						ui.tooltip.hover(
-							function () {
-								$(this).stop(true).fadeTo(400, 1);
-							},
-							function() {
-								$(this).fadeOut('400', function() {
-								$(this).remove();
-							});
-						});
-					},
-					position: {my: "left:15 top", at: "right center", of:self},
-					content: function(callback) {
-						var id = $(this).attr('id');
-
-						$.get('flowview_databases.php?action=database_details&tab='+tab+'&id='+id, function(data) {
-							callback(data);
-						});
-					}
-				});
-			}
-
 			$(function() {
 				$('#source, #rows, #verified, #version').change(function() {
 					applyFilter();
@@ -966,16 +942,10 @@ function view_db_table($tab, &$tabs): void {
 					clearFilter();
 				});
 
-				$('#purge').on('click', function() {
-					purgeFilter();
-				});
-
 				$('#form_db_table').on('submit', function(event) {
 					event.preventDefault();
 					applyFilter();
 				});
-
-				initializeTips();
 			});
 
 			</script>
@@ -992,6 +962,9 @@ function view_db_table($tab, &$tabs): void {
 	html_start_box('', '100%', false, 3, 'center', '');
 
 	html_header_sort($odisplay_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, "flowview_databases.php?tab=$tab");
+
+	// lists that can run long, cut short on one line; the details of a row show them in full
+	$long_lists = ['admin_c', 'auth', 'mnt_by', 'mnt_domains', 'mnt_irt', 'mnt_lower', 'mnt_nfy', 'mnt_ref', 'mnt_routes', 'notify', 'nserver', 'tech_c', 'upd_to', 'zone_c'];
 
 	$i = 0;
 	if (cacti_sizeof($results)) {
@@ -1013,7 +986,8 @@ function view_db_table($tab, &$tabs): void {
 					$c == 'members' ||
 					$c == 'filter' ||
 					$c == 'netname') {
-					$align = 'white-space:pre-wrap;text-align:left';
+					// registry text can hold long runs without a space, which would keep the column from narrowing
+					$align = 'white-space:pre-wrap;overflow-wrap:anywhere;text-align:left';
 					$result[$c] = str_replace("\n", ', ', $result[$c]);
 				}
 
@@ -1022,20 +996,18 @@ function view_db_table($tab, &$tabs): void {
 				}
 
 				if (in_array($c, $search, true)) {
-					form_selectable_cell(filter_value($result[$c], get_request_var('filter')), $i, '', $align);
+					$content = filter_value($result[$c], get_request_var('filter'));
+				} elseif (($c == 'last_modified' || $c == 'created') && $result[$c] == '0000-00-00 00:00:00') {
+					$content = html_escape(__('Not Specified', 'flowview'));
 				} else {
-					if ($c == 'last_modified' || $c == 'created') {
-						if ($result[$c] == '0000-00-00 00:00:00') {
-							$value = __('Not Specified', 'flowview');
-						} else {
-							$value = $result[$c];
-						}
-
-						form_selectable_cell(html_escape($value), $i, '', $align);
-					} else {
-						form_selectable_cell(html_escape($result[$c]), $i, '', $align);
-					}
+					$content = html_escape($result[$c]);
 				}
+
+				if (in_array($c, $long_lists, true)) {
+					$content = "<span class='flowviewEllipsis'>$content</span>";
+				}
+
+				form_selectable_cell($content, $i, '', $align);
 			}
 
 			form_end_row();
@@ -1505,7 +1477,7 @@ function view_routes($tab): void {
 			<table class='filterTable'>
 				<tr>
 					<td>
-						<?php print __('Search', 'flowview');?>
+						<label for='filter' title='<?php print __esc('An IP address or network finds the routes that hold it, and a network also those inside it.  An AS number finds the routes it originates.  Words of 4 or more letters find the routes whose description or maintainer has them; shorter text is looked for anywhere in them, which takes longer.', 'flowview');?>'><?php print __('Search', 'flowview');?></label>
 					</td>
 					<td>
 						<input type='text' class='ui-state-default ui-corner-all' id='filter' name='filter' size='25' value='<?php print html_escape_request_var('filter');?>'>
@@ -1587,60 +1559,6 @@ function view_routes($tab): void {
 				loadPageNoHeader(strURL);
 			}
 
-			function purgeFilter() {
-				strURL = 'flowview_databases.php?tab=route&action=purge&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function initializeTips() {
-				// Servers need tooltips
-				$('table[id^="flowview_databases_"]').tooltip({
-					items: 'tr.selectable',
-					open: function(event, ui) {
-						if (typeof(event.originalEvent) == 'undefined') {
-							return false;
-						}
-
-						var id = $(ui.tooltip).attr('id');
-
-						$('div.ui-tooltip').not('#'+ id).remove();
-
-						$('#'+id).tooltip();
-
-						ui.tooltip.position({
-							my: 'left+20 top',
-							at: 'right+15 center',
-							of: event
-						});
-
-						ui.tooltip.css('width', '800px');
-						ui.tooltip.css('max-width', '800px');
-						ui.tooltip.css('height', '350px');
-						ui.tooltip.css('max-height', '350px');
-						ui.tooltip.css('overflow-y', 'scroll');
-					},
-					close: function(event, ui) {
-						ui.tooltip.hover(
-							function () {
-								$(this).stop(true).fadeTo(400, 1);
-							},
-							function() {
-								$(this).fadeOut('400', function() {
-								$(this).remove();
-							});
-						});
-					},
-					position: {my: "left:15 top", at: "right center", of:self},
-					content: function(callback) {
-						var id = $(this).attr('id');
-
-						$.get('flowview_databases.php?action=database_details&tab='+tab+'&id='+id, function(data) {
-							callback(data);
-						});
-					}
-				});
-			}
-
 			$(function() {
 				$('#source, #rows, #verified, #version').change(function() {
 					applyFilter();
@@ -1650,16 +1568,10 @@ function view_routes($tab): void {
 					clearFilter();
 				});
 
-				$('#purge').on('click', function() {
-					purgeFilter();
-				});
-
 				$('#form_routes').on('submit', function(event) {
 					event.preventDefault();
 					applyFilter();
 				});
-
-				initializeTips();
 			});
 
 			</script>
@@ -1669,62 +1581,28 @@ function view_routes($tab): void {
 
 	html_end_box();
 
-	$sql_where = '';
+	[$sql_where, $sql_params, $sql_fixed] = flowview_irr_route_where((string) get_request_var('filter'), (string) get_request_var('version'), (string) get_request_var('source'));
 
-	/* form the 'where' clause for our main sql query */
-	if (get_request_var('filter') != '') {
-		$sql_where = 'WHERE (remarks LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR mnt_by LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR admin_c LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR tech_c LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR member_of LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR origin LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR status LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR route LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .
-			' OR descr LIKE ' . db_qstr('%' . get_request_var('filter') . '%') . ')';
-	}
+	// only the columns with an index that keeps the routes in their order can be sorted by
+	$sort_column = array_key_exists(get_request_var('sort_column'), flowview_irr_route_sorts()) ? get_request_var('sort_column') : 'route';
+	$direction   = (string) get_request_var('sort_direction');
+	$page        = (int) get_request_var('page');
+	$rows        = (int) $rows;
 
-	if (get_request_var('source') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . ' source = ' . db_qstr(get_request_var('source'));
-	}
+	// a page is read on from where the page before it ended, when this user has been there with the same filter and sort
+	$seek_key = hash('sha256', (string) json_encode([$sql_where, $sql_params, $sort_column, $direction, $rows]));
+	$seek     = is_array($_SESSION['sess_fv_routes_seek'] ?? null) ? $_SESSION['sess_fv_routes_seek'] : [];
 
-	if (get_request_var('version') == '1') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . ' route LIKE "%:%"';
-	} elseif (get_request_var('version') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . ' route NOT LIKE "%:%"';
-	}
+	$result  = flowview_irr_route_page($sql_where, $sql_params, $sort_column, $direction, $page, $rows, flowview_irr_route_after($seek_key, $page, $seek), $sql_fixed);
+	$routes  = $result['rows'];
+	$sources = flowview_irr_route_sources($routes);
 
-	$total_rows = flowview_db_fetch_cell("SELECT COUNT(*)
-		FROM plugin_flowview_irr_route AS dc
-		$sql_where");
+	$_SESSION['sess_fv_routes_seek'] = flowview_irr_route_keep($seek_key, $page, $result['last'], $seek);
 
-	$sql_order = get_order_string();
+	// the routes are never counted, as that reads every one of them
+	[$total_rows, $page_count] = flowview_irr_route_nav($page, $rows, cacti_sizeof($routes), $result['more']);
 
-	/* sort naturally if the origin is in the sort */
-	$sort_type = get_database_sort_type();
-
-	if (strpos($sql_order, '`origin` ') !== false) {
-		if ($sort_type == 'natural') {
-			$sql_order = str_replace('`origin` ', 'NATURAL_SORT_KEY(`origin`) ', $sql_order);
-		}
-	}
-
-	/* sort naturally if the route is in the sort */
-	if (strpos($sql_order, '`route` ') !== false) {
-		if ($sort_type == 'natural') {
-			$sql_order = str_replace('`route` ', 'NATURAL_SORT_KEY(`route`) ', $sql_order);
-		}
-	}
-
-	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
-
-	$dns_cache = flowview_db_fetch_assoc("SELECT routes.*
-		FROM plugin_flowview_irr_route AS routes
-		$sql_where
-		$sql_order
-		$sql_limit");
-
-	$nav = html_nav_bar('flowview_databases.php?tab=route&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Entries', 'flowview'), 'page', 'main');
+	$nav = html_nav_bar('flowview_databases.php?tab=route&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, $page, $rows, $total_rows, 8, __('Entries', 'flowview'), 'page', 'main', $page_count);
 
 	form_start('flowview_databases.php?tab=route', 'chk');
 
@@ -1736,6 +1614,7 @@ function view_routes($tab): void {
 		'route' => array(
 			'display' => __('Route', 'flowview'),
 			'align'   => 'left',
+			'sort'    => 'ASC',
 			'tip'     => __('This is the published Internet Route.', 'flowview')
 		),
 		'origin' => array(
@@ -1744,43 +1623,40 @@ function view_routes($tab): void {
 			'sort'    => 'ASC',
 			'tip'     => __('The Autonomous System Number for the route.', 'flowview')
 		),
-		'descr' => array(
+		'nosort_descr' => array(
 			'display' => __('Route Description', 'flowview'),
 			'align'   => 'left',
-			'sort'    => 'ASC',
 			'tip'     => __('The Description logged by the Route Maintainer.', 'flowview')
 		),
 		'source' => array(
 			'display' => __('Source', 'flowview'),
 			'align'   => 'left',
-			'sort'    => 'DESC',
+			'sort'    => 'ASC',
 			'tip'     => __('The source database used to publish the route.', 'flowview')
 		),
-		'mnt_by' => array(
+		'nosort_also_in' => array(
+			'display' => __('Also In', 'flowview'),
+			'align'   => 'left',
+			'tip'     => __('The other source databases that publish the route.', 'flowview')
+		),
+		'nosort_mnt_by' => array(
 			'display' => __('Maintained By', 'flowview'),
 			'align'   => 'left',
-			'sort'    => 'DESC',
 			'tip'     => __('The Internet Carrier who is maintaining the route for the customer.', 'flowview')
 		),
-		'last_modified' => array(
+		'nosort_last_modified' => array(
 			'display' => __('Last Modified', 'flowview'),
 			'align'   => 'right',
-			'sort'    => 'DESC',
 			'tip' => __('The last time the information on this route was modified.', 'flowview')
 		)
 	);
 
-	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'flowview_databases.php?tab=route');
+	html_header_sort($display_text, $sort_column, get_request_var('sort_direction'), 1, 'flowview_databases.php?tab=route');
 
-	if (cacti_sizeof($dns_cache)) {
-		foreach ($dns_cache as $l) {
-			$id = [];
-			$rowid = array_keys($l);
-			foreach($rowid as $col) {
-				$id[$col] = $l[$col];
-			}
-
-			$rid = base64_encode((string) json_encode($id));
+	if (cacti_sizeof($routes)) {
+		foreach ($routes as $l) {
+			// the key of the route, for its details
+			$rid = base64_encode((string) json_encode(['route' => $l['route'], 'source' => $l['source'], 'origin' => $l['origin']]));
 
 			form_alternate_row('line_' . $rid, false);
 
@@ -1788,8 +1664,9 @@ function view_routes($tab): void {
 			form_selectable_cell(filter_value($l['origin'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['descr'], get_request_var('filter')), $rid);
 			form_selectable_cell(filter_value($l['source'], get_request_var('filter')), $rid);
-			form_selectable_cell(filter_value($l['mnt_by'], get_request_var('filter')), $rid);
-			form_selectable_cell(html_escape($l['last_modified']), $rid, '', 'right');
+			form_selectable_cell(html_escape(implode(', ', array_diff($sources[$l['route']] ?? [], [$l['source']]))), $rid);
+			form_selectable_cell("<span class='flowviewEllipsis'>" . filter_value($l['mnt_by'], get_request_var('filter')) . '</span>', $rid);
+			form_selectable_cell(html_escape($l['last_modified'] == '0000-00-00 00:00:00' ? __('Not Specified', 'flowview') : $l['last_modified']), $rid, '', 'right');
 			form_end_row();
 		}
 	} else {
@@ -1798,7 +1675,7 @@ function view_routes($tab): void {
 
 	html_end_box(false);
 
-	if (cacti_sizeof($dns_cache)) {
+	if (cacti_sizeof($routes)) {
 		print $nav;
 	}
 

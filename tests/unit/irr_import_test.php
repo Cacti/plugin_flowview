@@ -503,6 +503,9 @@ it('warns once for each attribute without a column and each column too small for
 	$route = array_map(fn ($field, $type) => ['Field' => $field, 'Type' => $type, 'Null' => 'NO', 'Default' => '', 'Extra' => ''],
 		['route', 'source', 'descr', 'origin', 'present'], ['varchar(40)', 'varchar(20)', 'varchar(10)', 'varchar(20)', 'tinyint(3) unsigned']);
 
+	// the database works out a generated column, so it is left out of the insert
+	$route[] = ['Field' => 'family', 'Type' => 'tinyint(3) unsigned', 'Null' => 'YES', 'Default' => null, 'Extra' => 'STORED GENERATED'];
+
 	// the sections from as-block to role have no table here; route and route6 share one
 	for ($i = 0; $i < 16; $i++) {
 		plugin_test_queue_db_result('db_fetch_assoc', []);
@@ -526,7 +529,8 @@ it('warns once for each attribute without a column and each column too small for
 			'IRR UPDATE: WARNING: Source:altdb File:altdb.db.gz Table:plugin_flowview_irr_route Column:descr is varchar(10), but 2 values were longer, up to 12 characters, so the database cut them to fit, or refused them in strict mode',
 		])
 		// a continuation line adds to its attribute, or fills it when it was empty
-		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toContain('short' . PHP_EOL . 'more', 'twelve chars');
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toContain('short' . PHP_EOL . 'more', 'twelve chars')
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['sql'])->toStartWith('INSERT INTO plugin_flowview_irr_route (`route`, `source`, `descr`, `origin`, `present`) VALUES');
 });
 
 it('imports what fits when the columns of the registry tables could not be brought up to date', function () {
@@ -573,4 +577,24 @@ describe('a retired registry', function () {
 
 		expect($GLOBALS['__test_cacti_log'])->toContain('IRR UPDATE: WARNING: Unable to remove all the records of a retired registry, the next import tries again');
 	});
+});
+
+it('dates a record without a last-modified date by the latest valid date of its changed lines', function () {
+	expect(flowview_irr_changed_date("adminp@bellglobal.com 19951206\nhostmaster@example.net 20010102\nnot a date 20011399"))->toBe('2001-01-02 00:00:00')
+		->and(flowview_irr_changed_date('no dates here'))->toBe('')
+		->and(flowview_irr_changed_date("20251201@example.net 20000101\n  19990101@example.net 19980101"))->toBe('2000-01-01 00:00:00')
+		->and(flowview_irr_changed_date('20251201@example.net'))->toBe('');
+
+	$records  = ['route' => [
+		1 => ['route' => '192.0.2.0/24', 'source' => 'BELL', 'changed' => "a@example.net 19951206\nb@example.net 20010102", 'last_modified' => '', 'present' => 1],
+		2 => ['route' => '198.51.100.0/24', 'source' => 'RADB', 'changed' => 'a@example.net 19951206', 'last_modified' => '2026-12-18 13:51:26', 'present' => 1],
+	]];
+	$prefixes = ['route' => '(`route`, `source`, `changed`, `last_modified`, `present`)'];
+	$sections = ['route'];
+
+	expect(flowview_insert_irr_sections($records, $prefixes, $sections))->toBeTrue()
+		->and(plugin_test_db_calls('db_execute_prepared', 'INSERT INTO plugin_flowview_irr_route')[0]['params'])->toBe([
+			'192.0.2.0/24', 'BELL', "a@example.net 19951206\nb@example.net 20010102", '2001-01-02 00:00:00', 1,
+			'198.51.100.0/24', 'RADB', 'a@example.net 19951206', '2026-12-18 13:51:26', 1,
+		]);
 });
