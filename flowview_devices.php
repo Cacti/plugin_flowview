@@ -352,6 +352,8 @@ function actions_devices(): void {
 
 			if ($result['service']) {
 				raise_message('flow_actions', __('The Listeners have been updated, and the Flow-Capture service has been told to reload them.  Collectors stopped: %d', $result['stopped'], 'flowview'), MESSAGE_LEVEL_INFO);
+			} elseif (!function_exists('posix_kill')) {
+				raise_message('flow_actions', __('The Listeners have been updated.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload them.  Restart the service flow-capture to apply the change.', 'flowview'), MESSAGE_LEVEL_WARN);
 			} else {
 				raise_message('flow_actions', __('The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is.', $result['stopped'], 'flowview'), MESSAGE_LEVEL_WARN);
 			}
@@ -478,6 +480,8 @@ function save_device(): void {
 	} else {
 		if (restart_services()['service']) {
 			raise_message('flow_save', __('Save Successful.  The Flowview Listener has been saved, and the service restarted.', 'flowview'), MESSAGE_LEVEL_INFO);
+		} elseif (!function_exists('posix_kill')) {
+			raise_message('flow_save', __('Save Successful.  The Flowview Listener has been saved.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload it.  Restart the service flow-capture to apply the change.', 'flowview'), MESSAGE_LEVEL_WARN);
 		} else {
 			raise_message('flow_save', __('Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running.', 'flowview'), MESSAGE_LEVEL_WARN);
 		}
