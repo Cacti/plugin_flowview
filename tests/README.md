@@ -1,7 +1,7 @@
 # FlowView test harness
 
-The harness separates fast deterministic checks (`tests/Security`) from
-plugin-logic unit tests (`tests/Unit`), following the same pattern used by
+The harness separates fast deterministic checks (`tests/security`) from
+plugin-logic unit tests (`tests/unit`), following the same pattern used by
 `plugin_evidence`.
 
 Tests do not use a Composer install local to this plugin. Instead, Pest runs
@@ -25,8 +25,7 @@ composer require --dev "pestphp/pest:^3" "pestphp/pest-plugin-drift:^3.0"
 
 echo -n "$(cat include/cacti_version)" > plugins/flowview/tests/.cacti-version
 
-include/vendor/bin/pest --configuration=plugins/flowview/phpunit.xml \
-	plugins/flowview/tests/Security plugins/flowview/tests/Unit
+include/vendor/bin/pest --configuration=plugins/flowview/phpunit.xml
 ```
 
 Unit tests load the shipped `functions.php` and `database.php` through a

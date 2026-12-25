@@ -380,6 +380,10 @@ describe('the Databases page', function () {
 	});
 
 	afterEach(function () {
+		if (flowview_e2e_config() === null) {
+			return;
+		}
+
 		flowview_e2e_setting('flowview_download_irr', $this->irr);
 	});
 
@@ -658,6 +662,10 @@ describe('removing an Inbound Stream', function () {
 
 describe('the Dashboard page timer', function () {
 	afterEach(function () {
+		if (flowview_e2e_config() === null) {
+			return;
+		}
+
 		flowview_e2e_client('e2e_fv_user')->post('/plugins/flowview/flowview.php', ['action' => 'dashboard_refresh', 'refresh' => '0']);
 	});
 
@@ -715,17 +723,23 @@ describe('the bulk ARIN loader', function () {
 	});
 
 	afterEach(function () {
-		foreach ($this->settings as $name => $value) {
+		if (flowview_e2e_config() === null) {
+			return;
+		}
+
+		foreach ($this->settings ?? [] as $name => $value) {
 			flowview_e2e_setting($name, $value);
 		}
 
-		foreach ([$this->whois, $this->args] as $file) {
-			if (is_file($file)) {
+		foreach ([$this->whois ?? null, $this->args ?? null] as $file) {
+			if (is_string($file) && is_file($file)) {
 				unlink($file);
 			}
 		}
 
-		rmdir($this->dir);
+		if (isset($this->dir) && is_dir($this->dir)) {
+			rmdir($this->dir);
+		}
 	});
 
 	it('passes the network to whois as one argument, after "--"', function () {

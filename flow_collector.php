@@ -1240,7 +1240,6 @@ function process_fv5($p, $ex_addr): void {
 		$src_addr = $data['src_addr1'] . '.' . $data['src_addr2'] . '.' . $data['src_addr3'] . '.' . $data['src_addr4'];
 		$dst_addr = $data['dst_addr1'] . '.' . $data['dst_addr2'] . '.' . $data['dst_addr3'] . '.' . $data['dst_addr4'];
 		$nexthop  = $data['nexthop1']  . '.' . $data['nexthop2']  . '.' . $data['nexthop3']  . '.' . $data['nexthop4'];
-		$ex_addr  = $ex_addr;
 
 		[$start_date, $end_date] = flowview_v5_flow_dates($data['First'], $data['Last'], $sysuptime, $flowtime);
 
