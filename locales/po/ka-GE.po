@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-25 15:22-0500\n"
-"PO-Revision-Date: 2026-12-18 00:00+0000\n"
-"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-25 15:22-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/flowview/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: cli/materialize_queries.php
 #, php-format
@@ -92,10 +80,8 @@ msgid "Copy this record to the clipboard as JSON"
 msgstr ""
 
 #: flowview_databases.php
-#, fuzzy
-#| msgid "No Details Found"
 msgid "Details"
-msgstr "დეტალები ვერ მოიძებნა"
+msgstr "დეტალები"
 
 #: flowview_databases.php
 msgid "The record could not be copied"
@@ -699,10 +685,8 @@ msgid "Also In"
 msgstr ""
 
 #: flowview_databases.php
-#, fuzzy
-#| msgid "The source database used to publish the route."
 msgid "The other source databases that publish the route."
-msgstr "მარშრუტის გამოსაქვეყნებლად გამოყენებული წყარო მონაცემთა ბაზა."
+msgstr "სხვა წყარო მონაცემთა ბაზები, რომლებიც ამ მარშრუტს აქვეყნებენ."
 
 #: flowview_databases.php
 msgid "Maintained By"
@@ -1062,10 +1046,8 @@ msgid "Materialize"
 msgstr "მატერიალიზება"
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "Materialization"
 msgid "Cancel Materialization"
-msgstr "მატერიალიზაცია"
+msgstr "მატერიალიზაციის გაუქმება"
 
 #: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
@@ -2367,10 +2349,8 @@ msgid "Protocol/Port"
 msgstr "პროტოკოლი/პორტი"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Templates"
 msgid "Unknown Templates"
-msgstr "ნიმუშები"
+msgstr "უცნობი შაბლონები"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2379,10 +2359,8 @@ msgid "No Listeners are defined yet."
 msgstr "ფილტრისთვის გამოსაყენებელი მსმენელი."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Exporter information"
-msgstr "დანიშნულების ადგილი"
+msgstr "გამტანის ინფორმაცია"
 
 #: includes/dashboard.php
 msgid "Its Listener was deleted, so it is removed at the next poller run."
@@ -2602,10 +2580,8 @@ msgid "Table information"
 msgstr "ცხრილის ინფორმაცია"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Raw Partitions"
-msgstr "დანაყოფები"
+msgstr "დაუმუშავებელი დანაყოფები"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2643,16 +2619,12 @@ msgid "Volume Free"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "unresolved"
 msgid "Volume Used"
-msgstr "გადაუწყვეტელი"
+msgstr "ტომის გამოყენება"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Table Panel"
 msgid "Volume Size"
-msgstr "ცხრილის პანელი"
+msgstr "ტომის ზომა"
 
 #: includes/dashboard.php
 msgid "FlowView Data and Index"
@@ -2821,10 +2793,8 @@ msgid "Sampling"
 msgstr "ზონდირება"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Not Specified"
 msgid "Not Checked"
-msgstr "მითითებული არ არის"
+msgstr "შემოწმებული არაა"
 
 #: includes/dashboard.php
 msgid "This registry has not been checked since FlowView began keeping its imports."
@@ -2836,10 +2806,8 @@ msgid "Its Serial could not be read, so its records are those of its last import
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Unavailable"
 msgid "Unreachable"
-msgstr "ხელმიუწვდომელია"
+msgstr "ხელმისაწვდომი არაა"
 
 #: includes/dashboard.php includes/functions.php
 msgid "Failed"
@@ -2851,10 +2819,8 @@ msgid "Its last import failed, so its records are those of the import before: %s
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Count"
 msgid "Counted"
-msgstr "რაოდენობა"
+msgstr "დათვლილია"
 
 #: includes/dashboard.php
 msgid "Its records were counted by the upgrade; its next check tells whether they are current."
@@ -2867,17 +2833,15 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Current"
-msgstr ""
+msgstr "მიმდინარე"
 
 #: includes/dashboard.php
 msgid "Its Serial has not changed since its last import."
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Import"
 msgid "Imported"
-msgstr "შემოტანა"
+msgstr "შემოტანილია"
 
 #: includes/dashboard.php
 msgid "Its last change was imported."
@@ -2894,10 +2858,9 @@ msgid "%s min"
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "%d Hours"
+#, php-format
 msgid "%s hours"
-msgstr "%d საათი"
+msgstr "%s საათი"
 
 #: includes/dashboard.php
 #, fuzzy
@@ -2906,16 +2869,12 @@ msgid "Registry import information"
 msgstr "დანიშნულების ადგილი"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Registration Date"
 msgid "Registries"
-msgstr "რეგისტრაციის თარიღი"
+msgstr "რეესტრები"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Sampling"
 msgid "Failing"
-msgstr "ზონდირება"
+msgstr "ჩავარდება"
 
 #: includes/dashboard.php
 #, php-format
@@ -2982,10 +2941,8 @@ msgid "Values of attributes the registry tables have no column for; the Cacti lo
 msgstr ""
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "unresolved"
 msgid "Not Measured"
-msgstr "გადაუწყვეტელი"
+msgstr "გაზომილი არაა"
 
 #: includes/dashboard.php
 msgid "Registries whose records were counted by the upgrade, and are measured by their next import"
@@ -3131,10 +3088,9 @@ msgid "General"
 msgstr "ზოგადი"
 
 #: includes/database_details.php
-#, fuzzy, php-format
-#| msgid "Maintained By"
+#, php-format
 msgid "Maintainer %s"
-msgstr "მთავარი პროგრამისტი"
+msgstr "მთავარი პროგრამისტი %s"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -3853,10 +3809,8 @@ msgid "Supported (NAT)"
 msgstr "მხარდაჭერილია (NAT)"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Supported (NAT)"
 msgid "Supported (Application)"
-msgstr "მხარდაჭერილია (NAT)"
+msgstr "მხარდაჭერილია (აპლიკაცია)"
 
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
@@ -4343,8 +4297,6 @@ msgid "Reverse DNS hostname"
 msgstr "DNS ჰოსტის სახელი"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Source Port"
 msgid "Source port"
 msgstr "წყარო პორტი"
 
