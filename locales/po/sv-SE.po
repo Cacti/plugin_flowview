@@ -4,35 +4,21 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: \n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-25 15:22-0500\n"
-"PO-Revision-Date: 2026-11-25 22:35+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\n"
-"Language: sv-SE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-25 15:22-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: cli/materialize_queries.php
 #, php-format
 msgid "Query(s) %s have invalid IP fields and were not queued. Correct the Filters before materializing them."
-msgstr ""
+msgstr "Frågor %s har ogiltiga IP-fält och har inte fått plats i kön. Rätta filtren innan du materialiserar dem."
 
 #: cli/materialize_queries.php includes/functions.php
 #, php-format
 msgid "Invalid IP address or CIDR in: %s"
-msgstr ""
+msgstr "Ogiltig IP-adress eller CIDR i: %s"
 
 #: flowview.php
-#, fuzzy
-#| msgid "Rename the Flow Filter"
 msgid "You are not allowed to change Flow Filters."
-msgstr "Byt namn på flödesfiltret"
+msgstr "Du får inte ändra flödesfilter."
 
 #: flowview.php
 msgid "Unable to find Raw Data for to Export"
@@ -67,41 +53,39 @@ msgstr "DNS-cachen har rensats. Den fylls på när nya poster kommer in."
 
 #: flowview_databases.php
 msgid "The details of this row could not be found."
-msgstr ""
+msgstr "Detaljerna för denna rad kunde inte hittas."
 
 #: flowview_databases.php
 msgid "Loading the details…"
-msgstr ""
+msgstr "Läser in detaljer…"
 
 #: flowview_databases.php
 msgid "The details could not be loaded."
-msgstr ""
+msgstr "Detaljerna kunde inte laddas."
 
 #: flowview_databases.php
 msgid "This row is no longer in the registry."
-msgstr ""
+msgstr "Den här raden finns inte längre i registret."
 
 #: flowview_databases.php
 msgid "Close the details"
-msgstr ""
+msgstr "Stäng detaljer"
 
 #: flowview_databases.php
 msgid "Copied this record to the clipboard as JSON"
-msgstr ""
+msgstr "Kopierat denna post till klippbordet som JSON"
 
 #: flowview_databases.php
 msgid "Copy this record to the clipboard as JSON"
-msgstr ""
+msgstr "Kopiera denna post till klippbordet som JSON"
 
 #: flowview_databases.php
-#, fuzzy
-#| msgid "No Details Found"
 msgid "Details"
-msgstr "Inga detaljer hittades"
+msgstr "Detaljer"
 
 #: flowview_databases.php
 msgid "The record could not be copied"
-msgstr ""
+msgstr "Posten kunde inte kopieras"
 
 #: flowview_databases.php
 msgid "CIDR/Route"
@@ -262,7 +246,7 @@ msgstr "MNT Meddela"
 
 #: flowview_databases.php
 msgid "Authorization"
-msgstr "Auktorisering"
+msgstr "Behörighetskontroll"
 
 #: flowview_databases.php
 msgid "MNT Routes"
@@ -394,7 +378,7 @@ msgstr "Aggr-gräns"
 
 #: flowview_databases.php includes/arrays.php includes/functions.php
 msgid "Filter"
-msgstr "Filtrera"
+msgstr "Filter"
 
 #: flowview_databases.php
 msgid "MP Import"
@@ -654,7 +638,7 @@ msgstr "Flowviews internetrutter"
 
 #: flowview_databases.php
 msgid "An IP address or network finds the routes that hold it, and a network also those inside it.  An AS number finds the routes it originates.  Words of 4 or more letters find the routes whose description or maintainer has them; shorter text is looked for anywhere in them, which takes longer."
-msgstr ""
+msgstr "En IP-adress eller nätverk hittar rutter som innehåller den, och ett nätverk hittar också de inom det. En AS-nummer hittar rutter som skapas av det. Ord med 4 eller fler tecken hittar rutter vars beskrivning eller underhållare innehåller dem; kortare text söks överallt i dem, vilket tar längre tid."
 
 #: flowview_databases.php
 msgid "IP Version"
@@ -698,13 +682,11 @@ msgstr "Källdatabasen som används för att publicera rutten."
 
 #: flowview_databases.php
 msgid "Also In"
-msgstr ""
+msgstr "Också i"
 
 #: flowview_databases.php
-#, fuzzy
-#| msgid "The source database used to publish the route."
 msgid "The other source databases that publish the route."
-msgstr "Källdatabasen som används för att publicera rutten."
+msgstr "De andra källdatabaser som publicerar rutten."
 
 #: flowview_databases.php
 msgid "Maintained By"
@@ -800,17 +782,16 @@ msgstr "Ingen flödesmall hittades för enhets-ID %s och mall-ID %s"
 #: flowview_devices.php
 #, php-format
 msgid "The Listeners have been updated, and the Flow-Capture service has been told to reload them.  Collectors stopped: %d"
-msgstr ""
+msgstr "Lyssnarna har uppdaterats, och flödesfångningstjänsten har fått besked om att ladda om dem. Samlingar avbrutna: %d"
 
 #: flowview_devices.php
 msgid "The Listeners have been updated.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload them.  Restart the service flow-capture to apply the change."
-msgstr ""
+msgstr "Lyssnarna har uppdaterats. Men PHP-utökningen posix för webbservern är inte installerad, så tjänsten flödesfångning kunde inte få besked om att ladda om dem. Starta tjänsten flödesfångning för att tillämpa ändringen."
 
 #: flowview_devices.php
-#, fuzzy, php-format
-#| msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
+#, php-format
 msgid "The Listeners have been updated.  Collectors stopped: %d.  However, the service flow-capture is not running, so no Listener is started until it is."
-msgstr "Sparandet lyckades. Flowview-lyssnaren har sparats. Tjänsten flow-capture körs dock inte."
+msgstr "Lyssnarna har uppdaterats. Samlingar har stoppats: %d. Dock körs tjänsten flow-capture inte, så inget lyssnare startas förrän den är aktiverad."
 
 #: flowview_devices.php
 msgid "Click 'Continue' to Delete the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
@@ -821,10 +802,8 @@ msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which,
 msgstr "Klicka på \"Fortsätt\" för att aktivera följande NetFlow-lyssnare.  Därefter kommer Cacti att försöka starta om din Flow-Capture-tjänst."
 
 #: flowview_devices.php
-#, fuzzy
-#| msgid "Click 'Continue' to Enable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
 msgid "Click 'Continue' to Disable the following NetFlow Listeners.  After which, Cacti will attempt to restart your Flow-Capture Service."
-msgstr "Klicka på \"Fortsätt\" för att aktivera följande NetFlow-lyssnare.  Därefter kommer Cacti att försöka starta om din Flow-Capture-tjänst."
+msgstr "Klicka på \"Fortsätt\" för att inaktivera följande NetFlow-lyssnare. Efter det kommer Cacti att försöka starta om din Flow-Capture-tjänst."
 
 #: flowview_devices.php
 msgid "You must select at least one Listener."
@@ -840,17 +819,16 @@ msgstr "Sparandet lyckades. Flowview-lyssnaren har sparats och tjänsten har sta
 
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the PHP posix extension of the web server is not loaded, so the service flow-capture could not be told to reload it.  Restart the service flow-capture to apply the change."
-msgstr ""
+msgstr "Sparandet lyckades. Flowview-lyssnaren har sparats. Dock är PHP-posix-utökningen för webbservern inte installerad, så Cacti kunde inte få tjänsten flow-capture att omstarta. Starta om tjänsten flow-capture för att tillämpa ändringen."
 
 #: flowview_devices.php
 msgid "Save Successful.  The Flowview Listener has been saved.  However, the service flow-capture is not running."
 msgstr "Sparandet lyckades. Flowview-lyssnaren har sparats. Tjänsten flow-capture körs dock inte."
 
 #: flowview_devices.php
-#, fuzzy, php-format
-#| msgid "The Listener to use for the Filter."
+#, php-format
 msgid "The Listener %s does not exist."
-msgstr "Lyssnaren som ska användas för filtret."
+msgstr "Lyssnaren %s finns inte."
 
 #: flowview_devices.php
 #, php-format
@@ -875,21 +853,19 @@ msgstr "Mallar"
 
 #: flowview_devices.php
 msgid "Application Profile"
-msgstr ""
+msgstr "Applikationsprofil"
 
 #: flowview_devices.php
 msgid "How the application of each flow is decoded.  Auto Detect works it out from the templates and values the exporter sends."
-msgstr ""
+msgstr "Hur varje flödesapplikation decoderas. Auto Detect bestämmer det från mallar och värden som exporteraren skickar."
 
 #: flowview_devices.php
-#, fuzzy
-#| msgid "Cacti Flowview"
 msgid "Cacti Device"
-msgstr "Cacti Flowview"
+msgstr "Cacti-enhet"
 
 #: flowview_devices.php
 msgid "The Cacti Device whose interface data query names the interfaces of this Stream in reports.  Automatic matches the Stream address to a Device hostname."
-msgstr ""
+msgstr "Den Cacti-enheten vars interface-datafråga namngir gränssnitt för detta ström i rapporter. Automatiskt matchar strömsadress mot en enhetsnamn."
 
 #: flowview_devices.php
 msgid "Last Updated"
@@ -900,27 +876,25 @@ msgid "Active Streams update every 5 minutes"
 msgstr "Aktiva strömmar uppdateras var 5:e minut"
 
 #: flowview_devices.php
-#, fuzzy
-#| msgid "(actions)"
 msgid "Actions"
-msgstr "(åtgärder)"
+msgstr "Åtgärder"
 
 #: flowview_devices.php
 msgid "A Stream that has sent nothing for 10 minutes can be removed, with its Templates.  An Exporter that starts sending again comes back."
-msgstr ""
+msgstr "En ström som inte skickat något i 10 minuter kan tas bort tillsammans med dess mallar. Om en exporter börjar skicka igen kommer den tillbaka."
 
 #: flowview_devices.php
 #, php-format
 msgid "Auto Detect (%s)"
-msgstr ""
+msgstr "Auto Detect (%s)"
 
 #: flowview_devices.php
 msgid "Upgrade Pending"
-msgstr ""
+msgstr "Uppgradering väntar"
 
 #: flowview_devices.php
 msgid "Remove this Stream"
-msgstr ""
+msgstr "Ta bort denna ström"
 
 #: flowview_devices.php
 msgid "No Inbound Streams Detected"
@@ -947,10 +921,8 @@ msgid "Template ID"
 msgstr "Mall-ID"
 
 #: flowview_devices.php includes/dashboard.php
-#, fuzzy
-#| msgid "AS Type"
 msgid "Type"
-msgstr "AS-typ"
+msgstr "Typ"
 
 #: flowview_devices.php
 msgid "Field Name"
@@ -977,17 +949,13 @@ msgid "Unpack"
 msgstr "Packa upp"
 
 #: flowview_devices.php includes/dashboard.php
-#, fuzzy
-#| msgid "Databases"
 msgid "Data"
-msgstr "Databaser"
+msgstr "Data"
 
 #: flowview_devices.php includes/dashboard.php includes/nbar_preferences.php
 #: nbar_report.php
-#, fuzzy
-#| msgid "(actions)"
 msgid "Options"
-msgstr "(åtgärder)"
+msgstr "Alternativ"
 
 #: flowview_devices.php
 msgid "No Inbound Stream Templates Detected"
@@ -1076,10 +1044,8 @@ msgid "Materialize"
 msgstr "Materialisera"
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "Materialization"
 msgid "Cancel Materialization"
-msgstr "Materialisering"
+msgstr "Avbryt materialisering"
 
 #: flowview_filters.php
 msgid "The cache keys of the Filters could not be worked out, so nothing was pruned."
@@ -1093,65 +1059,56 @@ msgstr "Rensade %s cachade fragment som inte matchade något filter."
 #: flowview_filters.php
 #, php-format
 msgid "%d Filter(s) were not deleted, as Scheduled Reports send them.  Choose other Filters for those Schedules, or delete them, first."
-msgstr ""
+msgstr "De %d filtren är inte raderade eftersom schemalagda rapporter skickar dem. Välj andra filtar för dessa scheman eller radera dem först."
 
 #: flowview_filters.php includes/materialize_queue.php
-#, fuzzy
-#| msgid "The Filter has been Deleted"
 msgid "The Filter was disabled."
-msgstr "Filtret har raderats"
+msgstr "Filtret är inaktiverat."
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgid "The Filter(s) are enabled, and queued for materialization in the background to catch up on the partitions that rotated while they were disabled.  Its results are reported in the Cacti log."
-msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
+msgstr "Filtren är aktiverade och har placerats i kö för materialisering i bakgrunden för att få upp partiterna som roterade under inaktivitet. Resultatet rapporteras i Cacti-loggen."
 
 #: flowview_filters.php
 msgid "Filters with invalid IP fields were not queued. Correct their IP fields before materializing them."
-msgstr ""
+msgstr "Filtren med ogiltiga IP-fält har inte placerats i kö. Rätta IP-fältet innan du materialiserar dem."
 
 #: flowview_filters.php
-#, fuzzy, php-format
-#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
+#, php-format
 msgid "%d Filter(s) were queued for materialization in the background.  The Filters are materialized one at a time, and their progress is shown on this page.  Its results are reported in the Cacti log."
-msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
+msgstr "%d filtren har placerats i kö för materialisering i bakgrunden. Filtren materialiseras en i taget, och framsteg visas på denna sida. Resultatet rapporteras i Cacti-loggen."
 
 #: flowview_filters.php
 #, php-format
 msgid "%d Filter(s) are already queued and %d are already being materialized, so they were not queued again.  Use Cancel Materialization to stop a run."
-msgstr ""
+msgstr "%d filtar är redan i kö och %d är redan materialiserade, så de har inte placerats i kö igen. Använd Avbryt materialisering för att avbryta en körning."
 
 #: flowview_filters.php
 #, php-format
 msgid "%d disabled Filter(s) were not materialized.  Enable them to materialize them."
-msgstr ""
+msgstr "%d inaktiverade filtar har inte materialiserats. Aktivera dem för att materialisera dem."
 
 #: flowview_filters.php
 #, php-format
 msgid "Cancelled by %s."
-msgstr ""
+msgstr "Avbrytt av %s."
 
 #: flowview_filters.php
 #, php-format
 msgid "%d queued Filter(s) were taken off the queue, and %d running materialization(s) are being stopped.  The partitions that were already materialized are kept."
-msgstr ""
+msgstr "då %d köda filtren har tagits bort från kön och %d materialiseringar är avbrytande. Partiterna som redan materialiserats behålls."
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "The selected Filter(s) are already being materialized.  Please try again once that has finished."
 msgid "None of the selected Filter(s) are queued or being materialized."
-msgstr "De valda filtren håller redan på att materialiseras.  Försök igen när det är klart."
+msgstr "Inga av de valda filtren är i kö eller i materialisering."
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "Click 'Continue' to Enable the following Filters(s)."
 msgid "Click 'Continue' to delete the following Filter(s)."
-msgstr "Klicka på \"Fortsätt\" för att aktivera följande filter."
+msgstr "Klicka på 'Fortsätt' för att radera följande filtar."
 
 #: flowview_filters.php
 msgid "The following Filter(s) can not be deleted, as the Scheduled Reports named with them send them.  Choose other Filters for those Schedules, or delete them, first."
-msgstr ""
+msgstr "Följande filtar kan inte raderas eftersom schemalagda rapporter med deras namn skickar dem. Välj andra filtar för dessa scheman eller radera dem först."
 
 #: flowview_filters.php
 msgid "Click 'Continue' to Disable the following Filters(s) and all matching Filter."
@@ -1162,16 +1119,12 @@ msgid "Click 'Continue' to Enable the following Filters(s)."
 msgstr "Klicka på \"Fortsätt\" för att aktivera följande filter."
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
 msgid "Click 'Continue' to queue the following Filter(s) for Materialization in the background, with NAT on and off, for the entire range of flow data.  Filters are materialized one at a time.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already queued or being materialized is not queued again."
-msgstr "Klicka på ”Fortsätt” för att materialisera följande filter i bakgrunden, med och utan NAT, för hela intervallet med flödesdata.  Partitioner som redan är materialiserade och aktuella hoppas över.  Det kan ta lång tid för stora datamängder.  Filter som redan håller på att materialiseras hoppas över."
+msgstr "Klicka på \"Fortsätt\" för att materialisera följande filter i bakgrunden, med och utan NAT, för hela intervallet med flödesdata. Filter materialiseras en för en. Partitioner som redan är materialiserade och korrekta hoppas över. Det kan ta lång tid för stora datamängder. Ett filter som redan är i kö eller är i process av materialisering hoppas över."
 
 #: flowview_filters.php
-#, fuzzy
-#| msgid "Click 'Continue' to Materialize the following Filter(s) in the background, with NAT on and off, for the entire range of flow data.  Partitions that are already materialized and accurate are skipped.  This can take a long time on large data sets.  A Filter that is already being materialized is skipped."
 msgid "Click 'Continue' to cancel the Materialization of the following Filter(s).  A queued Filter is taken off the queue.  A running one is stopped at its next check, usually within seconds, but an ALTER TABLE it has already started on a partition is left to finish first, which can take a long time on a large partition.  The partitions that were already materialized are kept."
-msgstr "Klicka på ”Fortsätt” för att materialisera följande filter i bakgrunden, med och utan NAT, för hela intervallet med flödesdata.  Partitioner som redan är materialiserade och aktuella hoppas över.  Det kan ta lång tid för stora datamängder.  Filter som redan håller på att materialiseras hoppas över."
+msgstr "Klicka på \"Fortsätt\" för att avbryta materialiseringen av följande filter. Ett filter som är i kö tas bort från köen. Ett som är i gång avbryts vid nästa kontroll, vanligtvis inom sekunder, men om det redan har startat en ALTER TABLE på en partition lämnas det att slutföra först, vilket kan ta lång tid för en stor partition. Partitioner som redan är materialiserade behålls."
 
 #: flowview_filters.php
 msgid "You must select at least one Filter."
@@ -1211,7 +1164,7 @@ msgstr "ID"
 
 #: flowview_filters.php
 msgid "A disabled Filter is not offered for reports or new Scheduled Reports, its Scheduled Reports are not sent, and it is not materialized.  Enabling it starts a materialization to catch up."
-msgstr ""
+msgstr "Ett inaktiverat filter erbjuds inte i rapporter eller nya schemalagda rapporter, schemalagda rapporter skickas inte, och det materialiseras inte. När det aktiveras startas en materialisering för att få upp till syn."
 
 #: flowview_filters.php includes/dashboard.php
 msgid "Materialization"
@@ -1321,10 +1274,9 @@ msgid "Every Week"
 msgstr "Varje vecka"
 
 #: flowview_schedules.php includes/functions.php
-#, fuzzy, php-format
-#| msgid "Every %d Weeks, 2"
+#, php-format
 msgid "Every %d Weeks"
-msgstr "Varje %d veckor, 2"
+msgstr "Intervall: %d veckor"
 
 #: flowview_schedules.php
 msgid "Every Month"
@@ -1427,7 +1379,7 @@ msgstr "Om tillägget Thold är installerat kan du välja en aviseringslista"
 #: flowview_schedules.php
 #, php-format
 msgid "These Reports were not sent because their Filter is disabled: %s"
-msgstr ""
+msgstr "Dessa rapporter skickades inte eftersom deras filter är inaktiverat: %s"
 
 #: flowview_schedules.php
 msgid "The Report will arrive once complete."
@@ -1463,25 +1415,21 @@ msgid "You must specify Emails, a Notification List or both!"
 msgstr "Du måste ange e-postadresser, en aviseringslista eller båda!"
 
 #: flowview_schedules.php
-#, fuzzy
-#| msgid "You must select at least one schedule."
 msgid "You must select a Filter for the Schedule!"
-msgstr "Du måste välja minst ett schema."
+msgstr "Du måste välja ett filter för schemat!"
 
 #: flowview_schedules.php
-#, fuzzy
-#| msgid "You must select at least one Filter."
 msgid "You must select a valid Send Interval!"
-msgstr "Du måste välja minst ett filter."
+msgstr "Du måste välja ett giltigt skickintervall!"
 
 #: flowview_schedules.php
 msgid "You must specify a valid Scheduled Base Time!"
-msgstr ""
+msgstr "Du måste ange ett giltigt schemalagd starttid!"
 
 #: flowview_schedules.php
 #, php-format
 msgid "The Schedule %s does not exist."
-msgstr ""
+msgstr "Schemat %s finns inte."
 
 #: flowview_schedules.php
 #, php-format
@@ -1568,7 +1516,7 @@ msgstr "FlowView-scheman [Lägg till enheter före scheman]"
 
 #: flowview_schedules.php
 msgid "Stale is a Schedule that is enabled, but was not sent when it was due.  Error is one whose Filter no longer exists."
-msgstr ""
+msgstr "Stale är ett schemat som är aktiverat men som inte skickades när det var tidsplanerat. Fel är ett schemat där filteret inte längre finns."
 
 #: flowview_schedules.php
 msgid "Interval"
@@ -1593,81 +1541,71 @@ msgstr "Loggade sändningar"
 #: flowview_schedules.php
 #, php-format
 msgid "Filter %s no longer exists.  Edit the Schedule to choose another Filter."
-msgstr ""
+msgstr "Filter %s finns inte längre. Redigera schemat och välj ett annat filter."
 
 #: flowview_schedules.php
 msgid "The Schedule was saved without a Filter.  Edit it to choose one."
-msgstr ""
+msgstr "Schemat sparas utan ett filter. Redigera det och välj ett."
 
 #: flowview_schedules.php
-#, fuzzy
-#| msgid "Filters"
 msgid "Filter Missing"
-msgstr "Filter"
+msgstr "Filter saknas"
 
 #: flowview_sections.php
-#, fuzzy
-#| msgid "FlowView Listeners"
 msgid "FlowView sections"
-msgstr "FlowView-lyssnare"
+msgstr "FlowView-sectioner"
 
 #: flowview_sections.php setup.php
 msgid "Dashboard"
 msgstr "Instrumentpanel"
 
 #: flowview_sections.php setup.php
-#, fuzzy
-#| msgid "Report"
 msgid "Flow Reports"
-msgstr "Rapport"
+msgstr "Flödesrapporter"
 
 #: flowview_sections.php
-#, fuzzy
-#| msgid "Top 5 Samples"
 msgid "Application Usage"
-msgstr "Topp 5 prov"
+msgstr "Användaraktivitet"
 
 #: includes/applications.php
 msgid "Auto Detect"
-msgstr ""
+msgstr "Identifiera automatiskt"
 
 #: includes/applications.php
 msgid "Cisco NBAR2 / RFC 6759"
-msgstr ""
+msgstr "Cisco NBAR2 / RFC 6759"
 
 #: includes/applications.php
 msgid "Fortinet FortiGate"
-msgstr ""
+msgstr "Fortinet FortiGate"
 
 #: includes/applications.php
 msgid "Juniper SRX (AppID)"
-msgstr ""
+msgstr "Juniper SRX (AppID)"
 
 #: includes/applications.php
 msgid "Palo Alto Networks (App-ID)"
-msgstr ""
+msgstr "Palo Alto Networks (App-ID)"
 
 #: includes/applications.php
 msgid "SonicWall (IPFIX with Extensions)"
-msgstr ""
+msgstr "SonicWall (IPFIX med utökningar)"
 
 #: includes/applications.php
 msgid "ntop nProbe (nDPI)"
-msgstr ""
+msgstr "ntop nProbe (nDPI)"
 
 #: includes/applications.php
 msgid "Citrix NetScaler / SD-WAN"
-msgstr ""
+msgstr "Citrix NetScaler / SD-WAN"
 
 #: includes/applications.php
 msgid "Ignore Application Data"
-msgstr ""
+msgstr "Ignorera applikationsdata"
 
 #: includes/applications.php
-#, fuzzy
-#| msgid "Unverified"
 msgid "Unclassified"
-msgstr "Obekräftad"
+msgstr "Obekräftat"
 
 #: includes/arrays.php includes/functions.php
 msgid "Select a Report"
@@ -1764,7 +1702,7 @@ msgstr "Käll-/målprefix"
 #: includes/arrays.php includes/dashboard.php includes/functions.php
 #: nbar_conversations.php nbar_report.php
 msgid "Application"
-msgstr ""
+msgstr "Applikation"
 
 #: includes/arrays.php
 msgid "Flow Times"
@@ -2015,7 +1953,7 @@ msgstr "Alternativ för diagram"
 
 #: includes/arrays.php
 msgid "Graph Type"
-msgstr "Graftyp"
+msgstr "Diagramtyp"
 
 #: includes/arrays.php
 msgid "The Graph Type to display by default.  They include Bar, Pie, and Treemap."
@@ -2098,102 +2036,80 @@ msgid "All Protocols"
 msgstr "Alla protokoll"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "All Protocols"
 msgid "Exclude Protocols"
-msgstr "Alla protokoll"
+msgstr "Exkludera protokoll"
 
 #: includes/arrays.php
 msgid "Match every Protocol except the ones selected above, for example to leave out ICMP or ESP."
-msgstr ""
+msgstr "Matchar alla protokoll utom de som är valda ovan, till exempel för att undvika ICMP eller ESP."
 
 #: includes/arrays.php
 msgid "TCP Flags"
 msgstr "TCP-flaggor"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags"
 msgid "The TCP Flags to search for in the Filter.  This can be a comma delimited list of TCP Flags.  Prefix an entry with a dash (-) to exclude it."
-msgstr "TCP-flaggorna att söka efter i filtret. Detta kan vara en kommaavgränsad lista över TCP-flaggor"
+msgstr "TCP-flaggarna att söka efter i filtret. Detta kan vara en kommaavgränsad lista över TCP-flaggor. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php
 msgid "TOS Fields"
 msgstr "TOS-fält"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields"
 msgid "The TOS Fields to search for in the Filter.  This can be a comma delimited list of TOS Fields.  Prefix an entry with a dash (-) to exclude it."
-msgstr "TOS-fälten att söka efter i filtret. Detta kan vara en kommaavgränsad lista över TOS-fält"
+msgstr "TOS-fälten att söka efter i filtret. Detta kan vara en kommaavgränsad lista över TOS-fält."
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
 msgid "Filter on the select Source IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. 192.168.1.0/24,-192.168.1.10)."
-msgstr "Filtrera på den valda käll-IP-adressen i filtret. Detta kan vara en kommaavgränsad lista över IPv4- eller IPv6-adresser, eller en kommaavgränsad lista över IPv4- eller IPv6-adressintervall i CIDR-format (t.ex. 192.168.1.0/24)."
+msgstr "Filtrera på den valda käll-IP-adressen i filtret. Detta kan vara en kommaavgränsad lista över IPv4- eller IPv6-adresser, eller en kommaavgränsad lista över IPv4- eller IPv6-adressintervall i CIDR-format (t.ex. 192.168.1.0/24). Prefixa en entry med en dash (-) för att exkludera den (t.ex. 192.168.1.0/24,-192.168.1.10)."
 
 #: includes/arrays.php
 msgid "Source Ports"
 msgstr "Källportar"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports."
 msgid "Filter on the select Source Ports for in the Filter.  This can be a comma delimited list of Source Ports.  Prefix an entry with a dash (-) to exclude it."
-msgstr "Filtrera på de valda källportarna i filtret. Detta kan vara en kommaavgränsad lista över källportar."
+msgstr "Filtrera på de valda källportarna i filtret. Detta kan vara en kommaavgränsad lista över källportar. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php
 msgid "Source Interface"
 msgstr "Källans gränssnitt"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces"
 msgid "Filter on the select Source Interface for in the Filter.  This can be a comma delimited list of Source Interfaces.  Prefix an entry with a dash (-) to exclude it."
-msgstr "Filtrera på det valda källgränssnittet i filtret. Detta kan vara en kommaavgränsad lista över källgränssnitt"
+msgstr "Filtrera på det valda källgränssnittet i filtret. Detta kan vara en kommaavgränsad lista över källgränssnitt. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's"
 msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Source AS's.  Prefix an entry with a dash (-) to exclude it."
-msgstr "Filtrera på käll-AS. Ange en kommaseparerad lista med AS-nummer."
+msgstr "Filtrera på det valda mål-AS:et i filtret. Detta kan vara en kommaavgränsad lista över käll-AS:er. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24)."
 msgid "Filter on the select Destination IP for in the Filter.  This can be a comma delimited list of IPv4 or IPv6 addresses, or a comma delimited list of IPv4 or IPv6 address ranges in CIDR format (eg. 192.168.1.0/24).  Prefix an entry with a dash (-) to exclude it (eg. -203.0.113.0/24 to leave out a CDN)."
-msgstr "Filtrera på den valda mål-IP-adressen i filtret. Detta kan vara en kommaavgränsad lista över IPv4- eller IPv6-adresser, eller en kommaavgränsad lista över IPv4- eller IPv6-adressintervall i CIDR-format (t.ex. 192.168.1.0/24)."
+msgstr "Filtrera på den valda mål-IP-adressen i filtret. Detta kan vara en kommaavgränsad lista över IPv4- eller IPv6-adresser, eller en kommaavgränsad lista över IPv4- eller IPv6-adressintervall i CIDR-format (t.ex. 192.168.1.0/24). Prefixa en entry med en dash (-) för att exkludera den (t.ex. -203.0.113.0/24 för att undvika en CDN)."
 
 #: includes/arrays.php
 msgid "Dest Ports"
 msgstr "Målportar"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports."
 msgid "Filter on the select Destination Ports for in the Filter.  This can be a comma delimited list of Destimation Ports.  Prefix an entry with a dash (-) to exclude it."
-msgstr "Filtrera på de valda målportarna i filtret. Detta kan vara en kommaavgränsad lista över målportar."
+msgstr "Filtrera på de valda målportarna i filtret. Detta kan vara en kommaavgränsad lista över målportar. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php
 msgid "Dest Interface"
 msgstr "Målgränssnitt"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces."
 msgid "Filter on the select Destination Interface for in the Filter.  This can be a comma delimited list of Destimation Interfaces.  Prefix an entry with a dash (-) to exclude it."
-msgstr "Filtrera på det valda målgränssnittet i filtret. Detta kan vara en kommaavgränsad lista över målgränssnitt."
+msgstr "Filtrera på det valda målgränssnittet i filtret. Detta kan vara en kommaavgränsad lista över målgränssnitt. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php includes/functions.php
 msgid "Dest AS"
 msgstr "Mål-AS"
 
 #: includes/arrays.php
-#, fuzzy
-#| msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's"
 msgid "Filter on the select Destination AS for in the Filter.  This can be a comma delimited list of Destimation AS's.  Prefix an entry with a dash (-) to exclude it."
-msgstr "Filtrera på valt mål-AS i filtret. Detta kan vara en kommaavgränsad lista över mål-AS-nummer"
+msgstr "Filtrera på det valda mål-AS:et i filtret. Detta kan vara en kommaavgränsad lista över mål-AS:er. Prefixa en entry med en dash (-) för att exkludera den."
 
 #: includes/arrays.php
 msgid "Post-NAT Source IP"
@@ -2229,11 +2145,11 @@ msgstr "Filtrera på den översatta målporten efter NAT i filtret. Detta kan va
 
 #: includes/arrays.php
 msgid "Applications"
-msgstr ""
+msgstr "Applikationer"
 
 #: includes/arrays.php
 msgid "Filter on the Application the exporter classified the flow as (Cisco NBAR2, or the equivalent of another vendor).  This can be a comma delimited list of Application names, where * matches anything, or Application IDs."
-msgstr ""
+msgstr "Filter efter applikationen som exportören klassificerade flödet som (Cisco NBAR2, eller motsvarande från en annan leverantör). Detta kan vara en kommagradelad lista med applikationsnamn, där * matchar vad som helst, eller applikations-ID:er."
 
 #: includes/arrays.php
 msgid "DNS Cache"
@@ -2297,58 +2213,53 @@ msgstr "Personer"
 
 #: includes/dashboard.php
 msgid "Never"
-msgstr ""
+msgstr "Aldrig"
 
 #: includes/dashboard.php
 #, php-format
 msgid "%d sec ago"
-msgstr ""
+msgstr "%d sekund tidigare"
 
 #: includes/dashboard.php
 #, php-format
 msgid "%d min ago"
-msgstr ""
+msgstr "%d minuter tidigare"
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "%d Hours"
+#, php-format
 msgid "%d hours ago"
-msgstr "%d timmar"
+msgstr "%d timmar tidigare"
 
 #: includes/dashboard.php
 #, php-format
 msgid "%d days ago"
-msgstr ""
+msgstr "%d dagar tidigare"
 
 #: includes/dashboard.php
 #, php-format
 msgid "%s is not available yet."
-msgstr ""
+msgstr "%s är ännu inte tillgängligt."
 
 #: includes/dashboard.php
 #, php-format
 msgid "+%s more"
-msgstr ""
+msgstr "+%s mer"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Listener information"
-msgstr "Mål"
+msgstr "Målinformation"
 
 #: includes/dashboard.php includes/nbar_feed_status.php
 msgid "Receiving"
-msgstr ""
+msgstr "Tar emot"
 
 #: includes/dashboard.php
 msgid "Degraded"
-msgstr ""
+msgstr "Avtagen"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Use NAT Data"
 msgid "No Data"
-msgstr "Använd NAT-data"
+msgstr "Ingen data"
 
 #: includes/dashboard.php includes/functions.php
 msgid "Running"
@@ -2356,259 +2267,217 @@ msgstr "Pågår"
 
 #: includes/dashboard.php
 msgid "Stopped"
-msgstr ""
+msgstr "Stoppad"
 
 #: includes/dashboard.php
-#, fuzzy
 msgid "List all the Listeners"
-msgstr "Hantera lyssnare"
+msgstr "Visa alla lyssnare"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Listener Name"
 msgid "Listeners Enabled"
-msgstr "Lyssnarens namn"
+msgstr "Lyssnare aktiverade"
 
 #: includes/dashboard.php
 msgid "Collectors Running"
-msgstr ""
+msgstr "Samlingar som körs"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Export"
 msgid "Exporters"
-msgstr "Exportera"
+msgstr "Exportörer"
 
 #: includes/dashboard.php
 msgid "Records/s"
-msgstr ""
+msgstr "Poster/s"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Collection Method"
 msgid "Collector"
-msgstr "Insamlingsmetod"
+msgstr "Datainsamlare"
 
 #: includes/dashboard.php
 msgid "Decode Errors"
-msgstr ""
+msgstr "Decodningsfel"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Last Updated"
 msgid "Last Data"
 msgstr "Senast uppdaterad"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Packets"
 msgid "Packets/s"
-msgstr "Paket"
+msgstr "Paket/s"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Protocol"
 msgid "Protocol/Port"
-msgstr "Protokoll"
+msgstr "Protokoll/Port"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Templates"
 msgid "Unknown Templates"
-msgstr "Mallar"
+msgstr "Okända mallar"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "The Listener to use for the Filter."
 msgid "No Listeners are defined yet."
-msgstr "Lyssnaren som ska användas för filtret."
+msgstr "Ingen lyssnare är definierad ännu."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Exporter information"
-msgstr "Mål"
+msgstr "Exportinformation"
 
 #: includes/dashboard.php
 msgid "Its Listener was deleted, so it is removed at the next poller run."
-msgstr ""
+msgstr "Den lyssnaren som används har tagits bort, så den tas bort vid nästa datainsamling."
 
 #: includes/dashboard.php
 msgid "Orphaned"
-msgstr ""
+msgstr "Föräldralös"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Nothing received for over %d minutes.  Open its Listener to remove it."
-msgstr ""
+msgstr "Ingen data har mottats i mer än %d minuter. Öppna lyssnaren för att ta bort den."
 
 #: includes/dashboard.php includes/functions.php
 msgid "Stale"
-msgstr ""
+msgstr "Uppdaterad"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Nothing received for over %d minutes."
-msgstr ""
+msgstr "Ingen data mottagen i mer än %d minuter."
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Delete"
+#, php-format
 msgid "Deleted (#%d)"
-msgstr "Ta bort"
+msgstr "Ta bort (#%d)"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Bytes"
 msgid "Bytes/s"
-msgstr "Byte"
+msgstr "Byte/s"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Export"
 msgid "Exporter"
 msgstr "Exportera"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Last Sent"
 msgid "Last Seen"
-msgstr "Senast skickat"
+msgstr "Senast synlig"
 
 #: includes/dashboard.php
 msgid "No Exporters have sent flows yet."
-msgstr ""
+msgstr "Ingen exporter har ännu skickat flöden."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Rate information"
-msgstr "Mål"
+msgstr "Målinformation"
 
 #: includes/dashboard.php
 msgid "Flows stored per day, last 7 days (estimated)"
-msgstr ""
+msgstr "Flöden lagrade per dag, de senaste 7 dagarna (estimerat)"
 
 #: includes/dashboard.php
 msgid "Flows stored per hour, last 24 hours (estimated)"
-msgstr ""
+msgstr "Flöden lagrade per timme, de senaste 24 timmarna (estimerat)"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Flows"
 msgid "Flows/s"
-msgstr "Flöden"
+msgstr "Flöden/s"
 
 #: includes/dashboard.php
 msgid "Active Exporters"
-msgstr ""
+msgstr "Aktiva exporter"
 
 #: includes/dashboard.php
 msgid "The collector statistics are not available until the FlowView upgrade has added them."
-msgstr ""
+msgstr "Samlingens statistik är inte tillgänglig förrän FlowView-uppgraderingen har tillagt dem."
 
 #: includes/dashboard.php
 #, php-format
 msgid "%s to %s"
-msgstr ""
+msgstr "%s till %s"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Flows Panel"
 msgid "Flow Gap"
-msgstr "Flödespanel"
+msgstr "Flödesgap"
 
 #: includes/dashboard.php
 #, php-format
 msgid "No flows were stored from %s (%s), so reports covering that time are incomplete."
-msgstr ""
+msgstr "Inga flöden sparades från %s (%s), så rapporter för denna tid är ofullständiga."
 
 #: includes/dashboard.php
 msgid "A Flow Gap is a time no flows were stored: the collector was not running, or the database could not store the flows, such as when its disk was full.  The poller finds it once flows arrive again, and logs it in the Cacti log.  A gap found before this was kept is Unknown."
-msgstr ""
+msgstr "Ett flödesgap är en tid då inga flöden sparas: samlingssystemet var inte aktiverat, eller databasen kunde inte spara flöden, till exempel när disken var full. Pollern identifierar det när flöden återkommer och loggar det i Cactis logg. Ett gap som hittades före detta är känd som Okänt."
 
 #: includes/dashboard.php
 msgid "The Cacti log could not be read, so its FlowView events are not shown."
-msgstr ""
+msgstr "Cactis logg kunde inte läsas, så FlowView-händelser visas inte."
 
 #: includes/dashboard.php
 #, php-format
 msgid "Only the last %s of the Cacti log were read, back to %s, so older FlowView events of the last day are not shown."
-msgstr ""
+msgstr "Endast de senaste %s av Cactis logg lästes, tillbaka till %s, så äldre FlowView-händelser från den senaste dagen visas inte."
 
 #: includes/dashboard.php
 msgid "no whole line"
-msgstr ""
+msgstr "ingen hel rad"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Cacti"
 msgid "Cacti Log"
-msgstr "Cacti"
+msgstr "Cacti-logg"
 
 #: includes/dashboard.php includes/functions.php
 msgid "Error"
-msgstr ""
+msgstr "Fel"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Warning"
-msgstr "Partitioner"
+msgstr "Varning"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Unknown (%s)"
 msgid "Unknown"
-msgstr "Okänt (%s)"
+msgstr "Okänd"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Country"
 msgid "Count"
-msgstr "Land"
+msgstr "Antal"
 
 #: includes/dashboard.php
 msgid "Discovered"
-msgstr ""
+msgstr "Upptäckta"
 
 #: includes/dashboard.php
 msgid "Event"
-msgstr ""
+msgstr "Händelse"
 
 #: includes/dashboard.php
 msgid "Severity"
-msgstr ""
+msgstr "Allvarlighetsgrad"
 
 #: includes/dashboard.php
 msgid "No FlowView events in the last day."
-msgstr ""
+msgstr "Inga FlowView-händelser den senaste dagen."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Partition information"
-msgstr "Mål"
+msgstr "Partitionsinformation"
 
 #: includes/dashboard.php
 msgid "There are no raw flow partitions yet."
-msgstr ""
+msgstr "Det finns ännu inga rå flödespartitoner."
 
 #: includes/dashboard.php
 msgid "Data and Index"
-msgstr ""
+msgstr "Data och index"
 
 #: includes/dashboard.php
 msgid "Rows (estimated)"
-msgstr ""
+msgstr "Rader (estimerat)"
 
 #: includes/dashboard.php
 msgid "Oldest"
-msgstr ""
+msgstr "Äldst"
 
 #: includes/dashboard.php
 msgid "Newest"
-msgstr ""
+msgstr "Nyast"
 
 #: includes/dashboard.php setup.php
 #, php-format
@@ -2616,10 +2485,8 @@ msgid "%d Days"
 msgstr "%d dagar"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Retention"
-msgstr "Mål"
+msgstr "Behållning"
 
 #: includes/dashboard.php setup.php
 msgid "Daily"
@@ -2630,603 +2497,501 @@ msgid "Hourly"
 msgstr "Timvis"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Partitioning"
-msgstr "Partitioner"
+msgstr "Partitionering"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Largest Partitions"
-msgstr "Partitioner"
+msgstr "Största partitioner"
 
 #: includes/dashboard.php
 msgid "Rows"
-msgstr ""
+msgstr "Rader"
 
 #: includes/dashboard.php
 msgid "Size"
-msgstr ""
+msgstr "Storlek"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Authorization"
 msgid "Duration"
-msgstr "Auktorisering"
+msgstr "Varaktighet"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Empty Partitions"
-msgstr "Partitioner"
+msgstr "Tomma partitioner"
 
 #: includes/dashboard.php
 msgid "Gaps in the Flows"
-msgstr ""
+msgstr "Gap i flöden"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Table information"
-msgstr "Mål"
+msgstr "Tabellinformation"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Partitions"
 msgid "Raw Partitions"
-msgstr "Partitioner"
+msgstr "Rå partitioner"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Materialize"
 msgid "Materialized and Cache"
-msgstr "Materialisera"
+msgstr "Materialiserade och cache"
 
 #: includes/dashboard.php
 msgid "IRR and Registries"
-msgstr ""
+msgstr "IRR och registren"
 
 #: includes/dashboard.php includes/nbar_chart.php
 msgid "Other"
-msgstr ""
+msgstr "Övrigt"
 
 #: includes/dashboard.php
 msgid "Largest Tables"
-msgstr ""
+msgstr "Största tabeller"
 
 #: includes/dashboard.php
 msgid "There are no FlowView tables yet."
-msgstr ""
+msgstr "Inga FlowView-tabeller finns ännu."
 
 #: includes/dashboard.php
 msgid "The free space of the database server is not available.  It is read from information_schema.DISKS (MariaDB Disks plugin), or from the file system when the database runs on this host."
-msgstr ""
+msgstr "Det lediga utrymmet på databasservern är inte tillgängligt. Uppgiften hämtas från information_schema.DISKS (MariaDB:s Disks-insticksmodul) eller från filsystemet när databasen körs på den här värden."
 
 #: includes/dashboard.php
 #, php-format
 msgid "%s used of %s, %s free"
-msgstr ""
+msgstr "%s används av %s, %s är ledigt"
 
 #: includes/dashboard.php
 msgid "Volume Free"
-msgstr ""
+msgstr "Volym – ledigt"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "unresolved"
 msgid "Volume Used"
-msgstr "olöst"
+msgstr "Volym – används"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Table Panel"
 msgid "Volume Size"
-msgstr "Tabell"
+msgstr "Volym – storlek"
 
 #: includes/dashboard.php
 msgid "FlowView Data and Index"
-msgstr ""
+msgstr "FlowView-data och index"
 
 #: includes/dashboard.php
 msgid "InnoDB Free (data_free)"
-msgstr ""
+msgstr "InnoDB – ledigt (data_free)"
 
 #: includes/dashboard.php
 msgid "Local file system"
-msgstr ""
+msgstr "Lokal filsystem"
 
 #: includes/dashboard.php
-#, fuzzy
 msgid "Data Directory"
-msgstr "Katalog"
+msgstr "Datakatalog"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Filter information"
-msgstr "Mål"
+msgstr "Filterinformation"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Edit the Flow Filter"
 msgid "List all the Filters"
-msgstr "Redigera flödesfiltret"
+msgstr "Visa alla filter"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Edit the Flow Filter"
 msgid "List the enabled Filters"
-msgstr "Redigera flödesfiltret"
+msgstr "Visa aktiva filter"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Scheduled Report: [new]"
 msgid "List all the Scheduled Reports"
-msgstr "Schemalagd rapport: [ny]"
+msgstr "Visa alla schemalagda rapporter"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Scheduled Report: [new]"
 msgid "Scheduled Reports"
-msgstr "Schemalagd rapport: [ny]"
+msgstr "Schemalagda rapporter"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Last Sent"
 msgid "Last Report Sent"
 msgstr "Senast skickat"
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Up to date"
+#, php-format
 msgid "Up to date: %d"
-msgstr "Aktuell"
+msgstr "Uppdaterad: %d"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Queued: %d"
-msgstr ""
+msgstr "Queued: %d"
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Running: %s"
+#, php-format
 msgid "Running: %d"
-msgstr "Pågår: %s"
+msgstr "Pågår: %d"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Failed: %d"
-msgstr ""
+msgstr "Misslyckades: %d"
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "Required"
+#, php-format
 msgid "Required: %d"
-msgstr "Krävs"
+msgstr "Krävs: %d"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "General Filters"
 msgid "Invalid IP filters"
-msgstr "Allmänna filter"
+msgstr "Ogiltiga IP-filter"
 
 #: includes/dashboard.php
 msgid "Manage"
-msgstr ""
+msgstr "Hantera"
 
 #: includes/dashboard.php
 msgid "Enterprise"
-msgstr ""
+msgstr "Enterprise"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "TOS Fields"
 msgid "No fields"
-msgstr "TOS-fält"
+msgstr "Inga fält"
 
 #: includes/dashboard.php
 msgid "Learned"
-msgstr ""
+msgstr "Lärda"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "unresolved"
 msgid "Not Used"
-msgstr "olöst"
+msgstr "Inte använd"
 
 #: includes/dashboard.php includes/functions.php
 msgid "Not Supported"
 msgstr "Stöds inte"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Template information"
-msgstr "Mål"
+msgstr "Mallinformation"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Showing the first %s of %s templates.  The Templates tab of each Listener lists them all."
-msgstr ""
+msgstr "Visar de första %s av %s mallar. Alla mallar finns listade i fliken \"Mall\" för varje lyssnare."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "TOS Fields"
 msgid "Fields"
-msgstr "TOS-fält"
+msgstr "Fält"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Updated Time"
 msgid "Updated"
-msgstr "Uppdateringstid"
+msgstr "Uppdaterad"
 
 #: includes/dashboard.php
 msgid "No templates have been received yet."
-msgstr ""
+msgstr "Ingen mall har fått sig ännu."
 
 #: includes/dashboard.php
 msgid "deterministic"
-msgstr ""
+msgstr "bestämd"
 
 #: includes/dashboard.php
 msgid "random"
-msgstr ""
+msgstr "slumpmässig"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Exporter options information"
-msgstr "Mål"
+msgstr "Exporteringsinställningar – information"
 
 #: includes/dashboard.php
 msgid "Unsampled"
-msgstr ""
+msgstr "Inte samplad"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Interface"
 msgid "Interface Names"
-msgstr "Gränssnitt"
+msgstr "Gränssnittsnamn"
 
 #: includes/dashboard.php
 msgid "No exporter options have been learned yet."
-msgstr ""
+msgstr "Ingen exporteringsinställning har lärt sig ännu."
 
 #: includes/dashboard.php
 msgid "Sampling"
-msgstr ""
+msgstr "Sampling"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Not Specified"
 msgid "Not Checked"
-msgstr "Ej angivet"
+msgstr "Inte kontrollerad"
 
 #: includes/dashboard.php
 msgid "This registry has not been checked since FlowView began keeping its imports."
-msgstr ""
+msgstr "Det här registret har inte kontrollerats sedan FlowView började spara importerna."
 
 #: includes/dashboard.php
 #, php-format
 msgid "Its Serial could not be read, so its records are those of its last import: %s"
-msgstr ""
+msgstr "Serien kan inte läsas, så dess poster är dem från den senaste importen: %s"
 
 #: includes/dashboard.php
 msgid "Unreachable"
-msgstr ""
+msgstr "Oåtkomlig"
 
 #: includes/dashboard.php includes/functions.php
 msgid "Failed"
-msgstr ""
+msgstr "Misslyckades"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Its last import failed, so its records are those of the import before: %s"
-msgstr ""
+msgstr "Senaste importen misslyckades, så dess poster är dem från importen före: %s"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Country"
 msgid "Counted"
-msgstr "Land"
+msgstr "Räknat"
 
 #: includes/dashboard.php
 msgid "Its records were counted by the upgrade; its next check tells whether they are current."
-msgstr ""
+msgstr "Dess poster räknades av uppgraderingen; nästa kontroll visar om de är aktuella."
 
 #: includes/dashboard.php
 #, php-format
 msgid "It has not been confirmed current for %d days."
-msgstr ""
+msgstr "Det har inte bekräftats som aktuellt i %d dagar."
 
 #: includes/dashboard.php
 msgid "Current"
-msgstr ""
+msgstr "Aktuell"
 
 #: includes/dashboard.php
 msgid "Its Serial has not changed since its last import."
-msgstr ""
+msgstr "Sitt serien har inte ändrats sedan senaste importen."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Import"
 msgid "Imported"
-msgstr "Importera"
+msgstr "Importerad"
 
 #: includes/dashboard.php
 msgid "Its last change was imported."
-msgstr ""
+msgstr "Senaste ändringen har importeras."
 
 #: includes/dashboard.php
 #, php-format
 msgid "%s sec"
-msgstr ""
+msgstr "%s sek"
 
 #: includes/dashboard.php
 #, php-format
 msgid "%s min"
-msgstr ""
+msgstr "%s min"
 
 #: includes/dashboard.php
-#, fuzzy, php-format
-#| msgid "%d Hours"
+#, php-format
 msgid "%s hours"
-msgstr "%d timmar"
+msgstr "%s timmar"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Registry import information"
-msgstr "Mål"
+msgstr "Information om import av registreringar"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Registration Date"
 msgid "Registries"
-msgstr "Registreringsdatum"
+msgstr "Registreringar"
 
 #: includes/dashboard.php
 msgid "Failing"
-msgstr ""
+msgstr "Misslyckas"
 
 #: includes/dashboard.php
 #, php-format
 msgid "Not confirmed current for %d days or more"
-msgstr ""
+msgstr "Ingen bekräftad aktuell status i %d dagar eller mer"
 
 #: includes/dashboard.php nbar_report.php
 msgid "Records"
-msgstr ""
+msgstr "Poster"
 
 #: includes/dashboard.php
 msgid "Checked"
-msgstr ""
+msgstr "Kontrollerad"
 
 #: includes/dashboard.php
 msgid "New / Updated / Removed"
-msgstr ""
+msgstr "Ny / Uppdaterad / Ta bort"
 
 #: includes/dashboard.php
 msgid "Registry"
-msgstr ""
+msgstr "Registrering"
 
 #: includes/dashboard.php
 msgid "Serial"
-msgstr ""
+msgstr "Serienummer"
 
 #: includes/dashboard.php
 msgid "Took"
-msgstr ""
+msgstr "Tog"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "The Listener to use for the Filter."
 msgid "No registries are imported."
-msgstr "Lyssnaren som ska användas för filtret."
+msgstr "Inga registreringar importeras."
 
 #: includes/dashboard.php
 #, php-format
 msgid "%s records have no date of their last change, in their last-modified or changed attributes"
-msgstr ""
+msgstr "%s poster har inga datum på deras senaste ändring i deras senast ändrade eller ändrade attribut"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Updated Time"
 msgid "Undated"
-msgstr "Uppdateringstid"
+msgstr "Inget datum"
 
 #: includes/dashboard.php
 msgid "Values Cut Short"
-msgstr ""
+msgstr "Värden sköts kort"
 
 #: includes/dashboard.php
 msgid "Values longer than their column, which the database cut short; the Cacti log names the columns"
-msgstr ""
+msgstr "Värden längre än deras kolumn, som databasen klippt kort; Cacti kallar kolumnerna så"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Not Supported"
 msgid "Not Stored"
-msgstr "Stöds inte"
+msgstr "Inte lagrat"
 
 #: includes/dashboard.php
 msgid "Values of attributes the registry tables have no column for; the Cacti log names the attributes"
-msgstr ""
+msgstr "Värden av attribut som registret har inga kolumn för; Cacti kallar attributen så"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "unresolved"
 msgid "Not Measured"
-msgstr "olöst"
+msgstr "Inte mätta"
 
 #: includes/dashboard.php
 msgid "Registries whose records were counted by the upgrade, and are measured by their next import"
-msgstr ""
+msgstr "Registreringar vars poster räknades av uppgraderingen och mätts vid nästa import"
 
 #: includes/dashboard.php
 msgid "Cut Short"
-msgstr ""
+msgstr "Klippt kort"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Registration Date"
 msgid "Registry Tables"
-msgstr "Registreringsdatum"
+msgstr "Registreringsdata"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Report Type"
 msgid "Object Type"
-msgstr "Typ av rapport"
+msgstr "Objekttyp"
 
 #: includes/dashboard.php
 msgid "There are no registry tables yet."
-msgstr ""
+msgstr "Det finns inga registreringsförteckningar ännu."
 
 #: includes/dashboard.php
 msgid "Events"
-msgstr ""
+msgstr "Händelser"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Select a Listener"
 msgid "Collection / Listeners"
-msgstr "Välj en lyssnare"
+msgstr "Samling / Lyssnare"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Databases"
 msgid "Data Rates"
-msgstr "Databaser"
+msgstr "Datahastigheter"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Databases"
 msgid "Database Storage"
-msgstr "Databaser"
+msgstr "Databaslagring"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Table Panel"
 msgid "Table Sizes"
-msgstr "Tabell"
+msgstr "Tabellstorlekar"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Charting Options"
 msgid "Exporter Options"
-msgstr "Alternativ för diagram"
+msgstr "Exportalternativ"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Collection Method"
 msgid "IRR Collection"
-msgstr "Insamlingsmetod"
+msgstr "IRR-insamling"
 
 #: includes/dashboard.php
 msgid "IRR Data Quality"
-msgstr ""
+msgstr "IRR-datakvalitet"
 
 #: includes/dashboard.php
 msgid "IRR Size by Registry"
-msgstr ""
+msgstr "IRR-storlek enligt registrering"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Show more"
-msgstr "Visa/dölj"
+msgstr "Visa mer"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Show less"
-msgstr "Visa/dölj"
+msgstr "Visa mindre"
 
 #: includes/dashboard.php
 msgid "Open in a dialog"
-msgstr ""
+msgstr "Öppna i en dialogruta"
 
 #: includes/dashboard.php
 msgid "Refresh"
-msgstr ""
+msgstr "Uppdatera"
 
 #: includes/dashboard.php
 msgid "Remove from page"
-msgstr ""
+msgstr "Ta bort från sidan"
 
 #: includes/dashboard.php
 msgid "Drag to reorder card"
-msgstr ""
+msgstr "Dra för att ändra ordning på kortet"
 
 #: includes/dashboard.php
 msgid "Invalid request. Please try again."
-msgstr ""
+msgstr "Ogiltig begäran. Försök igen."
 
 #: includes/dashboard.php
 msgid "The layout is too large to save."
-msgstr ""
+msgstr "Layouten är för stor att spara."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "%d Minute"
 msgid "1 Minute"
-msgstr "%d minut"
+msgstr "1 minut"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "%s Seconds"
 msgid "30 Seconds"
-msgstr "%s sekunder"
+msgstr "30 sekunder"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "%d Minutes"
 msgid "5 Minutes"
-msgstr "%d minuter"
+msgstr "5 minuter"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Invalid value for Source Interface!"
 msgid "Invalid refresh interval."
-msgstr "Ogiltigt värde för källgränssnittet!"
+msgstr "Ogiltigt uppdateringsintervall."
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "Unknown (%s)"
 msgid "Unknown card."
-msgstr "Okänt (%s)"
+msgstr "Okänt kort."
 
 #: includes/dashboard.php
 msgid "Add card"
-msgstr ""
+msgstr "Lägg till kreditkort"
 
 #: includes/dashboard.php
 msgid "Add a card…"
-msgstr ""
+msgstr "Lägg till ett kort…"
 
 #: includes/dashboard.php
-#, fuzzy
-#| msgid "MNT Reference"
 msgid "No Refresh"
-msgstr "MNT-referens"
+msgstr "Ingen uppdatering"
 
 #: includes/database.php
-#, fuzzy, php-format
+#, php-format
 msgid "%s (Disabled)"
-msgstr "0 (Inaktiverad)"
+msgstr "%s (inaktiverad)"
 
 #: includes/database_details.php includes/functions.php
 msgid "General"
 msgstr "Allmänt"
 
 #: includes/database_details.php
-#, fuzzy, php-format
-#| msgid "Maintained By"
+#, php-format
 msgid "Maintainer %s"
-msgstr "Underhålls av"
+msgstr "Underhålls av %s"
 
 #: includes/functions-pre13.php
 #, php-format
@@ -3269,28 +3034,20 @@ msgid "These changes affect the cached results of this Filter.  Saving it starts
 msgstr "De här ändringarna påverkar filtrets cachade resultat. När du sparar startas en materialisering i bakgrunden som bygger om dem. Klicka på ”Fortsätt” för att spara filtret eller på ”Avbryt” för att fortsätta redigera det."
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgid "The changes to this Filter affect its cached results.  The materialization of it that was running is being stopped, and it is queued again to run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
+msgstr "Ändringarna i filtret påverkar de cachade resultaten. Den pågående materialiseringen stoppas och filtret köas på nytt med de nya inställningarna. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgid "The changes to this Filter affect its cached results.  It is already queued for materialization, and will run under the new settings.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
+msgstr "Ändringarna i filtret påverkar de cachade resultaten. Filtret är redan köat för materialisering och körs med de nya inställningarna. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "The changes to this Filter affect its cached results, so a materialization of it has been started in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
 msgid "The changes to this Filter affect its cached results, so it has been queued for materialization in the background.  Its progress is shown on the Filters page and its results are reported in the Cacti log."
-msgstr "Ändringarna i det här filtret påverkar dess cachade resultat, därför har en materialisering startats i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
+msgstr "Ändringarna i filtret påverkar de cachade resultaten, så filtret har köats för materialisering i bakgrunden. Förloppet visas på sidan Filter och resultaten rapporteras i Cacti-loggen."
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Unable to Delete Flow Filter '%s' as its in use in a Scheduled Report."
 msgid "Unable to Delete the Flow Filter, as a Scheduled Report sends it."
-msgstr "Det går inte att ta bort flödesfiltret \"%s\" eftersom det används i en schemalagd rapport."
+msgstr "Det går inte att ta bort flödesfiltret eftersom det används i en schemalagd rapport."
 
 #: includes/functions.php
 msgid "Undefined Filter [ Select Filter to get Details ]"
@@ -3547,16 +3304,12 @@ msgid " <new>"
 msgstr " <ny>"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
 msgid "Filter Settings Saved.  The materialization of this Filter that was running is being stopped, and it is queued again under the new settings."
-msgstr "Filterinställningarna har sparats. En materialisering av det här filtret har startats i bakgrunden."
+msgstr "Filterinställningarna har sparats. Den pågående materialiseringen stoppas och filtret köas på nytt med de nya inställningarna."
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Filter Settings Saved.  A materialization of this Filter has been started in the background."
 msgid "Filter Settings Saved.  This Filter has been queued for materialization in the background."
-msgstr "Filterinställningarna har sparats. En materialisering av det här filtret har startats i bakgrunden."
+msgstr "Filterinställningarna har sparats. En materialisering av det här filtret är nu körd i bakgrunden."
 
 #: includes/functions.php
 msgid "Filter Settings Saved"
@@ -3578,66 +3331,56 @@ msgstr "Okänt (%s)"
 
 #: includes/functions.php
 msgid "Its Filter no longer exists, so it is not sent.  Choose another Filter for it."
-msgstr ""
+msgstr "Detta filter finns inte längre, så det skickas inte. Välj ett annat filter för det."
 
 #: includes/functions.php
 msgid "This Schedule is not sent until it is enabled."
-msgstr ""
+msgstr "Detta schema skickas inte förrän det är aktiverat."
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "The Filter has been Deleted"
 msgid "Filter Disabled"
-msgstr "Filtret har raderats"
+msgstr "Filtret är inaktiverat, så det skickas inte förrän det aktiveras."
 
 #: includes/functions.php
 msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
-msgstr ""
+msgstr "Filtret är inaktiverat, så det skickas inte förrän filtret aktiveras."
 
 #: includes/functions.php
 #, php-format
 msgid "It was due at %s but was not sent.  Check that the Cacti poller is running FlowView."
-msgstr ""
+msgstr "Det var förväntat vid %s men skickades inte. Kontrollera att Cacti-datainsamlaren körs med FlowView."
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Start Date"
+#, php-format
 msgid "Next sent at %s."
-msgstr "Startdatum"
+msgstr "Skickas nästa vid %s."
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Every Day"
+#, php-format
 msgid "Every %d Days"
-msgstr "Varje dag"
+msgstr "Med %d dagars mellanrum"
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "%d Minutes"
+#, php-format
 msgid "Every %d Minutes"
-msgstr "%d minuter"
+msgstr "Med %d minuters mellanrum"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Every Month"
 msgid "Every Minute"
-msgstr "Varje månad"
+msgstr "Varje minut"
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "%s Seconds"
+#, php-format
 msgid "Every %s Seconds"
-msgstr "%s sekunder"
+msgstr "Varje %s sekund"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Every Month"
 msgid "Every Second"
-msgstr "Varje månad"
+msgstr "Varje sekund"
 
 #: includes/functions.php
 msgid "Filter Missing - Choose a Filter"
-msgstr ""
+msgstr "Filter saknas - Välj ett filter"
 
 #: includes/functions.php
 #, php-format
@@ -3645,20 +3388,15 @@ msgid "Netflow - %s"
 msgstr "Netflow - %s"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Post-NAT Source IP"
 msgid "Post NAT Source IP"
 msgstr "Käll-IP efter NAT"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Post-NAT Dest IP"
 msgid "Post NAT Destination IP"
 msgstr "Mål-IP efter NAT"
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Subnet Filter: %s is not a value CIDR format"
+#, php-format
 msgid "Subnet Filter: %s is not a valid CIDR format"
 msgstr "Undernätsfilter: %s är inte i ett giltigt CIDR-format"
 
@@ -3736,10 +3474,9 @@ msgid "Bytes/Packet"
 msgstr "Byte/paket"
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "%d Days"
+#, php-format
 msgid "%s Days"
-msgstr "%d dagar"
+msgstr "%s dagar"
 
 #: includes/functions.php setup.php
 #, php-format
@@ -3747,10 +3484,8 @@ msgid "%d Hours"
 msgstr "%d timmar"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "%d Hours"
 msgid "1 Hour"
-msgstr "%d timmar"
+msgstr "1 timme"
 
 #: includes/functions.php
 #, php-format
@@ -3760,17 +3495,16 @@ msgstr "Ännu inte materialiserade, med NAT: %s, utan NAT: %s."
 #: includes/functions.php
 #, php-format
 msgid "Queued at %s."
-msgstr ""
+msgstr "Placeras i kö vid %s."
 
 #: includes/functions.php
-#, fuzzy, php-format
-#| msgid "Start Date"
+#, php-format
 msgid "Started at %s."
-msgstr "Startdatum"
+msgstr "Startades vid %s."
 
 #: includes/functions.php
 msgid "The Filter changed, so the run is being stopped and will start again under the new settings."
-msgstr ""
+msgstr "Filter har ändrats, därför avbryts körningen och startas igen med de nya inställningarna."
 
 #: includes/functions.php
 msgid "Up to date"
@@ -3778,18 +3512,15 @@ msgstr "Aktuell"
 
 #: includes/functions.php
 msgid "Queued"
-msgstr ""
+msgstr "I kö"
 
 #: includes/functions.php
-#, fuzzy
 msgid "Restarting"
-msgstr "Nesting"
+msgstr "Återstartar"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Cancel"
 msgid "Cancelling"
-msgstr "Avbryt"
+msgstr "Avbryter"
 
 #: includes/functions.php
 msgid "Required"
@@ -3957,10 +3688,8 @@ msgid "Supported (NAT)"
 msgstr "Stöds (NAT)"
 
 #: includes/functions.php
-#, fuzzy
-#| msgid "Supported (NAT)"
 msgid "Supported (Application)"
-msgstr "Stöds (NAT)"
+msgstr "Stöds (applikation)"
 
 #: includes/functions.php setup.php
 msgid "MyISAM (Fast, Non-Crash Safe)"
@@ -3981,622 +3710,569 @@ msgstr "FlowView"
 #: includes/interfaces.php
 #, php-format
 msgid "ifIndex %s"
-msgstr ""
+msgstr "ifIndex %s"
 
 #: includes/interfaces.php
 msgid "The share of the interface speed the bytes used over the timespan of the report."
-msgstr ""
+msgstr "Andel av gränssnittets hastighet som används av byte under tidsperioden i rapporten."
 
 #: includes/interfaces.php
-#, fuzzy
-#| msgid "Materialization"
 msgid "Utilisation"
-msgstr "Materialisering"
+msgstr "Användning"
 
 #: includes/interfaces.php
 msgid "Known interfaces of the Stream are suggested as you type."
-msgstr ""
+msgstr "Kända gränssnitt för strömmen föreslås när du skriver."
 
 #: includes/interfaces.php
 msgid "Automatic"
-msgstr ""
+msgstr "Automatiskt"
 
 #: includes/interfaces.php
 #, php-format
 msgid "Automatic (%s)"
-msgstr ""
+msgstr "Automatisk (%s)"
 
 #: includes/intropage.php
 msgid "Gaps in the stored flows of the last day, newest first."
-msgstr ""
+msgstr "Gap i de lagrade flödena från gården, nyaste först."
 
 #: includes/intropage.php
 msgid "Each FlowView Listener with its collector, exporters and counters."
-msgstr ""
+msgstr "Varje FlowView-listänare med dess sammanfattare, exportörer och räknare."
 
 #: includes/intropage.php
 msgid "The exporters sending flows, their rates and whether they are stale."
-msgstr ""
+msgstr "Exportörerna som skickar flöden, deras hastigheter och om de är föråldrade."
 
 #: includes/intropage.php
 msgid "The rates FlowView receives and stores flows at."
-msgstr ""
+msgstr "Hastigheter som FlowView får och lagrar flöden på."
 
 #: includes/intropage.php
 msgid "The size of the FlowView database and the disk it is on."
-msgstr ""
+msgstr "Storleken på FlowView-databasen och disken den finns på."
 
 #: includes/intropage.php
 msgid "The raw flow partitions, the largest of them and any gaps in the flows."
-msgstr ""
+msgstr "Rå flödespartitioner, de största av dem och eventuella gap i flödena."
 
 #: includes/intropage.php
 msgid "The size of the FlowView tables by group, and the largest of them."
-msgstr ""
+msgstr "Storleken på FlowView-tabeller per grupp och de största av dem."
 
 #: includes/intropage.php
 msgid "The FlowView Filters and how far they are materialized."
-msgstr ""
+msgstr "FlowView-filter och hur långt de är materialiserade."
 
 #: includes/intropage.php
 msgid "The sampling and interface names each exporter has sent."
-msgstr ""
+msgstr "Samplingsinställningar och gränssnittsnamn som varje exportör har skickat."
 
 #: includes/intropage.php
 msgid "The flow templates the exporters have sent, and whether they are supported."
-msgstr ""
+msgstr "Flödesmallar som exportörerna har skickat, och om de stöds."
 
 #: includes/intropage.php
 msgid "The last check and import of each Internet Routing Registry, and whether its records are current."
-msgstr ""
+msgstr "Senaste kontroll och import av varje Internet Routing Registry, och om dess poster är aktuella."
 
 #: includes/intropage.php
 msgid "The registry records without a date, and the values cut short or not stored, by registry."
-msgstr ""
+msgstr "Registreringsposter utan datum och värden som är skjutna eller inte sparade, per registrering."
 
 #: includes/intropage.php
 msgid "The records and space of each Internet Routing Registry, and of each kind of object."
-msgstr ""
+msgstr "Registreringar och utrymme för varje Internet Routing Registry samt för varje typ av objekt."
 
 #: includes/intropage.php
 msgid "This card has too much to show here."
-msgstr ""
+msgstr "Detta kort innehåller för mycket att visa här."
 
 #: includes/intropage.php
 msgid "Open the FlowView Dashboard"
-msgstr ""
+msgstr "Öppna FlowView-dashboardet"
 
 #: includes/intropage.php
 msgid "This panel is no longer part of FlowView."
-msgstr ""
+msgstr "Den här panelen är längre inte del av FlowView."
 
 #: includes/intropage.php
 msgid "The FlowView information could not be read."
-msgstr ""
+msgstr "FlowView-informationen kunde inte läsas."
 
 #: includes/intropage.php
 msgid "You do not have permission to view FlowView."
-msgstr ""
+msgstr "Du har inte behörighet att se FlowView."
 
 #: includes/intropage.php
 msgid "The FlowView database can not be reached."
-msgstr ""
+msgstr "FlowView-databasen kan inte nås."
 
 #: includes/materialize_queue.php
 msgid "The materialization stopped without finishing."
-msgstr ""
+msgstr "Materialiseringen avbröts utan att slutföras."
 
 #: includes/nbar_chart.php
 msgid "Unable to load application chart. Please try again."
-msgstr ""
+msgstr "Kan inte ladda applikationsgrafen. Försök igen."
 
 #: includes/nbar_chart.php nbar_report.php
 #, php-format
 msgid "Application %s"
-msgstr ""
+msgstr "Applikation %s"
 
 #: includes/nbar_chart.php
-#, fuzzy
-#| msgid "Top 5 Samples"
 msgid "Top 5 applications"
-msgstr "Topp 5 prov"
+msgstr "Topp 5 applikationer"
 
 #: includes/nbar_chart.php
 msgid "Top 5 applications by data"
-msgstr ""
+msgstr "Topp 5 applikationer efter data"
 
 #: includes/nbar_chart.php
-#, fuzzy
-#| msgid "No Connections"
 msgid "All matching conversations"
-msgstr "Inga anslutningar"
+msgstr "Alla matchande konversationer"
 
 #: includes/nbar_chart.php
 msgid "Application data share for the selected period"
-msgstr ""
+msgstr "Data för applikationen för vald period"
 
 #: includes/nbar_chart.php
 msgid "No application data in this period"
-msgstr ""
+msgstr "Inga programdata i denna period"
 
 #: includes/nbar_dns.php
 msgid "No reverse DNS"
-msgstr ""
+msgstr "Ingen reverse DNS"
 
 #: includes/nbar_dns.php
-#, fuzzy
-#| msgid "unresolved"
 msgid "Not resolved"
-msgstr "olöst"
+msgstr "Olöst"
 
 #: includes/nbar_feed_status.php
 msgid "STATUS:"
-msgstr ""
+msgstr "STATUS:"
 
 #: includes/nbar_feed_status.php
 msgid "Unable to load NBAR status. Please try again."
-msgstr ""
+msgstr "Kan inte ladda NBAR-status. Försök igen."
 
 #: includes/nbar_feed_status.php
 msgid "No recent NBAR"
-msgstr ""
+msgstr "Ingen ny NBAR"
 
 #: includes/nbar_feed_status.php
 #, php-format
 msgid "Last NBAR record: %s"
-msgstr ""
+msgstr "Senaste NBAR-post: %s"
 
 #: includes/nbar_feed_status.php
 msgid "No retained NBAR records"
-msgstr ""
+msgstr "Inga bevarade NBAR-poster"
 
 #: includes/nbar_feed_status.php
 msgid "No captures selected"
-msgstr ""
+msgstr "Inga insamlingar valda"
 
 #: includes/nbar_preferences.php
 msgid "Settings were not saved. Enter valid IPv4/IPv6 networks, or leave the list blank."
-msgstr ""
+msgstr "Inställningarna sparas inte. Ange giltiga IPv4/IPv6-nätverk eller lämna listan tom."
 
 #: includes/nbar_preferences.php
 msgid "Settings were not saved. Choose two or three captures to combine, or clear all selections to save Internal Networks only."
-msgstr ""
+msgstr "Inställningarna sparades inte. Välj två eller tre registreringar att kombinera, eller radera alla val för att spara endast interna nätverk."
 
 #: includes/nbar_preferences.php
 msgid "Bandwidth units"
-msgstr ""
+msgstr "Bandbreddenheter"
 
 #: includes/nbar_preferences.php
-#, fuzzy
-#| msgid "DNS Hostname"
 msgid "DNS names"
-msgstr "DNS-värdnamn"
+msgstr "DNS-namn"
 
 #: includes/nbar_preferences.php
 msgid "Data units"
-msgstr ""
+msgstr "Dataenheter"
 
 #: includes/nbar_preferences.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Hide"
-msgstr "Visa/dölj"
+msgstr "Dölj"
 
 #: includes/nbar_preferences.php nbar_report.php
-#, fuzzy
-#| msgid "Show/Hide"
 msgid "Show"
-msgstr "Visa/dölj"
+msgstr "Visa"
 
 #: includes/nbar_preferences.php
 msgid "Auto"
-msgstr ""
+msgstr "Automatiskt"
 
 #: includes/nbar_preferences.php
-#, fuzzy
-#| msgid "Charting Options"
 msgid "Combine Options"
-msgstr "Alternativ för diagram"
+msgstr "Kombineringsoptioner"
 
 #: includes/nbar_preferences.php
 msgid "Choose two or three captures to combine, normally one LAN capture per router. Leave all captures unticked to save Internal Networks only. Overlapping LAN and WAN captures are added together and can count traffic twice."
-msgstr ""
+msgstr "Välj två eller tre registreringar att kombinera, vanligtvis en LAN-registrering per router. Lämna alla registreringar utan markering för att spara endast interna nätverk. Overlappande LAN- och WAN-registreringar kombineras och kan räkna trafik två gånger."
 
 #: includes/nbar_preferences.php
-#, fuzzy
-#| msgid "Internet Routers"
 msgid "Internal Networks"
-msgstr "Internetroutrar"
+msgstr "Intern nätverk"
 
 #: includes/nbar_preferences.php
 msgid "One internal IPv4 or IPv6 network per line. Used to identify internal hosts and upload/download direction in Conversations. Update delegated IPv6 prefixes when they change, and keep old prefixes for retained history. Exported flows do not automatically identify your site networks."
-msgstr ""
+msgstr "Ett intern nätverk per rad (IPv4 eller IPv6). Används för att identifiera interna enheter och upp- eller nerladdning i konversationer. Uppdatera delegerade IPv6-prefix när de ändras och behåll gamla prefix för historik. Exporterade flöden identifierar inte automatiskt dina nätverk."
 
 #: includes/nbar_preferences.php
 msgid " — combining off"
-msgstr ""
+msgstr " — kombinering inaktiverad"
 
 #: includes/nbar_preferences.php
 msgid " — select another capture or untick all to save"
-msgstr ""
+msgstr " — välj en annan registrering eller avmarkera alla för att spara"
 
 #: includes/nbar_preferences.php
 msgid "Average rate across the selected timespan."
-msgstr ""
+msgstr "Genomsnittlig hastighet över den valda tidsperioden"
 
 #: includes/nbar_preferences.php
 msgid "Decimal units: 1 GB = 1,000 MB."
-msgstr ""
+msgstr "Decimalenheter: 1 GB = 1 000 MB"
 
 #: includes/nbar_preferences.php
 msgid "{bytes} bytes"
-msgstr ""
+msgstr "{bytes} byte"
 
 #: includes/nbar_preferences.php
 msgid "{count} of 3 selected"
-msgstr ""
+msgstr "{count} av 3 valda"
 
 #: includes/nbar_seen.php
 msgid "Unavailable"
-msgstr ""
+msgstr "Inte tillgänglig"
 
 #: includes/nbar_seen.php
 #, php-format
 msgid "FlowView observation within the selected period; minute precision. Time zone: %s"
-msgstr ""
+msgstr "Observation i FlowView under vald period; minutnära precision. Tidszon: %s"
 
 #: includes/nbar_timespan.php
-#, fuzzy, php-format
-#| msgid "%d Days"
+#, php-format
 msgid "Last %s Days"
-msgstr "%d dagar"
+msgstr "Senaste %s dagarna"
 
 #: includes/nbar_timespan.php
-#, fuzzy
-#| msgid "Last Updated"
 msgid "Last Day"
-msgstr "Senast uppdaterad"
+msgstr "Senaste dygnet"
 
 #: nbar_conversations.php
 msgid "Configure your site networks in Application settings to label internal and external devices. Top applications and Connections work directly with exported IPv4 and IPv6 addresses."
-msgstr ""
+msgstr "Konfigurera dina nätverk i applikationsinställningarna för att etikettera interna och externa enheter. Top applications och Connectioner arbetar direkt med exporterade IPv4- och IPv6-adresser."
 
 #: nbar_conversations.php
 msgid "Unable to load conversations. Please try again."
-msgstr ""
+msgstr "Kan inte ladda konversationer. Försök igen."
 
 #: nbar_conversations.php nbar_report.php
 msgid "← Back to top applications"
-msgstr ""
+msgstr "← Tillbaka till toppapplikationer"
 
 #: nbar_conversations.php
 msgid "Top 100 conversations by total data. The chart includes all matching conversations."
-msgstr ""
+msgstr "De 100 konversationerna med mest överförda data. Diagrammet omfattar alla matchande konversationer."
 
 #: nbar_conversations.php
 msgid "Internal Host ↔ External Host. Click a device to see its individual connections. Bandwidth is averaged over the selected timespan."
-msgstr ""
+msgstr "Intern värd ↔ Externa värd. Klicka på en enhet för att se dess individuella kopplingar. Bandbredd är genomsnittlig över vald tidsperiod."
 
 #: nbar_conversations.php
 msgid "Download (Avg Mbps)"
-msgstr ""
+msgstr "Hämta (medel Mbps)"
 
 #: nbar_conversations.php
-#, fuzzy
-#| msgid "Download Data"
 msgid "Download (GB)"
-msgstr "Hämta data"
+msgstr "Hämta (GB)"
 
 #: nbar_conversations.php
 msgid "External Host"
-msgstr ""
+msgstr "Externa värd"
 
 #: nbar_conversations.php nbar_report.php
 msgid "First seen"
-msgstr ""
+msgstr "Första synlig"
 
 #: nbar_conversations.php
-#, fuzzy
-#| msgid "Interval"
 msgid "Internal Host"
-msgstr "Intervall"
+msgstr "Intern värd"
 
 #: nbar_conversations.php nbar_report.php
-#, fuzzy
-#| msgid "Last Sent"
 msgid "Last seen"
-msgstr "Senast skickat"
+msgstr "Senast synlig"
 
 #: nbar_conversations.php
 msgid "Upload (Avg Mbps)"
-msgstr ""
+msgstr "Upphov (medel Mbps)"
 
 #: nbar_conversations.php
 msgid "Upload (GB)"
-msgstr ""
+msgstr "Upphov (GB)"
 
 #: nbar_conversations.php nbar_report.php
 #, php-format
 msgid "Awaiting name (%s)"
-msgstr ""
+msgstr "Väntar på namn (%s)"
 
 #: nbar_conversations.php
 msgid "No conversations for this period. Allow 1–2 minutes for exports, or choose a longer timespan."
-msgstr ""
+msgstr "Inga konversationer för denna period. Vänta 1–2 minuter på exporteringar eller välj en längre tidsperiod."
 
 #: nbar_conversations.php nbar_report.php
 msgid "First seen and Last seen show the earliest and latest FlowView observations within the selected period, at minute precision. They do not identify continuous activity or exact flow start/end times. Unavailable means the retained summary has no complete observation dates."
-msgstr ""
+msgstr "Första och senaste synlig visar den tidigaste och senaste observationen inom vald period, med minutnivå. De identifierar inte kontinuerlig aktivitet eller exakta start-/sluttidpunkter för flöden. Otillgängligt betyder att sammanfattningen saknar fullständiga observationstider."
 
 #: nbar_conversations.php nbar_report.php
-#, fuzzy
-#| msgid "Destination"
 msgid "Report information"
-msgstr "Mål"
+msgstr "Rapportinformation"
 
 #: nbar_conversations.php
 #, php-format
 msgid "Top 100 conversations by combined data volume. Each row groups an Internal Host, External Host and application across both directions. Uses only the selected LAN captures to avoid counting WAN copies. Local and multicast traffic is excluded. DNS names identify servers, not the exact website requested. History retention: %d days."
-msgstr ""
+msgstr "Top 100 konversationer baserat på kombinerad datavolym. Varje rad grupperar en intern värd, extern värd och program över båda riktningar. Använder endast valda LAN-kapta för att undvika att räkna WAN-kopior. Lokal och multicast-trafik är utesluten. DNS-namn identifierar server, inte exakt webbplats. Historikbevarande: %d dagar."
 
 #: nbar_conversations.php nbar_report.php
 msgid "Drag to resize column"
-msgstr ""
+msgstr "Draga för att justera kolumnstorlek"
 
 #: nbar_report.php
 msgid "NBAR history is being upgraded. Refresh this report shortly."
-msgstr ""
+msgstr "NBAR-historiken uppdateras. Uppdatera rapporten snart."
 
 #: nbar_report.php
 #, php-format
 msgid "That period is outside the %s-day NBAR retention setting. Showing the last half hour."
-msgstr ""
+msgstr "Den här perioden ligger utanför %s-dagars NBAR-hållning. Visar sista halvtime."
 
 #: nbar_report.php
 #, php-format
 msgid "Dates adjusted to the %s-day NBAR retention window."
-msgstr ""
+msgstr "Datum justerade till %s-dagars NBAR-hållningsintervall."
 
 #: nbar_report.php
 msgid "Application Report: Cisco Apps Recognition (NBAR)"
-msgstr ""
+msgstr "Apprapport: Cisco-apps-identifiering (NBAR)"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Router Set"
 msgid "Router / capture"
-msgstr "Routeruppsättning"
+msgstr "Router / insamling"
 
 #: nbar_report.php
 msgid "Combined routers"
-msgstr ""
+msgstr "Kombinerade routerer"
 
 #: nbar_report.php
 msgid "Setup guide"
-msgstr ""
+msgstr "Inställningsguide"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "IP Version"
 msgid "IP version"
 msgstr "IP-version"
 
 #: nbar_report.php
 msgid "IPv4 and IPv6"
-msgstr ""
+msgstr "IPv4 och IPv6"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "No Connections"
 msgid "Connections"
-msgstr "Inga anslutningar"
+msgstr "Anslutningar"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "No Connections"
 msgid "Conversations"
-msgstr "Inga anslutningar"
+msgstr "Konversationer"
 
 #: nbar_report.php
 msgid "Top applications"
-msgstr ""
+msgstr "Toppläggande appar"
 
 #: nbar_report.php
 msgid "Any IPv4 or IPv6 address"
-msgstr ""
+msgstr "Eventuellt IPv4- eller IPv6-adress"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Filter"
 msgid "Filter by IP"
-msgstr "Filtrera"
+msgstr "Filtrera efter IP"
 
 #: nbar_report.php
 msgid "Show traffic where this IP is the source or destination. Leave blank to show all."
-msgstr ""
+msgstr "Visa trafik där denna IP-adress är källa eller mottagare. Lämna tom för att visa allt."
 
 #: nbar_report.php
 msgid "Unable to read the NBAR records. Please try again."
-msgstr ""
+msgstr "Kan inte läsa NBAR-posterna. Försök igen."
 
 #: nbar_report.php
 msgid "← Back to conversations"
-msgstr ""
+msgstr "← Tillbaka till konversationer"
 
 #: nbar_report.php
 msgid "Unable to load applications. Please try again."
-msgstr ""
+msgstr "Kan inte ladda program. Försök igen."
 
 #: nbar_report.php
 msgid "Unable to load connections. Try a shorter timespan or filter by IP."
-msgstr ""
+msgstr "Kan inte ladda anslutningar. Försök med en kortare tidsperiod eller filtrera efter IP."
 
 #: nbar_report.php
 msgid "Counting total pages…"
-msgstr ""
+msgstr "Räknar totala sidor…"
 
 #: nbar_report.php
 msgid "Page"
-msgstr ""
+msgstr "Sida"
 
 #: nbar_report.php
 msgid "Up to 100 connections per page, ordered by data volume."
-msgstr ""
+msgstr "Max 100 anslutningar per sida, sorterade efter datavolym."
 
 #: nbar_report.php
 msgid "Previous"
-msgstr ""
+msgstr "Föregående"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Next Send"
 msgid "Next"
-msgstr "Nästa utskick"
+msgstr "Nästa"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Destination AS"
 msgid "Destination DNS"
-msgstr "Mål-AS"
+msgstr "Mål-DNS"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Destination Port"
 msgid "Destination port"
 msgstr "Målport"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "DNS Hostname"
 msgid "Reverse DNS hostname"
-msgstr "DNS-värdnamn"
+msgstr "Inverterat DNS-värdnamn"
 
 #: nbar_report.php
-#, fuzzy
-#| msgid "Source Port"
 msgid "Source port"
 msgstr "Källport"
 
 #: nbar_report.php
 msgid "Bandwidth (Avg Mbps)"
-msgstr ""
+msgstr "Bandbredd (medel Mbps)"
 
 #: nbar_report.php
 msgid "Data (GB)"
-msgstr ""
+msgstr "Data (GB)"
 
 #: nbar_report.php
 msgid "First FlowView observation in the selected period"
-msgstr ""
+msgstr "Första FlowView-observationen under vald period"
 
 #: nbar_report.php
 msgid "Last FlowView observation in the selected period"
-msgstr ""
+msgstr "Sista FlowView-observationen under vald period"
 
 #: nbar_report.php
 msgid "No application records in this view yet. Try a longer period or another traffic view."
-msgstr ""
+msgstr "Inga applikationsposter i detta visning ännu. Prova en längre period eller en annan trafikvisning."
 
 #: nbar_report.php
 msgid "Total pages unavailable"
-msgstr ""
+msgstr "Totalt antal osynliga sidor"
 
 #: nbar_report.php
 msgid "of {pages} pages ({connections} connections)"
-msgstr ""
+msgstr "av {pages} sidor ({connections} kopplingar)"
 
 #: nbar_report.php
 msgid "Results are ordered by data volume; Connections shows up to 100 per page. Column sorting applies to the displayed page. NBAR history uses the configured retention setting. Daily summaries are reused across report selections; partial days use hourly summaries, and partial or changed hours use raw records. Connections pages are read from shared daily history, with nearby pages briefly cached for navigation. Average Mbps covers the selected period; allow 1–2 minutes for exports. Capture visibility depends on the device exporter and observation point. NAT can hide internal IPv4 addresses on a WAN capture. Select one observation point per traffic path to avoid duplicate totals. Cisco NBAR may classify encrypted traffic as SSL, QUIC or Unknown. History starts when export is enabled."
-msgstr ""
+msgstr "Resultat är sorterade efter datavolym; Kopplingar visas upp till 100 per sida. Kolumnsortering gäller den visade sidan. NBAR-historik används konfigurerad behållning. Dagliga sammanfattningar används över flera rapportval; delade dagar använder timmässiga sammanfattningar, och delade eller ändrade timmar använder rådata. Kopplingssidor läses från delade dagliga historik, med närliggande sidor kortvarigt kvarhållna för navigering. Genomsnittlig Mbps täcker vald period; tillåt 1–2 minuter för export. Sådan synbarhet beror på enhetsexport och observationspunkt. NAT kan dölja interna IPv4-adresser på en WAN-kapacitet. Välj en observationspunkt per trafikväg för att undvika dubbla totaler. Cisco NBAR kan klassificera krypterad trafik som SSL, QUIC eller Okänt. Historik börjar när export är aktiverad."
 
 #: nbar_setup_guide.php
-#, fuzzy
-#| msgid "FlowView Listeners"
 msgid "1. FlowView listener"
-msgstr "FlowView-lyssnare"
+msgstr "1. FlowView-lyssnare"
 
 #: nbar_setup_guide.php
 msgid "2. Router configuration example"
-msgstr ""
+msgstr "2. Exempel på routerkonfiguration"
 
 #: nbar_setup_guide.php
 msgid "Create and enable a listener with the correct UDP port and allowed router export-source address. Start or restart the capture service after adding a listener. Allow the UDP port through the collector firewall. The export source must reach the collector. An IPv4 exporter can carry both IPv4 and IPv6 records."
-msgstr ""
+msgstr "Skapa och aktivera en lyssnare med rätt UDP-port och tillåten routerexportkälladress. Starta eller återstarta insamlingstjänsten efter att du lagt till en lyssnare. Tillåt UDP-porten genom kollektorns brandvägg. Exportkällan måste nå kollektorn. En IPv4-exportör kan bära både IPv4- och IPv6-poster."
 
 #: nbar_setup_guide.php
 msgid "Replace the red placeholders with your own values:"
-msgstr ""
+msgstr "Ersätt de röda platsförändringarna med dina egna värden"
 
 #: nbar_setup_guide.php
-#, fuzzy
-#| msgid "Required"
 msgid "Requirements"
 msgstr "Krävs"
 
 #: nbar_setup_guide.php
 msgid "Setup guide — Cisco Apps (NBAR)"
-msgstr ""
+msgstr "Inställningsguide — Cisco-appar (NBAR)"
 
 #: nbar_setup_guide.php
 msgid "This configuration example is based on a Cisco 1100 Series ISR installation using NBAR2, Flexible NetFlow and application export. For other router types, refer to Cisco documentation for your exact router model and IOS XE release for supported commands, features and configuration requirements. Input/output monitoring and licence requirements vary by platform. Protocol packs must match their supported IOS XE release and NBAR engine. This guide does not apply router changes."
-msgstr ""
+msgstr "Den här konfigurationsexempel baseras på en installation av en Cisco 1100-serien ISR med NBAR2, Flexible NetFlow och applikationsexport. För andra routermodeller, se Cisco-dokumentationen för din exakta routermodell och IOS XE-version för stödda kommandon, funktioner och konfigurationskrav. Inmatning/utmatning och licenskrav varierar beroende på plattform. Protokollpaket måste matcha deras stödda IOS XE-version och NBAR-engine. Denna guide gäller inte för ändringar av router."
 
 #: nbar_setup_guide.php
 msgid "is a router interface whose address can reach the collector;"
-msgstr ""
+msgstr "är en routergränssnittsadress som kan nå samlingssystemet"
 
 #: nbar_setup_guide.php
 msgid "is the Cacti collector address;"
-msgstr ""
+msgstr "är Cacti-samlingssystemets adress"
 
 #: nbar_setup_guide.php
 msgid "is the listener UDP port;"
-msgstr ""
+msgstr "är lyssnare-UDP-porten"
 
 #: nbar_setup_guide.php
 msgid "is the routed LAN interface to monitor. The export source identifies the router sending flow records; it does not choose which traffic is captured. It may differ from the monitored LAN VLAN. Set the FlowView listener to allow the chosen export-source IP. This example uses NetFlow v9 application records from a Cisco 1100 Series ISR. It omits optional routing metadata. Check Cisco documentation for defaults and supported record fields on your platform. Application records are decoded from NetFlow v9 and IPFIX alike. Other vendors that classify applications are covered in the Application Visibility section of the README."
-msgstr ""
+msgstr "är den routade LAN-gränssnitt som ska övervakas. Exportkällan identifierar router som skickar flödesposter; den väljer inte vilken trafik som ska registreras. Den kan skilja sig från den övervakade LAN-VLAN. Ställ in FlowView-lyssnaren så att den tillåter den valda exportkällans IP-adress. Detta exempel använder NetFlow v9-applikationsposter från en Cisco 1100-serie ISR. Det omfattar inte valfria routningsmetadata. Kontrollera Cisco-dokumentationen för standardvärden och stödda poster på din plattform. Applikationsposter dekodas från NetFlow v9 och IPFIX. Andra leverantörer som klassificerar applikationer är behandlade i avsnittet \"Application Visibility\" i README."
 
 #: nbar_setup_guide.php
 msgid "3. Capture and report settings"
-msgstr ""
+msgstr "3. Samlning och rapportering"
 
 #: nbar_setup_guide.php
 msgid "4. Verify collection"
-msgstr ""
+msgstr "4. Verifiera samling"
 
 #: nbar_setup_guide.php
 msgid "For example, replace"
-msgstr ""
+msgstr "Till exempel ersätt"
 
 #: nbar_setup_guide.php
 msgid "Top applications and Connections use exported addresses directly. Conversations needs internal IPv4 and IPv6 networks in Options to distinguish Internal Hosts from External Hosts. Update delegated IPv6 prefixes when they change; retain old prefixes while viewing their history."
-msgstr ""
+msgstr "Topplägen och anslutningar använder exportade adresser direkt. Konversationer kräver inre IPv4- och IPv6-nätverk i inställningar för att skilja mellan inre och yttre enheter. Uppdatera delegerade IPv6-prefix när de ändras; behåll gamla prefix när du ser deras historia."
 
 #: nbar_setup_guide.php
 msgid "Use your monitor and exporter names. Generate traffic and check both caches and export counters. Allow 1-2 minutes for exports to appear. Check QFP load during a speed test; overhead depends on platform, traffic and capture count."
-msgstr ""
+msgstr "Använd dina monitornamn och exportornamn. Generera trafik och kontrollera båda cache och exporträkningar. Tillåt 1–2 minuter för att exporterna ska visas. Kontrollera QFP-belastningen under en hastighetsprovning; överkopplingen beror på plattform, trafik och antal samlingar."
 
 #: nbar_setup_guide.php
 msgid "if that is the routed gateway interface for your LAN. Apply both the IPv4 and IPv6 monitors in input and output directions on that interface, as shown above. Input captures traffic arriving from that LAN towards the WAN; output captures traffic returning from the WAN to that LAN. This covers LAN-to-WAN traffic routed through that interface without also attaching the same monitors to the WAN. Use your actual routed LAN interface or VLAN interface; Vlan1 is an example, not a requirement. Traffic routed between VLANs can also cross this interface, so the capture is not limited to Internet traffic. Locally switched traffic that does not cross the router is outside this capture. Avoid combining LAN and WAN copies of the same traffic. For combined routers, select up to three captures, normally one LAN capture per router."
-msgstr ""
+msgstr "Om det är den routade gatewaygränssnittet för din LAN. Applikera båda IPv4- och IPv6-monitorn i in- och utgångsriktning på det gränssnittet, som visas ovan. Inmatning registrerar trafik som kommer från LAN till WAN; utgång registrerar trafik som går från WAN till LAN. Det täcker LAN-till-WAN-trafik som routeras genom det gränssnittet utan att också koppla samma monitorer till WAN. Använd din faktiska routade LAN-gränssnitt eller VLAN-gränssnitt; Vlan1 är ett exempel, inte ett krav. Trafik som routeras mellan VLAN kan också gå genom detta gränssnitt, så samlingen är inte begränsad till internettrafik. Lokalt switchad trafik som inte går genom routeren är utanför denna samling. Undvik att kombinera LAN- och WAN-kopior av samma trafik. För kombinerade routerer välj upp till tre samlingar, vanligtvis en LAN-samling per router."
 
 #: nbar_setup_guide.php
 msgid "with"
-msgstr ""
+msgstr "med"
 
 #: nbar_setup_guide.php
 msgid "Average bandwidth covers the selected timespan, not an instantaneous or peak rate. Conversations combines both directions for each Internal Host, External Host and application. Classification comes from the router; encrypted traffic can remain SSL or QUIC. DNS names identify hosts, not the exact HTTPS page."
-msgstr ""
+msgstr "Genomsnittlig bandbredd täcker vald tidsperiod, inte en instansvärde eller toppvärde. Konversationer kombinerar båda riktningar för varje intern värd, extern värd och program. Klassificering kommer från routern; krypterad trafik kan förbliva SSL eller QUIC. DNS-namn identifierar värdar, inte exakt HTTPS-sida."
 
 #: nbar_setup_guide.php
 msgid "Reading reports"
-msgstr ""
+msgstr "Läs rapporter"
 
 #: setup.php
 #, php-format
 msgid "ERROR: Flowview requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
+msgstr "Fel: Flowview kräver PHP %s eller senare; denna server kör PHP %s. Uppgradera PHP innan du installerar eller aktiverar insticksmodulen."
 
 #: setup.php
 msgid "NetFlow User"
@@ -4612,7 +4288,7 @@ msgstr "Byt namn på antingen filen config.php.dist eller config_local.php.dist 
 
 #: setup.php
 msgid "The Flowview upgrade can not run because neither config.php nor config_local.php exists in the Flowview plugin directory.  Restore the file from your previous installation, or create it from config.php.dist."
-msgstr ""
+msgstr "Uppgraderingen av Flowview kan inte köras eftersom både config.php och config_local.php saknas i Flowview-pluginkatalogen. Återställ filen från din tidigare installation eller skapa den från config.php.dist."
 
 #: setup.php
 msgid "Please be advised the Flowview plugins Tables are being upgraded in the background.  This may take some time. Check the Cacti log for more information"
@@ -4790,41 +4466,39 @@ msgstr "Ange sökväg till binärfilen"
 
 #: setup.php
 msgid "AS Number and Country Enrichment"
-msgstr ""
+msgstr "AS-nummer och landenrikning"
 
 #: setup.php
 msgid "Fill in Missing AS Numbers"
-msgstr ""
+msgstr "Fyll i saknade AS-nummer"
 
 #: setup.php
 msgid "When an exporter sends no Source or Destination AS number for a flow, look the address up in the AS database and store the AS number found.  AS numbers the exporter sends are always kept.  The AS database is loaded with 'php plugins/flowview/cli/geo_import.php --type=asn --file=FILE', or from the AS Database File below.  See the README for the file formats."
-msgstr ""
+msgstr "När en exporter skickar inget käll- eller mål-AS-nummer för en trafikflöde, sök adressen i AS-databasen och spara det hittade AS-numret. AS-numren som exporter skickar behålls alltid. AS-databasen laddas med 'php insticksmoduler/flowview/cli/geo_import.php --type=asn --file=FILE', eller från AS-databasfilen nedan. Se README för filformat."
 
 #: setup.php
 msgid "Show the Country of Addresses"
-msgstr ""
+msgstr "Visa landet för adresser"
 
 #: setup.php
 msgid "In reports that list IP addresses, show the country code of each address found in the Country database.  The Country database is loaded with 'php plugins/flowview/cli/geo_import.php --type=country --file=FILE', or from the Country Database File below.  AS names are always shown when the AS database or the Internet Registry knows them."
-msgstr ""
+msgstr "I rapporter som listar IP-adresser, visa landkoden för varje adress hittad i landdatabasen. Landdatabasen laddas med 'php insticksmoduler/flowview/cli/geo_import.php --type=country --file=FILE', eller från landdatabasfilen nedan. AS-namnen visas alltid när AS-databasen eller Internet Registry känner till dem."
 
 #: setup.php
-#, fuzzy
-#| msgid "Databases"
 msgid "AS Database File"
-msgstr "Databaser"
+msgstr "AS-databasfil"
 
 #: setup.php
 msgid "Optional.  The full path of an IP2Location LITE ASN CSV file, or a CSV file of network/length,asn,as_name lines.  The poller loads it again whenever the file changes."
-msgstr ""
+msgstr "Valfritt. Fullväg till en IP2Location LITE ASN CSV-fil eller en CSV-fil med raderna network/length,asn,as_name. Pollern laddar filen om den ändras."
 
 #: setup.php
 msgid "Country Database File"
-msgstr ""
+msgstr "Landdatabasfil"
 
 #: setup.php
 msgid "Optional.  The full path of an IP2Location LITE DB1 CSV file, or a CSV file of network/length,country_code,country_name lines.  The poller loads it again whenever the file changes."
-msgstr ""
+msgstr "Valfritt. Fullväg till en IP2Location LITE DB1 CSV-fil eller en CSV-fil med rader av network/length,country_code,country_name. Pollern läser filen om den ändras."
 
 #: setup.php
 msgid "Graph Drilldown Settings"
@@ -4877,41 +4551,31 @@ msgstr "%d år"
 
 #: setup.php
 msgid "Cisco Apps (NBAR) History Retention"
-msgstr ""
+msgstr "Cisco-appar (NBAR) - historikbehållning"
 
 #: setup.php
 msgid "Days of application history to retain. Reducing this removes older history during scheduled cleanup; increasing it cannot restore expired data."
-msgstr ""
+msgstr "Antal dagar med applikationshistorik som ska behållas. Att minska detta tar bort äldre historik under schemalagd rensning; att öka det kan inte återställa utsatta data."
 
 #: setup.php
-#, fuzzy
-#| msgid "%d Day"
 msgid "1 Day"
-msgstr "%d dag"
+msgstr "1 dag"
 
 #: setup.php
-#, fuzzy
-#| msgid "%d Days"
 msgid "14 Days"
-msgstr "%d dagar"
+msgstr "14 dagar"
 
 #: setup.php
-#, fuzzy
-#| msgid "%d Days"
 msgid "3 Days"
-msgstr "%d dagar"
+msgstr "3 dagar"
 
 #: setup.php
-#, fuzzy
-#| msgid "%d Days"
 msgid "30 Days"
-msgstr "%d dagar"
+msgstr "30 dagar"
 
 #: setup.php
-#, fuzzy
-#| msgid "%d Days"
 msgid "7 Days"
-msgstr "%d dagar"
+msgstr "7 dagar"
 
 #: setup.php
 msgid "Database Partitioning Scheme"
@@ -4939,7 +4603,7 @@ msgstr "Körsätt för parallella frågor"
 
 #: setup.php
 msgid "Choose how parallel FlowView queries are executed.  The Legacy PHP Runner forks the flowview_runner.php process per query and shard.  The FlowView Query Service dispatches the same map-reduce work to a long-running Go service over localhost, avoiding per-query process startup and database polling latency.  Requires the flowview-query service (see plugins/flowview/service/flowview-query) to be installed and running."
-msgstr "Välj hur parallella FlowView-frågor körs. Den äldre PHP-köraren startar processen flowview_runner.php för varje fråga och databaspartition. FlowViews frågetjänst skickar samma map-reduce-arbete till en långvarig Go-tjänst via localhost och undviker därmed start av en process per fråga samt fördröjning vid databasavfrågningar. Kräver att tjänsten flowview-query (se plugins/flowview/service/flowview-query) är installerad och körs."
+msgstr "Välj hur parallella FlowView-frågor körs. Den äldre PHP-köraren startar processen flowview_runner.php för varje fråga och databaspartition. FlowViews frågetjänst skickar samma map-reduce-arbete till en långvarig Go-tjänst via localhost och undviker därmed start av en process per fråga samt fördröjning vid databasavfrågningar. Kräver att tjänsten flowview-query (se insticksmoduler/flowview/service/flowview-query) är installerad och körs."
 
 #: setup.php
 msgid "Legacy PHP Runner"
@@ -4954,10 +4618,8 @@ msgid "Query Service URL"
 msgstr "Webbadress till frågetjänsten"
 
 #: setup.php
-#, fuzzy
-#| msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to auto-discover the ephemeral port from the service's port file."
 msgid "Base URL of the FlowView Query Service, for example http://127.0.0.1:8699.  Leave blank to discover the address from the service's port file."
-msgstr "Baswebbadress för FlowViews frågetjänst, till exempel http://127.0.0.1:8699. Lämna tomt för att automatiskt hitta den tillfälliga porten i tjänstens portfil."
+msgstr "Baserad webbadress för FlowViews frågetjänst, till exempel http://127.0.0.1:8699. Lämna tomt för att hitta adressen automatiskt från tjänstens portfil."
 
 #: setup.php
 msgid "Query Service Port File"
