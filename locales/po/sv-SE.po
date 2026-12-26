@@ -4,7 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-25 15:22-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-25 15:22-0500\nPO-Revision-Date: 2026-12-26 12:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: cli/materialize_queries.php
 #, php-format
@@ -886,7 +886,7 @@ msgstr "En ström som inte skickat något i 10 minuter kan tas bort tillsammans 
 #: flowview_devices.php
 #, php-format
 msgid "Auto Detect (%s)"
-msgstr "Auto Detect (%s)"
+msgstr "Identifiera automatiskt (%s)"
 
 #: flowview_devices.php
 msgid "Upgrade Pending"
@@ -2621,7 +2621,7 @@ msgstr "Uppdaterad: %d"
 #: includes/dashboard.php
 #, php-format
 msgid "Queued: %d"
-msgstr "Queued: %d"
+msgstr "I kö: %d"
 
 #: includes/dashboard.php
 #, php-format
@@ -2969,7 +2969,7 @@ msgstr "Okänt kort."
 
 #: includes/dashboard.php
 msgid "Add card"
-msgstr "Lägg till kreditkort"
+msgstr "Lägg till kort"
 
 #: includes/dashboard.php
 msgid "Add a card…"
