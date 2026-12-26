@@ -2084,6 +2084,16 @@ describe('keeping the report of a filter fixed and pruning what no filter caches
 				return strpos($call['fn'], 'db_execute') === 0;
 			}))->toBeEmpty();
 	});
+
+	it('removes nothing when the filters can not be read', function () {
+		plugin_test_queue_db_result('db_fetch_assoc', array(array('md5sum' => 'old1', 'shards' => 12)));
+		plugin_test_queue_db_result('db_fetch_assoc', false);
+
+		expect(flowview_prune_shard_cache())->toBeNull()
+			->and(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+				return strpos($call['fn'], 'db_execute') === 0;
+			}))->toBeEmpty();
+	});
 });
 
 describe('stopping the processes of a parallel query', function () {
