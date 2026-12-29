@@ -490,9 +490,11 @@ function materialize_run_queue(bool $debug): int {
 }
 
 /**
- * Records how the run of the Filter being worked on ended.  A run stopped as
- * the database went away is queued again, as a run that did not end on its
- * own, with the partitions it cached kept, and the runner then stops.  Should
+ * Records how the run of the Filter being worked on ended.  The connection is
+ * checked first, as it may have dropped since the last check.  A run stopped
+ * as the database went away, or ending while it can not be reached, is queued
+ * again, as a run that did not end on its own, with the partitions it cached
+ * kept, and the runner then stops.  Should
  * that not reach the database either, the Filter is still claimed by this
  * runner, and only the poller can take it back, once this runner is gone, so
  * no other Filter may be claimed.
@@ -505,8 +507,10 @@ function materialize_run_queue(bool $debug): int {
 function materialize_finish_filter(string &$result, string $message): bool {
 	global $materialize_token, $materialize_current, $materialize_db_lost;
 
-	$lost  = !empty($materialize_db_lost);
-	$event = 'finish';
+	// opened again first, so a short outage still queues the Filter again and gives the lease back now, not when it runs out
+	$connected = flowview_db_ensure_connected();
+	$lost      = !$connected || !empty($materialize_db_lost);
+	$event     = 'finish';
 
 	if ($lost) {
 		[$event, $result, $message] = ['abandon', 'failed', 'The database could not be reached.'];
@@ -803,7 +807,8 @@ function materialize_query_mode(array $query, string $mode, array $cold, int $th
 
 		$status = materialize_run_command($command);
 
-		if ($status == MATERIALIZE_CANCELLED) {
+		// the connection may have dropped after the last check while the worker ran, and what it cached would then read as missing
+		if ($status == MATERIALIZE_CANCELLED || materialize_poll(true)) {
 			if (empty($GLOBALS['materialize_db_lost'])) {
 				materialize_say(sprintf('Query:%d NAT:%s was cancelled, changed or deleted, so it is stopped', $id, $mode));
 			}

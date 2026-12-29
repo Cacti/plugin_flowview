@@ -174,8 +174,8 @@ describe('the materializer execution boundaries', function () {
 			->and($result['seconds'])->toBeLessThan(15);
 	});
 
-	it('queues the Filter again and stops the runner when the database went away', function ($reached, $outcome) {
-		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-finish', ['reached' => $reached]);
+	it('queues the Filter again and stops the runner when the database went away', function ($flagged, $reached, $outcome) {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-finish', ['flagged' => $flagged, 'reached' => $reached]);
 
 		expect($status)->toBe(0)->and($error)->toBe('');
 
@@ -194,9 +194,38 @@ describe('the materializer execution boundaries', function () {
 			expect($updates('plugin_flowview_materialize_queue'))->toBe([]);
 		}
 	})->with([
-		'the queue is reached'     => [true, 'ended, and is queued again'],
-		'the queue is not reached' => [false, 'stale'],
+		'the queue is reached'                         => [true, true, 'ended, and is queued again'],
+		'the queue is not reached'                     => [true, false, 'stale'],
+		'the connection is only found gone at the end' => [false, false, 'stale'],
 	]);
+
+	it('stops the Filter rather than reading its cache when the connection went away as its worker ended', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-after-worker', []);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+		$worker = array_key_last(array_filter($result['calls'], fn ($call) => str_contains($call['sql'] ?? '', 'SET pid = ?')));
+
+		expect($worker)->not->toBeNull()
+			->and($result['result'])->toBe(['mode' => 'cancelled', 'lost' => true])
+			->and($result['output'])->toContain('ERROR: Query:4 The database could not be reached, so its materialization is stopped')
+			->not->toContain('Cached:', 'was cancelled, changed or deleted')
+			->and(array_column(array_slice($result['calls'], $worker + 1), 'fn'))->toBe(['db_check_reconnect', 'db_check_reconnect']);
+	});
+
+	it('claims no further Filter once a Filter ended with the database gone', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-claimed', []);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+		$claims = array_filter($result['calls'], fn ($call) => str_starts_with($call['sql'] ?? '', 'SELECT query_id') && str_contains($call['sql'], 'FROM plugin_flowview_materialize_queue'));
+
+		expect($result['result'])->toBe(1)
+			->and($result['output'])->toContain('Query:4 Materialization stale: The database could not be reached.', 'ERROR: The database could not be reached, so the materialization runner stops.')
+			->and($claims)->toHaveCount(1);
+	});
 
 	it('claims no Filter while the database can not be reached', function () {
 		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-queue', []);
