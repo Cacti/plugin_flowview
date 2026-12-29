@@ -8,6 +8,28 @@ beforeEach(function () {
 	$GLOBALS['remote_db_cnn_id'] = null;
 });
 
+afterEach(function () {
+	unset($GLOBALS['database_details'], $GLOBALS['database_sessions']);
+});
+
+/* what Cacti records of a connection when it opens it */
+function database_adapter_test_details(object $conn): array {
+	return array(
+		'database_conn'     => $conn,
+		'database_hostname' => 'db1',
+		'database_username' => 'cacti',
+		'database_password' => 'secret',
+		'database_default'  => 'flowview',
+		'database_type'     => 'mysql',
+		'database_port'     => 3307,
+		'database_retries'  => 5,
+		'database_ssl'      => false,
+		'database_ssl_key'  => '',
+		'database_ssl_cert' => '',
+		'database_ssl_ca'   => '',
+	);
+}
+
 it('forwards prepared parameters and the FlowView connection', function () {
 	plugin_test_queue_db_result('db_fetch_row_prepared', array('service' => 'https'));
 	$row = flowview_db_fetch_row_prepared('SELECT service FROM ports WHERE port = ?', array(443));
@@ -106,10 +128,11 @@ it('forwards the FlowView connection and log flag to db_check_reconnect by refer
 	$result = flowview_db_check_reconnect(false);
 
 	expect($result)->toBeTrue()
-		->and($GLOBALS['__test_db_calls'])->toHaveCount(1)
+		->and($GLOBALS['__test_db_calls'])->toHaveCount(2)
 		->and($GLOBALS['__test_db_calls'][0]['fn'])->toBe('db_check_reconnect')
 		->and($GLOBALS['__test_db_calls'][0]['conn'])->toBe($conn)
-		->and($GLOBALS['__test_db_calls'][0]['log'])->toBeFalse();
+		->and($GLOBALS['__test_db_calls'][0]['log'])->toBeFalse()
+		->and($GLOBALS['__test_db_calls'][1]['sql'])->toBe('SELECT 1');
 });
 
 it('passes false to db_check_reconnect when the shared handle is null instead of fataling', function () {
@@ -166,3 +189,67 @@ it('does not touch local/remote connection handles when FlowView uses a dedicate
 	expect($GLOBALS['flowview_cnn'])->toBe($replacement)
 		->and($GLOBALS['local_db_cnn_id'])->toBe($cacti);
 });
+
+it('opens again a connection that Cacti neither replaced nor reopened, and hands it to the Cacti handle it aliases', function () {
+	$dead  = new stdClass();
+	$live  = new stdClass();
+	$other = new stdClass();
+
+	$GLOBALS['flowview_cnn']      = $dead;
+	$GLOBALS['local_db_cnn_id']   = $dead;
+	$GLOBALS['database_details']  = array('other' => array('database_conn' => $other), 'dead' => database_adapter_test_details($dead));
+	$GLOBALS['database_sessions'] = array('db1:3307:flowview' => $dead, 'db1:3306:cacti' => $other);
+
+	plugin_test_queue_db_result('db_fetch_cell', false);
+	plugin_test_queue_db_result('db_connect_real', $live);
+
+	$connects = fn () => array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] == 'db_connect_real'));
+
+	expect(flowview_db_check_reconnect())->toBeTrue()
+		->and($GLOBALS['flowview_cnn'])->toBe($live)
+		->and($GLOBALS['local_db_cnn_id'])->toBe($live)
+		->and($GLOBALS['database_sessions'])->toBe(array('db1:3306:cacti' => $other))
+		->and($connects())->toHaveCount(1)
+		->and($connects()[0]['params'])->toBe(array('db1', 'cacti', 'secret', 'flowview', 'mysql', 3307, 5, false, '', '', ''));
+});
+
+it('reports a connection that went away and could not be opened again', function ($known, $reached) {
+	$dead = new stdClass();
+
+	$GLOBALS['flowview_cnn']      = $dead;
+	$GLOBALS['database_details']  = $known ? array(database_adapter_test_details($dead)) : array();
+	$GLOBALS['database_sessions'] = array();
+
+	plugin_test_queue_db_result('db_fetch_cell', false);
+	plugin_test_queue_db_result('db_connect_real', $reached);
+
+	expect(flowview_db_check_reconnect())->toBeFalse()
+		->and($GLOBALS['flowview_cnn'])->toBe($dead);
+})->with(array(
+	'Cacti has no details of it'      => array(false, false),
+	'the database can not be reached' => array(true, false),
+));
+
+it('checks the FlowView connection, then Cacti\'s default one, when making sure both still answer', function () {
+	$conn = new stdClass();
+	$GLOBALS['flowview_cnn'] = $conn;
+
+	expect(flowview_db_ensure_connected(false))->toBeTrue()
+		->and(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(array('db_check_reconnect', 'db_fetch_cell', 'db_check_reconnect'))
+		->and($GLOBALS['__test_db_calls'][0]['conn'])->toBe($conn)
+		->and($GLOBALS['__test_db_calls'][1]['conn'])->toBe($conn)
+		->and($GLOBALS['__test_db_calls'][2]['conn'])->toBeFalse()
+		->and($GLOBALS['__test_db_calls'][2]['log'])->toBeFalse();
+});
+
+it('reports a connection that could not be opened again', function ($flowview, $cacti) {
+	$GLOBALS['flowview_cnn'] = new stdClass();
+	plugin_test_queue_db_result('db_check_reconnect_status', $flowview);
+	plugin_test_queue_db_result('db_check_reconnect_status', $cacti);
+
+	expect(flowview_db_ensure_connected())->toBeFalse()
+		->and(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(array('db_check_reconnect', 'db_fetch_cell', 'db_check_reconnect'));
+})->with(array(
+	'the FlowView connection' => array(false, true),
+	'the Cacti connection'    => array(true, false),
+));

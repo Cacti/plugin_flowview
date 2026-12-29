@@ -59,6 +59,8 @@ $materialize_current = 0;
 $materialize_child   = null;
 /* the last error the worker being run printed, which says why it failed */
 $materialize_child_error = '';
+// the database could not be reached again after it went away, so the Filter being run is stopped
+$materialize_db_lost = false;
 $query_ids = [];
 $partitions = [];
 $nat       = false;
@@ -432,6 +434,17 @@ function materialize_run_queue(bool $debug): int {
 	$failed  = 0;
 
 	while (true) {
+		// every read would fail and look like an empty queue, so no Filter is claimed while the database can not be reached
+		if (!flowview_db_ensure_connected()) {
+			materialize_say('ERROR: The database could not be reached, so the materialization runner stops.  The poller starts a runner again for the queued Filters.');
+
+			flowview_mq_runner_release($materialize_token);
+
+			$failed++;
+
+			break;
+		}
+
 		$row = flowview_mq_claim_next($materialize_token);
 
 		if ($row === null) {
@@ -456,9 +469,18 @@ function materialize_run_queue(bool $debug): int {
 			[$result, $message] = materialize_run_filter($row, $threads, $debug);
 		}
 
-		$outcome = flowview_mq_apply($materialize_current, 'finish', ['token' => $materialize_token, 'result' => $result, 'message' => $message]);
+		$event = 'finish';
 
-		materialize_say(sprintf('Query:%d Materialization %s%s', $materialize_current, $outcome == 'requeued' ? 'ended, and is queued again' : $outcome, $message != '' ? ': ' . $message : ''));
+		// stopped as the database went away, so it is tried again as a run that did not end on its own, the partitions it cached are kept
+		if ($GLOBALS['materialize_db_lost']) {
+			[$event, $result, $message] = ['abandon', 'failed', 'The database could not be reached.'];
+
+			$GLOBALS['materialize_db_lost'] = false;
+		}
+
+		$outcome = flowview_mq_apply($materialize_current, $event, ['token' => $materialize_token, 'result' => $result, 'message' => $message]);
+
+		materialize_say(sprintf('Query:%d Materialization %s%s', $materialize_current, $outcome == 'requeued' || $outcome == 'retry' ? 'ended, and is queued again' : $outcome, $message != '' ? ': ' . $message : ''));
 
 		$failed += $result == 'failed' ? 1 : 0;
 
@@ -609,15 +631,30 @@ function materialize_poll(bool $now = false): bool {
 		return false;
 	}
 
-	$time = microtime(true);
+	$time      = microtime(true);
+	$beat_due  = $now || $time - $beat >= FLOWVIEW_MQ_HEARTBEAT;
+	$check_due = $now || $time - $check >= 2;
 
-	if ($now || $time - $beat >= FLOWVIEW_MQ_HEARTBEAT) {
+	/**
+	 * The database server may drop the connection while a worker runs.  It is
+	 * opened again before it is used, else every read below fails as if there
+	 * were nothing to do.  When it can not be, the Filter is stopped.
+	 */
+	if (($beat_due || $check_due) && !flowview_db_ensure_connected()) {
+		materialize_say(sprintf('ERROR: Query:%d The database could not be reached, so its materialization is stopped', $materialize_current));
+
+		$GLOBALS['materialize_db_lost'] = true;
+
+		return true;
+	}
+
+	if ($beat_due) {
 		$beat = $time;
 
 		flowview_mq_runner_heartbeat($materialize_token, $materialize_current);
 	}
 
-	if ($now || $time - $check >= 2) {
+	if ($check_due) {
 		$check = $time;
 
 		return flowview_mq_should_stop($materialize_current, $materialize_token);
@@ -727,7 +764,9 @@ function materialize_query_mode(array $query, string $mode, array $cold, int $th
 		$status = materialize_run_command($command);
 
 		if ($status == MATERIALIZE_CANCELLED) {
-			materialize_say(sprintf('Query:%d NAT:%s was cancelled, changed or deleted, so it is stopped', $id, $mode));
+			if (!$GLOBALS['materialize_db_lost']) {
+				materialize_say(sprintf('Query:%d NAT:%s was cancelled, changed or deleted, so it is stopped', $id, $mode));
+			}
 
 			return 'cancelled';
 		}
