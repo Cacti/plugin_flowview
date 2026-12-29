@@ -436,9 +436,7 @@ function materialize_run_queue(bool $debug): int {
 	while (true) {
 		// every read would fail and look like an empty queue, so no Filter is claimed while the database can not be reached
 		if (!flowview_db_ensure_connected()) {
-			materialize_say('ERROR: The database could not be reached, so the materialization runner stops.  The poller starts a runner again for the queued Filters.');
-
-			flowview_mq_runner_release($materialize_token);
+			materialize_stop_runner();
 
 			$failed++;
 
@@ -469,22 +467,13 @@ function materialize_run_queue(bool $debug): int {
 			[$result, $message] = materialize_run_filter($row, $threads, $debug);
 		}
 
-		$event = 'finish';
-
-		// stopped as the database went away, so it is tried again as a run that did not end on its own, the partitions it cached are kept
-		if ($GLOBALS['materialize_db_lost']) {
-			[$event, $result, $message] = ['abandon', 'failed', 'The database could not be reached.'];
-
-			$GLOBALS['materialize_db_lost'] = false;
-		}
-
-		$outcome = flowview_mq_apply($materialize_current, $event, ['token' => $materialize_token, 'result' => $result, 'message' => $message]);
-
-		materialize_say(sprintf('Query:%d Materialization %s%s', $materialize_current, $outcome == 'requeued' || $outcome == 'retry' ? 'ended, and is queued again' : $outcome, $message != '' ? ': ' . $message : ''));
+		$stop = materialize_finish_filter($result, $message);
 
 		$failed += $result == 'failed' ? 1 : 0;
 
-		$materialize_current = 0;
+		if ($stop) {
+			break;
+		}
 	}
 
 	$materialize_token = '';
@@ -498,6 +487,57 @@ function materialize_run_queue(bool $debug): int {
 	}
 
 	return $failed > 0 ? 1 : 0;
+}
+
+/**
+ * Records how the run of the Filter being worked on ended.  A run stopped as
+ * the database went away is queued again, as a run that did not end on its
+ * own, with the partitions it cached kept, and the runner then stops.  Should
+ * that not reach the database either, the Filter is still claimed by this
+ * runner, and only the poller can take it back, once this runner is gone, so
+ * no other Filter may be claimed.
+ *
+ * @param string $result  complete, failed or cancelled, set to failed when the database went away
+ * @param string $message Why, when there is something to say
+ *
+ * @return bool Whether the runner has to stop
+ */
+function materialize_finish_filter(string &$result, string $message): bool {
+	global $materialize_token, $materialize_current, $materialize_db_lost;
+
+	$lost  = !empty($materialize_db_lost);
+	$event = 'finish';
+
+	if ($lost) {
+		[$event, $result, $message] = ['abandon', 'failed', 'The database could not be reached.'];
+
+		$materialize_db_lost = false;
+	}
+
+	$outcome = flowview_mq_apply($materialize_current, $event, ['token' => $materialize_token, 'result' => $result, 'message' => $message]);
+
+	materialize_say(sprintf('Query:%d Materialization %s%s', $materialize_current, $outcome == 'requeued' || $outcome == 'retry' ? 'ended, and is queued again' : $outcome, $message != '' ? ': ' . $message : ''));
+
+	$materialize_current = 0;
+
+	if ($lost) {
+		materialize_stop_runner();
+	}
+
+	return $lost;
+}
+
+/**
+ * Says the runner stops as the database can not be reached, and gives its
+ * lease back.  When that does not reach the database either, the lease runs
+ * out once this runner is gone.
+ *
+ * @return void
+ */
+function materialize_stop_runner(): void {
+	materialize_say('ERROR: The database could not be reached, so the materialization runner stops.  The poller starts a runner again for the queued Filters.');
+
+	flowview_mq_runner_release($GLOBALS['materialize_token']);
 }
 
 /**
@@ -764,7 +804,7 @@ function materialize_query_mode(array $query, string $mode, array $cold, int $th
 		$status = materialize_run_command($command);
 
 		if ($status == MATERIALIZE_CANCELLED) {
-			if (!$GLOBALS['materialize_db_lost']) {
+			if (empty($GLOBALS['materialize_db_lost'])) {
 				materialize_say(sprintf('Query:%d NAT:%s was cancelled, changed or deleted, so it is stopped', $id, $mode));
 			}
 

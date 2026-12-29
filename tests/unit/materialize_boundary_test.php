@@ -147,4 +147,66 @@ describe('the materializer execution boundaries', function () {
 			->and($result['result']['error'])->toBe('Query:4 NAT:on did not return a report.')
 			->and($result['output'])->toBe("Materializing Query:4 NAT:on\nERROR: The Parallel Query did not finish within the Maximum Run Time of 3 seconds.\nERROR: Query:4 NAT:on did not return a report.\n");
 	});
+
+	it('stops the Filter before its heartbeat or stop check when the database can not be reached again', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-poll', []);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($result['result'])->toBe(['stop' => true, 'lost' => true])
+			->and($result['output'])->toContain('ERROR: Query:4 The database could not be reached, so its materialization is stopped')
+			->and(array_column($result['calls'], 'fn'))->each->toBe('db_check_reconnect');
+	});
+
+	it('stops the worker it runs when the database can not be reached again', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-worker', []);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR)['result'];
+
+		expect($result['status'])->toBe(130)
+			->and($result['lost'])->toBeTrue()
+			->and($result['pid'])->toBeGreaterThan(0)
+			->and($result['alive'])->toBeFalse()
+			->and($result['seconds'])->toBeLessThan(15);
+	});
+
+	it('queues the Filter again and stops the runner when the database went away', function ($reached, $outcome) {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-finish', ['reached' => $reached]);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result  = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+		$updates = fn ($table) => array_values(array_filter($result['calls'], fn ($call) => str_starts_with($call['sql'] ?? '', "UPDATE $table\n")));
+
+		expect($result['result'])->toBe(['stop' => true, 'result' => 'failed', 'lost' => false, 'current' => 0])
+			->and($result['output'])->toContain("Query:4 Materialization $outcome: The database could not be reached.", 'ERROR: The database could not be reached, so the materialization runner stops.')
+			->and($updates('plugin_flowview_materialize_runner'))->toHaveCount(1)
+			->and($updates('plugin_flowview_materialize_runner')[0]['params'])->toBe(['runner-token']);
+
+		if ($reached) {
+			expect($updates('plugin_flowview_materialize_queue'))->toHaveCount(1)
+				->and($updates('plugin_flowview_materialize_queue')[0]['params'])->toContain('queued', 'The database could not be reached.');
+		} else {
+			expect($updates('plugin_flowview_materialize_queue'))->toBe([]);
+		}
+	})->with([
+		'the queue is reached'     => [true, 'ended, and is queued again'],
+		'the queue is not reached' => [false, 'stale'],
+	]);
+
+	it('claims no Filter while the database can not be reached', function () {
+		[$status, $output, $error] = plugin_test_materializer_boundary('db-lost-queue', []);
+
+		expect($status)->toBe(0)->and($error)->toBe('');
+
+		$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($result['result'])->toBe(1)
+			->and($result['output'])->toContain('ERROR: The database could not be reached, so the materialization runner stops.')
+			->and(array_filter($result['calls'], fn ($call) => str_contains($call['sql'] ?? '', 'FROM plugin_flowview_materialize_queue')))->toBe([]);
+	});
 });

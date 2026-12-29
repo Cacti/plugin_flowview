@@ -1879,14 +1879,6 @@ describe('materializing only the partitions of a batch', function () {
 			->and($source)->toContain('function materialize_run_command(array $command): int {')
 			->and($source)->not->toContain('escapeshellarg(PHP_BINARY)');
 	});
-
-	it('opens a connection the database dropped again before the runner uses it, and stops when it can not', function () {
-		$source = plugin_test_read_source('cli/materialize_queries.php');
-
-		expect($source)->toMatch('/while \\(true\\) \\{\\s*\\/\\/[^\\n]*\\n\\s*if \\(!flowview_db_ensure_connected\\(\\)\\) \\{.*?\\$row = flowview_mq_claim_next\\(/s')
-			->and($source)->toContain('if (($beat_due || $check_due) && !flowview_db_ensure_connected()) {')
-			->and($source)->toContain("[\$event, \$result, \$message] = ['abandon', 'failed', 'The database could not be reached.'];");
-	});
 });
 
 describe('showing a printed report as a table', function () {
