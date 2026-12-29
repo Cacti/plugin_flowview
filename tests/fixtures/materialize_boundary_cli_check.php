@@ -84,7 +84,7 @@ if ($mode == 'db-lost-poll') {
 
 	if ($filter['reached']) {
 		plugin_test_queue_db_result('db_fetch_row_prepared', [
-			'query_id' => 4, 'status' => 'running', 'token' => 'runner-token', 'revision' => 3, 'requeue' => 0,
+			'query_id'   => 4, 'status' => 'running', 'token' => 'runner-token', 'revision' => 3, 'requeue' => 0,
 			'partitions' => '', 'modes' => '', 'next_partitions' => '', 'next_modes' => '', 'attempts' => 1, 'message' => '',
 		]);
 		plugin_test_queue_db_result('db_affected_rows', 1);
