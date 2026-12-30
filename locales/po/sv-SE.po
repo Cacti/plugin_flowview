@@ -4,7 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-25 15:22-0500\nPO-Revision-Date: 2026-12-26 12:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-25 15:22-0500\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/flowview/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: cli/materialize_queries.php
 #, php-format
@@ -3339,7 +3339,7 @@ msgstr "Detta schema skickas inte förrän det är aktiverat."
 
 #: includes/functions.php
 msgid "Filter Disabled"
-msgstr "Filtret är inaktiverat, så det skickas inte förrän det aktiveras."
+msgstr "Filtret är inaktiverat"
 
 #: includes/functions.php
 msgid "Its Filter is disabled, so it is not sent until the Filter is enabled."
@@ -4203,7 +4203,7 @@ msgstr "Skapa och aktivera en lyssnare med rätt UDP-port och tillåten routerex
 
 #: nbar_setup_guide.php
 msgid "Replace the red placeholders with your own values:"
-msgstr "Ersätt de röda platsförändringarna med dina egna värden"
+msgstr "Ersätt de röda platshållarna med dina egna värden:"
 
 #: nbar_setup_guide.php
 msgid "Requirements"
@@ -4219,15 +4219,15 @@ msgstr "Den här konfigurationsexempel baseras på en installation av en Cisco 1
 
 #: nbar_setup_guide.php
 msgid "is a router interface whose address can reach the collector;"
-msgstr "är en routergränssnittsadress som kan nå samlingssystemet"
+msgstr "är ett routergränssnitt vars adress kan nå insamlaren;"
 
 #: nbar_setup_guide.php
 msgid "is the Cacti collector address;"
-msgstr "är Cacti-samlingssystemets adress"
+msgstr "är adressen till Cacti-insamlaren;"
 
 #: nbar_setup_guide.php
 msgid "is the listener UDP port;"
-msgstr "är lyssnare-UDP-porten"
+msgstr "är UDP-porten som lyssnaren använder;"
 
 #: nbar_setup_guide.php
 msgid "is the routed LAN interface to monitor. The export source identifies the router sending flow records; it does not choose which traffic is captured. It may differ from the monitored LAN VLAN. Set the FlowView listener to allow the chosen export-source IP. This example uses NetFlow v9 application records from a Cisco 1100 Series ISR. It omits optional routing metadata. Check Cisco documentation for defaults and supported record fields on your platform. Application records are decoded from NetFlow v9 and IPFIX alike. Other vendors that classify applications are covered in the Application Visibility section of the README."
