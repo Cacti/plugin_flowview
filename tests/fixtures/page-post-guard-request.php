@@ -29,26 +29,13 @@ function sql_save($array, $table, $key = 'id') {
 // the pages load lib/time.php themselves
 define('FLOWVIEW_TEST_REAL_TIMESPAN', true);
 require(dirname(__DIR__) . '/bootstrap-unit.php');
+require(dirname(__DIR__) . '/helpers/child_coverage.php');
 [$page, $method] = explode(':', $argv[1]);
 $directory       = $argv[2];
-$driver          = function_exists('pcov\\start') ? 'pcov' : (function_exists('xdebug_start_code_coverage') ? 'xdebug' : '');
+$stop_coverage   = flowview_child_coverage_start();
 
-if ($driver === 'pcov') {
-	\pcov\start();
-} elseif ($driver === 'xdebug') {
-	xdebug_start_code_coverage(XDEBUG_CC_UNUSED | XDEBUG_CC_DEAD_CODE);
-}
-register_shutdown_function(static function () use ($directory, $driver) {
-	$coverage = [];
-
-	if ($driver === 'pcov') {
-		\pcov\stop();
-		$coverage = \pcov\collect();
-	} elseif ($driver === 'xdebug') {
-		$coverage = xdebug_get_code_coverage();
-		xdebug_stop_code_coverage();
-	}
-	file_put_contents($directory . '/result.json', json_encode(['calls' => $GLOBALS['__test_db_calls'], 'messages' => $GLOBALS['__test_messages'], 'footer' => $GLOBALS['__test_footer_rendered'] ?? false, 'coverage' => $coverage]));
+register_shutdown_function(static function () use ($directory, $stop_coverage) {
+	file_put_contents($directory . '/result.json', json_encode(['calls' => $GLOBALS['__test_db_calls'], 'messages' => $GLOBALS['__test_messages'], 'footer' => $GLOBALS['__test_footer_rendered'] ?? false, 'coverage' => $stop_coverage()]));
 });
 
 // the stand-in Cacti root the page changes to
