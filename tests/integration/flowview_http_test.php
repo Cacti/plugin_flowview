@@ -796,3 +796,72 @@ describe('the FlowView poller', function () {
 			->and($log)->not->toContain("with id $orphan is scheduled to run!");
 	});
 });
+
+describe('the collector of a Listener', function () {
+	beforeEach(function () {
+		flowview_e2e_cleanup();
+
+		// the collector says it starts as a WARNING, which does not belong in the log of the Cacti under test
+		$this->log = tempnam(sys_get_temp_dir(), 'flowview-e2e-log');
+		$this->old = flowview_e2e_setting('path_cactilog', $this->log);
+	});
+
+	afterEach(function () {
+		if (flowview_e2e_config() === null) {
+			return;
+		}
+
+		if (is_resource($this->collector ?? null)) {
+			proc_terminate($this->collector);
+			proc_close($this->collector);
+		}
+
+		flowview_e2e_setting('path_cactilog', $this->old);
+		flowview_e2e_cleanup();
+		unlink($this->log);
+	});
+
+	it('logs one line for the packets of an address that is not in Allow From', function () {
+		$free = stream_socket_server('udp://127.0.0.1:0', $errno, $error, STREAM_SERVER_BIND);
+		$port = (int) substr(strrchr((string) stream_socket_get_name($free, false), ':'), 1);
+		fclose($free);
+
+		$id = flowview_e2e_insert(
+			"INSERT INTO plugin_flowview_devices (name, cmethod, bind_address, allowfrom, port, protocol) VALUES ('e2e collector', 0, '127.0.0.1', '192.0.2.0/24', ?, 'UDP')",
+			[$port]
+		);
+
+		$script          = flowview_e2e_config()['cacti'] . '/plugins/flowview/flow_collector.php';
+		$this->collector = proc_open([PHP_BINARY, $script, "--listener-id=$id", '--force'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+
+		$send = function (string $from) use ($port): void {
+			$socket = stream_socket_client("udp://127.0.0.1:$port", $errno, $error, 5, STREAM_CLIENT_CONNECT, stream_context_create(['socket' => ['bindto' => "$from:0"]]));
+
+			// a packet sent before the collector listens is refused, and the caller sends another one
+			@fwrite($socket, 'e2e');
+			fclose($socket);
+		};
+
+		$lines = fn (string $from): int => substr_count((string) file_get_contents($this->log), "unregistered peer $from");
+
+		$send_until_logged = function (string $from) use ($send, $lines): void {
+			for ($i = 0; $i < 150 && $lines($from) === 0; $i++) {
+				$send($from);
+				usleep(100000);
+			}
+
+			expect($lines($from))->toBeGreaterThan(0, (string) file_get_contents($this->log));
+		};
+
+		$send_until_logged('127.0.0.2');
+
+		for ($i = 0; $i < 50; $i++) {
+			$send('127.0.0.2');
+		}
+
+		// the packets are read in order, so those before the first of another address are done
+		$send_until_logged('127.0.0.3');
+
+		expect($lines('127.0.0.2'))->toBe(1);
+	});
+});
