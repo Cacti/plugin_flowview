@@ -41,6 +41,11 @@ $actions = array(
 /* set default action */
 set_default_action();
 
+// DNS cache entries are only changed by a posted request
+if (in_array(get_request_var('action'), ['actions'], true)) {
+	flowview_require_post('flowview_databases.php');
+}
+
 switch (get_request_var('action')) {
 	case 'actions':
 		form_actions();

@@ -176,6 +176,11 @@ $schedule_edit = array(
 	],
 );
 
+// Schedules are only changed by a posted request
+if (in_array(get_request_var('action'), ['actions', 'save'], true)) {
+	flowview_require_post('flowview_schedules.php');
+}
+
 switch (get_request_var('action')) {
 	case 'actions':
 		actions_schedules();

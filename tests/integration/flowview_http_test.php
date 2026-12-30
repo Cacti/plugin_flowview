@@ -504,6 +504,23 @@ describe('the Filters page', function () {
 		expect(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->filter]))->toBe(0)
 			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->other]))->toBe(1);
 	});
+
+	it('deletes nothing on a GET, and returns to the list', function () {
+		$query = http_build_query([
+			'action'         => 'actions',
+			'drp_action'     => '1',
+			'selected_items' => serialize([(string) $this->filter]),
+		]);
+
+		$full = flowview_e2e_client('e2e_fv_admin')->get('/plugins/flowview/flowview_filters.php?' . $query);
+		$ajax = flowview_e2e_client('e2e_fv_admin')->get('/plugins/flowview/flowview_filters.php?header=false&' . $query);
+
+		expect($full['status'])->toBe(302)
+			->and($full['location'])->toBe('flowview_filters.php')
+			->and($ajax['status'])->toBe(302)
+			->and($ajax['location'])->toBe('flowview_filters.php?header=false')
+			->and(flowview_e2e_cell('SELECT COUNT(*) FROM plugin_flowview_queries WHERE id = ?', [$this->filter]))->toBe(1);
+	});
 });
 
 /* ------------------------------------------------------------------ */
