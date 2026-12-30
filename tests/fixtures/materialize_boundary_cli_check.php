@@ -27,6 +27,11 @@
  * has already declared its functions, but no real Cacti bootstrap or database
  * is opened. Every database result comes from the existing unit bootstrap.
  */
+// a worker the runner starts here ends at once, as if it had finished its batch
+if (str_starts_with($argv[1] ?? '', '--')) {
+	exit(0);
+}
+
 require $argv[1];
 
 plugin_test_reset();
@@ -36,7 +41,23 @@ $filter = json_decode($argv[3], true, 512, JSON_THROW_ON_ERROR);
 
 $GLOBALS['__test_translations'] = $filter['translations'] ?? [];
 
-if ($mode == 'dry-run') {
+// the database went away: the runner's poll, a worker it runs, just after one ends, the end of its Filter, and the queue
+$db_lost = ['db-lost-poll', 'db-lost-worker', 'db-lost-after-worker', 'db-lost-finish', 'db-lost-queue', 'db-lost-claimed'];
+
+$queue_row = [
+	'query_id'   => 4, 'status' => 'running', 'token' => 'runner-token', 'revision' => 3, 'requeue' => 0,
+	'partitions' => '', 'modes' => '', 'next_partitions' => '', 'next_modes' => '', 'attempts' => 1, 'message' => '',
+];
+
+if (in_array($mode, $db_lost, true)) {
+	// the CLI's own top level, which defines it, does not run here
+	if (!defined('MATERIALIZE_CANCELLED')) {
+		define('MATERIALIZE_CANCELLED', 130);
+	}
+
+	$GLOBALS['materialize_token']   = 'runner-token';
+	$GLOBALS['materialize_current'] = 4;
+} elseif ($mode == 'dry-run') {
 	plugin_test_queue_db_result('db_fetch_assoc_prepared', [$filter]);
 } elseif ($mode != 'requests' && $mode != 'relay') {
 	plugin_test_queue_db_result('db_fetch_row_prepared', $filter);
@@ -44,7 +65,84 @@ if ($mode == 'dry-run') {
 
 ob_start();
 
-if ($mode == 'requests') {
+if ($mode == 'db-lost-poll') {
+	plugin_test_queue_db_result('db_check_reconnect_status', false);
+
+	$result = ['stop' => materialize_poll(true), 'lost' => $GLOBALS['materialize_db_lost'] ?? false];
+} elseif ($mode == 'db-lost-worker') {
+	plugin_test_queue_db_result('db_check_reconnect_status', false);
+
+	$began  = microtime(true);
+	$status = materialize_run_command([PHP_BINARY, '-r', 'sleep(30);']);
+	$pid    = 0;
+
+	foreach ($GLOBALS['__test_db_calls'] as $call) {
+		if (str_contains($call['sql'] ?? '', 'SET pid = ?')) {
+			$pid = (int) $call['params'][0];
+		}
+	}
+
+	$result = [
+		'status'  => $status,
+		'seconds' => microtime(true) - $began,
+		'lost'    => $GLOBALS['materialize_db_lost'] ?? false,
+		'pid'     => $pid,
+		'alive'   => $pid > 0 && posix_kill($pid, 0),
+	];
+} elseif ($mode == 'db-lost-after-worker') {
+	// both connections answer before the batch, the worker ends within the 2 seconds between checks, then the FlowView one is gone
+	foreach ([true, true, false] as $reached) {
+		plugin_test_queue_db_result('db_check_reconnect_status', $reached);
+	}
+
+	// the Filter's cache keys are read twice, then the stop check finds it still claimed
+	foreach ([[], [], ['status' => 'running', 'token' => 'runner-token']] as $row) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', $row);
+	}
+
+	$result = materialize_query_mode(['id' => 4], 'on', ['plugin_flowview_raw_2024001'], 4, false);
+	$result = ['mode' => $result, 'lost' => $GLOBALS['materialize_db_lost'] ?? false];
+} elseif ($mode == 'db-lost-finish') {
+	$GLOBALS['materialize_db_lost'] = $filter['flagged'];
+
+	// the poll did not see the connection go, it is only found gone when the Filter ends
+	if (!$filter['flagged']) {
+		plugin_test_queue_db_result('db_check_reconnect_status', false);
+	}
+
+	if ($filter['reached']) {
+		plugin_test_queue_db_result('db_fetch_row_prepared', $queue_row);
+		plugin_test_queue_db_result('db_affected_rows', 1);
+	} else {
+		plugin_test_queue_db_result('db_fetch_row_prepared', false);
+	}
+
+	$run    = 'cancelled';
+	$stop   = materialize_finish_filter($run, '');
+	$result = ['stop' => $stop, 'result' => $run, 'lost' => $GLOBALS['materialize_db_lost'], 'current' => $GLOBALS['materialize_current']];
+} elseif ($mode == 'db-lost-queue') {
+	// the lease is taken, then the database is found gone before a Filter is claimed
+	plugin_test_queue_db_result('db_affected_rows', 1);
+	plugin_test_queue_db_result('db_check_reconnect_status', false);
+
+	$result = materialize_run_queue(false);
+} elseif ($mode == 'db-lost-claimed') {
+	// Filter 4 is claimed, the database is gone when it ends, and Filter 5 is still queued
+	plugin_test_queue_db_result('db_affected_rows', 1);
+	plugin_test_queue_db_result('db_affected_rows', 1);
+
+	foreach ([true, true, false] as $reached) {
+		plugin_test_queue_db_result('db_check_reconnect_status', $reached);
+	}
+
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 4);
+	plugin_test_queue_db_result('db_fetch_cell_prepared', 5);
+	plugin_test_queue_db_result('db_fetch_row_prepared', array_merge($queue_row, ['status' => 'queued', 'token' => '']));
+	plugin_test_queue_db_result('db_fetch_row_prepared', $queue_row);
+	plugin_test_queue_db_result('db_fetch_row_prepared', false);
+
+	$result = materialize_run_queue(false);
+} elseif ($mode == 'requests') {
 	materialize_report_requests($filter['outcomes']);
 	$result = 0;
 } elseif ($mode == 'relay') {

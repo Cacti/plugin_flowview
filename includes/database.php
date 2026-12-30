@@ -88,6 +88,16 @@ function flowview_db_check_reconnect(bool $log = true) {
 	$result = db_check_reconnect($flowview_cnn, $log);
 
 	/**
+	 * Older Cacti releases do not hand the new connection back, and for a
+	 * database other than Cacti's they return the session they cached, which
+	 * is the one that went away.  So a connection that still does not answer
+	 * is opened again here.
+	 */
+	if (is_object($flowview_cnn) && db_fetch_cell('SELECT 1', '', false, $flowview_cnn) === false) {
+		$result = flowview_db_reopen($flowview_cnn);
+	}
+
+	/**
 	 * When flowview is sharing the main Cacti database, $flowview_cnn is
 	 * just an alias of $local_db_cnn_id/$remote_db_cnn_id set up by
 	 * flowview_connect().  Propagate the reconnected handle back to
@@ -104,6 +114,83 @@ function flowview_db_check_reconnect(bool $log = true) {
 	}
 
 	return $result;
+}
+
+/**
+ * flowview_db_reopen - opens a connection that went away again, with the
+ * details Cacti recorded when it was first opened, and replaces it.  The
+ * session Cacti cached for its database is forgotten first, else that dead
+ * one would be handed back again.
+ *
+ * @param object $cnn The connection, replaced by the new one
+ *
+ * @return bool Whether it was opened again
+ */
+function flowview_db_reopen(object &$cnn): bool {
+	global $database_sessions, $database_details;
+
+	$details = null;
+
+	foreach ($database_details ?? [] as $det) {
+		if (($det['database_conn'] ?? null) === $cnn) {
+			$details = $det;
+
+			break;
+		}
+	}
+
+	if ($details === null) {
+		return false;
+	}
+
+	foreach ($database_sessions ?? [] as $key => $session) {
+		if ($session === $cnn) {
+			unset($database_sessions[$key]);
+		}
+	}
+
+	$new = db_connect_real(
+		$details['database_hostname'],
+		$details['database_username'],
+		$details['database_password'],
+		$details['database_default'],
+		$details['database_type'],
+		$details['database_port'],
+		$details['database_retries'],
+		$details['database_ssl'],
+		$details['database_ssl_key'],
+		$details['database_ssl_cert'],
+		$details['database_ssl_ca']
+	);
+
+	if (!is_object($new)) {
+		return false;
+	}
+
+	$cnn = $new;
+
+	return true;
+}
+
+/**
+ * flowview_db_ensure_connected - makes sure the FlowView and the Cacti
+ * database connections still answer, and opens again one that the database
+ * server dropped.  A long-running process, such as the materialization
+ * runner, otherwise fails every query after the server has gone away.  The
+ * FlowView connection is checked first, as reconnecting it can close Cacti's
+ * default connection, which core's process registry and settings use.
+ *
+ * @param bool $log Whether to log a connection that went away
+ *
+ * @return bool Whether both connections answer
+ */
+function flowview_db_ensure_connected(bool $log = true): bool {
+	$flowview = flowview_db_check_reconnect($log);
+
+	$default = false;
+	$cacti   = db_check_reconnect($default, $log);
+
+	return $flowview && $cacti;
 }
 
 /**

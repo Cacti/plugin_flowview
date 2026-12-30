@@ -2,6 +2,7 @@
 
 --- develop ---
 
+* issue#459: The materialization runner opens the database connection again when the database server drops it, as it can while a long batch runs. Every query after a "MySQL server has gone away" failed and was taken as nothing to do, so the runner went on for hours: its heartbeat, the queue, the partition locks and the ALTER checks all failed, the Filters were reported as run without a failure, and their partitions were marked as ones that can not be cached. The runner now checks the FlowView and Cacti connections before it uses them while a worker runs, as soon as a worker ends, when a Filter ends, and before it claims the next Filter. When the database can not be reached, the worker is stopped, the Filter is queued again with the partitions it cached kept, and the runner stops until the poller starts it again. The connection is opened again on Cacti releases that do not hand back a new connection, or that return the dropped one for a dedicated FlowView database
 * issue#457: Prune no longer deletes the shard cache, and the legacy import is no longer marked as completed, when the database read before them fails.
 * issue#455: Saving, enabling, disabling or deleting a Listener no longer stops with "Call to undefined function posix_kill()" and disables the plugin where the web server's PHP has no posix extension. Collectors that may still run are then left registered, and the page says to restart the service flow-capture, as it can not be told to reload from there
 * test: Cover failure to remove a retired IRR registry's serial.

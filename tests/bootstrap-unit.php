@@ -332,6 +332,7 @@ if (!function_exists('db_fetch_cell_prepared')) {
 // $replacement mirrors core's real reconnect: false means the connection was
 // still alive and $conn is left untouched; anything else is queued via
 // plugin_test_queue_db_result('db_check_reconnect', ...) and written back.
+// Queue false on 'db_check_reconnect_status' for a database that can not be reached.
 if (!function_exists('db_check_reconnect')) {
 	function db_check_reconnect(&$conn, $log = true) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_check_reconnect', 'conn' => $conn, 'log' => $log);
@@ -342,7 +343,15 @@ if (!function_exists('db_check_reconnect')) {
 			$conn = $replacement;
 		}
 
-		return true;
+		return plugin_test_db_result('db_check_reconnect_status', true);
+	}
+}
+
+if (!function_exists('db_connect_real')) {
+	function db_connect_real(...$args) {
+		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_connect_real', 'sql' => '', 'params' => $args, 'conn' => false);
+
+		return plugin_test_db_result('db_connect_real', $GLOBALS['__test_connection'] ?? false);
 	}
 }
 
