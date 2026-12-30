@@ -977,7 +977,7 @@ function flowview_config_settings(): void {
 		'flowview_query_service_token' => array(
 			'friendly_name' => __('Query Service Token', 'flowview'),
 			'description' => __('Optional shared secret.  When set, Cacti sends it to the FlowView Query Service as an "Authorization: Bearer" header and the service rejects any state-changing request that does not present the same token.  Set the matching value in the service\'s config file (auth_token) or the FLOWVIEW_QUERY_TOKEN environment variable.  Recommended whenever the service is reachable by anything other than trusted local processes.', 'flowview'),
-			'method' => 'textbox',
+			'method' => 'textbox_password',
 			'default' => '',
 			'max_length' => 255,
 			'size' => 60
