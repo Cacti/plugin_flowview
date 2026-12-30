@@ -83,6 +83,67 @@ describe('the peers a Listener accepts', function () {
 	]);
 });
 
+describe('the packets and records the collector skips', function () {
+	it('logs the first of a source, and the rest in one line for each interval', function () {
+		$seen = [];
+		$log  = function (string $source, int $now, int $times = 1) use (&$seen): array {
+			$lines = [];
+
+			for ($i = 0; $i < $times; $i++) {
+				array_push($lines, ...flowview_skipped_messages($seen, 'Skipped a packet from', $source, $now));
+			}
+
+			return $lines;
+		};
+
+		expect($log('192.0.2.1', 1000, 500))->toBe(['Skipped a packet from 192.0.2.1'])
+			->and($log('192.0.2.2', 1100, 3))->toBe(['Skipped a packet from 192.0.2.2'])
+			->and($log('192.0.2.3', 1200))->toBe(['Skipped a packet from 192.0.2.3'])
+			->and($log('192.0.2.1', 1000 + FLOWVIEW_SKIPPED_INTERVAL))->toBe(['Skipped a packet from 192.0.2.1 (499), 192.0.2.2 (2), 501 more in the last 300 seconds'])
+			// 192.0.2.3 sent nothing since, so it is new again, and 192.0.2.1 is not
+			->and($log('192.0.2.3', 1310))->toBe(['Skipped a packet from 192.0.2.3'])
+			->and($log('192.0.2.1', 1320))->toBe([])
+			->and(array_keys($seen['sources']))->toBe(['192.0.2.1', '192.0.2.2', '192.0.2.3']);
+	});
+
+	it('keeps a fixed number of sources and logs a fixed number of lines, however many there are', function () {
+		$seen  = [];
+		$lines = [];
+
+		for ($i = 0; $i < 5000; $i++) {
+			array_push($lines, ...flowview_skipped_messages($seen, 'Skipped a packet from', long2ip(ip2long('198.51.0.0') + $i), 1000));
+		}
+
+		expect($lines)->toHaveCount(FLOWVIEW_SKIPPED_SOURCES)
+			->and($seen['sources'])->toHaveCount(FLOWVIEW_SKIPPED_SOURCES)
+			->and($seen['others'])->toBe(5000 - FLOWVIEW_SKIPPED_SOURCES)
+			->and(flowview_skipped_messages($seen, 'Skipped a packet from', '192.0.2.1', 1400))->toBe([
+				'Skipped a packet from other sources (4980), 4980 more in the last 400 seconds',
+				'Skipped a packet from 192.0.2.1',
+			]);
+	});
+
+	it('does not report an interval in which every packet was logged', function () {
+		$seen = [];
+
+		flowview_skipped_messages($seen, 'Skipped a packet from', '192.0.2.1', 1000);
+
+		expect(flowview_skipped_messages($seen, 'Skipped a packet from', '192.0.2.2', 1400))->toBe(['Skipped a packet from 192.0.2.2']);
+	});
+
+	it('counts each kind of message on its own', function () {
+		$GLOBALS['__test_cacti_log'] = [];
+
+		foreach (['Skipped one kind from', 'Skipped one kind from', 'Skipped another kind from'] as $what) {
+			flowview_log_skipped($what, '192.0.2.1');
+		}
+
+		expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('WARNING: Skipped one kind from 192.0.2.1')
+			->toContain('WARNING: Skipped another kind from 192.0.2.1')
+			->and($GLOBALS['__test_cacti_log'])->toHaveCount(2);
+	});
+});
+
 describe('the template cache of the collector', function () {
 	beforeEach(function () {
 		// each template holds as many fields as its value has entries

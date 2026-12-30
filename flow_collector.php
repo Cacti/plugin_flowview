@@ -839,7 +839,8 @@ if ($socket !== false) {
 			$ex_addr = get_peer_address($peer);
 
 			if (!is_valid_peer($ex_addr, $listener['allowfrom'])) {
-				cacti_log("WARNING: Flowview Received a packet from an unregistered peer $ex_addr", false, 'FLOWVIEW');
+				flowview_log_skipped('Flowview Received a packet from an unregistered peer', $ex_addr);
+
 				continue;
 			}
 
@@ -1853,7 +1854,8 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 			$src_prefix = 0;
 		}
 	} else {
-		cacti_log('The Source Address is not set', false, 'FLOWVIEW');
+		flowview_log_skipped('FlowView skipped a flow record without a Source Address from', (string) $ex_addr);
+
 		return false;
 	}
 
@@ -1874,20 +1876,14 @@ function process_v9_v10($data, $ex_addr, $flowtime, $fsid, int $sysuptime = 0, i
 			$dst_prefix = 0;
 		}
 	} else {
-		cacti_log('The Destination Address is not set', false, 'FLOWVIEW');
+		flowview_log_skipped('FlowView skipped a flow record without a Destination Address from', (string) $ex_addr);
+
 		return false;
 	}
 
 	// an address field whose template length is not the width of an address decodes to nothing
 	if ($src_addr === '' || $dst_addr === '') {
-		static $logged = [];
-
-		// once for each template of an exporter, the rest are counted as decode errors
-		if (!isset($logged[$ex_addr][$fsid])) {
-			$logged[$ex_addr][$fsid] = true;
-
-			cacti_log(sprintf('WARNING: FlowView skipped the records of template %s from %s, as its template gives an address field a length that is not the length of an address', $fsid, $ex_addr), false, 'FLOWVIEW');
-		}
+		flowview_log_skipped('FlowView skipped a flow record, as its template gives an address field a length that is not the length of an address, from', "$ex_addr template $fsid");
 
 		return false;
 	}
