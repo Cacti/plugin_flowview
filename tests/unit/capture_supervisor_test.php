@@ -287,11 +287,13 @@ describe('without the posix extension', function () {
 		mkdir($this->proc . '/self', 0700, true);
 		mkdir($this->proc . '/101');
 		mkdir($this->proc . '/102');
+		file_put_contents($this->proc . '/self/mounts', "proc {$this->proc} proc rw,nosuid,nodev,noexec 0 0\n");
 		file_put_contents($this->proc . '/101/cmdline', "/usr/bin/php\0/cacti/plugins/flowview/flow_collector.php\0");
 		file_put_contents($this->proc . '/102/cmdline', "/usr/sbin/sshd\0");
 	});
 
 	afterEach(function () {
+		array_map('unlink', glob($this->proc . '/self/mounts'));
 		array_map('unlink', glob($this->proc . '/*/cmdline'));
 		array_map('rmdir', glob($this->proc . '/*'));
 		rmdir($this->proc);
@@ -304,19 +306,49 @@ describe('without the posix extension', function () {
 			->and(flowview_capture_unsignalled_process_state(0, 'flow_collector.php', $this->proc))->toBe('gone');
 	});
 
+	it('checks whether the proc mount can hide a missing collector even when PID 1 is visible', function ($options, $state) {
+		mkdir($this->proc . '/1');
+		file_put_contents($this->proc . '/self/mounts', "proc /other proc rw 0 0\nnone {$this->proc} proc $options 0 0\n");
+
+		expect(flowview_capture_unsignalled_process_state(103, 'flow_collector.php', $this->proc))->toBe($state);
+	})->with([
+		['rw,hidepid=2,gid=100', 'foreign'],
+		['rw,hidepid=invisible', 'foreign'],
+		['rw,hidepid=4', 'foreign'],
+		['rw,hidepid=ptraceable', 'foreign'],
+		['rw,hidepid=0', 'gone'],
+		['rw,hidepid=off', 'gone'],
+		['rw,hidepid=1', 'foreign'],
+		['rw,hidepid=noaccess', 'foreign'],
+	]);
+
+	it('keeps a missing collector registered when the proc mount can not be checked', function () {
+		file_put_contents($this->proc . '/self/mounts', "proc {$this->proc} proc rw,hidepid=2 0 0\n", FILE_APPEND);
+
+		expect(flowview_capture_unsignalled_process_state(103, 'flow_collector.php', $this->proc))->toBe('foreign');
+
+		file_put_contents($this->proc . '/self/mounts', "proc /other proc rw 0 0\n");
+
+		expect(flowview_capture_unsignalled_process_state(103, 'flow_collector.php', $this->proc))->toBe('foreign');
+
+		unlink($this->proc . '/self/mounts');
+
+		expect(flowview_capture_unsignalled_process_state(103, 'flow_collector.php', $this->proc))->toBe('foreign');
+	});
+
 	it('treats a process as running where there is no proc file system', function () {
 		expect(flowview_capture_unsignalled_process_state(101, 'flow_collector.php', $this->proc . '/none'))->toBe('foreign');
 	});
 
 	it('probes collectors through /proc, without a fatal error, where posix_kill() is missing', function () {
-		$command = [PHP_BINARY, '-d', 'xdebug.mode=coverage', '-d', 'disable_functions=posix_kill,posix_get_last_error'];
+		$command   = [PHP_BINARY, '-d', 'xdebug.mode=coverage', '-d', 'disable_functions=posix_kill,posix_get_last_error'];
 		$extension = getenv('FLOWVIEW_TEST_COVERAGE_ZEND_EXTENSION');
 
 		if ($extension !== false && $extension !== '') {
 			array_push($command, '-d', 'zend_extension=' . $extension);
 		}
 
-		array_push($command, dirname(__DIR__) . '/fixtures/capture-without-posix.php', $this->proc . '/result.json');
+		array_push($command, dirname(__DIR__) . '/fixtures/capture-without-posix.php', $this->proc . '/result.json', 'flow_collector.php');
 
 		$process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 		fclose($pipes[0]);
@@ -331,7 +363,10 @@ describe('without the posix extension', function () {
 		$result = json_decode(file_get_contents($this->proc . '/result.json'), true, 512, JSON_THROW_ON_ERROR);
 		unlink($this->proc . '/result.json');
 
-		expect($result)->toMatchArray(['posix' => false, 'running' => 'foreign', 'reused' => 'gone', 'gone' => 'gone']);
+		expect($result)->toMatchArray(['posix' => false, 'running' => 'foreign', 'reused' => 'gone'])
+			->and($result['missing'])->toBeIn(['gone', 'foreign'])
+			->and($result['changes'])->toBe(['stopped' => 0, 'service' => false])
+			->and($result['unregistered'])->toBe([['flowview', 'child_2', 1]]);
 
 		$coverage = \PHPUnit\Runner\CodeCoverage::instance();
 
