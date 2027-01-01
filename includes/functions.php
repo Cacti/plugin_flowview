@@ -11990,6 +11990,22 @@ function flowview_filter_change_allowed(): bool {
 }
 
 /**
+ * Ends a request that changes something unless it was posted, where Cacti
+ * checks its CSRF token, and returns to the list of the page.
+ *
+ * @param string $page The page to return to.
+ *
+ * @return void
+ */
+function flowview_require_post(string $page): void {
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+		// a full page load keeps the header, Cacti's own page loader asks for none
+		header('Location: ' . $page . (get_nfilter_request_var('header') === 'false' ? '?header=false' : ''));
+		flowview_exit();
+	}
+}
+
+/**
  * Prints a box saying the record being edited does not exist.
  *
  * @param string $message
