@@ -150,7 +150,31 @@ function flowview_capture_unsignalled_process_state(int $pid, string $program, s
 	}
 
 	if (!file_exists("$proc/$pid")) {
-		return 'gone';
+		// hidepid can hide a live collector owned by the service from the web server.
+		if (!is_readable("$proc/self/mounts")) {
+			return 'foreign';
+		}
+
+		// Mounts can be stacked at the same path. Check all matching entries.
+		$visible = false;
+
+		foreach (@file("$proc/self/mounts", FILE_IGNORE_NEW_LINES) ?: [] as $mount) {
+			$fields = explode(' ', $mount);
+
+			if (count($fields) != 6 || $fields[1] !== $proc || $fields[2] !== 'proc') {
+				continue;
+			}
+
+			foreach (explode(',', $fields[3]) as $option) {
+				if (strpos($option, 'hidepid=') === 0 && !in_array($option, ['hidepid=0', 'hidepid=off'], true)) {
+					return 'foreign';
+				}
+			}
+
+			$visible = true;
+		}
+
+		return $visible ? 'gone' : 'foreign';
 	}
 
 	$cmdline = @file_get_contents("$proc/$pid/cmdline");
