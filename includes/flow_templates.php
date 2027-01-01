@@ -39,6 +39,12 @@ if (!defined('FLOWVIEW_TEMPLATE_RECORD_STATE')) {
 	define('FLOWVIEW_TEMPLATE_RECORD_STATE', 16384);
 }
 
+if (!defined('FLOWVIEW_SKIPPED_SOURCES')) {
+	// the most sources named, and the seconds between two reports, for the packets the collector skips, see flowview_skipped_messages()
+	define('FLOWVIEW_SKIPPED_SOURCES', 20);
+	define('FLOWVIEW_SKIPPED_INTERVAL', 300);
+}
+
 /**
  * Read only the NetFlow and IPFIX versions the collector can decode.
  *
@@ -735,6 +741,74 @@ function flowview_partition_time(int $flowtime, int $now, int $retention_days): 
 	$latest   = $now + 86400;
 
 	return ($flowtime < $earliest || $flowtime > $latest) ? $now : $flowtime;
+}
+
+/**
+ * What to log about a packet or a record that the collector skipped.  The
+ * first of a source is logged at once.  The rest are counted, and reported in
+ * one line when FLOWVIEW_SKIPPED_INTERVAL seconds have passed.  At most
+ * FLOWVIEW_SKIPPED_SOURCES sources are kept, those past that are counted
+ * together.
+ *
+ * @param array  $seen   What was counted since the last report, for this kind of message
+ * @param string $what   The message, which the source is added to
+ * @param string $source The exporter it came from
+ * @param int    $now
+ *
+ * @return array The lines to log
+ */
+function flowview_skipped_messages(array &$seen, string $what, string $source, int $now): array {
+	$seen += ['since' => $now, 'sources' => [], 'others' => 0];
+	$lines = [];
+
+	if ($now - $seen['since'] >= FLOWVIEW_SKIPPED_INTERVAL) {
+		// a source without another one since is forgotten, which makes room for a new one
+		$repeated = array_filter($seen['sources']);
+		$total    = array_sum($repeated) + $seen['others'];
+
+		if ($total > 0) {
+			$parts = array_map(fn ($address, $count) => "$address ($count)", array_keys($repeated), $repeated);
+
+			if ($seen['others'] > 0) {
+				$parts[] = "other sources ({$seen['others']})";
+			}
+
+			$lines[] = sprintf('%s %s, %d more in the last %d seconds', $what, implode(', ', $parts), $total, $now - $seen['since']);
+		}
+
+		$seen = ['since' => $now, 'sources' => array_fill_keys(array_keys($repeated), 0), 'others' => 0];
+	}
+
+	if (isset($seen['sources'][$source])) {
+		$seen['sources'][$source]++;
+	} elseif (cacti_sizeof($seen['sources']) < FLOWVIEW_SKIPPED_SOURCES) {
+		$seen['sources'][$source] = 0;
+
+		$lines[] = "$what $source";
+	} else {
+		$seen['others']++;
+	}
+
+	return $lines;
+}
+
+/**
+ * Log a packet or a record that the collector skipped, with a limit on the
+ * number of lines, see flowview_skipped_messages().
+ *
+ * @param string $what   The message, which the source is added to
+ * @param string $source The exporter it came from
+ *
+ * @return void
+ */
+function flowview_log_skipped(string $what, string $source): void {
+	static $seen = [];
+
+	$seen[$what] ??= [];
+
+	foreach (flowview_skipped_messages($seen[$what], $what, $source, time()) as $line) {
+		cacti_log('WARNING: ' . $line, false, 'FLOWVIEW');
+	}
 }
 
 /**
