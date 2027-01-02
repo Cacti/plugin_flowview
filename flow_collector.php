@@ -721,12 +721,25 @@ if (cacti_sizeof($listener)) {
 
 	while (true) {
 		if ($reload) {
-			$listener  = flowview_db_fetch_row_prepared('SELECT *
+			// the connection is otherwise only checked when a packet arrives, so an idle collector can have lost it
+			flowview_db_ensure_connected();
+
+			$row = flowview_db_fetch_row_prepared('SELECT *
 				FROM plugin_flowview_devices
 				WHERE id = ?',
 				[$listener_id]);
 
-			$reload = false;
+			// false is a failed read, unlike the empty row of a deleted Listener; $reload stays set to read it again
+			if ($row === false) {
+				cacti_log("WARNING: Flowview Listener child_$listener_id could not read its Listener, trying again in 5 seconds", false, 'FLOWVIEW');
+
+				sleep(5);
+
+				continue;
+			}
+
+			$listener = $row;
+			$reload   = false;
 
 			// a listener that was deleted or disabled stops collecting and releases its port, unless forced from the command line
 			if (!cacti_sizeof($listener) || (!$force && $listener['enabled'] != 'on')) {
