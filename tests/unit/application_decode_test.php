@@ -316,10 +316,66 @@ it('records once a day that a cached application was seen', function () {
 
 	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(93);
 	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(93);
+
+	// the row is still there on the next day
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 93]);
 	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(93);
 	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(93);
 
-	// read and marked seen on the first day, then marked once more on the next, from the cache
-	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_execute_prepared', 'db_execute_prepared']);
+	// read and marked seen on the first day, then marked and checked once on the next, from the cache
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_fetch_row_prepared', 'db_execute_prepared', 'db_execute_prepared', 'db_fetch_row_prepared']);
 	expect($GLOBALS['__test_db_calls'][2]['params'])->toBe([93]);
+});
+
+it('learns an application again when the retention removed the row of its cached id', function () {
+	$identity = ['namespace' => 'pen4245', 'scope' => '', 'key' => '1'];
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 94, 'name' => 'gone']);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(94);
+
+	$GLOBALS['__test_db_calls'] = [];
+
+	// the check and the lookup find no row, then the added one is read back
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+	plugin_test_queue_db_result('db_fetch_row_prepared', []);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 95]);
+	expect(flowview_app_lookup($identity, 'learned', '2027-03-01'))->toBe(95);
+	expect(plugin_test_db_calls('db_execute_prepared', 'INSERT IGNORE INTO plugin_flowview_applications'))->toHaveCount(1);
+
+	$GLOBALS['__test_db_calls'] = [];
+
+	expect(flowview_app_lookup($identity, 'learned', '2027-03-01'))->toBe(95)
+		->and($GLOBALS['__test_db_calls'])->toBe([]);
+});
+
+it('keeps a cached id when another collector marked the application seen today', function () {
+	$identity = ['namespace' => 'pen4246', 'scope' => '', 'key' => '1'];
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 96, 'name' => 'shared']);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(96);
+
+	$GLOBALS['__test_db_calls'] = [];
+
+	// the update changes no row, and the row is there
+	plugin_test_queue_db_result('db_affected_rows', 0);
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 96]);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(96);
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_execute_prepared', 'db_fetch_row_prepared']);
+});
+
+it('keeps a cached id when the check for its row fails', function () {
+	$identity = ['namespace' => 'pen4247', 'scope' => '', 'key' => '1'];
+
+	plugin_test_queue_db_result('db_fetch_row_prepared', ['id' => 97, 'name' => 'kept']);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-05'))->toBe(97);
+
+	$GLOBALS['__test_db_calls'] = [];
+
+	plugin_test_queue_db_result('db_execute_prepared', false);
+	plugin_test_queue_db_result('db_fetch_row_prepared', false);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(97);
+	expect(flowview_app_lookup($identity, 'learned', '2026-12-06'))->toBe(97);
+
+	// no lookup or insert, and no further query that day
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_execute_prepared', 'db_fetch_row_prepared']);
 });

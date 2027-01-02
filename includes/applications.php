@@ -488,12 +488,29 @@ function flowview_app_lookup(array $identity, string $source = 'learned', ?strin
 
 		if (!cacti_sizeof($meta) || $entry['meta'] === serialize($meta)) {
 			// seen today, recorded once a day so the retention keeps every application a retained flow uses
-			if ($entry['seen'] !== $today) {
-				flowview_app_mark_seen($entry['id']);
-				$cache[$cache_key]['seen'] = $today;
+			if ($entry['seen'] === $today) {
+				return $entry['id'];
 			}
 
-			return $entry['id'];
+			flowview_app_mark_seen($entry['id']);
+
+			/*
+			 * The retention can have removed the row.  The update does not tell,
+			 * as it changes nothing when another collector marked it today.  A
+			 * failed read is false, not the empty row, and keeps the id.
+			 */
+			$row = flowview_db_fetch_row_prepared('SELECT id
+				FROM plugin_flowview_applications
+				WHERE id = ?',
+				[$entry['id']]);
+
+			if ($row !== []) {
+				$cache[$cache_key]['seen'] = $today;
+
+				return $entry['id'];
+			}
+
+			unset($cache[$cache_key]);
 		}
 	}
 
